@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus
@@ -7,30 +8,42 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
@@ -48,10 +61,13 @@ import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthRepositoryFirebase
 import com.github.se.jdrnexus.model.repository.DiceRepositoryFirestore
+import com.github.se.jdrnexus.model.soundboard.Media3SoundboardPlayer
+import com.github.se.jdrnexus.model.soundboard.SoundboardRepositoryProvider
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.resources.LocalIsOnline
 import com.github.se.jdrnexus.resources.showComingSoon
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
+import com.github.se.jdrnexus.ui.authentication.SessionState
 import com.github.se.jdrnexus.ui.authentication.SignInScreen
 import com.github.se.jdrnexus.ui.authentication.SignUpScreen
 import com.github.se.jdrnexus.ui.dice.DiceOfflineScreen
@@ -59,9 +75,11 @@ import com.github.se.jdrnexus.ui.edition.EditFileCharacter
 import com.github.se.jdrnexus.ui.edition.EditFileLore
 import com.github.se.jdrnexus.ui.game.GamePlayerViewModel
 import com.github.se.jdrnexus.ui.game.GameScreenPlayer
-import com.github.se.jdrnexus.ui.gameManagement.GameManagementScreen
-import com.github.se.jdrnexus.ui.gameManagement.GameScreenGM
-import com.github.se.jdrnexus.ui.gameManagement.GameViewModelGMViewModel
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementScreen
+import com.github.se.jdrnexus.ui.gameManagement.gm.GameScreenGM
+import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModel
+import com.github.se.jdrnexus.ui.gameManagement.groups.GroupManagementScreen
+import com.github.se.jdrnexus.ui.gameManagement.groups.GroupManagementViewModel
 import com.github.se.jdrnexus.ui.groupWorkSpace.GroupWorkSpaceScreen
 import com.github.se.jdrnexus.ui.groupWorkSpace.GroupWorkspaceViewModel
 import com.github.se.jdrnexus.ui.home.HomeScreen
@@ -71,16 +89,22 @@ import com.github.se.jdrnexus.ui.map.MapViewModel
 import com.github.se.jdrnexus.ui.notification.NotificationDestination
 import com.github.se.jdrnexus.ui.notification.NotificationScreen
 import com.github.se.jdrnexus.ui.notification.destination
+import com.github.se.jdrnexus.ui.profile.ProfileScreen
 import com.github.se.jdrnexus.ui.search.DocumentSearchInterfaceVM
 import com.github.se.jdrnexus.ui.search.DocumentSearchScope
 import com.github.se.jdrnexus.ui.search.DocumentSearchScreen
 import com.github.se.jdrnexus.ui.search.DocumentSearchViewModel
+import com.github.se.jdrnexus.ui.soundboard.SoundboardScreen
+import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModel
+import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModelInterface
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.viewmodel.GameManagementViewModel
 import com.github.se.jdrnexus.viewmodel.GroupRole
 import com.github.se.jdrnexus.viewmodel.NotificationViewModel
 import com.github.se.jdrnexus.viewmodel.NotificationViewModelInterface
 import com.github.se.jdrnexus.viewmodel.PersonalSpaceViewModel
+import com.github.se.jdrnexus.viewmodel.ProfileViewModel
+import com.github.se.jdrnexus.viewmodel.ProfileViewModelInterface
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -112,8 +136,10 @@ enum class AllRoutes {
   GroupManagement,
   EditChar,
   EditLore,
+  Profile,
   Map,
   Notifications,
+  Soundboard,
 }
 
 object GroupWorkspaceRoute {
@@ -151,11 +177,36 @@ object GamePlayerRoute {
   fun createRoute(groupId: String): String = "game_player/${Uri.encode(groupId)}"
 }
 
-/** Optional dependencies let navigation tests use production screens with deterministic fakes. */
+/**
+ * Route of the screen where a Game Master manages one group (members, removal, deletion). The list
+ * of the user's groups (Campaigns) is [AllRoutes.GroupManagement].
+ */
+object ManageGroupRoute {
+  const val route = "manage_group/{groupId}"
+  const val groupIdArgument = "groupId"
+
+  /** Builds the route opening the management screen of [groupId]. */
+  fun createRoute(groupId: String): String = "manage_group/${Uri.encode(groupId)}"
+}
+
+/** The first screen for the session found at launch, or null while it is still being checked. */
+internal fun launchRouteFor(session: SessionState): AllRoutes? =
+    when (session) {
+      SessionState.Checking -> null
+      SessionState.SignedIn -> AllRoutes.Home
+      SessionState.SignedOut -> AllRoutes.SignIn
+    }
+
+/**
+ * Optional dependencies let navigation tests use production screens with deterministic fakes.
+ *
+ * Without a [startDestination], the app opens Home for a user still signed in from a previous
+ * launch and SignIn otherwise, showing a loading indicator until the session is known.
+ */
 @Composable
 fun JDRNexusApp(
     authViewModel: AuthViewModel? = null,
-    startDestination: AllRoutes = AllRoutes.SignIn,
+    startDestination: AllRoutes? = null,
     gameManagementViewModel: GameManagementViewModel? = null,
     personalSpaceViewModel: PersonalSpaceViewModel? = null,
     editFileViewModel: EditFileViewModel? = null,
@@ -167,6 +218,8 @@ fun JDRNexusApp(
     notificationViewModel: NotificationViewModelInterface? = null,
     gameSessionRepository: GameSessionRepository? = null,
     connectivityRepository: ConnectivityRepository? = null,
+    profileViewModel: ProfileViewModelInterface? = null,
+    soundboardViewModelFactory: ViewModelProvider.Factory? = null,
 ) {
   val activeAuthViewModel = authViewModel ?: viewModel(factory = AuthViewModel.Factory)
   val activeAuthRepository = authRepository ?: AuthRepositoryFirebase()
@@ -177,6 +230,11 @@ fun JDRNexusApp(
   val credentialManager = remember(context) { CredentialManager.create(context) }
   val navController = rememberNavController()
   val navigation = rememberNavigationHelper(navController)
+  // Every screen reads the connection through LocalIsOnline to show the offline banner, and the
+  // ViewModels of the screens with server-only actions read it to disable them.
+  val activeConnectivityRepository =
+      connectivityRepository
+          ?: remember(context) { ConnectivityRepositoryProvider.repository(context) }
 
   // Create an editFileViewModel to be able to retrieve the file for the edition screens
   val activeEditFileViewModel =
@@ -193,6 +251,7 @@ fun JDRNexusApp(
                     }
                   }
           )
+  val openProfile = { navigation.navigate(AllRoutes.Profile.name) { launchSingleTop = true } }
   val activeNotificationViewModel =
       notificationViewModel
           ?: viewModel<NotificationViewModel>(
@@ -227,6 +286,20 @@ fun JDRNexusApp(
       null -> Unit
     }
   }
+  // Shared by the group workspace and its search, which reuses the workspace's ViewModel.
+  val groupWorkspaceViewModelFactory: (String) -> ViewModelProvider.Factory = { groupId ->
+    viewModelFactory {
+      initializer {
+        GroupWorkspaceViewModel(
+            groupId = groupId,
+            groupRepository = activeGroupRepository,
+            repository = activeWorkspaceRepository,
+            authRepository = activeAuthRepository,
+            connectivityRepository = activeConnectivityRepository,
+        )
+      }
+    }
+  }
   val onGameTabSelected: (String) -> Unit = { tab ->
     when (tab) {
       "Home" -> navigation.popBackStack(AllRoutes.Home.name, inclusive = false)
@@ -236,14 +309,26 @@ fun JDRNexusApp(
     }
   }
 
-  // Every screen reads the connection through LocalIsOnline to show the offline banner.
-  val activeConnectivityRepository =
-      connectivityRepository
-          ?: remember(context) { ConnectivityRepositoryProvider.repository(context) }
   // Collected only while the app is started, so the network callback is released in the
   // background; starts as online, so no banner flashes before the first value.
   val isOnline by
       activeConnectivityRepository.isOnline.collectAsStateWithLifecycle(initialValue = true)
+
+  val launchSession by activeAuthViewModel.launchSession.collectAsStateWithLifecycle()
+  val launchRoute = startDestination ?: launchRouteFor(launchSession)
+
+  // A session that ends while the user is in the app (sign-out, expired token, deleted account)
+  // leads back to SignIn, with nothing left to return to. This is the only path back to SignIn,
+  // the Log out button included. Keyed on the route too, so the end is
+  // handled once the NavHost has a destination, however late this effect starts.
+  val sessionEnded by activeAuthViewModel.sessionEnded.collectAsStateWithLifecycle()
+  val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+  LaunchedEffect(sessionEnded, currentRoute) {
+    if (sessionEnded && currentRoute != null) {
+      navController.showSignInAfterSessionEnded(currentRoute)
+      activeAuthViewModel.onSessionEndHandled()
+    }
+  }
 
   CompositionLocalProvider(LocalIsOnline provides isOnline) {
     Scaffold(
@@ -251,10 +336,20 @@ fun JDRNexusApp(
         // Let each destination handle its own system-bar insets.
         contentWindowInsets = WindowInsets(0),
     ) { innerPadding ->
+      if (launchRoute == null) {
+        // Shown instead of SignIn so a signed-in user never sees it flash before Home.
+        Box(
+            modifier = Modifier.fillMaxSize().padding(innerPadding).testTag(C.Tag.session_loading),
+            contentAlignment = Alignment.Center,
+        ) {
+          CircularProgressIndicator()
+        }
+        return@Scaffold
+      }
       NavHost(
           navController = navController,
-          // Use instead of deriving it from the current destination.
-          startDestination = startDestination.name,
+          // Fixed for the app's lifetime: later sign-ins and sign-outs navigate instead.
+          startDestination = launchRoute.name,
           modifier = Modifier.fillMaxSize().padding(innerPadding),
       ) {
         composable(route = AllRoutes.SignIn.name) {
@@ -280,13 +375,8 @@ fun JDRNexusApp(
         }
 
         composable(route = AllRoutes.Home.name) {
-          val onLogout = {
-            navigation.navigate(AllRoutes.SignIn.name) {
-              // Sign-in may no longer be on the stack after authentication succeeds.
-              popUpTo(AllRoutes.Home.name) { inclusive = true }
-              launchSingleTop = true
-            }
-          }
+          // No onLogout: a successful sign-out ends the session, and the session-end effect above
+          // is the one place that leads back to SignIn.
           val onPersonalSpaceClicked = { navigation.navigate(AllRoutes.PersoSpace.name) }
           val onDiceClicked = { navigation.navigate(AllRoutes.Dice.name) }
           val onGroupManagementClicked = { navigation.navigate(AllRoutes.GroupManagement.name) }
@@ -294,11 +384,12 @@ fun JDRNexusApp(
           val notificationState by activeNotificationViewModel.notificationUiState.collectAsState()
           HomeScreen(
               viewModel = activeAuthViewModel,
-              onLogout = onLogout,
               onPersonalSpaceClick = onPersonalSpaceClicked,
               onDiceClick = onDiceClicked,
+              onSoundboardClick = { navigation.navigate(AllRoutes.Soundboard.name) },
               onGroupManagementClick = onGroupManagementClicked,
               onMapClick = onMapClicked,
+              onProfileClick = openProfile,
               unreadNotificationCount = notificationState.unreadCount,
               onNotificationsClick = {
                 navigation.navigate(AllRoutes.Notifications.name) { launchSingleTop = true }
@@ -362,10 +453,28 @@ fun JDRNexusApp(
           )
         }
 
-        composable(route = AllRoutes.Search.name) {
+        composable(route = AllRoutes.Search.name) { backStackEntry ->
+          // The search is opened from the Personal Space, whose ViewModel opens folder results.
+          val personalSpaceEntry =
+              remember(backStackEntry) {
+                navController.backStackEntryOrNull(AllRoutes.PersoSpace.name)
+              }
+          // Null when the search was not opened from the Personal Space.
+          val workspaceViewModel = personalSpaceEntry?.let {
+            personalSpaceViewModel ?: viewModel<PersonalSpaceViewModel>(it)
+          }
           DocumentSearchScreen(
               onBack = { navigation.popBackStack() },
               onDocumentClicked = { file -> openDocument(file, null) },
+              onFolderClicked = { result ->
+                if (workspaceViewModel != null) {
+                  workspaceViewModel.openFolderAt(result.file, result.folderIds, result.folderPath)
+                  navigation.popBackStack()
+                } else {
+                  navController.replaceSearchWith(AllRoutes.PersoSpace.name, backStackEntry)
+                }
+              },
+              rootPathLabel = stringResource(R.string.search_personal_space_path),
               searchViewModel = personalSearchViewModel ?: viewModel<DocumentSearchViewModel>(),
           )
         }
@@ -384,6 +493,7 @@ fun JDRNexusApp(
                               GameManagementViewModel(
                                   groupRepository = activeGroupRepository,
                                   authRepository = activeAuthRepository,
+                                  connectivityRepository = activeConnectivityRepository,
                               )
                             }
                           }
@@ -403,7 +513,12 @@ fun JDRNexusApp(
                     }
                 navigation.navigate(route) { launchSingleTop = true }
               },
-              onManageGroup = { showComingSoon(context, "Group management") },
+              onManageGroup = { groupId ->
+                navigation.navigate(ManageGroupRoute.createRoute(groupId)) {
+                  launchSingleTop = true
+                }
+              },
+              onProfileClick = openProfile,
               onTabSelected = { tab ->
                 when (tab) {
                   "Home" -> navigation.popBackStack(AllRoutes.Home.name, inclusive = false)
@@ -412,6 +527,32 @@ fun JDRNexusApp(
                   "Map" -> navigation.navigate(AllRoutes.Map.name)
                 }
               },
+          )
+        }
+
+        composable(route = ManageGroupRoute.route) { backStackEntry ->
+          val groupId =
+              requireNotNull(backStackEntry.arguments?.getString(ManageGroupRoute.groupIdArgument))
+          val groupManagementViewModel: GroupManagementViewModel =
+              viewModel(
+                  factory =
+                      viewModelFactory {
+                        initializer {
+                          GroupManagementViewModel(
+                              groupId,
+                              activeGroupRepository,
+                              activeAuthRepository,
+                          )
+                        }
+                      }
+              )
+          GroupManagementScreen(
+              viewModel = groupManagementViewModel,
+              onBack = { navigation.popBackStack() },
+              onGroupDeleted = {
+                navigation.popBackStack(AllRoutes.GroupManagement.name, inclusive = false)
+              },
+              onTabSelected = onGameTabSelected,
           )
         }
 
@@ -488,19 +629,7 @@ fun JDRNexusApp(
                   backStackEntry.arguments?.getString(GroupWorkspaceRoute.groupIdArgument)
               )
           val groupWorkspaceViewModel: GroupWorkspaceViewModel =
-              viewModel(
-                  factory =
-                      viewModelFactory {
-                        initializer {
-                          GroupWorkspaceViewModel(
-                              groupId = groupId,
-                              groupRepository = activeGroupRepository,
-                              repository = activeWorkspaceRepository,
-                              authRepository = activeAuthRepository,
-                          )
-                        }
-                      }
-              )
+              viewModel(factory = groupWorkspaceViewModelFactory(groupId))
           val uiState by groupWorkspaceViewModel.uiState.collectAsState()
           GroupWorkSpaceScreen(
               gwViewModel = groupWorkspaceViewModel,
@@ -555,9 +684,41 @@ fun JDRNexusApp(
                             }
                           }
                   )
+          // The search is opened from the group workspace, whose ViewModel opens folder results.
+          val workspaceEntry =
+              remember(backStackEntry) {
+                navController.backStackEntryOrNull(GroupWorkspaceRoute.route)?.takeIf {
+                  it.arguments?.getString(GroupWorkspaceRoute.groupIdArgument) == groupId
+                }
+              }
+          // Without the workspace under the search, its own entry holds the ViewModel, which then
+          // only names the group root.
+          val groupWorkspaceViewModel: GroupWorkspaceViewModel =
+              viewModel(
+                  workspaceEntry ?: backStackEntry,
+                  factory = groupWorkspaceViewModelFactory(groupId),
+              )
+          val workspaceState by groupWorkspaceViewModel.uiState.collectAsState()
+          // A result at the group root is labelled with the group, never with the Personal Space.
+          val groupRootLabel =
+              workspaceState.groupName.ifBlank {
+                stringResource(R.string.search_group_workspace_path)
+              }
           DocumentSearchScreen(
               onBack = { navigation.popBackStack() },
               onDocumentClicked = { file -> openDocument(file, groupId) },
+              onFolderClicked = { result ->
+                if (workspaceEntry != null) {
+                  groupWorkspaceViewModel.openFolderAt(result.file.id, result.folderIds)
+                  navigation.popBackStack()
+                } else {
+                  navController.replaceSearchWith(
+                      GroupWorkspaceRoute.createRoute(groupId),
+                      backStackEntry,
+                  )
+                }
+              },
+              rootPathLabel = groupRootLabel,
               searchViewModel = activeGroupSearchViewModel,
           )
         }
@@ -578,6 +739,52 @@ fun JDRNexusApp(
           )
         }
 
+        composable(route = AllRoutes.Soundboard.name) { backStackEntry ->
+          // Home owns the soundboard, so there is one for the whole session: reopening it finds
+          // the music still playing, and it stops at logout. The soundboard's own entry is the
+          // owner only when Home is not on the stack (tests with another start destination).
+          val owner: ViewModelStoreOwner =
+              remember(backStackEntry) {
+                runCatching { navController.getBackStackEntry(AllRoutes.Home.name) }.getOrNull()
+                    ?: backStackEntry
+              }
+          // Requested as ViewModel so tests can pass a fake through soundboardViewModelFactory;
+          // both factories build a SoundboardViewModelInterface.
+          val soundboardViewModel =
+              viewModel<ViewModel>(
+                  viewModelStoreOwner = owner,
+                  key = AllRoutes.Soundboard.name,
+                  factory =
+                      soundboardViewModelFactory
+                          ?: viewModelFactory {
+                            initializer<ViewModel> {
+                              SoundboardViewModel(
+                                  SoundboardRepositoryProvider.repository(context),
+                                  Media3SoundboardPlayer(context),
+                                  activeAuthRepository,
+                              )
+                            }
+                          },
+              )
+                  as SoundboardViewModelInterface
+          SoundboardScreen(
+              viewModel = soundboardViewModel,
+              soundboardId = null,
+              onBack = { navigation.popBackStack() },
+              // TODO(#301): open the editor route once a SoundboardEditViewModelInterface
+              //  implementation exists.
+              onEdit = {},
+              onTabSelected = { tab ->
+                when (tab) {
+                  "Home" -> navigation.popBackStack(AllRoutes.Home.name, inclusive = false)
+                  // Opened from Home, Campaigns is not on the stack, so popping would do nothing.
+                  "Campaigns" -> navigation.navigate(AllRoutes.GroupManagement.name)
+                  else -> onGameTabSelected(tab)
+                }
+              },
+          )
+        }
+
         composable(route = AllRoutes.EditChar.name) {
           EditFileCharacter(
               viewModel = activeEditFileViewModel,
@@ -593,8 +800,46 @@ fun JDRNexusApp(
               onSaved = { navigation.popBackStack() },
           )
         }
+
+        composable(route = AllRoutes.Profile.name) {
+          // Scoped to this entry: each visit reloads the profile and drops unsaved drafts.
+          val activeProfileViewModel =
+              profileViewModel
+                  ?: viewModel<ProfileViewModel>(
+                      factory =
+                          viewModelFactory {
+                            initializer { ProfileViewModel(authRepository = activeAuthRepository) }
+                          }
+                  )
+          ProfileScreen(
+              viewModel = activeProfileViewModel,
+              onBack = { navigation.popBackStack() },
+              onTabSelected = { tab ->
+                when (tab) {
+                  "Home" -> navigation.popBackStack(AllRoutes.Home.name, inclusive = false)
+                  "Campaigns" -> navigation.navigate(AllRoutes.GroupManagement.name)
+                  "Files" -> navigation.navigate(AllRoutes.PersoSpace.name)
+                  "Map" -> navigation.navigate(AllRoutes.Map.name)
+                }
+              },
+          )
+        }
       }
     }
+  }
+}
+
+/**
+ * Opens SignIn and clears the back stack, unless [route], the current one, is an auth screen.
+ *
+ * Uses the NavController directly: NavigationHelper may ignore navigation during a transition, and
+ * this redirect must never be dropped, since the session end is marked as handled right after it.
+ */
+private fun NavHostController.showSignInAfterSessionEnded(route: String) {
+  if (route == AllRoutes.SignIn.name || route == AllRoutes.SignUp.name) return
+  navigate(AllRoutes.SignIn.name) {
+    popUpTo(graph.id) { inclusive = true }
+    launchSingleTop = true
   }
 }
 
@@ -602,4 +847,26 @@ fun JDRNexusApp(
 @Composable
 fun AppPreview() {
   SampleAppTheme { JDRNexusApp() }
+}
+
+/** The topmost back stack entry of [route], or null when [route] is not on the back stack. */
+private fun NavHostController.backStackEntryOrNull(route: String): NavBackStackEntry? =
+    runCatching {
+      getBackStackEntry(route)
+    }
+    .getOrNull()
+
+/**
+ * Opens the workspace at [workspaceRoute] in place of the search at [searchEntry], at its root.
+ * Used when a folder result is tapped in a search that was not opened from its workspace, so there
+ * is no workspace to open the folder in; the search is always opened from it in the app.
+ */
+private fun NavHostController.replaceSearchWith(
+    workspaceRoute: String,
+    searchEntry: NavBackStackEntry,
+) {
+  navigate(workspaceRoute) {
+    popUpTo(searchEntry.destination.id) { inclusive = true }
+    launchSingleTop = true
+  }
 }

@@ -16,6 +16,7 @@ import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthUser
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeImagePicker
 import com.github.se.jdrnexus.utils.FakeImageRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
@@ -117,6 +118,7 @@ class GroupWorkSpaceImageUploadTest {
                 ),
             repository = NavigationWorkspaceRepository(),
             authRepository = auth,
+            connectivityRepository = FakeConnectivityRepository(),
             imageRepository = images,
         )
     composeTestRule.setContent {
