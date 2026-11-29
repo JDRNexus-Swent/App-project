@@ -55,6 +55,8 @@ object C {
     const val sign_out_unsynced_dialog = "sign_out_unsynced_dialog"
     const val sign_out_unsynced_cancel = "sign_out_unsynced_cancel"
     const val sign_out_unsynced_confirm = "sign_out_unsynced_confirm"
+    const val personal_space_new_character = "personal_space_new_character"
+    const val personal_space_new_lore = "personal_space_new_lore"
     const val search_open = "document_search_open"
     const val search_query = "document_search_query"
     const val search_clear = "document_search_clear"

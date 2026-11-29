@@ -1674,6 +1674,25 @@ class GroupWorkSpaceViewModelTest {
     assertEquals(listOf("new-folder-1"), created.map { it.id })
   }
 
+  // A failed creation does not block the next one: the user can try again.
+  @Test
+  fun sheetCanBeCreatedAgainAfterAFailedCreation() = runTest {
+    val repository = FakeWorkspaceRepository().apply { createFailure = Exception("Create denied") }
+    val gm = viewModel(repository, GroupWorkspaceRole.GAME_MASTER)
+    val created = mutableListOf<JDRFile>()
+    runCurrent()
+    gm.createSheet(DocumentType.TEXT) { created += it }
+    runCurrent()
+
+    repository.createFailure = null
+    gm.clearError()
+    gm.createSheet(DocumentType.TEXT) { created += it }
+    runCurrent()
+
+    assertEquals(listOf(DocumentType.TEXT), created.map { it.type })
+    assertEquals("", gm.uiState.value.errorMessage)
+  }
+
   // Only sheets are created here: a folder has its own dialog and name.
   @Test
   fun createSheetRejectsTypesThatAreNotSheets() = runTest {
@@ -2537,7 +2556,8 @@ class GroupWorkSpaceViewModelTest {
     const val OTHER_GROUP_ID = "group-8"
     const val OWNER_ID = "authenticated-user-42"
     const val OTHER_USER_ID = "another-user"
-    const val LORE_TEMPLATE = """{"version":1,"type":"lore"}"""
+    // The codec's empty lore: its key order depends on the JSON library, so it is not written out.
+    val LORE_TEMPLATE = JDRFileJsonCodec.serializeLore(null)
     const val LORE_SHEET_JSON =
         """{"version":1,"type":"lore","title":"Kingdom","sections":[{"sectionID":"castle","title":"Castle","content":"Stone walls"}]}"""
     const val CHARACTER_SHEET_JSON =

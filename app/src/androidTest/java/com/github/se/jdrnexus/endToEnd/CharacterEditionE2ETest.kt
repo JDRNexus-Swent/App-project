@@ -88,7 +88,8 @@ class CharacterEditionE2ETest {
 
     composeRule.onNodeWithContentDescription("Add item").performClick()
     composeRule.onNodeWithText("New folder").assertIsDisplayed()
-    composeRule.onNodeWithText("New file").assertIsDisplayed()
+    composeRule.onNodeWithText("New character sheet").assertIsDisplayed()
+    composeRule.onNodeWithText("New lore sheet").assertIsDisplayed()
   }
 
   @Test

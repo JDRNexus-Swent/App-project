@@ -437,10 +437,7 @@ fun JDRNexusApp(
               onBackButton = { navigation.popBackStack() },
               personalSpaceViewModel = personalSpaceViewModel ?: viewModel(),
               onDocumentClicked = { document -> openDocument(document, null) },
-              onCreateFile = { fileId ->
-                activeEditFileViewModel.loadFile(fileId)
-                navigation.navigate(AllRoutes.EditChar.name)
-              },
+              onCreateFile = { file -> openDocument(file, null) },
               onTabSelected = { tab ->
                 when (tab) {
                   "Home" -> navigation.popBackStack(AllRoutes.Home.name, false)
@@ -638,10 +635,7 @@ fun JDRNexusApp(
               personalItems = uiState.personalFiles,
               onBack = { navController.popBackStack() },
               onItemClicked = { file, _ -> openDocument(file, groupId) },
-              onCharacterCreated = { fileId ->
-                activeEditFileViewModel.loadFile(fileId, groupId)
-                navigation.navigate(AllRoutes.EditChar.name)
-              },
+              onFileCreated = { file -> openDocument(file, groupId) },
               onTabSelected = { tab ->
                 when (tab) {
                   "Home" -> navigation.popBackStack(AllRoutes.Home.name, false)

@@ -3,6 +3,7 @@
 package com.github.se.jdrnexus.viewmodel
 
 import android.os.Looper
+import com.github.se.jdrnexus.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.FileEdit
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
@@ -595,7 +596,7 @@ class PersonalSpaceViewModelTest {
             ownerId = ownerId,
             personalParentId = rootFolder.id,
             type = DocumentType.TEXT,
-            content = """{"version":1,"type":"lore"}""",
+            content = JDRFileJsonCodec.serializeLore(null),
         )
     assertEquals(listOf(expected), repository.createdFiles)
     assertEquals(listOf(expected), opened)
