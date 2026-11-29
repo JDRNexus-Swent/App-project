@@ -6,8 +6,11 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.gameManagement.GameCombatNPC
 import com.github.se.jdrnexus.model.gameManagement.GamePlayerCombatant
 import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
+import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
+import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
+import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -225,7 +228,13 @@ class GameGMViewModelCombatTest {
   private fun currentTurn(viewModel: GameViewModelGMViewModel): Pair<String?, Int> =
       viewModel.uiState.value.let { it.currentCombatantId to it.currentRound }
 
-  private fun createViewModel() = GameViewModelGMViewModel(sessions, GROUP_ID)
+  private fun createViewModel() =
+      GameViewModelGMViewModel(
+          sessions,
+          GroupFilesWorkspaceRepository(),
+          NavigationGroupRepository(CampaignGroup(id = GROUP_ID, gameMasterId = "gm")),
+          GROUP_ID,
+      )
 
   private fun player(id: String, name: String, initiative: Int) =
       GamePlayerCombatant(
