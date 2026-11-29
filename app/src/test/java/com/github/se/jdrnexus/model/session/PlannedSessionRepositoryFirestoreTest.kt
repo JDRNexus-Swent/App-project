@@ -1,0 +1,342 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+package com.github.se.jdrnexus.model.session
+
+import com.github.se.jdrnexus.model.map.MapGame
+import com.github.se.jdrnexus.model.map.MapLocation
+import com.github.se.jdrnexus.model.map.MapRepositoryFirestore
+import com.github.se.jdrnexus.model.profile.UserProfile
+import com.github.se.jdrnexus.model.repository.AuthRepository
+import com.github.se.jdrnexus.model.repository.AuthUser
+import com.github.se.jdrnexus.utils.FakeProfileRepository
+import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
+import com.github.se.jdrnexus.utils.waitFor
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.GeoPoint
+import io.mockk.every
+import io.mockk.mockk
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.tasks.await
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * Those tests use the Firestore emulator with the project security rules; start it with "firebase
+ * emulators:exec --only auth,firestore".
+ */
+@RunWith(RobolectricTestRunner::class)
+class PlannedSessionRepositoryFirestoreTest {
+
+  companion object {
+    private const val GM_ID = "session-gm"
+    private const val PLAYER_ID = "session-player"
+    private const val OUTSIDER_ID = "session-outsider"
+    private const val GROUP_NAME = "The Sunken Crown"
+    private const val PROFILE_NAME = "Mira"
+    private const val SIGN_UP_NAME = "mira42"
+    private val NOW = Instant.parse("2026-11-01T00:00:00Z")
+  }
+
+  // Three groups run by the GM; the player is a member of the first one only.
+  private val groupIds = List(3) { UUID.randomUUID().toString() }
+  private val groupId = groupIds[0]
+  private val sessionPath = "campaign_groups/$groupId/sessions/next"
+  private val session =
+      PlannedSession(
+          groupId = groupId,
+          dateTime = LocalDateTime.of(2026, 11, 5, 18, 30),
+          placeName = "Lausanne",
+          latitude = 46.52,
+          longitude = 6.63,
+          gameSystem = "Pathfinder",
+          freeSeats = 2,
+          showOnMap = true,
+      )
+  // The session as the repository reads it back, with the names it filled.
+  private val named = session.copy(groupName = GROUP_NAME, gameMasterName = PROFILE_NAME)
+  // The session document the repository stores for [session].
+  private val storedFields =
+      mapOf(
+          "dateTime" to Timestamp(Instant.parse("2026-11-05T18:30:00Z").epochSecond, 0),
+          "placeName" to "Lausanne",
+          "coordinates" to GeoPoint(46.52, 6.63),
+          "gameSystem" to "Pathfinder",
+          "freeSeats" to 2L,
+          "showOnMap" to true,
+          "groupName" to GROUP_NAME,
+          "gameMasterName" to PROFILE_NAME,
+      )
+
+  private lateinit var gm: FirebaseFirestore
+  private lateinit var repository: PlannedSessionRepositoryFirestore
+
+  @Before
+  fun setUp() {
+    gm = FirebaseEmulatorTestUtils.signInAs(GM_ID)
+    repository = repositoryAs(GM_ID)
+    runBlocking {
+      groupIds.forEachIndexed { index, id ->
+        val members = if (index == 0) listOf(GM_ID, PLAYER_ID) else listOf(GM_ID)
+        FirebaseEmulatorTestUtils.writeGroupBypassingRules(gm, id, GM_ID, members, GROUP_NAME)
+      }
+      FirebaseEmulatorTestUtils.writeUserGroupIdsBypassingRules(gm, GM_ID, *groupIds.toTypedArray())
+      FirebaseEmulatorTestUtils.writeUserGroupIdsBypassingRules(gm, PLAYER_ID, groupId)
+    }
+  }
+
+  @After
+  fun tearDown() = runBlocking {
+    val sessions = groupIds.map { "campaign_groups/$it/sessions" }.toTypedArray()
+    FirebaseEmulatorTestUtils.tearDown(gm, *sessions, "map_sessions", "campaign_groups", "users")
+  }
+
+  private fun repositoryAs(
+      uid: String,
+      authUser: AuthUser? = AuthUser(uid, null, SIGN_UP_NAME),
+      profile: Result<UserProfile> = Result.success(UserProfile(uid, username = PROFILE_NAME)),
+  ): PlannedSessionRepositoryFirestore {
+    val auth = mockk<AuthRepository>()
+    every { auth.authState } returns flowOf(authUser)
+    val profiles = FakeProfileRepository().apply { profileResult = profile }
+    val firestore = FirebaseEmulatorTestUtils.signInAs(uid)
+    return PlannedSessionRepositoryFirestore(firestore, auth, profiles, ZoneOffset.UTC) { NOW }
+  }
+
+  private suspend fun stored(path: String): Map<*, *>? =
+      FirebaseEmulatorTestUtils.readBypassingRules(gm, path, Map::class.java)
+
+  private suspend fun storedSession() = stored(sessionPath)
+
+  private suspend fun storedListing() = stored("map_sessions/$groupId")
+
+  private fun Result<*>.sessionError() = (exceptionOrNull() as? PlannedSessionException)?.error
+
+  @Test
+  fun savingWithShowOnMapWritesTheSessionAndTheListingTheMapReads() = runBlocking {
+    assertEquals(Result.success(Unit), repository.saveNextSession(session))
+
+    assertEquals(storedFields, storedSession())
+    // Exactly the fields MapRepositoryFirestore reads, plus the place's name.
+    assertEquals(
+        setOf(
+            "coordinates",
+            "geohash",
+            "dateTime",
+            "title",
+            "gameMasterName",
+            "gameSystem",
+            "availableSeats",
+            "placeName",
+        ),
+        storedListing()?.keys,
+    )
+    assertEquals("Lausanne", storedListing()?.get("placeName"))
+    val map = MapRepositoryFirestore(gm, ZoneOffset.UTC) { NOW }
+    val expectedGame =
+        MapGame(
+            id = groupId,
+            latitude = 46.52,
+            longitude = 6.63,
+            title = GROUP_NAME,
+            gameMasterName = PROFILE_NAME,
+            gameSystem = "Pathfinder",
+            dateTime = LocalDateTime.of(2026, 11, 5, 18, 30),
+            availableSeats = 2,
+            distanceKm = 0.0,
+        )
+    assertEquals(listOf(expectedGame), map.loadGamesNear(MapLocation(46.52, 6.63)))
+  }
+
+  @Test
+  fun savingWithoutShowOnMapRemovesTheListing() = runBlocking {
+    repository.saveNextSession(session)
+
+    assertEquals(Result.success(Unit), repository.saveNextSession(session.copy(showOnMap = false)))
+
+    assertNull(storedListing())
+    assertEquals(false, storedSession()?.get("showOnMap"))
+  }
+
+  @Test
+  fun savingAgainReplacesTheSessionAndItsListing() = runBlocking {
+    repository.saveNextSession(session)
+
+    repository.saveNextSession(session.copy(placeName = "Geneva", freeSeats = 0))
+
+    val sessions = "campaign_groups/$groupId/sessions"
+    assertEquals(listOf("next"), FirebaseEmulatorTestUtils.documentIdsBypassingRules(gm, sessions))
+    assertEquals(
+        listOf(groupId),
+        FirebaseEmulatorTestUtils.documentIdsBypassingRules(gm, "map_sessions"),
+    )
+    assertEquals("Geneva", storedSession()?.get("placeName"))
+    assertEquals(0L, storedListing()?.get("availableSeats"))
+  }
+
+  @Test
+  fun cancellingRemovesTheSessionAndTheListing() = runBlocking {
+    repository.saveNextSession(session)
+
+    assertEquals(Result.success(Unit), repository.cancelNextSession(groupId))
+
+    assertNull(storedSession())
+    assertNull(storedListing())
+  }
+
+  @Test
+  fun cancellingWhenNothingIsPlannedSucceeds() = runBlocking {
+    assertEquals(Result.success(Unit), repository.cancelNextSession(groupId))
+  }
+
+  @Test
+  fun cancellingWithABlankGroupIdIsUnknown() = runBlocking {
+    assertEquals(
+        PlannedSessionError.UNKNOWN,
+        repository.cancelNextSession("").sessionError(),
+    )
+  }
+
+  @Test
+  fun aMemberSeesTheSessionAppearChangeAndDisappear() = runBlocking {
+    val player = repositoryAs(PLAYER_ID)
+    val seen = CopyOnWriteArrayList<PlannedSession?>()
+    val job =
+        launch(Dispatchers.Default) { player.observeNextSession(groupId).collect { seen.add(it) } }
+    suspend fun awaitLast(expected: PlannedSession?) =
+        FirebaseEmulatorTestUtils.pumpMainLooperUntil(timeoutMessage = { "Emitted: $seen" }) {
+          seen.isNotEmpty() && seen.last() == expected
+        }
+
+    awaitLast(null)
+    repository.saveNextSession(session)
+    awaitLast(named)
+    repository.saveNextSession(session.copy(freeSeats = 1))
+    awaitLast(named.copy(freeSeats = 1))
+    repository.cancelNextSession(groupId)
+    awaitLast(null)
+    job.cancel()
+  }
+
+  @Test
+  fun observeNextSessionsEmitsTheSessionsOfSeveralGroupsAndLeavesOutGroupsWithout() = runBlocking {
+    repository.saveNextSession(session)
+    repository.saveNextSession(session.copy(groupId = groupIds[1]))
+
+    val sessions = repository.observeNextSessions(groupIds).waitFor { it.size == 2 }
+
+    assertEquals(listOf(named, named.copy(groupId = groupIds[1])), sessions)
+  }
+
+  @Test
+  fun aSessionWhoseStartHasPassedIsNotEmitted() = runBlocking {
+    repository.saveNextSession(session.copy(dateTime = LocalDateTime.of(2026, 10, 31, 23, 59)))
+    repository.saveNextSession(session.copy(groupId = groupIds[1]))
+
+    val sessions = repository.observeNextSessions(groupIds).waitFor { it.isNotEmpty() }
+
+    assertEquals(listOf(named.copy(groupId = groupIds[1])), sessions)
+  }
+
+  @Test
+  fun aStoredSessionWithAWronglyTypedFieldCountsAsNone() = runBlocking {
+    val wronglyTyped = storedFields + ("freeSeats" to "two")
+    FirebaseEmulatorTestUtils.writeBypassingRules(gm, sessionPath, wronglyTyped)
+    // Fetched once, so the listener's first snapshot already holds the stored document.
+    gm.document(sessionPath).get().await()
+
+    assertNull(repository.observeNextSession(groupId).waitFor { true })
+  }
+
+  @Test
+  fun observeNextSessionsOfNoGroupEmitsAnEmptyList() = runBlocking {
+    assertEquals(emptyList<PlannedSession>(), repository.observeNextSessions(emptyList()).first())
+  }
+
+  @Test
+  fun withoutAProfileNameTheSignUpNameIsStored() = runBlocking {
+    val noProfile = repositoryAs(GM_ID, profile = Result.success(UserProfile(GM_ID)))
+
+    noProfile.saveNextSession(session)
+
+    assertEquals(SIGN_UP_NAME, storedSession()?.get("gameMasterName"))
+  }
+
+  @Test
+  fun withoutAnyNameGameMasterIsStored() = runBlocking {
+    val nameless =
+        repositoryAs(
+            GM_ID,
+            authUser = AuthUser(GM_ID, null, null),
+            profile = Result.failure(IllegalStateException("offline")),
+        )
+
+    nameless.saveNextSession(session)
+
+    assertEquals("Game Master", storedSession()?.get("gameMasterName"))
+  }
+
+  @Test
+  fun anInvalidSessionIsRefusedWithoutWriting() = runBlocking {
+    val result = repository.saveNextSession(session.copy(freeSeats = -1))
+
+    assertEquals(PlannedSessionError.INVALID_SESSION, result.sessionError())
+    assertNull(storedSession())
+  }
+
+  @Test
+  fun onlyTheGameMasterCanSaveOrCancel() = runBlocking {
+    repository.saveNextSession(session)
+
+    listOf(PLAYER_ID, OUTSIDER_ID).forEach { uid ->
+      val other = repositoryAs(uid)
+      val saved = other.saveNextSession(session.copy(placeName = "Geneva"))
+      val cancelled = other.cancelNextSession(groupId)
+      assertEquals(
+          uid,
+          PlannedSessionError.PERMISSION_DENIED,
+          saved.sessionError(),
+      )
+      assertEquals(
+          uid,
+          PlannedSessionError.PERMISSION_DENIED,
+          cancelled.sessionError(),
+      )
+    }
+
+    assertEquals("Lausanne", storedSession()?.get("placeName"))
+    assertEquals("Lausanne", storedListing()?.get("placeName"))
+  }
+
+  @Test
+  fun savingWhenSignedOutIsPermissionDenied() = runBlocking {
+    val signedOut = repositoryAs(GM_ID, authUser = null)
+
+    val result = signedOut.saveNextSession(session)
+
+    assertEquals(PlannedSessionError.PERMISSION_DENIED, result.sessionError())
+    assertNull(storedSession())
+  }
+
+  @Test
+  fun theFlowEndsWithPermissionDeniedForANonMember() = runBlocking {
+    val outsider = repositoryAs(OUTSIDER_ID)
+
+    val failure = runCatching { outsider.observeNextSession(groupId).waitFor { true } }
+
+    assertEquals(PlannedSessionError.PERMISSION_DENIED, failure.sessionError())
+  }
+}
