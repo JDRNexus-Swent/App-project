@@ -1469,12 +1469,36 @@ class MainActivityNavigationTest {
     assertEquals("group-1", groupRepository.deletedGroupId)
   }
 
+  @Test
+  fun aPlayerOpensTheGroupMembersAndBackReturnsToCampaigns() {
+    openGroupManagement(groupRepository("gm-1"))
+
+    composeTestRule.onNodeWithText("Group members").assertIsDisplayed()
+    composeTestRule.onAllNodesWithTag(C.Tag.group_management_delete).assertCountEquals(0)
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+
+    assertBackOnCampaigns(C.Tag.groupManagementMember("user-1"))
+  }
+
+  @Test
+  fun campaignsTabOnTheGroupMembersScreenReturnsToCampaigns() {
+    openGroupManagement(groupRepository("gm-1"))
+
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
+
+    assertBackOnCampaigns(C.Tag.groupManagementMember("user-1"))
+  }
+
+  /**
+   * Signs in as `user-1`, opens Campaigns and taps the members button of the only group's card
+   * ("Manage group" for its Game Master, "See group members" for a player).
+   */
   private fun openGroupManagement(groupRepository: NavigationGroupRepository) {
     showApp(groupRepository = groupRepository)
     signInAndOpenCampaigns()
-    waitForText("Manage group")
-    composeTestRule.onNodeWithText("Manage group").performClick()
-    waitForTag(C.Tag.group_management_delete)
+    waitForTag(C.Tag.group_members_button)
+    composeTestRule.onNodeWithTag(C.Tag.group_members_button).performClick()
+    waitForTag(C.Tag.groupManagementMember("user-1"))
   }
 
   @Test

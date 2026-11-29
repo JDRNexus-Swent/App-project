@@ -127,6 +127,7 @@ object C {
     const val dice_offline_shake_toggle = "dice_offline_shake_toggle"
 
     const val invite_button = "game_management_invite"
+    const val group_members_button = "game_management_group_members"
     const val join_group_button = "game_management_join_group"
     const val invite_dialog = "invite_dialog"
     const val invite_close = "invite_close"
