@@ -1229,17 +1229,32 @@ class EditFileViewModelTest {
   }
 
   @Test
-  fun savingLoreKeepsTheFileName() = runTest {
+  fun savingLoreRenamesTheFileToTheTrimmedTitle() = runTest {
     val file =
         JDRFile(id = "lore", name = "Kingdom notes", type = DocumentType.TEXT, content = loreJson)
     val repository = FakeRepository(file)
     val viewModel = loadedViewModel(file, repository)
 
-    viewModel.updateLoreTitle("A New Realm")
+    viewModel.updateLoreTitle("  A New Realm  ")
     viewModel.saveJDRfile()
     runCurrent()
 
-    assertEquals(listOf("Kingdom notes"), repository.updatedFiles.map { it.name })
+    assertEquals(listOf("A New Realm"), repository.updatedFiles.map { it.name })
+    assertEquals("A New Realm", viewModel.uiState.value.file?.name)
+  }
+
+  @Test
+  fun savingLoreWithWhitespaceOnlyTitleNamesTheFileNewLore() = runTest {
+    val file =
+        JDRFile(id = "lore", name = "Kingdom notes", type = DocumentType.TEXT, content = loreJson)
+    val repository = FakeRepository(file)
+    val viewModel = loadedViewModel(file, repository)
+
+    viewModel.updateLoreTitle("   ")
+    viewModel.saveJDRfile()
+    runCurrent()
+
+    assertEquals(listOf("New lore"), repository.updatedFiles.map { it.name })
   }
 
   private fun TestScope.loadedViewModel(
