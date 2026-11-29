@@ -724,7 +724,9 @@ internal fun CampaignGroupCard(
         TextButton(
             onClick = onManageGroup,
             contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
-            modifier = Modifier.campaignCardHighlight(null, highlighted, colors),
+            modifier =
+                Modifier.campaignCardHighlight(null, highlighted, colors)
+                    .testTag(C.Tag.group_members_button),
         ) {
           Icon(
               if (isGameMaster) Icons.Filled.Settings else Icons.Filled.People,
@@ -734,7 +736,8 @@ internal fun CampaignGroupCard(
           )
           Text(
               stringResource(
-                  if (isGameMaster) R.string.group_management_title else R.string.see_group_members
+                  if (isGameMaster) R.string.manage_group_action
+                  else R.string.see_group_members_action
               ),
               color = colors.text,
               fontSize = 10.sp,

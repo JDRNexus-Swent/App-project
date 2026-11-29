@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -83,7 +84,8 @@ class GameManagementScreenTest {
   }
 
   @Test
-  fun playerSeesTheGroupMembersAction() {
+  fun playerSeesTheMembersActionButNoGameMasterActions() {
+    var opened = ""
     setContent(
         uiState =
             stateFor(
@@ -93,29 +95,19 @@ class GameManagementScreenTest {
                     gameMasterId = "another-user",
                     participantIds = listOf("user-1", "another-user"),
                 )
-            )
-    )
-
-    composeTestRule.onNodeWithText("See group members").performScrollTo().assertIsDisplayed()
-  }
-
-  @Test
-  fun playerDoesNotSeeGameMasterActions() {
-    setContent(
-        uiState =
-            stateFor(
-                CampaignGroup(
-                    id = "player-group",
-                    name = "Clockwork Dominion",
-                    gameMasterId = "another-user",
-                    participantIds = listOf("user-1", "another-user"),
-                )
-            )
+            ),
+        onManageGroup = { opened = it },
     )
 
     composeTestRule.onNodeWithText("Enter workspace").assertIsDisplayed().assertIsEnabled()
     composeTestRule.onAllNodesWithText("Manage group").assertCountEquals(0)
     composeTestRule.onAllNodesWithTag(C.Tag.invite_button).assertCountEquals(0)
+    composeTestRule
+        .onNodeWithTag(C.Tag.group_members_button)
+        .performScrollTo()
+        .assertTextEquals("See group members")
+        .performClick()
+    assertEquals("player-group", opened)
   }
 
   @Test
@@ -340,6 +332,7 @@ class GameManagementScreenTest {
       uiState: GameManagementUiState,
       onEnterWorkspace: (String) -> Unit = {},
       onPlay: (String, GroupRole) -> Unit = { _, _ -> },
+      onManageGroup: (String) -> Unit = {},
       onCreateGroup: () -> Unit = {},
       onDismissCreateDialog: () -> Unit = {},
       onRetryLoad: () -> Unit = {},
@@ -365,7 +358,7 @@ class GameManagementScreenTest {
             onDismissSuccess = onDismissSuccess,
             onEnterWorkspace = onEnterWorkspace,
             onPlay = onPlay,
-            onManageGroup = {},
+            onManageGroup = onManageGroup,
             invitationVM = RecordingInvitationVM(),
             onTabSelected = {},
             showHelp = showHelp,
