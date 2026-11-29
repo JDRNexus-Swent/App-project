@@ -10,11 +10,18 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
 import com.github.se.jdrnexus.model.gameManagement.GameActivityEntry
 import com.github.se.jdrnexus.model.gameManagement.GameCombatNPC
+import com.github.se.jdrnexus.model.gameManagement.GameCombatant
 import com.github.se.jdrnexus.model.gameManagement.GameLoreEntry
 import com.github.se.jdrnexus.model.gameManagement.GameNpc
+import com.github.se.jdrnexus.model.gameManagement.GamePlayerCombatant
 import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
 import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
+import com.github.se.jdrnexus.model.gameManagement.inTurnOrder
+import com.github.se.jdrnexus.model.gameManagement.withCombatEnded
+import com.github.se.jdrnexus.model.gameManagement.withCombatStarted
 import com.github.se.jdrnexus.model.gameManagement.withCombatant
+import com.github.se.jdrnexus.model.gameManagement.withInitiative
+import com.github.se.jdrnexus.model.gameManagement.withNextTurn
 import com.github.se.jdrnexus.model.gameManagement.withoutCombatant
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -48,6 +55,8 @@ class GameViewModelGMViewModelFactory(
  *
  * Writes are serialized and only reflected in the UI after the repository accepts them. Firestore
  * rules remain the authority for GM-only writes; failed permission checks are exposed as UI errors.
+ *
+ * The combat's turn rules live in `CombatTurns.kt`; this ViewModel saves their result.
  */
 class GameViewModelGMViewModel(
     private val sessionRepository: GameSessionRepository,
@@ -61,6 +70,11 @@ class GameViewModelGMViewModel(
   private var sessionJob: Job? = null
   private var loreJob: Job? = null
   private var activityJob: Job? = null
+  /**
+   * The last session received or saved. Changes start from it rather than from [uiState], which
+   * shows the combatants sorted and so loses the order they were added in.
+   */
+  private var session = GameSessionSnapshot()
   private var sessionLoaded = false
   private var sessionLoadCompleted = false
   private var loreLoaded = false
@@ -86,12 +100,16 @@ class GameViewModelGMViewModel(
       require(enemy.id.isNotBlank()) { "Enemy ID cannot be empty." }
       require(enemy.name.isNotBlank()) { "Enemy name cannot be empty." }
       require(session.combatants.none { it.id == enemy.id }) { "Enemy already exists." }
-      session.withCombatant(enemy.toRepositoryEnemy())
+      session.withCombatant(enemy.toRepositoryCombatant())
     }
   }
 
-  override fun removeEnemy(enemyId: String) {
-    mutateSession { session -> session.withoutCombatant(enemyId) }
+  override fun updateInitiative(combatantId: String, initiative: Int) {
+    mutateSession { session -> session.withInitiative(combatantId, initiative) }
+  }
+
+  override fun removeCombatant(combatantId: String) {
+    mutateSession { session -> session.withoutCombatant(combatantId) }
   }
 
   override fun updateEnemyHP(enemyId: String, change: Int) {
@@ -116,27 +134,20 @@ class GameViewModelGMViewModel(
     }
   }
 
-  override fun nextRound() {
-    mutateSession { session ->
-      if (!session.isCombatActive) session
-      else {
-        check(session.currentRound < Int.MAX_VALUE) { "Combat round cannot be advanced further." }
-        session.copy(currentRound = session.currentRound + 1)
-      }
-    }
+  override fun nextTurn() {
+    if (_uiState.value.isAdvancingTurn) return
+    _uiState.update { it.copy(isAdvancingTurn = true) }
+    // As for startGame: clear the flag however the save ends, including before it starts.
+    mutateSession { session -> session.withNextTurn() }
+        .invokeOnCompletion { _uiState.update { it.copy(isAdvancingTurn = false) } }
   }
 
   override fun startCombat() {
-    mutateSession { session ->
-      require(!session.isCombatActive) { "Combat is already active." }
-      session.copy(isCombatActive = true, currentRound = 1)
-    }
+    mutateSession { session -> session.withCombatStarted() }
   }
 
   override fun endCombat() {
-    mutateSession { session ->
-      if (!session.isCombatActive) session else session.copy(isCombatActive = false)
-    }
+    mutateSession { session -> session.withCombatEnded() }
   }
 
   override fun loadActivityFeed() {
@@ -349,6 +360,7 @@ class GameViewModelGMViewModel(
             markSessionLoadCompleted()
           }
           .collect { session ->
+            this@GameViewModelGMViewModel.session = session
             _uiState.update { state ->
               // Firestore sends the started flag as soon as Start game begins saving. Keep the old
               // value until mutateSession applies the saved session, so it shows only on success.
@@ -405,7 +417,7 @@ class GameViewModelGMViewModel(
           reportError(IllegalStateException("Campaign session is not loaded."), SESSION_SAVE_ERROR)
           return@withLock
         }
-        val current = _uiState.value.toSession()
+        val current = session
         try {
           val updated = change(current)
           updated.validate()
@@ -413,7 +425,10 @@ class GameViewModelGMViewModel(
           sessionRepository
               .saveSession(groupId, updated)
               .fold(
-                  onSuccess = { _uiState.update { it.withSession(updated).copy(error = "") } },
+                  onSuccess = {
+                    session = updated
+                    _uiState.update { it.withSession(updated).copy(error = "") }
+                  },
                   onFailure = { failure -> reportError(failure, SESSION_SAVE_ERROR) },
               )
         } catch (cancellation: CancellationException) {
@@ -510,24 +525,11 @@ class GameViewModelGMViewModel(
         )
   }
 
-  /**
-   * Converts the current screen state into a repository session snapshot. The screen state holds
-   * only enemies, so a save made from it drops the player characters and the current turn of the
-   * stored session.
-   */
-  private fun GameViewModelGMUiState.toSession() =
-      GameSessionSnapshot(
-          combatants = enemies.map { it.toRepositoryEnemy() },
-          isCombatActive = isCombatActive,
-          currentRound = currentRound,
-          npcs = npcs.map { it.toRepositoryNpc() },
-          isGameStarted = isGameStarted,
-      )
-
   /** Copies session data into this UI state while preserving unrelated screen state. */
   private fun GameViewModelGMUiState.withSession(session: GameSessionSnapshot) =
       copy(
-          enemies = session.combatants.filterIsInstance<GameCombatNPC>().map { it.toUiEnemy() },
+          combatants = session.combatants.inTurnOrder().map { it.toUiCombatant() },
+          currentCombatantId = session.currentCombatantId,
           isCombatActive = session.isCombatActive,
           currentRound = session.currentRound,
           npcs = session.npcs.map { it.toUiNpc() },
@@ -535,10 +537,15 @@ class GameViewModelGMViewModel(
       )
 
   /** Converts this UI enemy to its repository model. */
-  private fun CombatNPC.toRepositoryEnemy() = GameCombatNPC(id, character, initiative)
+  private fun CombatNPC.toRepositoryCombatant() =
+      GameCombatNPC(id, character, initiative, sourceSheetId)
 
-  /** Converts this repository enemy to its UI model. */
-  private fun GameCombatNPC.toUiEnemy() = CombatNPC(id, character, initiative)
+  /** Converts this repository combatant to its UI model. */
+  private fun GameCombatant.toUiCombatant(): Combatant =
+      when (this) {
+        is GamePlayerCombatant -> PlayerCombatant(id, sheetId, ownerId, name, initiative)
+        is GameCombatNPC -> CombatNPC(id, character, initiative, sourceSheetId)
+      }
 
   /** Converts this UI NPC to its repository model. */
   private fun Npc.toRepositoryNpc() = GameNpc(id, name, portraitUrl, information)

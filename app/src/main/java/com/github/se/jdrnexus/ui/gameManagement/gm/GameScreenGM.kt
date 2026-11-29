@@ -80,10 +80,10 @@ fun GameScreenGM(
       uiState = uiState,
       groupName = groupName,
       onAddEnemy = viewModel::addEnemy,
-      onRemoveEnemy = viewModel::removeEnemy,
+      onRemoveEnemy = viewModel::removeCombatant,
       onUpdateEnemyHp = viewModel::updateEnemyHP,
       onStartCombat = viewModel::startCombat,
-      onNextRound = viewModel::nextRound,
+      onNextRound = viewModel::nextTurn,
       onEndCombat = viewModel::endCombat,
       onRetry = {
         viewModel.loadActivityFeed()
@@ -234,7 +234,8 @@ internal fun GameScreenGMContent(
           GmCombatSection(
               currentRound = uiState.currentRound,
               isCombatActive = uiState.isCombatActive,
-              enemies = uiState.enemies,
+              // Until the combat interface lists every combatant, the section shows the enemies.
+              enemies = uiState.combatants.filterIsInstance<CombatNPC>(),
               onDismiss = { hidden += GmSection.COMBAT },
               onStartCombat = onStartCombat,
               onNextRound = onNextRound,
