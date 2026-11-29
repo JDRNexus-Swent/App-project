@@ -255,18 +255,12 @@ class GameSessionRepositoryFirestore(
         .await()
   }
 
-  private fun encodeSession(session: GameSessionSnapshot): Map<String, Any> =
+  private fun encodeSession(session: GameSessionSnapshot): Map<String, Any?> =
       mapOf(
-          "enemies" to
-              session.enemies.map { enemy ->
-                mapOf(
-                    "id" to enemy.id,
-                    "character" to JDRFileJsonCodec.serializeCharacter(enemy.character),
-                    "initiative" to enemy.initiative,
-                )
-              },
+          COMBATANTS_FIELD to session.combatants.map(::encodeCombatant),
           "isCombatActive" to session.isCombatActive,
           "currentRound" to session.currentRound,
+          "currentCombatantId" to session.currentCombatantId,
           "npcs" to
               session.npcs.map { npc ->
                 mapOf(
@@ -279,22 +273,40 @@ class GameSessionRepositoryFirestore(
           "isGameStarted" to session.isGameStarted,
       )
 
+  private fun encodeCombatant(combatant: GameCombatant): Map<String, Any?> =
+      when (combatant) {
+        is GamePlayerCombatant ->
+            mapOf(
+                "kind" to PLAYER_KIND,
+                "id" to combatant.id,
+                "sheetId" to combatant.sheetId,
+                "ownerId" to combatant.ownerId,
+                "name" to combatant.name,
+                "initiative" to combatant.initiative,
+            )
+        is GameCombatNPC ->
+            mapOf(
+                "kind" to ENEMY_KIND,
+                "id" to combatant.id,
+                "character" to JDRFileJsonCodec.serializeCharacter(combatant.character),
+                "initiative" to combatant.initiative,
+                "sourceSheetId" to combatant.sourceSheetId,
+            )
+      }
+
   private fun decodeSession(data: Map<String, Any>?): GameSessionSnapshot {
     if (data == null) return GameSessionSnapshot()
-    val enemies =
-        (data["enemies"] as? List<*>)
-            ?.map { item ->
-              val enemy = item as? Map<*, *> ?: error("Invalid enemy data.")
-              GameCombatNPC(
-                  id = enemy.string("id"),
-                  character =
-                      JDRFileJsonCodec.deserializeCharacter(
-                          enemy["character"] as? String ?: error("Invalid enemy character.")
-                      ),
-                  initiative = enemy.int("initiative"),
-              )
-            }
-            .orEmpty()
+    val combatants =
+        if (data.containsKey(COMBATANTS_FIELD)) {
+          (data[COMBATANTS_FIELD] as? List<*> ?: error("Invalid combatant data.")).map {
+            decodeCombatant(it as? Map<*, *> ?: error("Invalid combatant data."))
+          }
+        } else {
+          // Sessions saved before combatants existed only had enemies typed by hand.
+          (data[LEGACY_ENEMIES_FIELD] as? List<*>)
+              ?.map { decodeEnemy(it as? Map<*, *> ?: error("Invalid enemy data.")) }
+              .orEmpty()
+        }
     val npcs =
         (data["npcs"] as? List<*>)
             ?.map { item ->
@@ -311,15 +323,41 @@ class GameSessionRepositoryFirestore(
     require(round >= 1) { "Combat round must be at least one." }
     val session =
         GameSessionSnapshot(
-            enemies = enemies,
+            combatants = combatants,
             isCombatActive = data["isCombatActive"] as? Boolean ?: false,
             currentRound = round,
+            currentCombatantId = data["currentCombatantId"] as? String,
             npcs = npcs,
             isGameStarted = data["isGameStarted"] as? Boolean ?: false,
         )
     session.validate()
     return session
   }
+
+  private fun decodeCombatant(data: Map<*, *>): GameCombatant =
+      when (data["kind"]) {
+        PLAYER_KIND ->
+            GamePlayerCombatant(
+                id = data.string("id"),
+                sheetId = data.string("sheetId"),
+                ownerId = data.string("ownerId"),
+                name = data.string("name"),
+                initiative = data.int("initiative"),
+            )
+        ENEMY_KIND -> decodeEnemy(data)
+        else -> error("Invalid combatant kind.")
+      }
+
+  private fun decodeEnemy(data: Map<*, *>): GameCombatNPC =
+      GameCombatNPC(
+          id = data.string("id"),
+          character =
+              JDRFileJsonCodec.deserializeCharacter(
+                  data["character"] as? String ?: error("Invalid enemy character.")
+              ),
+          initiative = data.int("initiative"),
+          sourceSheetId = data["sourceSheetId"] as? String,
+      )
 
   private fun encodeLore(lore: GameLoreEntry): Map<String, Any?> =
       mapOf(
@@ -356,5 +394,9 @@ class GameSessionRepositoryFirestore(
     const val LORE_COLLECTION = "gm_lore"
     const val ACTIVITIES_COLLECTION = "activities"
     const val SESSION_DOCUMENT = "session"
+    const val COMBATANTS_FIELD = "combatants"
+    const val LEGACY_ENEMIES_FIELD = "enemies"
+    const val PLAYER_KIND = "player"
+    const val ENEMY_KIND = "enemy"
   }
 }

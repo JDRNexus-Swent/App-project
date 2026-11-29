@@ -76,7 +76,7 @@ class GameSessionRepositoryFirestoreTest {
   fun saveSession_persistsAndObservesSnapshot_andRejectsInvalidRound() = runBlocking {
     val session =
         GameSessionSnapshot(
-            enemies =
+            combatants =
                 listOf(
                     GameCombatNPC(
                         id = "enemy-1",
@@ -112,17 +112,17 @@ class GameSessionRepositoryFirestoreTest {
             CharacterFile("Goblin", emptyList(), emptyList(), CharacterHealthPoints(6, 8)),
             12,
         )
-    val duplicateEnemies = GameSessionSnapshot(enemies = listOf(enemy, enemy))
+    val duplicateEnemies = GameSessionSnapshot(combatants = listOf(enemy, enemy))
     val invalidHp =
         GameSessionSnapshot(
-            enemies =
+            combatants =
                 listOf(
                     enemy.copy(character = enemy.character.copy(hp = CharacterHealthPoints(9, 8)))
                 )
         )
     val invalidArmorClass =
         GameSessionSnapshot(
-            enemies =
+            combatants =
                 listOf(
                     enemy.copy(
                         character =
@@ -139,7 +139,7 @@ class GameSessionRepositoryFirestoreTest {
     val invalidGroup = repository.saveSession("", GameSessionSnapshot())
 
     assertEquals(
-        "Enemy IDs must be unique.",
+        "Combatant IDs must be unique.",
         repository.saveSession(groupId, duplicateEnemies).exceptionOrNull()?.message,
     )
     assertEquals(

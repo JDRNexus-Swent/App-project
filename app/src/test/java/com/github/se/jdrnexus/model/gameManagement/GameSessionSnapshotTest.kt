@@ -15,6 +15,14 @@ class GameSessionSnapshotTest {
               CharacterFile("Goblin", emptyList(), emptyList(), CharacterHealthPoints(6, 8)),
           initiative = 12,
       )
+  private val aria =
+      GamePlayerCombatant(
+          id = "aria",
+          sheetId = "aria-sheet",
+          ownerId = "player-1",
+          name = "Aria",
+          initiative = 17,
+      )
   private val guide = GameNpc(id = "npc-1", name = "Guide", portraitUrl = null, information = "")
 
   @Test
@@ -27,7 +35,9 @@ class GameSessionSnapshotTest {
             goblin.copy(character = goblin.character.copy(hp = CharacterHealthPoints(-1, 8))),
         )
 
-    val rejections = invalidEnemies.map { rejectionOf(GameSessionSnapshot(enemies = listOf(it))) }
+    val rejections = invalidEnemies.map {
+      rejectionOf(GameSessionSnapshot(combatants = listOf(it)))
+    }
 
     assertEquals(
         listOf(
@@ -37,6 +47,56 @@ class GameSessionSnapshotTest {
             "Enemy HP must be between zero and max HP.",
         ),
         rejections,
+    )
+  }
+
+  @Test
+  fun invalidPlayerCharactersAreRejected() {
+    val invalidPlayers =
+        listOf(
+            aria.copy(id = " "),
+            aria.copy(sheetId = " "),
+            aria.copy(ownerId = ""),
+            aria.copy(name = " "),
+        )
+
+    val rejections = invalidPlayers.map {
+      rejectionOf(GameSessionSnapshot(combatants = listOf(it)))
+    }
+
+    assertEquals(List(4) { "Player character ID, sheet, owner and name are required." }, rejections)
+  }
+
+  @Test
+  fun enemyWithABlankSourceSheetIsRejected() {
+    val session = GameSessionSnapshot(combatants = listOf(goblin.copy(sourceSheetId = " ")))
+
+    assertEquals("Enemy source sheet ID cannot be blank.", rejectionOf(session))
+  }
+
+  @Test
+  fun aPlayerAndAnEnemyCannotShareAnId() {
+    val session = GameSessionSnapshot(combatants = listOf(aria, goblin.copy(id = aria.id)))
+
+    assertEquals("Combatant IDs must be unique.", rejectionOf(session))
+  }
+
+  @Test
+  fun theCurrentTurnMustBelongToAnActiveCombatAndOneOfItsCombatants() {
+    val outsideCombat = GameSessionSnapshot(combatants = listOf(aria), currentCombatantId = aria.id)
+    val unknownCombatant =
+        GameSessionSnapshot(
+            combatants = listOf(aria),
+            isCombatActive = true,
+            currentCombatantId = "ghost",
+        )
+
+    assertEquals(
+        listOf(
+            "Only an active combat has a current turn.",
+            "The current combatant is not in the combat.",
+        ),
+        listOf(rejectionOf(outsideCombat), rejectionOf(unknownCombatant)),
     )
   }
 
