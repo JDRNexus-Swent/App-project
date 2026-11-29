@@ -22,6 +22,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -121,7 +122,7 @@ class PersonalSpaceViewModelTest {
     override fun getFileFlow(fileId: String): Flow<JDRFile?> = flowOf(null)
 
     /** Captures the exact file submitted and can simulate a create failure. */
-    override suspend fun createFile(file: JDRFile): Result<Unit> {
+    override suspend fun createFile(file: JDRFile, waitForServer: Boolean): Result<Unit> {
       createdFiles.add(file)
       try {
         createGate?.await()
@@ -142,6 +143,8 @@ class PersonalSpaceViewModelTest {
         includeContent: Boolean,
     ): Result<Unit> = error("Not used")
 
+    override suspend fun hasPendingWrites(): Boolean = false
+
     override suspend fun setItemHidden(
         itemId: String,
         groupId: String,
@@ -149,7 +152,7 @@ class PersonalSpaceViewModelTest {
     ): Result<Unit> = error("Not used")
 
     /** Records the edit and applies it to the root items, so the root flow shows it. */
-    override suspend fun updateFile(edit: FileEdit): Result<Unit> {
+    override suspend fun updateFile(edit: FileEdit, waitForServer: Boolean): Result<Unit> {
       updates.add(edit)
       updateGate?.await()
       updateFailure?.let {
@@ -263,6 +266,104 @@ class PersonalSpaceViewModelTest {
     assertEquals(LoadState.SignedOut, viewModel.uiState.value.loadState)
     assertEquals(emptyList<JDRFile>(), viewModel.uiState.value.items)
     assertEquals("", viewModel.uiState.value.currentFolderId)
+    assertFalse(viewModel.uiState.value.canNavigateUp)
+  }
+
+  @Test
+  fun openFolderAtShowsTheFolderAndBackGoesUpThroughItsAncestors() {
+    val repository =
+        FakePersonalSpaceRepository(
+            rootItems = listOf(rootFolder),
+            itemsByFolder =
+                mapOf(rootFolder.id to listOf(nestedFolder), nestedFolder.id to listOf(nestedFile)),
+        )
+    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    idleMainLooper()
+
+    viewModel.openFolderAt(nestedFolder, listOf(rootFolder.id), listOf(rootFolder.name))
+    idleMainLooper()
+
+    assertEquals(nestedFolder.id, viewModel.uiState.value.currentFolderId)
+    assertEquals(listOf(nestedFile), viewModel.uiState.value.items)
+    assertEquals(listOf("Folder", "Nested folder"), viewModel.uiState.value.folderPath)
+    assertTrue(viewModel.uiState.value.canNavigateUp)
+
+    viewModel.onNavigateUp()
+    idleMainLooper()
+
+    assertEquals(rootFolder.id, viewModel.uiState.value.currentFolderId)
+    assertEquals(listOf(nestedFolder), viewModel.uiState.value.items)
+    assertEquals(listOf("Folder"), viewModel.uiState.value.folderPath)
+
+    viewModel.onNavigateUp()
+    idleMainLooper()
+
+    assertEquals("", viewModel.uiState.value.currentFolderId)
+    assertEquals(listOf(rootFolder), viewModel.uiState.value.items)
+    assertFalse(viewModel.uiState.value.canNavigateUp)
+  }
+
+  @Test
+  fun openFolderAtReplacesThePreviousNavigation() {
+    val repository =
+        FakePersonalSpaceRepository(
+            rootItems = listOf(rootFolder, ownedFolder),
+            itemsByFolder = mapOf(rootFolder.id to listOf(nestedFolder)),
+        )
+    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    idleMainLooper()
+    viewModel.onItemClicked(ownedFolder) {}
+    idleMainLooper()
+
+    viewModel.openFolderAt(rootFolder, emptyList(), emptyList())
+    idleMainLooper()
+    viewModel.onNavigateUp()
+    idleMainLooper()
+
+    assertEquals("", viewModel.uiState.value.currentFolderId)
+    assertEquals(emptyList<String>(), viewModel.uiState.value.folderPath)
+    assertFalse(viewModel.uiState.value.canNavigateUp)
+  }
+
+  @Test
+  fun openFolderAtRejectsAFileAndStaysWhereItWas() {
+    val viewModel =
+        PersonalSpaceViewModel(
+            FakePersonalSpaceRepository(rootItems = listOf(rootFolder)),
+            FakeAuthRepository(),
+        )
+    idleMainLooper()
+
+    val error =
+        assertThrows(IllegalArgumentException::class.java) {
+          viewModel.openFolderAt(rootFile, emptyList(), emptyList())
+        }
+    idleMainLooper()
+
+    assertEquals("Only a folder can be opened.", error.message)
+    assertEquals("", viewModel.uiState.value.currentFolderId)
+    assertEquals(listOf(rootFolder), viewModel.uiState.value.items)
+    assertFalse(viewModel.uiState.value.canNavigateUp)
+  }
+
+  @Test
+  fun openFolderAtRejectsAncestorsWithoutNamesAndStaysWhereItWas() {
+    val viewModel =
+        PersonalSpaceViewModel(
+            FakePersonalSpaceRepository(rootItems = listOf(rootFolder)),
+            FakeAuthRepository(),
+        )
+    idleMainLooper()
+
+    val error =
+        assertThrows(IllegalArgumentException::class.java) {
+          viewModel.openFolderAt(nestedFolder, listOf(rootFolder.id), emptyList())
+        }
+    idleMainLooper()
+
+    assertEquals("Each ancestor folder needs its name.", error.message)
+    assertEquals("", viewModel.uiState.value.currentFolderId)
+    assertEquals(listOf(rootFolder), viewModel.uiState.value.items)
     assertFalse(viewModel.uiState.value.canNavigateUp)
   }
 

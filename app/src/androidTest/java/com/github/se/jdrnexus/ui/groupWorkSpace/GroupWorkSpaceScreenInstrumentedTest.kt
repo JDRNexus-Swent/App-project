@@ -5,6 +5,7 @@ package com.github.se.jdrnexus.ui.groupWorkSpace
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelStore
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.FileEdit
@@ -1112,6 +1114,7 @@ class GroupWorkSpaceScreenInstrumentedTest {
       isOnline: MutableState<Boolean> = mutableStateOf(true),
   ): GroupWorkspaceViewModel {
     viewModelStore?.clear()
+    val onlineState = isOnline
     val group =
         CampaignGroup(
             id = GROUP,
@@ -1125,6 +1128,10 @@ class GroupWorkSpaceScreenInstrumentedTest {
             FakeGroupRepository(group),
             repository,
             authRepository,
+            // The ViewModel follows the same connection as the banner.
+            object : ConnectivityRepository {
+              override val isOnline = snapshotFlow { onlineState.value }
+            },
         )
     viewModelStore = ViewModelStore().also { it.put("workspace", viewModel) }
     if (setContent) {
@@ -1219,14 +1226,16 @@ class GroupWorkSpaceScreenInstrumentedTest {
 
     override fun getNewUid() = "created-${++nextId}"
 
-    override suspend fun createFile(file: JDRFile): Result<Unit> = runOperation {
-      state.value += file.id to file
-    }
+    override suspend fun createFile(file: JDRFile, waitForServer: Boolean): Result<Unit> =
+        runOperation {
+          state.value += file.id to file
+        }
 
-    override suspend fun updateFile(edit: FileEdit): Result<Unit> = runOperation {
-      val file = state.value.getValue(edit.id)
-      state.value += edit.id to file.copy(name = edit.name, content = edit.content)
-    }
+    override suspend fun updateFile(edit: FileEdit, waitForServer: Boolean): Result<Unit> =
+        runOperation {
+          val file = state.value.getValue(edit.id)
+          state.value += edit.id to file.copy(name = edit.name, content = edit.content)
+        }
 
     override suspend fun deleteFile(fileId: String): Result<Unit> = runOperation {
       state.value -= fileId
@@ -1265,6 +1274,8 @@ class GroupWorkSpaceScreenInstrumentedTest {
                   placements = item.placements + (groupId to Placement(folderId, isHidden)),
               )
     }
+
+    override suspend fun hasPendingWrites(): Boolean = false
 
     override suspend fun setItemHidden(itemId: String, groupId: String, isHidden: Boolean) =
         runOperation {
