@@ -3,6 +3,7 @@ package com.github.se.jdrnexus.utils
 
 import android.net.Uri
 import com.github.se.jdrnexus.model.profile.ProfileRepository
+import com.github.se.jdrnexus.model.profile.ProfileRepositoryFirestore.Companion.BLANK_USER_ID_MESSAGE
 import com.github.se.jdrnexus.model.profile.ProfileStats
 import com.github.se.jdrnexus.model.profile.UserProfile
 import kotlinx.coroutines.CompletableDeferred
@@ -10,7 +11,9 @@ import kotlinx.coroutines.CompletableDeferred
 /**
  * Fake [ProfileRepository] for ViewModel and navigation tests. Returns the configured results,
  * starting from [savedProfile], [stats] and [pictureUrl], and records every request; a non-null
- * [gate] holds the operation until completed.
+ * [gate] holds the operation until completed. [getProfiles] answers from [savedProfiles] like the
+ * real repository: only the requested users who have a saved profile (a non-blank username), a
+ * failure when one id is blank, or [profilesError] for the whole request.
  */
 internal class FakeProfileRepository(
     savedProfile: UserProfile = LOADED_PROFILE,
@@ -22,8 +25,14 @@ internal class FakeProfileRepository(
   var updateResult: Result<Unit> = Result.success(Unit)
   var uploadResult: Result<String> = Result.success(pictureUrl)
   var gate: CompletableDeferred<Unit>? = null
+  /** The saved profiles of other users, keyed by user id, that [getProfiles] can return. */
+  var savedProfiles: Map<String, UserProfile> = emptyMap()
+  /** When set, [getProfiles] fails with it. */
+  var profilesError: Exception? = null
 
   val profileRequests = mutableListOf<String>()
+  /** The user ids of each [getProfiles] call, in call order. */
+  val profilesRequests = mutableListOf<List<String>>()
   val updates = mutableListOf<Triple<String, String, String>>()
   val uploads = mutableListOf<Pair<String, Uri>>()
 
@@ -31,6 +40,23 @@ internal class FakeProfileRepository(
     profileRequests.add(userId)
     gate?.await()
     return profileResult
+  }
+
+  override suspend fun getProfiles(userIds: List<String>): Result<Map<String, UserProfile>> {
+    profilesRequests.add(userIds)
+    gate?.await()
+    profilesError?.let {
+      return Result.failure(it)
+    }
+    // Same failure and filtering as ProfileRepositoryFirestore.getProfiles.
+    if (userIds.any { it.isBlank() }) {
+      return Result.failure(IllegalArgumentException(BLANK_USER_ID_MESSAGE))
+    }
+    return Result.success(
+        savedProfiles.filter { (userId, profile) ->
+          userId in userIds && profile.username.isNotBlank()
+        }
+    )
   }
 
   override suspend fun updateProfile(

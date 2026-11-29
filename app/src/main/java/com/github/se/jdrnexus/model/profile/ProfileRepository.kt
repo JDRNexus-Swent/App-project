@@ -16,6 +16,14 @@ interface ProfileRepository {
   suspend fun getProfile(userId: String): Result<UserProfile>
 
   /**
+   * Returns the saved profiles of [userIds], keyed by user id. A user who never saved a profile is
+   * left out of the map: it is not a failure. The request fails as a whole when one profile cannot
+   * be read, for example when the caller shares no group with that user (DATA_ARCHITECTURE.md,
+   * section 1.8), or when one id is blank.
+   */
+  suspend fun getProfiles(userIds: List<String>): Result<Map<String, UserProfile>>
+
+  /**
    * Saves the [username] and [bio] of [userId]. The picture is left unchanged, so a save can never
    * overwrite a picture uploaded in the meantime.
    */

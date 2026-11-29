@@ -55,7 +55,7 @@ The move from `parentFolderIds` to `placements` is a **breaking change**. Docume
 
 ### 1.6 Group membership list (`users/{userId}`)
 
-`users/{userId}` holds one field, `groupIds: List<String>`: the groups the user belongs to. It is a copy of `participantIds`, kept per user, because security rules cannot search: they read this document to know which groups the caller is in (reading shared documents, dice rolls, activities and shared lore, adding a document to a group).
+`users/{userId}` holds one field, `groupIds: List<String>`: the groups the user belongs to. It is a copy of `participantIds`, kept per user, because security rules cannot search: they read this document to know which groups the caller is in (reading shared documents, dice rolls, activities and shared lore, adding a document to a group, reading the profile of a user who shares a group with them).
 
 - A user can only read their own document.
 - It must always agree with the `participantIds` of the groups, so it is written **in the same batch** as the group: `createGroup` (the GM), `addUserToGroup` and `removeUserFromGroup` (the user concerned), and `joinGroupWithCode` (the user who joins, see 1.7). The rules refuse the batch otherwise, and refuse any change that disagrees with the groups. One group is added or removed per write.
@@ -105,7 +105,7 @@ The repository does not authenticate: the caller passes the user id (like `addUs
 
 `profiles/{userId}` holds the profile a user shows: `username`, `bio` and `pictureUrl` (all `String`, `""` = not set, see 1.3). The document id is the user's uid. It is separate from `users/{userId}`, whose rules only accept `groupIds` (1.6).
 
-- **Only the owner reads and writes it for now.** The `read` rule must be widened when other users need to see a profile (e.g. the members of a shared group).
+- **Only the owner writes it. The owner and the users who share a group with them read it**, so the members of a group see each other's names and pictures. A shared group means a common id in the two users' `users/{uid}.groupIds` (1.6); a user who never joined a group has no users document, and a user who left every group has an empty `groupIds`: both read only their own profile. Other users may only `get` a profile, one document at a time: a query (`list`) is checked against its filters, which cannot prove a shared group, so listing stays the owner's. `ProfileRepository.getProfiles` therefore reads each profile with its own `get`, in parallel.
 - A user who never saved a profile has no document: `ProfileRepository.getProfile` returns empty fields, and the profile ViewModel shows the sign-up username (Firebase Auth display name) until the first save.
 - `updateProfile` writes `username` and `bio` with a merge: it creates the document on the first save and never overwrites `pictureUrl`.
 - `uploadProfilePicture` needs a saved profile. It shrinks the picked image to a JPEG of at most 256 px, stores it in Firebase Storage at `profilePictures/{userId}.jpg` (a new upload replaces the old file) and saves its download URL in `pictureUrl`. The Storage rules only let the owner read or write that file, as a JPEG under 1 MB; every other path is denied, except the pictures of images (1.9).
@@ -378,7 +378,7 @@ A user who left a group can join it again with the same code as long as the GM h
 | Invitations cannot be listed | yes | | | rules tests |
 | Already member refused before any write | | yes (`users/{uid}.groupIds`) | | emulator |
 | Code generation: alphabet, length, normalization | | pure functions (`InvitationCodes`) | | yes |
-| Only the owner reads and writes their profile | yes | | | emulator |
+| Only the owner writes their profile; only they and the users sharing a group with them read it | yes | | | emulator |
 | Profile username trimmed, 3 to 30 characters; bio at most 300 | yes | | view model | emulator |
 | Profile update never overwrites `pictureUrl` | | merge of `username` and `bio` only | | emulator |
 | Only the owner reads and writes their picture, a JPEG under 1 MB | yes (Storage rules) | | | Storage emulator (instrumented) |
@@ -410,6 +410,7 @@ Rules and batch behavior must be tested with the **Firebase emulator** (member /
 - A refused write (`PERMISSION_DENIED`) during an invitation operation is mapped to a generic error (`NETWORK` for a join, `NOT_GAME_MASTER` for create and regenerate), because the real cause is not known to the client.
 - Deleting an image document, or a folder holding images, with `WorkspaceRepository.deleteFile` removes only the documents: the pictures stay in Storage, readable by their owner only (1.9). `ImageRepository.deleteImage` deletes one image with its picture.
 - Sign-up accepts any non-blank username, while a profile requires 3 to 30 characters (1.8): a user with a shorter sign-up name must change it before saving their profile.
+- Reading a profile trusts `users/{uid}.groupIds` (1.8), so it inherits the gaps of that document. A modified client can make a GM add any user to their group without an invitation code (see the `users/{userId}` gap above), and a group deleted without `deleteGroup` stays in its members' `groupIds`: in both cases, these users can read each other's profiles. Accepted: a profile holds only what a user chooses to show. Closed together with those gaps.
 ---
 ---
 *Note: The structure and technical constraints detailed in this document were formulated with the help of Claude Sonnet 5.5.*
