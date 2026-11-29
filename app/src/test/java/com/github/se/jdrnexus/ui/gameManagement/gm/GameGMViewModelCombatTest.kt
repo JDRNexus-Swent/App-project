@@ -103,6 +103,21 @@ class GameGMViewModelCombatTest {
   }
 
   @Test
+  fun aTieGoesBackToTheOrderAddedAfterAnInitiativeChangeIsUndone() = runTest {
+    sessions.session.value = GameSessionSnapshot(combatants = listOf(goblin1, goblin2))
+    val viewModel = createViewModel()
+    advanceUntilIdle()
+
+    // Goblin 1 drops behind Goblin 2, then ties with it again.
+    viewModel.updateInitiative("goblin-1", 10)
+    viewModel.updateInitiative("goblin-1", 14)
+    advanceUntilIdle()
+
+    assertEquals(listOf("goblin-1", "goblin-2"), viewModel.uiState.value.combatants.map { it.id })
+    assertEquals(listOf("goblin-1", "goblin-2"), sessions.session.value.combatants.map { it.id })
+  }
+
+  @Test
   fun changingTheInitiativeOfAnUnknownCombatantIsReportedAndNotSaved() = runTest {
     val viewModel = combatOfAriaAndBorin()
     val savesBefore = sessions.savedSessions.size
