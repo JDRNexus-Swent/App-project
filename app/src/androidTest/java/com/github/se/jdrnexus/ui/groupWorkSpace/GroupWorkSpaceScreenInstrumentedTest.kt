@@ -1166,6 +1166,8 @@ class GroupWorkSpaceScreenInstrumentedTest {
           name = name,
           ownerId = ownerId,
           type = type,
+          // A TEXT file is a lore sheet: it holds a readable one, so it can be renamed.
+          content = if (type == DocumentType.TEXT) """{"version":1,"type":"lore"}""" else "",
           sharedGroupsIds = listOf(GROUP),
           placements = mapOf(GROUP to Placement(parent, false)),
       )
