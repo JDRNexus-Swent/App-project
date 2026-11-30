@@ -192,7 +192,7 @@ class GameGMViewModelTest {
   fun initialStateLoadsFromRepositories() = runTest {
     repository.session.value =
         GameSessionSnapshot(
-            enemies =
+            combatants =
                 listOf(
                     GameCombatNPC(
                         id = "e1",
@@ -233,7 +233,7 @@ class GameGMViewModelTest {
 
     val state = viewModel.uiState.value
     assertEquals(
-        repository.session.value.enemies.single().let {
+        (repository.session.value.combatants.single() as GameCombatNPC).let {
           CombatNPC(it.id, it.character, it.initiative)
         },
         state.enemies.single(),
@@ -288,10 +288,10 @@ class GameGMViewModelTest {
     viewModel.addEnemy(enemy)
     advanceUntilIdle()
     assertEquals(enemy, viewModel.uiState.value.enemies.single())
-    assertEquals(enemy.toSnapshotEnemy(), repository.session.value.enemies.single())
+    assertEquals(enemy.toSnapshotEnemy(), repository.session.value.combatants.single())
     assertEquals(
         enemy.character.actions,
-        repository.session.value.enemies.single().character.actions,
+        (repository.session.value.combatants.single() as GameCombatNPC).character.actions,
     )
 
     viewModel.updateEnemyHP("e1", -4)
@@ -830,7 +830,7 @@ class GameGMViewModelTest {
 
   @Test
   fun noOpCombatChangesAreNotSaved() = runTest {
-    repository.session.value = GameSessionSnapshot(enemies = listOf(goblin.toSnapshotEnemy()))
+    repository.session.value = GameSessionSnapshot(combatants = listOf(goblin.toSnapshotEnemy()))
     val viewModel = createViewModel()
     advanceUntilIdle()
 
@@ -988,7 +988,7 @@ class GameGMViewModelTest {
 
   private fun sessionInProgress() =
       GameSessionSnapshot(
-          enemies = listOf(GameCombatNPC("enemy-1", goblinSheet(), 12)),
+          combatants = listOf(GameCombatNPC("enemy-1", goblinSheet(), 12)),
           isCombatActive = true,
           currentRound = 3,
           npcs = listOf(GameNpc("npc-1", "Guide", null, "Helpful")),

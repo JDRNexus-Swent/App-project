@@ -14,6 +14,8 @@ import com.github.se.jdrnexus.model.gameManagement.GameLoreEntry
 import com.github.se.jdrnexus.model.gameManagement.GameNpc
 import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
 import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
+import com.github.se.jdrnexus.model.gameManagement.withCombatant
+import com.github.se.jdrnexus.model.gameManagement.withoutCombatant
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -83,20 +85,20 @@ class GameViewModelGMViewModel(
     mutateSession { session ->
       require(enemy.id.isNotBlank()) { "Enemy ID cannot be empty." }
       require(enemy.name.isNotBlank()) { "Enemy name cannot be empty." }
-      require(session.enemies.none { it.id == enemy.id }) { "Enemy already exists." }
-      session.copy(enemies = session.enemies + enemy.toRepositoryEnemy())
+      require(session.combatants.none { it.id == enemy.id }) { "Enemy already exists." }
+      session.withCombatant(enemy.toRepositoryEnemy())
     }
   }
 
   override fun removeEnemy(enemyId: String) {
-    mutateSession { session ->
-      session.copy(enemies = session.enemies.filterNot { it.id == enemyId })
-    }
+    mutateSession { session -> session.withoutCombatant(enemyId) }
   }
 
   override fun updateEnemyHP(enemyId: String, change: Int) {
     mutateSession { session ->
-      val enemy = session.enemies.find { it.id == enemyId } ?: return@mutateSession session
+      val enemy =
+          session.combatants.find { it.id == enemyId } as? GameCombatNPC
+              ?: return@mutateSession session
       val hp =
           (enemy.character.hp.current.toLong() + change)
               .coerceIn(0L, enemy.character.hp.max.toLong())
@@ -108,7 +110,9 @@ class GameViewModelGMViewModel(
                       hp = CharacterHealthPoints(hp, enemy.character.hp.max),
                   )
           )
-      session.copy(enemies = session.enemies.map { if (it.id == enemyId) updatedEnemy else it })
+      session.copy(
+          combatants = session.combatants.map { if (it.id == enemyId) updatedEnemy else it }
+      )
     }
   }
 
@@ -506,10 +510,14 @@ class GameViewModelGMViewModel(
         )
   }
 
-  /** Converts the current screen state into a repository session snapshot. */
+  /**
+   * Converts the current screen state into a repository session snapshot. The screen state holds
+   * only enemies, so a save made from it drops the player characters and the current turn of the
+   * stored session.
+   */
   private fun GameViewModelGMUiState.toSession() =
       GameSessionSnapshot(
-          enemies = enemies.map { it.toRepositoryEnemy() },
+          combatants = enemies.map { it.toRepositoryEnemy() },
           isCombatActive = isCombatActive,
           currentRound = currentRound,
           npcs = npcs.map { it.toRepositoryNpc() },
@@ -519,7 +527,7 @@ class GameViewModelGMViewModel(
   /** Copies session data into this UI state while preserving unrelated screen state. */
   private fun GameViewModelGMUiState.withSession(session: GameSessionSnapshot) =
       copy(
-          enemies = session.enemies.map { it.toUiEnemy() },
+          enemies = session.combatants.filterIsInstance<GameCombatNPC>().map { it.toUiEnemy() },
           isCombatActive = session.isCombatActive,
           currentRound = session.currentRound,
           npcs = session.npcs.map { it.toUiNpc() },
