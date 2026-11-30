@@ -11,23 +11,38 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 
 /**
+ * The names a [PlannedSessionRepository] reads from the group and its Game Master, which the fake
+ * stores on each saved session.
+ *
+ * @property groupName Becomes [PlannedSession.groupName].
+ * @property gameMasterName Becomes [PlannedSession.gameMasterName].
+ */
+data class SessionNames(val groupName: String, val gameMasterName: String)
+
+/**
  * In-memory [PlannedSessionRepository] shared by the session planning screen and the Map tests.
- * Like the real one, it validates before saving, hides sessions whose start has passed (per [now]),
- * and keeps one session per group.
+ * Like the real one, it validates before saving, keeps one session per group, and hides sessions
+ * whose start has passed (per [now]). That time is checked when a value is emitted, so a session
+ * that starts while it is observed stays until the next change.
  *
  * Set [failWith] to make the next save or cancel fail with that error, and [observeFailure] to make
- * the flows fail; [gameMasterOf] maps a group id to the names the real repository would read.
+ * the flows fail; [namesOf] maps a group id to the group and Game Master names the real repository
+ * would read.
  */
 class FakePlannedSessionRepository(
     private val now: () -> LocalDateTime = { LocalDateTime.now() },
-    private val gameMasterOf: Map<String, Pair<String, String>> = emptyMap(),
+    private val namesOf: Map<String, SessionNames> = emptyMap(),
 ) : PlannedSessionRepository {
 
   private val sessions = MutableStateFlow<Map<String, PlannedSession>>(emptyMap())
 
   var failWith: PlannedSessionError? = null
 
-  /** When set, the flows end with this error, as when the user leaves the group or signs out. */
+  /**
+   * When set, the flows end with this error, as when the user leaves the group or signs out. It
+   * applies the next time an observe flow emits: when a flow starts being collected, or when the
+   * stored sessions next change. An observer already collecting is not notified when it is set.
+   */
   var observeFailure: PlannedSessionError? = null
   var saveCalls = 0
   var cancelCalls = 0
@@ -51,8 +66,8 @@ class FakePlannedSessionRepository(
     session.validate().onFailure {
       return Result.failure(it)
     }
-    val (groupName, gameMasterName) = gameMasterOf[session.groupId] ?: ("" to "")
-    val stored = session.copy(groupName = groupName, gameMasterName = gameMasterName)
+    val names = namesOf[session.groupId] ?: SessionNames("", "")
+    val stored = session.copy(groupName = names.groupName, gameMasterName = names.gameMasterName)
     sessions.value = sessions.value + (session.groupId to stored)
     return Result.success(Unit)
   }

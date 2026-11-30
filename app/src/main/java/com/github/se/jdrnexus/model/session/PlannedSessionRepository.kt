@@ -58,7 +58,9 @@ data class PlannedSession(
  * one.
  *
  * A session whose start time has passed counts as no session: it is not emitted, and the next save
- * replaces it.
+ * replaces it. The start time is checked when a value is emitted, so a session that starts while it
+ * is being observed stays until the next change; a screen that needs it to disappear at the exact
+ * time filters by time itself.
  *
  * Failures are returned as a [Result.failure] holding a [PlannedSessionException], except
  * [kotlinx.coroutines.CancellationException], which is rethrown. The flows instead end with the
