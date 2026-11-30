@@ -218,6 +218,22 @@ object FirebaseEmulatorTestUtils {
   }
 
   /**
+   * Writes the group `campaign_groups/[id]` run by [gameMasterId] with [playerIds], and makes each
+   * of them a member for the rules ([writeUserGroupIdsBypassingRules]). For test setup only: the
+   * class must clear `campaign_groups` and `users` in its tear down.
+   */
+  suspend fun writeGroupWithMembersBypassingRules(
+      firestore: FirebaseFirestore,
+      id: String,
+      gameMasterId: String,
+      vararg playerIds: String,
+  ) {
+    val members = listOf(gameMasterId) + playerIds
+    writeGroupBypassingRules(firestore, id, gameMasterId, members)
+    for (userId in members) writeUserGroupIdsBypassingRules(firestore, userId, id)
+  }
+
+  /**
    * The `groupIds` field of `users/[userId]`, read as that user so the rules apply; null when the
    * document or the field is missing.
    */

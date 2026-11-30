@@ -4,7 +4,6 @@ package com.github.se.jdrnexus.model.gameManagement
 import com.github.se.jdrnexus.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
-import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.utils.FakeDiceRepository
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
 import com.github.se.jdrnexus.utils.waitFor
@@ -43,19 +42,12 @@ class GameSessionRepositoryCombatantsTest {
   fun setUp() {
     firestore = FirebaseEmulatorTestUtils.signInAs(GM_ID)
     runBlocking {
-      FirebaseEmulatorTestUtils.writeBypassingRules(
+      FirebaseEmulatorTestUtils.writeGroupWithMembersBypassingRules(
           firestore,
-          "campaign_groups/$groupId",
-          CampaignGroup(
-              id = groupId,
-              name = "Quest",
-              gameMasterId = GM_ID,
-              participantIds = listOf(GM_ID, PLAYER_ID),
-          ),
+          groupId,
+          GM_ID,
+          PLAYER_ID,
       )
-      for (userId in listOf(GM_ID, PLAYER_ID)) {
-        FirebaseEmulatorTestUtils.writeUserGroupIdsBypassingRules(firestore, userId, groupId)
-      }
     }
     repository = GameSessionRepositoryFirestore(firestore, FakeDiceRepository())
   }
@@ -89,22 +81,7 @@ class GameSessionRepositoryCombatantsTest {
 
   @Test
   fun aSessionSavedBeforeCombatantsLoadsItsEnemiesTypedByHand() = runBlocking {
-    sessionDocument()
-        .set(
-            mapOf(
-                "enemies" to
-                    listOf(
-                        mapOf(
-                            "id" to "enemy-1",
-                            "character" to JDRFileJsonCodec.serializeCharacter(goblin),
-                            "initiative" to 0,
-                        )
-                    ),
-                "isCombatActive" to true,
-                "currentRound" to 3,
-            )
-        )
-        .await()
+    writeLegacySession("isCombatActive" to true, "currentRound" to 3)
 
     val session = repository.observeSession(groupId).waitFor { it.combatants.isNotEmpty() }
 
@@ -121,20 +98,7 @@ class GameSessionRepositoryCombatantsTest {
 
   @Test
   fun savingASessionLoadedFromTheOldFormatStoresItAsCombatants() = runBlocking {
-    sessionDocument()
-        .set(
-            mapOf(
-                "enemies" to
-                    listOf(
-                        mapOf(
-                            "id" to "enemy-1",
-                            "character" to JDRFileJsonCodec.serializeCharacter(goblin),
-                            "initiative" to 0,
-                        )
-                    )
-            )
-        )
-        .await()
+    writeLegacySession()
     val legacy = repository.observeSession(groupId).waitFor { it.combatants.isNotEmpty() }
 
     repository.saveSession(groupId, legacy.copy(currentRound = 2)).getOrThrow()
@@ -189,6 +153,20 @@ class GameSessionRepositoryCombatantsTest {
 
   private fun sessionDocument() =
       firestore.collection("campaign_groups/$groupId/gm_data").document("session")
+
+  /**
+   * Stores a session in the format used before combatants: one enemy "enemy-1" typed by hand in the
+   * `enemies` field, with [fields] added to the document.
+   */
+  private suspend fun writeLegacySession(vararg fields: Pair<String, Any>) {
+    val enemy =
+        mapOf(
+            "id" to "enemy-1",
+            "character" to JDRFileJsonCodec.serializeCharacter(goblin),
+            "initiative" to 0,
+        )
+    sessionDocument().set(mapOf("enemies" to listOf(enemy)) + fields).await()
+  }
 
   /** Stores [data] as the session document and returns the error the session stream fails with. */
   private suspend fun observeSessionFailure(data: Map<String, Any>): String? {

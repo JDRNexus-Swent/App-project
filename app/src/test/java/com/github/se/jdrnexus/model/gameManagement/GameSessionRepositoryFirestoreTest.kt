@@ -7,7 +7,6 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
-import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.model.repository.DiceRollEntity
 import com.github.se.jdrnexus.utils.FakeDiceRepository
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
@@ -40,19 +39,12 @@ class GameSessionRepositoryFirestoreTest {
     // Starting state: a group with its GM and one player, mirrored in their users documents
     // (the rules read them to decide who is a member).
     runBlocking {
-      FirebaseEmulatorTestUtils.writeBypassingRules(
+      FirebaseEmulatorTestUtils.writeGroupWithMembersBypassingRules(
           firestore,
-          "campaign_groups/$groupId",
-          CampaignGroup(
-              id = groupId,
-              name = "Quest",
-              gameMasterId = GM_ID,
-              participantIds = listOf(GM_ID, PLAYER_ID),
-          ),
+          groupId,
+          GM_ID,
+          PLAYER_ID,
       )
-      for (userId in listOf(GM_ID, PLAYER_ID)) {
-        FirebaseEmulatorTestUtils.writeUserGroupIdsBypassingRules(firestore, userId, groupId)
-      }
     }
     diceRepository = FakeDiceRepository()
     repository = GameSessionRepositoryFirestore(firestore, diceRepository)

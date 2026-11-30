@@ -4,17 +4,20 @@ package com.github.se.jdrnexus.model.gameManagement
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CombatTurnsTest {
-  // The example of #304, in the order the GM adds them.
+  // The example of #304. The GM adds them in an order unlike the turn order (Aria, Goblin 1,
+  // Goblin 2, Borin): the first and last added are neither the first nor the last to play.
   private val aria = player("aria", "Aria", 17)
   private val goblin1 = enemy("goblin-1", 14)
   private val borin = player("borin", "Borin", 12)
   private val goblin2 = enemy("goblin-2", 14)
-  private val example = GameSessionSnapshot(combatants = listOf(aria, goblin1, borin, goblin2))
+  private val example = GameSessionSnapshot(combatants = listOf(goblin1, borin, aria, goblin2))
 
   @Test
   fun turnOrderIsHighestInitiativeFirstWithTiesInTheOrderAdded() {
@@ -35,9 +38,11 @@ class CombatTurnsTest {
 
   @Test
   fun startingAnEmptyCombatHasNoCurrentTurn() {
-    val started = GameSessionSnapshot().withCombatStarted()
+    val started = GameSessionSnapshot(currentRound = 4).withCombatStarted()
 
-    assertEquals(GameSessionSnapshot(isCombatActive = true), started)
+    assertTrue(started.isCombatActive)
+    assertEquals(1, started.currentRound)
+    assertNull(started.currentCombatantId)
   }
 
   @Test
@@ -100,10 +105,16 @@ class CombatTurnsTest {
   }
 
   @Test
-  fun endingACombatClearsTheTurnAndKeepsTheCombatants() {
-    val session = example.withCombatStarted().withNextTurn()
+  fun endingACombatClearsTheTurnAndKeepsTheCombatantsAndTheRound() {
+    val session =
+        example.copy(isCombatActive = true, currentRound = 2, currentCombatantId = "goblin-1")
 
-    assertEquals(example.copy(currentRound = 1), session.withCombatEnded())
+    val ended = session.withCombatEnded()
+
+    assertFalse(ended.isCombatActive)
+    assertNull(ended.currentCombatantId)
+    assertEquals(2, ended.currentRound)
+    assertEquals(example.combatants, ended.combatants)
   }
 
   @Test
@@ -122,7 +133,7 @@ class CombatTurnsTest {
         changed.combatants.inTurnOrder().map { it.id },
     )
     assertEquals("goblin-1", changed.currentCombatantId)
-    assertEquals(listOf(17, 14, 20, 14), changed.combatants.map { it.initiative })
+    assertEquals(listOf(14, 20, 17, 14), changed.combatants.map { it.initiative })
   }
 
   @Test
@@ -139,7 +150,7 @@ class CombatTurnsTest {
 
     val removed = session.withoutCombatant("goblin-1")
 
-    assertEquals(listOf("aria", "borin", "goblin-2"), removed.combatants.map { it.id })
+    assertEquals(listOf("borin", "aria", "goblin-2"), removed.combatants.map { it.id })
     assertEquals("goblin-2" to 1, removed.currentCombatantId to removed.currentRound)
   }
 
@@ -155,11 +166,20 @@ class CombatTurnsTest {
 
   @Test
   fun removingTheOnlyCombatantClearsTheTurnAndKeepsTheRound() {
-    val session = GameSessionSnapshot(combatants = listOf(aria)).withCombatStarted()
+    val session =
+        GameSessionSnapshot(
+            combatants = listOf(aria),
+            isCombatActive = true,
+            currentRound = 3,
+            currentCombatantId = "aria",
+        )
 
     val removed = session.withoutCombatant("aria")
 
-    assertEquals(GameSessionSnapshot(isCombatActive = true), removed)
+    assertTrue(removed.combatants.isEmpty())
+    assertNull(removed.currentCombatantId)
+    assertEquals(3, removed.currentRound)
+    assertTrue(removed.isCombatActive)
   }
 
   @Test
@@ -169,7 +189,7 @@ class CombatTurnsTest {
     val removed = session.withoutCombatant("borin")
 
     assertEquals("aria", removed.currentCombatantId)
-    assertEquals(listOf("aria", "goblin-1", "goblin-2"), removed.combatants.map { it.id })
+    assertEquals(listOf("goblin-1", "aria", "goblin-2"), removed.combatants.map { it.id })
   }
 
   @Test
@@ -186,6 +206,16 @@ class CombatTurnsTest {
     val added = session.withCombatant(borin)
 
     assertEquals("borin", added.currentCombatantId)
+  }
+
+  @Test
+  fun addingACombatantToACombatWithoutATurnGivesTheTurnToTheFirstOfTheOrder() {
+    // A session saved before turns existed: an active combat with combatants but no marker.
+    val legacy = example.copy(isCombatActive = true, currentRound = 3)
+
+    val added = legacy.withCombatant(enemy("goblin-3", 5))
+
+    assertEquals("aria", added.currentCombatantId)
   }
 
   @Test

@@ -14,6 +14,8 @@ import com.github.se.jdrnexus.model.gameManagement.GameLoreEntry
 import com.github.se.jdrnexus.model.gameManagement.GameNpc
 import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
 import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
+import com.github.se.jdrnexus.model.gameManagement.withCombatant
+import com.github.se.jdrnexus.model.gameManagement.withoutCombatant
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -84,14 +86,12 @@ class GameViewModelGMViewModel(
       require(enemy.id.isNotBlank()) { "Enemy ID cannot be empty." }
       require(enemy.name.isNotBlank()) { "Enemy name cannot be empty." }
       require(session.combatants.none { it.id == enemy.id }) { "Enemy already exists." }
-      session.copy(combatants = session.combatants + enemy.toRepositoryEnemy())
+      session.withCombatant(enemy.toRepositoryEnemy())
     }
   }
 
   override fun removeEnemy(enemyId: String) {
-    mutateSession { session ->
-      session.copy(combatants = session.combatants.filterNot { it.id == enemyId })
-    }
+    mutateSession { session -> session.withoutCombatant(enemyId) }
   }
 
   override fun updateEnemyHP(enemyId: String, change: Int) {
@@ -511,8 +511,9 @@ class GameViewModelGMViewModel(
   }
 
   /**
-   * Converts the current screen state into a repository session snapshot. The screen only knows
-   * enemies so far: player characters and turns come with the combat ViewModel of #305.
+   * Converts the current screen state into a repository session snapshot. The screen state holds
+   * only enemies, so a save made from it drops the player characters and the current turn of the
+   * stored session.
    */
   private fun GameViewModelGMUiState.toSession() =
       GameSessionSnapshot(
