@@ -141,7 +141,8 @@ class PlannedSessionRepositoryFirestore(
    * The stored session, or null when there is none, it has already started (per [now]), or it is
    * malformed: a field missing or of the wrong type. Fields are cast, like
    * `MapRepositoryFirestore.toMapGame` does, because the typed getters (`getLong`...) throw on a
-   * wrong type inside the snapshot listener, where the flow cannot catch it.
+   * wrong type inside the snapshot listener, where the flow cannot catch it. It runs on each
+   * snapshot, so a session that starts while it is observed stays until the next one.
    */
   private fun DocumentSnapshot.toPlannedSession(groupId: String): PlannedSession? {
     val start = (get(DATE_FIELD) as? Timestamp)?.toDate()?.toInstant() ?: return null

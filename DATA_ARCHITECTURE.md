@@ -145,7 +145,7 @@ A Game Master plans the group's next session (one evening of play). A group has 
 - **`PlannedSessionRepository` writes both in one `WriteBatch`.** `saveNextSession` validates the session (`PlannedSession.validate`), then sets the session and either sets the listing (`showOnMap`) or deletes it. `cancelNextSession` deletes both.
 - **Names are copies.** The repository fills `groupName` and `gameMasterName` when saving and stores them in both documents, because players cannot read the GM's profile (1.8). The GM's name is their profile `username`, else their Firebase Auth display name, else `"Game Master"`: the Map drops a listing whose `gameMasterName` is blank. A later profile rename only shows at the next save.
 - **Dates** are `LocalDateTime` in the app and Timestamps in Firestore, converted with the phone's time zone, like the Map.
-- **A session whose start has passed counts as none:** `observeNextSession` and `observeNextSessions` leave it out, and the next save replaces it. Its documents stay until then; the Map hides past listings itself.
+- **A session whose start has passed counts as none:** `observeNextSession` and `observeNextSessions` leave it out, and the next save replaces it. Its documents stay until then; the Map hides past listings itself. The start is checked each time a snapshot arrives, so a session that starts while it is observed stays until the next change; a screen that needs it gone at the exact time filters by time itself.
 - **Security rules:** members read the session; only the group's GM writes the session and the listing (`isGm`); any signed-in user reads listings; other ids under `sessions` are denied. The rules do not check the documents' fields.
 
 ---
