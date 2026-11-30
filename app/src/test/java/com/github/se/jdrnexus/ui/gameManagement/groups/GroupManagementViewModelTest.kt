@@ -273,7 +273,7 @@ class GroupManagementViewModelTest {
         ),
         viewModel.state.members,
     )
-    assertEquals(listOf(listOf("gm", "p1", "p2")), profiles.profilesRequests)
+    assertEquals(listOf(listOf("gm", "p1", "p2")), profiles.getProfilesRequests)
   }
 
   @Test
@@ -305,7 +305,13 @@ class GroupManagementViewModelTest {
 
   @Test
   fun onlyTheProfilesOfNewMembersAreReadWhenTheGroupChanges() = runTest {
-    profiles.savedProfiles = mapOf("p1" to profile("p1", "Bob"), "p3" to profile("p3", "Cleo"))
+    profiles.savedProfiles =
+        mapOf(
+            "gm" to profile("gm", "Alice the Bold"),
+            "p1" to profile("p1", "Bob"),
+            "p2" to profile("p2", "Dan"),
+            "p3" to profile("p3", "Cleo"),
+        )
     val viewModel = viewModel()
     advanceUntilIdle()
 
@@ -314,10 +320,37 @@ class GroupManagementViewModelTest {
     groups.group.value = group.copy(participantIds = listOf("gm", "p3"))
     advanceUntilIdle()
 
-    // p2 has no profile: read once, not again at each change.
-    assertEquals(listOf(listOf("gm", "p1", "p2"), listOf("p3")), profiles.profilesRequests)
-    // The GM is the signed-in user, named by their account username.
-    assertEquals(listOf("Alice", "Cleo"), viewModel.state.members.map { it.name })
+    // A profile found is not read again: only p3 at the first change, nobody at the second.
+    assertEquals(listOf(listOf("gm", "p1", "p2"), listOf("p3")), profiles.getProfilesRequests)
+    assertEquals(listOf("Alice the Bold", "Cleo"), viewModel.state.members.map { it.name })
+  }
+
+  @Test
+  fun anUnreadableProfileHidesOnlyThatNameAndIsReadAgainAtTheNextChange() = runTest {
+    profiles.savedProfiles =
+        mapOf(
+            "gm" to profile("gm", "Alice the Bold"),
+            "p1" to profile("p1", "Bob"),
+            "p2" to profile("p2", "Dan"),
+        )
+    profiles.unreadableProfileIds = setOf("p2")
+    val viewModel = viewModel()
+    advanceUntilIdle()
+
+    assertEquals(listOf("Alice the Bold", "Bob", null), viewModel.state.members.map { it.name })
+    assertNull(viewModel.state.error)
+    assertFalse(viewModel.state.isLoading)
+
+    profiles.unreadableProfileIds = emptySet()
+    groups.group.value = group.copy(participantIds = listOf("gm", "p1", "p2", "p3"))
+    advanceUntilIdle()
+
+    // p2 could not be read before, and p3 is new: both are read at this change.
+    assertEquals(listOf(listOf("gm", "p1", "p2"), listOf("p2", "p3")), profiles.getProfilesRequests)
+    assertEquals(
+        listOf("Alice the Bold", "Bob", "Dan", null),
+        viewModel.state.members.map { it.name },
+    )
   }
 
   @Test
@@ -331,7 +364,7 @@ class GroupManagementViewModelTest {
     groups.group.value = group.copy(participantIds = listOf("gm", "p1"))
     advanceUntilIdle()
 
-    assertEquals(listOf(listOf("gm", "p1", "p2"), listOf("gm", "p1")), profiles.profilesRequests)
+    assertEquals(listOf(listOf("gm", "p1", "p2"), listOf("gm", "p1")), profiles.getProfilesRequests)
     assertEquals(listOf("Alice", "Bob"), viewModel.state.members.map { it.name })
   }
 

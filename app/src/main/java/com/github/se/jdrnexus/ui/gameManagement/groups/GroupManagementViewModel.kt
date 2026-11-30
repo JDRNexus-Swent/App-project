@@ -29,11 +29,11 @@ import kotlinx.coroutines.launch
  * screen is open. Each member is named and pictured by their profile
  * ([ProfileRepository.getProfiles]); the signed-in user ([AuthRepository.authState]) without a
  * profile is named by their account username, and any other member without one gets no name. A
- * failed read of the profiles is not an error: those members get no name either, and their profiles
- * are read again at the next change of the group. The signed-in user may manage the group only as
- * its Game Master. When the group stops existing, deleted here or elsewhere,
- * [GroupManagementUiState.isGroupDeleted] becomes true. If the group cannot be read, the error is
- * [GroupManagementError.LOAD_FAILED] and [retry] follows it again.
+ * profile that cannot be read is not an error: that member gets no name either. A member whose
+ * profile was not found is read again at the next change of the group. The signed-in user may
+ * manage the group only as its Game Master. When the group stops existing, deleted here or
+ * elsewhere, [GroupManagementUiState.isGroupDeleted] becomes true. If the group cannot be read, the
+ * error is [GroupManagementError.LOAD_FAILED] and [retry] follows it again.
  */
 class GroupManagementViewModel(
     private val groupId: String,
@@ -47,14 +47,12 @@ class GroupManagementViewModel(
   /**
    * What is known about the members' profiles.
    *
-   * @property found The saved profiles read so far, by user id.
-   * @property read The user ids whose read succeeded, with or without a saved profile: they are not
-   *   read again.
+   * @property found The saved profiles read so far, by user id. Only these members are not read
+   *   again.
    * @property firstReadDone True once the first read has ended, whatever its result.
    */
   private data class Profiles(
       val found: Map<String, UserProfile> = emptyMap(),
-      val read: Set<String> = emptySet(),
       val firstReadDone: Boolean = false,
   )
 
@@ -107,30 +105,23 @@ class GroupManagementViewModel(
       }
 
   /**
-   * Reads the profiles of the [memberIds] not read yet. The members of a read still running are not
-   * marked as read, so they are read again with the new ones. Each read only adds to [profiles], so
+   * Reads the profiles of the [memberIds] not found yet. The members of a read still running are
+   * not found yet, so they are read again with the new ones. Each read only adds to [profiles], so
    * reads that end in any order leave the same result. The first read to end shows the list: a
    * member who joins during that first read may show a neutral label until their own read ends.
    */
   private fun readMissingProfiles(memberIds: List<String>) {
-    val missing = memberIds.filter { it !in profiles.value.read }
+    val missing = memberIds.filter { it !in profiles.value.found }
     if (missing.isEmpty()) {
       profiles.update { it.copy(firstReadDone = true) }
       return
     }
     viewModelScope.launch {
       val found = profileRepository.getProfiles(missing).getOrNull()
+      // getProfiles leaves out a member without a profile and one it could not read, and fails
+      // when it could read none: those members stay missing and are read again at the next change.
       profiles.update { known ->
-        if (found == null) {
-          // Not marked as read, so they are read again at the next change of the group.
-          known.copy(firstReadDone = true)
-        } else {
-          known.copy(
-              found = known.found + found,
-              read = known.read + missing,
-              firstReadDone = true,
-          )
-        }
+        known.copy(found = known.found + found.orEmpty(), firstReadDone = true)
       }
     }
   }
