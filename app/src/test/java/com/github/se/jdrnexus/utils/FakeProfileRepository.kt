@@ -12,8 +12,9 @@ import kotlinx.coroutines.CompletableDeferred
  * Fake [ProfileRepository] for ViewModel and navigation tests. Returns the configured results,
  * starting from [savedProfile], [stats] and [pictureUrl], and records every request; a non-null
  * [gate] holds the operation until completed. [getProfiles] answers from [savedProfiles] like the
- * real repository: only the requested users who have a saved profile (a non-blank username), a
- * failure when one id is blank, or [profilesError] for the whole request.
+ * real repository: only the requested users who have a saved profile (a non-blank username) and are
+ * not in [unreadableProfileIds]; a failure when one id is blank, when every requested profile is
+ * unreadable, or with [profilesError] when set.
  */
 internal class FakeProfileRepository(
     savedProfile: UserProfile = LOADED_PROFILE,
@@ -27,12 +28,14 @@ internal class FakeProfileRepository(
   var gate: CompletableDeferred<Unit>? = null
   /** The saved profiles of other users, keyed by user id, that [getProfiles] can return. */
   var savedProfiles: Map<String, UserProfile> = emptyMap()
-  /** When set, [getProfiles] fails with it. */
+  /** When set, no profile can be read: [getProfiles] fails with it for any non-empty request. */
   var profilesError: Exception? = null
+  /** The user ids whose profile cannot be read: [getProfiles] leaves them out. */
+  var unreadableProfileIds: Set<String> = emptySet()
 
   val profileRequests = mutableListOf<String>()
   /** The user ids of each [getProfiles] call, in call order. */
-  val profilesRequests = mutableListOf<List<String>>()
+  val getProfilesRequests = mutableListOf<List<String>>()
   val updates = mutableListOf<Triple<String, String, String>>()
   val uploads = mutableListOf<Pair<String, Uri>>()
 
@@ -43,18 +46,20 @@ internal class FakeProfileRepository(
   }
 
   override suspend fun getProfiles(userIds: List<String>): Result<Map<String, UserProfile>> {
-    profilesRequests.add(userIds)
+    getProfilesRequests.add(userIds)
     gate?.await()
-    profilesError?.let {
-      return Result.failure(it)
-    }
-    // Same failure and filtering as ProfileRepositoryFirestore.getProfiles.
+    // Same failures and filtering as ProfileRepositoryFirestore.getProfiles.
     if (userIds.any { it.isBlank() }) {
       return Result.failure(IllegalArgumentException(BLANK_USER_ID_MESSAGE))
     }
+    val readable = userIds.filter { it !in unreadableProfileIds }
+    // Like the real repository, an empty request reads nothing, so it cannot fail.
+    if (userIds.isNotEmpty() && (profilesError != null || readable.isEmpty())) {
+      return Result.failure(profilesError ?: IllegalStateException(UNREADABLE_PROFILES_MESSAGE))
+    }
     return Result.success(
         savedProfiles.filter { (userId, profile) ->
-          userId in userIds && profile.username.isNotBlank()
+          userId in readable && profile.username.isNotBlank()
         }
     )
   }
@@ -76,4 +81,8 @@ internal class FakeProfileRepository(
   }
 
   override suspend fun getProfileStats(userId: String): Result<ProfileStats> = statsResult
+
+  private companion object {
+    const val UNREADABLE_PROFILES_MESSAGE = "No profile could be read."
+  }
 }

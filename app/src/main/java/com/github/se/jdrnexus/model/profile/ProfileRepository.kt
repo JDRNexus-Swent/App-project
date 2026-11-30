@@ -17,9 +17,9 @@ interface ProfileRepository {
 
   /**
    * Returns the saved profiles of [userIds], keyed by user id. A user who never saved a profile is
-   * left out of the map: it is not a failure. The request fails as a whole when one profile cannot
-   * be read, for example when the caller shares no group with that user (DATA_ARCHITECTURE.md,
-   * section 1.8), or when one id is blank.
+   * left out of the map: it is not a failure. A profile that cannot be read, for example when the
+   * caller shares no group with that user (DATA_ARCHITECTURE.md, section 1.8), is left out too. The
+   * request fails when one id is blank, or when no profile at all could be read.
    */
   suspend fun getProfiles(userIds: List<String>): Result<Map<String, UserProfile>>
 

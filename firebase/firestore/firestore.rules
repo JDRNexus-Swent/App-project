@@ -451,13 +451,11 @@ service cloud.firestore {
     // filters, which cannot prove a shared group, so listing stays the owner's.
     // The limits match the ones the profile ViewModel checks. No delete: it comes with accounts.
     match /profiles/{userId} {
-      // Both users documents must exist: a user who never joined a group has none, and shares no
-      // group. A user who left every group keeps one, with an empty groupIds that matches nothing.
+      // A user who never joined a group has no users document, so no groups, and shares none. A
+      // user who left every group keeps one, with an empty groupIds that matches nothing.
       function sharesAGroupWith(otherId) {
-        return exists(userPath(uid()))
-          && exists(userPath(otherId))
-          && get(userPath(uid())).data.get('groupIds', [])
-               .hasAny(get(userPath(otherId)).data.get('groupIds', []));
+        return userGroups().hasAny(
+          exists(userPath(otherId)) ? get(userPath(otherId)).data.get('groupIds', []) : []);
       }
 
       allow get: if signedIn() && (uid() == userId || sharesAGroupWith(userId));

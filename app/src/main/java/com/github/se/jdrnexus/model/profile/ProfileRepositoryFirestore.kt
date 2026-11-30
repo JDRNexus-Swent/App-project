@@ -43,11 +43,16 @@ class ProfileRepositoryFirestore(
 
   override suspend fun getProfiles(userIds: List<String>): Result<Map<String, UserProfile>> =
       safeFirestoreRequest {
+        val ids = userIds.distinct()
+        ids.forEach(::requireUserId)
         // The rules let other users get a profile but not list profiles (DATA_ARCHITECTURE.md,
-        // section 1.8): one get per user, all at once. The first failure cancels the others.
-        val read = coroutineScope {
-          userIds.distinct().map { userId -> async { getProfile(userId).getOrThrow() } }.awaitAll()
+        // section 1.8): one get per user, all at once. Each read fails on its own.
+        val results = coroutineScope {
+          ids.map { userId -> async { getProfile(userId) } }.awaitAll()
         }
+        val read = results.mapNotNull { it.getOrNull() }
+        // When no read succeeded, the request fails with the first failure.
+        if (read.isEmpty() && results.isNotEmpty()) results.first().getOrThrow()
         // The rules require a username in every saved profile, so a blank one means none.
         read.filter { it.username.isNotBlank() }.associateBy { it.userId }
       }

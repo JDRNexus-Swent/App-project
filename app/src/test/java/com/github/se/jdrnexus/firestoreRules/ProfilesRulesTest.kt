@@ -91,24 +91,22 @@ class ProfilesRulesTest {
 
   @Test
   fun aUserWhoSharesNoGroupCannotReadAProfile() = runBlocking {
-    FirebaseEmulatorTestUtils.assertPermissionDenied("a user in another group") {
-      outsider.profile(PLAYER_ID).get().await()
-    }
-    FirebaseEmulatorTestUtils.assertPermissionDenied("a member reading the outsider") {
-      player.profile(OUTSIDER_ID).get().await()
-    }
     val newcomer = FirebaseEmulatorTestUtils.signInAs(NEWCOMER_ID)
-    FirebaseEmulatorTestUtils.assertPermissionDenied("a reader without a users document") {
-      newcomer.profile(PLAYER_ID).get().await()
-    }
-    FirebaseEmulatorTestUtils.writeBypassingRules(gm, "profiles/$NEWCOMER_ID", profileOf("Nova"))
-    FirebaseEmulatorTestUtils.assertPermissionDenied("a profile owner without a users document") {
-      player.profile(NEWCOMER_ID).get().await()
-    }
     val signedOut = FirebaseEmulatorTestUtils.signedOutFirestore()
-    FirebaseEmulatorTestUtils.assertPermissionDenied("signed out") {
-      signedOut.profile(PLAYER_ID).get().await()
-    }
+    FirebaseEmulatorTestUtils.writeBypassingRules(gm, "profiles/$NEWCOMER_ID", profileOf("Nova"))
+
+    listOf(
+            Triple("a user in another group", outsider, PLAYER_ID),
+            Triple("a member reading the outsider", player, OUTSIDER_ID),
+            Triple("a reader without a users document", newcomer, PLAYER_ID),
+            Triple("a profile owner without a users document", player, NEWCOMER_ID),
+            Triple("signed out", signedOut, PLAYER_ID),
+        )
+        .forEach { (case, reader, userId) ->
+          FirebaseEmulatorTestUtils.assertPermissionDenied(case) {
+            reader.profile(userId).get().await()
+          }
+        }
   }
 
   @Test

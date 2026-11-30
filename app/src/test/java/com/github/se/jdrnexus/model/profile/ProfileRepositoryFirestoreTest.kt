@@ -211,8 +211,23 @@ class ProfileRepositoryFirestoreTest {
   }
 
   @Test
-  fun getProfilesFailsWhenOneUserSharesNoGroup() = runBlocking {
+  fun getProfilesLeavesOutAProfileItCannotRead() = runBlocking {
     shareAGroupWith(OTHER_USER_ID)
+    seedProfile(OTHER_USER_ID, mapOf("username" to "Morgane", "bio" to "", "pictureUrl" to ""))
+    // The third user shares no group with the signed-in user: their profile is denied.
+    seedProfile(THIRD_USER_ID, mapOf("username" to "Stranger", "bio" to "", "pictureUrl" to ""))
+
+    val result = repository.getProfiles(listOf(OTHER_USER_ID, THIRD_USER_ID))
+
+    assertEquals(
+        mapOf(OTHER_USER_ID to UserProfile(OTHER_USER_ID, "Morgane", "", "")),
+        result.getOrNull(),
+    )
+  }
+
+  @Test
+  fun getProfilesFailsWhenNoProfileCanBeRead() = runBlocking {
+    // No shared group: both profiles are denied.
     seedProfile(OTHER_USER_ID, mapOf("username" to "Morgane", "bio" to "", "pictureUrl" to ""))
     seedProfile(THIRD_USER_ID, mapOf("username" to "Stranger", "bio" to "", "pictureUrl" to ""))
 
