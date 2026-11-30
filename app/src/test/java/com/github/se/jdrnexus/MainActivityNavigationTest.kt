@@ -52,6 +52,7 @@ import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.model.personalSpace.Placement
 import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
 import com.github.se.jdrnexus.model.profile.ProfileRepositoryProvider
+import com.github.se.jdrnexus.model.profile.UserProfile
 import com.github.se.jdrnexus.model.repository.AuthError
 import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthResult
@@ -1489,12 +1490,25 @@ class MainActivityNavigationTest {
     assertBackOnCampaigns(C.Tag.groupManagementMember("user-1"))
   }
 
+  @Test
+  fun theGroupMembersScreenNamesTheMembersByTheirProfile() {
+    val profiles = FakeProfileRepository()
+    profiles.savedProfiles = mapOf("gm-1" to UserProfile(userId = "gm-1", username = "Morgane"))
+
+    openGroupManagement(groupRepository("gm-1"), profiles)
+
+    composeTestRule.onNodeWithText("Morgane").assertIsDisplayed()
+  }
+
   /**
    * Signs in as `user-1`, opens Campaigns and taps the members button of the only group's card
    * ("Manage group" for its Game Master, "See group members" for a player).
    */
-  private fun openGroupManagement(groupRepository: NavigationGroupRepository) {
-    showApp(groupRepository = groupRepository)
+  private fun openGroupManagement(
+      groupRepository: NavigationGroupRepository,
+      profileRepository: FakeProfileRepository = FakeProfileRepository(),
+  ) {
+    showApp(groupRepository = groupRepository, profileRepository = profileRepository)
     signInAndOpenCampaigns()
     waitForTag(C.Tag.group_members_button)
     composeTestRule.onNodeWithTag(C.Tag.group_members_button).performClick()
@@ -1658,6 +1672,7 @@ class MainActivityNavigationTest {
       profileViewModel: RecordingProfileViewModel? = RecordingProfileViewModel(),
       authViewModel: AuthViewModel = AuthViewModel(repository),
       soundboardViewModelFactory: ViewModelProvider.Factory? = soundboardFactory,
+      profileRepository: FakeProfileRepository = FakeProfileRepository(),
   ) {
     val context = ApplicationProvider.getApplicationContext<Context>()
     if (FirebaseApp.getApps(context).isEmpty()) {
@@ -1683,6 +1698,7 @@ class MainActivityNavigationTest {
             connectivityRepository = connectivityRepository,
             profileViewModel = profileViewModel,
             soundboardViewModelFactory = soundboardViewModelFactory,
+            profileRepository = profileRepository,
         )
       }
     }

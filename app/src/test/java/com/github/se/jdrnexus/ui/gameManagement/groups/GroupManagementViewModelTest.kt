@@ -4,8 +4,10 @@ package com.github.se.jdrnexus.ui.gameManagement.groups
 
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.model.personalSpace.GroupRepository
+import com.github.se.jdrnexus.model.profile.UserProfile
 import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthUser
+import com.github.se.jdrnexus.utils.FakeProfileRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -36,24 +38,29 @@ class GroupManagementViewModelTest {
           participantIds = listOf("gm", "p1", "p2"),
       )
   private val groups = FakeGroupRepository(group)
+  // No member has a saved profile unless a test adds one.
+  private val profiles = FakeProfileRepository()
 
   private fun viewModel(user: AuthUser? = gameMaster) =
-      GroupManagementViewModel(group.id, groups, FakeAuthRepository(user))
+      GroupManagementViewModel(group.id, groups, FakeAuthRepository(user), profiles)
+
+  private fun profile(uid: String, username: String, pictureUrl: String = "") =
+      UserProfile(userId = uid, username = username, pictureUrl = pictureUrl)
 
   private val GroupManagementViewModel.state
     get() = uiState.value
 
   @Test
-  fun showsTheGameMasterByNameThenThePlayersById() = runTest {
+  fun showsTheGameMasterThenThePlayersWithoutNamesWhenNoOneHasAProfile() = runTest {
     val viewModel = viewModel()
     assertTrue(viewModel.state.isLoading)
     advanceUntilIdle()
 
     assertEquals(
         listOf(
-            GroupMember("gm", "Alice", isGameMaster = true),
-            GroupMember("p1", "p1", isGameMaster = false),
-            GroupMember("p2", "p2", isGameMaster = false),
+            GroupMember("gm", "Alice", "", isGameMaster = true),
+            GroupMember("p1", null, "", isGameMaster = false),
+            GroupMember("p2", null, "", isGameMaster = false),
         ),
         viewModel.state.members,
     )
@@ -63,19 +70,19 @@ class GroupManagementViewModelTest {
   }
 
   @Test
-  fun aGameMasterWithoutUsernameIsNamedById() = runTest {
+  fun aGameMasterWithoutAccountUsernameOrProfileHasNoName() = runTest {
     val viewModel = viewModel(AuthUser("gm", null, " "))
     advanceUntilIdle()
 
-    assertEquals("gm", viewModel.state.members.first().label)
+    assertNull(viewModel.state.members.first().name)
   }
 
   @Test
-  fun aPlayerSeesTheirOwnUsernameAndTheOthersById() = runTest {
+  fun aPlayerSeesTheirOwnAccountUsernameWhenNoOneHasAProfile() = runTest {
     val viewModel = viewModel(AuthUser("p1", null, "Bob"))
     advanceUntilIdle()
 
-    assertEquals(listOf("gm", "Bob", "p2"), viewModel.state.members.map { it.label })
+    assertEquals(listOf(null, "Bob", null), viewModel.state.members.map { it.name })
   }
 
   @Test
@@ -88,7 +95,7 @@ class GroupManagementViewModelTest {
     advanceUntilIdle()
 
     assertFalse(viewModel.state.canManage)
-    assertEquals("gm", viewModel.state.members.first().label)
+    assertEquals("gm", viewModel.state.members.first().uid)
     assertEquals(emptyList<String>(), groups.removed)
     assertEquals(0, groups.deleteCalls)
   }
@@ -244,6 +251,97 @@ class GroupManagementViewModelTest {
     advanceUntilIdle()
 
     assertEquals(1, groups.flowCalls)
+  }
+
+  // ========================================== profiles (#329)
+
+  @Test
+  fun membersAreNamedAndPicturedByTheirProfile() = runTest {
+    profiles.savedProfiles =
+        mapOf(
+            "gm" to profile("gm", "Alice the Bold", "https://example.com/gm.png"),
+            "p1" to profile("p1", "Bob"),
+        )
+    val viewModel = viewModel()
+    advanceUntilIdle()
+
+    assertEquals(
+        listOf(
+            GroupMember("gm", "Alice the Bold", "https://example.com/gm.png", isGameMaster = true),
+            GroupMember("p1", "Bob", "", isGameMaster = false),
+            GroupMember("p2", null, "", isGameMaster = false),
+        ),
+        viewModel.state.members,
+    )
+    assertEquals(listOf(listOf("gm", "p1", "p2")), profiles.profilesRequests)
+  }
+
+  @Test
+  fun aFailedProfileReadLeavesTheOthersWithoutANameAndShowsNoError() = runTest {
+    profiles.profilesError = Exception("permission denied")
+    val viewModel = viewModel()
+    advanceUntilIdle()
+
+    assertEquals(listOf("Alice", null, null), viewModel.state.members.map { it.name })
+    assertNull(viewModel.state.error)
+    assertFalse(viewModel.state.isLoading)
+  }
+
+  @Test
+  fun staysLoadingUntilTheProfilesAreRead() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    profiles.gate = gate
+    profiles.savedProfiles = mapOf("p1" to profile("p1", "Bob"))
+    val viewModel = viewModel()
+    runCurrent()
+
+    assertTrue(viewModel.state.isLoading)
+    gate.complete(Unit)
+    advanceUntilIdle()
+
+    assertFalse(viewModel.state.isLoading)
+    assertEquals("Bob", viewModel.state.members[1].name)
+  }
+
+  @Test
+  fun onlyTheProfilesOfNewMembersAreReadWhenTheGroupChanges() = runTest {
+    profiles.savedProfiles = mapOf("p1" to profile("p1", "Bob"), "p3" to profile("p3", "Cleo"))
+    val viewModel = viewModel()
+    advanceUntilIdle()
+
+    groups.group.value = group.copy(participantIds = listOf("gm", "p1", "p2", "p3"))
+    advanceUntilIdle()
+    groups.group.value = group.copy(participantIds = listOf("gm", "p3"))
+    advanceUntilIdle()
+
+    // p2 has no profile: read once, not again at each change.
+    assertEquals(listOf(listOf("gm", "p1", "p2"), listOf("p3")), profiles.profilesRequests)
+    // The GM is the signed-in user, named by their account username.
+    assertEquals(listOf("Alice", "Cleo"), viewModel.state.members.map { it.name })
+  }
+
+  @Test
+  fun profilesThatFailedAreReadAgainAtTheNextChange() = runTest {
+    profiles.profilesError = Exception("offline")
+    profiles.savedProfiles = mapOf("p1" to profile("p1", "Bob"))
+    val viewModel = viewModel()
+    advanceUntilIdle()
+
+    profiles.profilesError = null
+    groups.group.value = group.copy(participantIds = listOf("gm", "p1"))
+    advanceUntilIdle()
+
+    assertEquals(listOf(listOf("gm", "p1", "p2"), listOf("gm", "p1")), profiles.profilesRequests)
+    assertEquals(listOf("Alice", "Bob"), viewModel.state.members.map { it.name })
+  }
+
+  @Test
+  fun theSignedInUsersProfileNameComesBeforeTheirAccountName() = runTest {
+    profiles.savedProfiles = mapOf("p1" to profile("p1", "Bob the Brave"))
+    val viewModel = viewModel(AuthUser("p1", null, "Bob"))
+    advanceUntilIdle()
+
+    assertEquals("Bob the Brave", viewModel.state.members[1].name)
   }
 
   /**
