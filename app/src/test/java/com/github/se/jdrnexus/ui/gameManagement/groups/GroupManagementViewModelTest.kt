@@ -4,6 +4,7 @@ package com.github.se.jdrnexus.ui.gameManagement.groups
 
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.model.personalSpace.GroupRepository
+import com.github.se.jdrnexus.model.personalSpace.TooManyDocumentsException
 import com.github.se.jdrnexus.model.profile.UserProfile
 import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthUser
@@ -200,6 +201,34 @@ class GroupManagementViewModelTest {
     advanceUntilIdle()
 
     assertEquals(GroupManagementError.DELETE_FAILED, viewModel.state.error)
+    assertFalse(viewModel.state.isGroupDeleted)
+  }
+
+  @Test
+  fun aRemovalRefusedForTooManyDocumentsReportsItsOwnError() = runTest {
+    val viewModel = viewModel()
+    advanceUntilIdle()
+    groups.nextResult = Result.failure(TooManyDocumentsException())
+
+    viewModel.removeMember("p1")
+    advanceUntilIdle()
+
+    assertEquals(GroupManagementError.TOO_MANY_DOCUMENTS, viewModel.state.error)
+    assertFalse(viewModel.state.isWorking)
+    assertEquals(listOf("gm", "p1", "p2"), viewModel.state.members.map { it.uid })
+  }
+
+  @Test
+  fun aDeletionRefusedForTooManyDocumentsReportsItsOwnError() = runTest {
+    val viewModel = viewModel()
+    advanceUntilIdle()
+    groups.nextResult = Result.failure(TooManyDocumentsException())
+
+    viewModel.deleteGroup()
+    advanceUntilIdle()
+
+    assertEquals(GroupManagementError.TOO_MANY_DOCUMENTS, viewModel.state.error)
+    assertFalse(viewModel.state.isWorking)
     assertFalse(viewModel.state.isGroupDeleted)
   }
 

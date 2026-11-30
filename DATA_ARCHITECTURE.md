@@ -297,6 +297,8 @@ Every cascade has the same shape: **read, decide, write**.
 ### 7.7 Safety net: tolerant reads (not implemented)
 
 Concurrent writes (a player placing a document in a folder at the moment it leaves the group) can still produce a placement whose parent is gone or no longer in the group. Reads should treat such a document as sitting at the group root rather than dropping it, and a later write repairs the placement. This is a fallback, not a replacement for 7.2 to 7.4.
+
+`removeUserFromGroup` and `deleteGroup` (section 9) have the same window: a document shared into the group, or placed in a folder of the removed member, between their read and their write keeps its placement. The other way round, a document unshared or deleted in that window makes the whole batch fail (the rules refuse the stale write, or the document is not found): nothing is written, the screen shows the usual failure, and trying again works.
  
 ---
 
@@ -333,17 +335,18 @@ A user who left a group can join it again with the same code as long as the GM h
  
 ---
 
-## 9. Group lifecycle (proposed, not implemented)
+## 9. Group lifecycle
 
-- **Group deletion:** delete the group and its root. Unshare every document of the group (placements for that group removed). Personal documents are never deleted. Today `deleteGroup` deletes the group, its root, its id in the members' `groupIds` and its invitation, but not its sub-collections nor the placements of the group's documents.
-- **Member leaving or being removed:** their documents leave the group (rule 7.2 applies to their containers, so other members' documents are reattached). Their documents stay in their personal space. Today `removeUserFromGroup` only edits `participantIds`.
-- **Account deletion:** their documents are deleted (rule 7.4). Other members' documents under their folders are reattached.
+- **Group deletion** (`deleteGroup`): one batch deletes the group, its root and its invitation, removes the group from the members' `groupIds`, and unshares every document of the group (its placement for that group removed, `planGroupDeletion`). Documents are never deleted: they stay in their owners' personal spaces, with their placements in other groups. The group's sub-collections are not deleted (section 12).
+- **Member removed** (`removeUserFromGroup`): one batch edits `participantIds` and the member's `groupIds`, and every document of the member placed in the group leaves it, wherever it sits (`planMemberRemoval`). A document of another owner whose folder leaves is reattached to the nearest folder above it that stays (the group root if none), and follows the hidden rule of 7.2. `planMemberRemoval` applies rule 7.2 (`planRemoval`) from each document of the member whose folder in the group is not theirs, and writes all the results in one batch. The member's documents stay in their personal space.
+- Both operations read the group's documents with one query **from the server**: the local cache only holds what the device has already read, so a cascade planned on it could miss documents. Offline, the operation fails and nothing is written. Beyond the batch limit (section 10), it fails with `TooManyDocumentsException` and nothing is written.
+- **Account deletion** (proposed, not implemented): their documents are deleted (rule 7.4). Other members' documents under their folders are reattached.
 - **GM change:** authorization follows `gameMasterId`, so the `ownerId` of the root is irrelevant.
 ---
 
 ## 10. Limits
 
-- A `WriteBatch` holds at most 500 writes. Every cascade (`addItemToGroup` with content, `setItemHidden` when hiding, `removeItemFromGroup`, `deleteFile` on a folder) counts its writes up front and refuses beyond the limit with an explicit message, rather than commit partially. For a deletion, the count is the deleted documents plus the updated ones.
+- A `WriteBatch` holds at most 500 writes. Every cascade (`addItemToGroup` with content, `setItemHidden` when hiding, `removeItemFromGroup`, `deleteFile` on a folder, `removeUserFromGroup`, `deleteGroup`) counts its writes up front and refuses beyond the limit with an explicit message, rather than commit partially. For a deletion, the count is the deleted documents plus the updated ones.
 - Security rules limit document-access calls per request (see the risk in 7.5).
 - A single document is limited to 1 MiB.
 ---
@@ -363,6 +366,7 @@ A user who left a group can join it again with the same code as long as the GM h
 | Reattach after unshare / delete | yes, broad (7.5, exception 2) | yes | | emulator, rules tests |
 | `users/{uid}.groupIds` agrees with `participantIds` | yes | same batch | | emulator, rules tests |
 | Unshare and delete follow the same reattachment rules | | pure functions in `CascadeRules.kt` | | yes |
+| A removed member's documents leave the group, others' are reattached; a deleted group leaves no placement | yes (7.5 exceptions, GM) | same batch as the membership change or the deletion (section 9) | | emulator (repository), rules tests, pure functions |
 | `GROUP_ROOT` immutable | yes | yes | yes | emulator, rules tests |
 | Group and root names stay equal | yes (`getAfter`, same batch) | batch | | yes, rules tests |
 | Personal queries exclude `GROUP_ROOT` | | single filter | | yes |
@@ -395,14 +399,14 @@ Rules and batch behavior must be tested with the **Firebase emulator** (member /
 
 ## 12. Known gaps
 
-- `deleteGroup` and `removeUserFromGroup` do not apply the cascade rules (section 9).
+- `deleteGroup` does not delete the group's sub-collections (`dice_rolls`, `activities`, `gm_data`, `gm_lore`). After the deletion no client can read them any more (`isMember` and `isGm` fail), so they are invisible orphans. The rules forbid deleting `dice_rolls` and `activities` from a client.
 - `updateGroup` writes `participantIds` from the group it is given: a member added at the same moment can be overwritten (same problem `updateFile` used to have).
 - Tolerant reads (7.7) are not implemented yet.
 - The client does not check who calls an operation: this is the job of the security rules.
 - Moving documents between folders is not supported yet.
 - Placement entry changes are open to any member of the group (7.5, exception 2).
-- A placement entry change does not check the entry's shape (`isPlacement`), unlike creation and sharing. A member can write an entry such as `{ folderId: "x", isHidden: "yes" }`: the app then cannot read the document, which disappears from every list, its owner's included, and can no longer be opened. The rules cannot tell which entry changed (`affectedKeys()` is a set, and the language has no loops), so the fix checks each entry by position, up to a maximum number of groups per document to choose.
-- `users/{userId}` does not check who writes it: any signed-in user may write any users document, as long as `groupIds` follows `participantIds` (one group added if the user is a participant after the write, one removed if they no longer are). This is needed by the GM's operations on other members, which write those members' users documents: adding a player (`addUserToGroup`), banning one (`removeUserFromGroup`) and deleting the group (`deleteGroup`). These operations are planned but not wired to a screen yet. Meanwhile, a modified client could let a GM add a user to their group without an invitation code. Accepted, since it can only make `groupIds` consistent with the groups; `uid() == userId` would close it, but would also block these GM operations.
+- A placement entry change does not check the entry's shape (`isPlacement`), unlike creation and sharing. A member can write an entry such as `{ folderId: "x", isHidden: "yes" }`: the app then cannot read the document, which disappears from every list, its owner's included, and can no longer be opened. It also makes `removeUserFromGroup` and `deleteGroup` fail on every try for that group, since they read all the group's documents (section 9): its Game Master can then neither remove that player nor delete the group. The rules cannot tell which entry changed (`affectedKeys()` is a set, and the language has no loops), so the fix checks each entry by position, up to a maximum number of groups per document to choose.
+- `users/{userId}` does not check who writes it: any signed-in user may write any users document, as long as `groupIds` follows `participantIds` (one group added if the user is a participant after the write, one removed if they no longer are). This is needed by the GM's operations on other members, which write those members' users documents: adding a player (`addUserToGroup`), banning one (`removeUserFromGroup`) and deleting the group (`deleteGroup`). `removeUserFromGroup` and `deleteGroup` are used by the group management screen; `addUserToGroup` is not wired to a screen yet. A modified client could let a GM add a user to their group without an invitation code. Accepted, since it can only make `groupIds` consistent with the groups; `uid() == userId` would close it, but would also block these GM operations.
 - The join makes about 6 to 8 document-access calls in the rules (limit: 20 per batched write). The emulator does not apply the limit: to check once on a real Firestore project.
 - Deleting or regenerating an invitation does not delete its `redemptions` subcollection (Firestore never cascades): the documents stay as harmless orphans. To handle with the group lifecycle (9).
 - The rules let the GM delete a group alone: the `campaign_groups` delete rule only checks the GM. The root can then no longer be deleted (its delete rule reads the group), and the members' `groupIds` keep the group until each member removes it. `deleteGroup` writes all of it in one batch, so the app is not affected. To enforce in the rules with the group lifecycle (9).

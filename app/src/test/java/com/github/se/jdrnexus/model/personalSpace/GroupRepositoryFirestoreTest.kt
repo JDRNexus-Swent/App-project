@@ -68,7 +68,13 @@ class GroupRepositoryFirestoreTest {
   @After
   fun tearDown() {
     runBlocking {
-      FirebaseEmulatorTestUtils.tearDown(firestore, "campaign_groups", "documents", "users")
+      FirebaseEmulatorTestUtils.tearDown(
+          firestore,
+          "campaign_groups",
+          "documents",
+          "users",
+          "invitations",
+      )
     }
   }
 
@@ -690,6 +696,14 @@ class GroupRepositoryFirestoreTest {
     FirebaseEmulatorTestUtils.writeBypassingRules(firestore, "campaign_groups/${group1.id}", group1)
     FirebaseEmulatorTestUtils.writeBypassingRules(firestore, "campaign_groups/${group2.id}", group2)
     FirebaseEmulatorTestUtils.writeUserGroupIdsBypassingRules(firestore, userId, group1.id)
+    // The game master is a member of both groups too (DATA_ARCHITECTURE.md §1.6): removing a
+    // participant reads the group's documents, which the rules allow to members only.
+    FirebaseEmulatorTestUtils.writeUserGroupIdsBypassingRules(
+        firestore,
+        GM_ID,
+        group1.id,
+        group2.id,
+    )
 
     val latestList = AtomicReference(emptyList<CampaignGroup>())
     val hasEmitted = AtomicBoolean(false)
@@ -747,5 +761,281 @@ class GroupRepositoryFirestoreTest {
 
     // Cleanup
     job.cancel()
+  }
+
+  // ==========================================
+  // CASCADES ON THE GROUP'S DOCUMENTS (DATA_ARCHITECTURE.md §9)
+  // ==========================================
+
+  /** A group of [GM_ID] with player1 and player2, created through the repository. */
+  private suspend fun groupWithPlayers(): String {
+    val groupId = UUID.randomUUID().toString()
+    val group =
+        CampaignGroup(
+            id = groupId,
+            name = "Party",
+            gameMasterId = GM_ID,
+            participantIds = listOf(GM_ID),
+        )
+    assertEquals(Result.success(Unit), repository.createGroup(group))
+    listOf("player1", "player2").forEach {
+      assertEquals(Result.success(Unit), repository.addUserToGroup(groupId, it))
+    }
+    return groupId
+  }
+
+  /** A document of [ownerId], at the root of their personal space, placed as [placements] says. */
+  private fun sharedFile(
+      id: String,
+      ownerId: String,
+      placements: Map<String, Placement>,
+      type: DocumentType = DocumentType.TEXT,
+  ) =
+      JDRFile(
+          id = id,
+          ownerId = ownerId,
+          type = type,
+          sharedGroupsIds = placements.keys.toList(),
+          placements = placements,
+      )
+
+  private suspend fun seedFiles(files: List<JDRFile>) =
+      FirebaseEmulatorTestUtils.writeAllBypassingRules(
+          firestore,
+          files.associate { "documents/${it.id}" to it },
+      )
+
+  /**
+   * The stored document [id], read bypassing the rules. Fails if it was deleted, or if its
+   * placements and its sharedGroupsIds disagree.
+   */
+  private suspend fun storedFile(id: String): JDRFile {
+    val file =
+        FirebaseEmulatorTestUtils.readBypassingRules(
+            firestore,
+            "documents/$id",
+            JDRFile::class.java,
+        )
+    checkNotNull(file) { "The document $id was deleted." }
+    assertEquals("groups of $id", file.placements.keys, file.sharedGroupsIds.toSet())
+    return file
+  }
+
+  @Test
+  fun removeUserFromGroup_unsharesTheirDocumentsAndReattachesTheOthers() = runBlocking {
+    val groupId = groupWithPlayers()
+    val otherGroupId = "other-$groupId"
+    seedFiles(
+        listOf(
+            // A folder of player1 at the root of the group, also shared in another group.
+            sharedFile(
+                "p1Folder",
+                "player1",
+                mapOf(groupId to Placement(groupId), otherGroupId to Placement(otherGroupId)),
+                DocumentType.FOLDER,
+            ),
+            sharedFile("p1File", "player1", mapOf(groupId to Placement("p1Folder"))),
+            sharedFile("p1Loose", "player1", mapOf(groupId to Placement(groupId))),
+            // A sheet of player2 inside the folder of player1: it stays, moved to the group root.
+            sharedFile("p2Sheet", "player2", mapOf(groupId to Placement("p1Folder"))),
+            // A hidden folder of the GM, holding a hidden file of player1.
+            sharedFile(
+                "gmFolder",
+                GM_ID,
+                mapOf(groupId to Placement(groupId, true)),
+                DocumentType.FOLDER,
+            ),
+            sharedFile("p1Hidden", "player1", mapOf(groupId to Placement("gmFolder", true))),
+        )
+    )
+
+    val result = repository.removeUserFromGroup(groupId, "player1")
+
+    assertEquals(Result.success(Unit), result)
+    assertEquals(listOf(GM_ID, "player2"), repository.getGroup(groupId).getOrNull()?.participantIds)
+    listOf("p1Folder", "p1File", "p1Loose", "p1Hidden").forEach {
+      assertFalse("$it left the group", groupId in storedFile(it).placements)
+    }
+    assertEquals(mapOf(otherGroupId to Placement(otherGroupId)), storedFile("p1Folder").placements)
+    assertEquals(mapOf(groupId to Placement(groupId)), storedFile("p2Sheet").placements)
+    assertEquals(mapOf(groupId to Placement(groupId, true)), storedFile("gmFolder").placements)
+  }
+
+  @Test
+  fun removeUserFromGroup_refusesWhenTooManyDocumentsWouldChange() = runBlocking {
+    val groupId = groupWithPlayers()
+    // 2 writes for the membership + 499 documents = 501 writes.
+    seedFiles(
+        (1..499).map { sharedFile("p1-$it", "player1", mapOf(groupId to Placement(groupId))) }
+    )
+
+    val result = repository.removeUserFromGroup(groupId, "player1")
+
+    assertTrue(result.exceptionOrNull() is TooManyDocumentsException)
+    assertEquals(
+        listOf(GM_ID, "player1", "player2"),
+        repository.getGroup(groupId).getOrNull()?.participantIds,
+    )
+    assertEquals(listOf(groupId), FirebaseEmulatorTestUtils.userGroupIds("player1"))
+    assertEquals(mapOf(groupId to Placement(groupId)), storedFile("p1-1").placements)
+  }
+
+  @Test
+  fun removeUserFromGroup_offlineFailsAndChangesNothing() = runBlocking {
+    val groupId = groupWithPlayers()
+    seedFiles(listOf(sharedFile("p1File", "player1", mapOf(groupId to Placement(groupId)))))
+
+    firestore.disableNetwork().await()
+    val result = repository.removeUserFromGroup(groupId, "player1")
+    firestore.enableNetwork().await()
+
+    assertEquals(
+        FirebaseFirestoreException.Code.UNAVAILABLE,
+        (result.exceptionOrNull() as? FirebaseFirestoreException)?.code,
+    )
+    assertEquals(
+        listOf(GM_ID, "player1", "player2"),
+        repository.getGroup(groupId).getOrNull()?.participantIds,
+    )
+    assertEquals(mapOf(groupId to Placement(groupId)), storedFile("p1File").placements)
+  }
+
+  @Test
+  fun deleteGroup_unsharesEveryDocumentAndDeletesNone() = runBlocking {
+    val groupId = groupWithPlayers()
+    val otherGroupId = "other-$groupId"
+    seedFiles(
+        listOf(
+            sharedFile(
+                "gmFolder",
+                GM_ID,
+                mapOf(groupId to Placement(groupId, true)),
+                DocumentType.FOLDER,
+            ),
+            sharedFile(
+                "p1File",
+                "player1",
+                mapOf(
+                    groupId to Placement("gmFolder", true),
+                    otherGroupId to Placement(otherGroupId),
+                ),
+            ),
+            sharedFile("p2File", "player2", mapOf(groupId to Placement(groupId))),
+        )
+    )
+
+    val result = repository.deleteGroup(groupId)
+
+    assertEquals(Result.success(Unit), result)
+    assertEquals(emptyMap<String, Placement>(), storedFile("gmFolder").placements)
+    assertEquals(mapOf(otherGroupId to Placement(otherGroupId)), storedFile("p1File").placements)
+    assertEquals(emptyMap<String, Placement>(), storedFile("p2File").placements)
+    assertNull(
+        FirebaseEmulatorTestUtils.readBypassingRules(
+            firestore,
+            "documents/$groupId",
+            Map::class.java,
+        )
+    )
+  }
+
+  @Test
+  fun deleteGroup_refusesWhenTooManyDocumentsWouldChange() = runBlocking {
+    val groupId = UUID.randomUUID().toString()
+    val group =
+        CampaignGroup(
+            id = groupId,
+            name = "Party",
+            gameMasterId = GM_ID,
+            participantIds = listOf(GM_ID),
+        )
+    assertEquals(Result.success(Unit), repository.createGroup(group))
+    // The group, its root and the GM's groupIds (3 writes) + 498 documents = 501 writes.
+    seedFiles((1..498).map { sharedFile("gm-$it", GM_ID, mapOf(groupId to Placement(groupId))) })
+
+    val result = repository.deleteGroup(groupId)
+
+    assertTrue(result.exceptionOrNull() is TooManyDocumentsException)
+    assertEquals(groupId, repository.getGroup(groupId).getOrNull()?.id)
+    assertEquals(mapOf(groupId to Placement(groupId)), storedFile("gm-1").placements)
+  }
+
+  @Test
+  fun deleteGroup_offlineFailsAndChangesNothing() = runBlocking {
+    val groupId = groupWithPlayers()
+    seedFiles(listOf(sharedFile("p1File", "player1", mapOf(groupId to Placement(groupId)))))
+
+    firestore.disableNetwork().await()
+    val result = repository.deleteGroup(groupId)
+    firestore.enableNetwork().await()
+
+    assertEquals(
+        FirebaseFirestoreException.Code.UNAVAILABLE,
+        (result.exceptionOrNull() as? FirebaseFirestoreException)?.code,
+    )
+    assertEquals(groupId, repository.getGroup(groupId).getOrNull()?.id)
+    assertEquals(mapOf(groupId to Placement(groupId)), storedFile("p1File").placements)
+  }
+
+  @Test
+  fun removeUserFromGroup_countsTheReattachedDocumentsInTheLimit() = runBlocking {
+    val groupId = groupWithPlayers()
+    // 2 writes for the membership + 1 folder leaving + 498 documents reattached = 501 writes.
+    seedFiles(
+        listOf(
+            sharedFile(
+                "p1Folder",
+                "player1",
+                mapOf(groupId to Placement(groupId)),
+                DocumentType.FOLDER,
+            )
+        ) +
+            (1..498).map {
+              sharedFile("p2-$it", "player2", mapOf(groupId to Placement("p1Folder")))
+            }
+    )
+
+    val result = repository.removeUserFromGroup(groupId, "player1")
+
+    assertTrue(result.exceptionOrNull() is TooManyDocumentsException)
+    assertEquals(mapOf(groupId to Placement(groupId)), storedFile("p1Folder").placements)
+    assertEquals(mapOf(groupId to Placement("p1Folder")), storedFile("p2-1").placements)
+  }
+
+  @Test
+  fun removeUserFromGroup_succeedsAtExactlyTheLimit() = runBlocking {
+    val groupId = groupWithPlayers()
+    // 2 writes for the membership + 498 documents = 500 writes, the most one batch accepts.
+    seedFiles(
+        (1..498).map { sharedFile("p1-$it", "player1", mapOf(groupId to Placement(groupId))) }
+    )
+
+    val result = repository.removeUserFromGroup(groupId, "player1")
+
+    assertEquals(Result.success(Unit), result)
+    assertEquals(emptyMap<String, Placement>(), storedFile("p1-1").placements)
+    assertEquals(emptyMap<String, Placement>(), storedFile("p1-498").placements)
+  }
+
+  @Test
+  fun deleteGroup_countsTheInvitationInTheLimit() = runBlocking {
+    val groupId = UUID.randomUUID().toString()
+    val group =
+        CampaignGroup(
+            id = groupId,
+            name = "Party",
+            gameMasterId = GM_ID,
+            participantIds = listOf(GM_ID),
+        )
+    assertEquals(Result.success(Unit), repository.createGroup(group))
+    assertTrue(repository.createInvitation(groupId, GM_ID).isSuccess)
+    // The group, its root, its invitation and the GM's groupIds (4 writes) + 497 documents = 501.
+    seedFiles((1..497).map { sharedFile("gm-$it", GM_ID, mapOf(groupId to Placement(groupId))) })
+
+    val result = repository.deleteGroup(groupId)
+
+    assertTrue(result.exceptionOrNull() is TooManyDocumentsException)
+    assertEquals(groupId, repository.getGroup(groupId).getOrNull()?.id)
+    assertEquals(mapOf(groupId to Placement(groupId)), storedFile("gm-1").placements)
   }
 }

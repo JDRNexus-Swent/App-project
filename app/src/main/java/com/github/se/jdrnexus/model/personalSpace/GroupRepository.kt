@@ -44,8 +44,13 @@ interface GroupRepository {
    * Deletes an existing campaign group from the database. Note: This removes access to the shared
    * workspace for all participants.
    *
+   * Every document placed in the group leaves it, in the same write: it stays in its owner's
+   * personal space, and its placements in other groups are kept. The group's sub-collections are
+   * not deleted.
+   *
    * @param groupId The unique identifier of the group to delete.
-   * @return A [Result] indicating success or failure.
+   * @return A [Result] indicating success or failure. It fails with [TooManyDocumentsException]
+   *   when the group holds too many documents for one write, and then nothing changes.
    */
   suspend fun deleteGroup(groupId: String): Result<Unit>
 
@@ -72,9 +77,14 @@ interface GroupRepository {
    * Removes a specific user from an existing campaign group. This revokes the user's access to the
    * shared workspace. The Game Master, acting as an admin, can trigger this action.
    *
+   * Every document of the user placed in the group leaves it, in the same write, and stays in their
+   * personal space. The documents of other members that were inside one of the user's folders stay
+   * in the group, moved to the nearest folder above that stays (DATA_ARCHITECTURE.md §9).
+   *
    * @param groupId The unique identifier of the group.
    * @param userId The unique identifier of the user to remove.
-   * @return A [Result] indicating success or failure.
+   * @return A [Result] indicating success or failure. It fails with [TooManyDocumentsException]
+   *   when too many documents must change for one write, and then nothing changes.
    */
   suspend fun removeUserFromGroup(groupId: String, userId: String): Result<Unit>
 
@@ -176,3 +186,11 @@ enum class InvitationError {
 
 /** Failure of an invitation operation. Every failed [Result] of those operations holds one. */
 class InvitationException(val error: InvitationError) : Exception(error.name)
+
+/**
+ * Failure of [GroupRepository.removeUserFromGroup] or [GroupRepository.deleteGroup] when the
+ * documents to update with the group need more writes than one batch accepts ([MAX_BATCH_WRITES]).
+ * Nothing is written.
+ */
+class TooManyDocumentsException :
+    IllegalStateException("Too many documents to update at once (maximum $MAX_BATCH_WRITES).")
