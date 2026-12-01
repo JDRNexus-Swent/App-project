@@ -1,0 +1,457 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+package com.github.se.jdrnexus.ui.gameManagement.sessions
+
+import com.github.se.jdrnexus.model.map.MapLocation
+import com.github.se.jdrnexus.model.session.PlannedSession
+import com.github.se.jdrnexus.model.session.PlannedSessionError
+import com.github.se.jdrnexus.utils.FakeConnectivityRepository
+import com.github.se.jdrnexus.utils.FakeMapLocationRepository
+import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
+import com.github.se.jdrnexus.utils.MainDispatcherRule
+import java.io.IOException
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PlanSessionViewModelTest {
+  @get:Rule val mainDispatcherRule = MainDispatcherRule()
+
+  private val sessions = FakePlannedSessionRepository(now = { NOW })
+
+  private fun createViewModel(
+      locations: FakeMapLocationRepository = FakeMapLocationRepository(city = LAUSANNE),
+      connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
+  ) = PlanSessionViewModel(GROUP_ID, sessions, locations, connectivity, now = { NOW })
+
+  private fun PlanSessionViewModel.fillValidForm() {
+    onDateChange(SESSION_DAY)
+    onTimeChange(SESSION_TIME)
+    onPlaceNameChange("Lausanne gare")
+    onGameSystemChange("D&D 5e")
+    onFreeSeatsChange("3")
+    onShowOnMapChange(true)
+  }
+
+  private suspend fun storedSession(): PlannedSession? =
+      sessions.observeNextSession(GROUP_ID).first()
+
+  // ==========================================
+  // LOADING
+  // ==========================================
+
+  @Test
+  fun loadsAnEmptyFormWhenNoSessionIsPlanned() = runTest {
+    val viewModel = createViewModel()
+    assertTrue(viewModel.uiState.value.isLoading)
+
+    runCurrent()
+
+    assertEquals(PlanSessionUiState(isLoading = false), viewModel.uiState.value)
+  }
+
+  @Test
+  fun prefillsTheFormFromTheExistingSession() = runTest {
+    sessions.saveNextSession(EXISTING)
+
+    val viewModel = createViewModel()
+    runCurrent()
+
+    val state = viewModel.uiState.value
+    assertFalse(state.isLoading)
+    assertTrue(state.hasExistingSession)
+    assertEquals(EXISTING.dateTime.toLocalDate(), state.date)
+    assertEquals(EXISTING.dateTime.toLocalTime(), state.time)
+    assertEquals(EXISTING.placeName, state.placeName)
+    assertEquals(EXISTING.gameSystem, state.gameSystem)
+    assertEquals(EXISTING.freeSeats, state.freeSeats)
+    assertEquals(EXISTING.showOnMap, state.showOnMap)
+  }
+
+  @Test
+  fun loadFailureShowsAnErrorAndRetryLoadsAgain() = runTest {
+    sessions.saveNextSession(EXISTING)
+    sessions.observeFailure = PlannedSessionError.UNKNOWN
+    val viewModel = createViewModel()
+    runCurrent()
+    assertFalse(viewModel.uiState.value.isLoading)
+    assertEquals(PlanSessionError.LOAD_FAILED, viewModel.uiState.value.requestError)
+
+    sessions.observeFailure = null
+    viewModel.retryLoad()
+    runCurrent()
+
+    assertNull(viewModel.uiState.value.requestError)
+    assertTrue(viewModel.uiState.value.hasExistingSession)
+    assertEquals(EXISTING.placeName, viewModel.uiState.value.placeName)
+  }
+
+  // ==========================================
+  // EDITING THE FORM
+  // ==========================================
+
+  @Test
+  fun seatsKeepOnlyDigits() = runTest {
+    val viewModel = createViewModel()
+    runCurrent()
+
+    viewModel.onFreeSeatsChange("1a2")
+    assertEquals(12, viewModel.uiState.value.freeSeats)
+    viewModel.onFreeSeatsChange("-3")
+    assertEquals(3, viewModel.uiState.value.freeSeats)
+    viewModel.onFreeSeatsChange("123")
+    assertEquals(12, viewModel.uiState.value.freeSeats)
+    viewModel.onFreeSeatsChange("")
+    assertNull(viewModel.uiState.value.freeSeats)
+  }
+
+  @Test
+  fun dialogsOpenAndClose() = runTest {
+    val viewModel = createViewModel()
+    runCurrent()
+
+    viewModel.openDialog(PlanSessionDialog.DATE)
+    assertEquals(PlanSessionDialog.DATE, viewModel.uiState.value.openDialog)
+    viewModel.onDateChange(SESSION_DAY)
+    assertNull(viewModel.uiState.value.openDialog)
+
+    viewModel.openDialog(PlanSessionDialog.TIME)
+    assertEquals(PlanSessionDialog.TIME, viewModel.uiState.value.openDialog)
+    viewModel.onTimeChange(SESSION_TIME)
+    assertNull(viewModel.uiState.value.openDialog)
+
+    viewModel.openDialog(PlanSessionDialog.CANCEL_CONFIRMATION)
+    viewModel.closeDialog()
+    assertNull(viewModel.uiState.value.openDialog)
+  }
+
+  @Test
+  fun editingAFieldClearsTheErrors() = runTest {
+    val viewModel = createViewModel()
+    runCurrent()
+    viewModel.save()
+    runCurrent()
+    assertTrue(viewModel.uiState.value.fieldErrors.isNotEmpty())
+
+    viewModel.onPlaceNameChange("L")
+
+    assertEquals(emptySet<PlanSessionError>(), viewModel.uiState.value.fieldErrors)
+    assertNull(viewModel.uiState.value.requestError)
+  }
+
+  // ==========================================
+  // SAVING
+  // ==========================================
+
+  @Test
+  fun validSaveStoresTheSessionWithTheFoundCoordinatesAndCloses() = runTest {
+    val locations = FakeMapLocationRepository(city = LAUSANNE)
+    val viewModel = createViewModel(locations)
+    runCurrent()
+    viewModel.fillValidForm()
+
+    viewModel.save()
+    runCurrent()
+
+    assertEquals(listOf("Lausanne gare"), locations.searchQueries)
+    assertEquals(
+        PlannedSession(
+            groupId = GROUP_ID,
+            dateTime = LocalDateTime.of(SESSION_DAY, SESSION_TIME),
+            placeName = "Lausanne gare",
+            latitude = LAUSANNE.latitude,
+            longitude = LAUSANNE.longitude,
+            gameSystem = "D&D 5e",
+            freeSeats = 3,
+            showOnMap = true,
+        ),
+        storedSession(),
+    )
+    assertTrue(viewModel.uiState.value.isDone)
+    assertFalse(viewModel.uiState.value.isSaving)
+  }
+
+  @Test
+  fun editingSavesOverTheExistingSession() = runTest {
+    sessions.saveNextSession(EXISTING)
+    val viewModel = createViewModel()
+    runCurrent()
+
+    viewModel.onFreeSeatsChange("0")
+    viewModel.onShowOnMapChange(false)
+    viewModel.save()
+    runCurrent()
+
+    assertEquals(
+        EXISTING.copy(
+            freeSeats = 0,
+            showOnMap = false,
+            latitude = LAUSANNE.latitude,
+            longitude = LAUSANNE.longitude,
+        ),
+        storedSession(),
+    )
+    assertTrue(viewModel.uiState.value.isDone)
+  }
+
+  @Test
+  fun allEmptyFieldsAreReportedAtOnce() = runTest {
+    val locations = FakeMapLocationRepository(city = LAUSANNE)
+    val viewModel = createViewModel(locations)
+    runCurrent()
+    viewModel.onPlaceNameChange("  ")
+
+    viewModel.save()
+    runCurrent()
+
+    assertEquals(
+        setOf(
+            PlanSessionError.DATE_MISSING,
+            PlanSessionError.PLACE_BLANK,
+            PlanSessionError.GAME_SYSTEM_BLANK,
+            PlanSessionError.SEATS_MISSING,
+        ),
+        viewModel.uiState.value.fieldErrors,
+    )
+    assertEquals(emptyList<String>(), locations.searchQueries)
+    assertEquals(0, sessions.saveCalls)
+    assertFalse(viewModel.uiState.value.isDone)
+  }
+
+  @Test
+  fun aDateWithoutATimeIsMissing() = runTest {
+    val viewModel = createViewModel()
+    runCurrent()
+    viewModel.onDateChange(SESSION_DAY)
+    viewModel.onPlaceNameChange("Lausanne gare")
+    viewModel.onGameSystemChange("D&D 5e")
+    viewModel.onFreeSeatsChange("3")
+
+    viewModel.save()
+    runCurrent()
+
+    assertEquals(setOf(PlanSessionError.DATE_MISSING), viewModel.uiState.value.fieldErrors)
+    assertEquals(0, sessions.saveCalls)
+  }
+
+  @Test
+  fun pastDateIsRefusedWithoutSearching() = runTest {
+    val locations = FakeMapLocationRepository(city = LAUSANNE)
+    val viewModel = createViewModel(locations)
+    runCurrent()
+    viewModel.fillValidForm()
+    viewModel.onDateChange(NOW.toLocalDate())
+    viewModel.onTimeChange(NOW.toLocalTime())
+
+    viewModel.save()
+    runCurrent()
+
+    assertEquals(setOf(PlanSessionError.DATE_IN_PAST), viewModel.uiState.value.fieldErrors)
+    assertEquals(emptyList<String>(), locations.searchQueries)
+    assertEquals(0, sessions.saveCalls)
+  }
+
+  @Test
+  fun placeNotFoundShowsAnErrorAndSavesNothing() = runTest {
+    val viewModel = createViewModel(FakeMapLocationRepository(city = null))
+    runCurrent()
+    viewModel.fillValidForm()
+
+    viewModel.save()
+    runCurrent()
+
+    assertEquals(setOf(PlanSessionError.PLACE_NOT_FOUND), viewModel.uiState.value.fieldErrors)
+    assertEquals(0, sessions.saveCalls)
+    assertFalse(viewModel.uiState.value.isSaving)
+    assertFalse(viewModel.uiState.value.isDone)
+  }
+
+  @Test
+  fun placeSearchFailureShowsItsOwnError() = runTest {
+    val locations = FakeMapLocationRepository(cityFailure = IOException("Geocoder unavailable"))
+    val viewModel = createViewModel(locations)
+    runCurrent()
+    viewModel.fillValidForm()
+
+    viewModel.save()
+    runCurrent()
+
+    assertEquals(PlanSessionError.PLACE_SEARCH_FAILED, viewModel.uiState.value.requestError)
+    assertEquals(0, sessions.saveCalls)
+    assertFalse(viewModel.uiState.value.isSaving)
+  }
+
+  @Test
+  fun saveFailureKeepsTheTypedValuesAndAllowsRetry() = runTest {
+    val viewModel = createViewModel()
+    runCurrent()
+    viewModel.fillValidForm()
+    sessions.failWith = PlannedSessionError.UNKNOWN
+
+    viewModel.save()
+    runCurrent()
+
+    val failed = viewModel.uiState.value
+    assertEquals(PlanSessionError.SAVE_FAILED, failed.requestError)
+    assertFalse(failed.isSaving)
+    assertFalse(failed.isDone)
+    assertEquals("Lausanne gare", failed.placeName)
+    assertEquals(3, failed.freeSeats)
+    assertNull(storedSession())
+
+    viewModel.save()
+    runCurrent()
+
+    assertTrue(viewModel.uiState.value.isDone)
+    assertEquals(2, sessions.saveCalls)
+  }
+
+  @Test
+  fun permissionDeniedShowsItsOwnError() = runTest {
+    val viewModel = createViewModel()
+    runCurrent()
+    viewModel.fillValidForm()
+    sessions.failWith = PlannedSessionError.PERMISSION_DENIED
+
+    viewModel.save()
+    runCurrent()
+
+    assertEquals(PlanSessionError.PERMISSION_DENIED, viewModel.uiState.value.requestError)
+  }
+
+  @Test
+  fun isSavingWhileTheRequestRunsAndASecondTapIsIgnored() = runTest {
+    val search = CompletableDeferred<MapLocation?>()
+    val locations = FakeMapLocationRepository(cityResponse = search)
+    val viewModel = createViewModel(locations)
+    runCurrent()
+    viewModel.fillValidForm()
+
+    viewModel.save()
+    runCurrent()
+    assertTrue(viewModel.uiState.value.isSaving)
+    viewModel.save()
+    viewModel.cancelSession()
+    runCurrent()
+    search.complete(LAUSANNE)
+    runCurrent()
+
+    assertEquals(1, locations.searchQueries.size)
+    assertEquals(1, sessions.saveCalls)
+    assertEquals(0, sessions.cancelCalls)
+    assertTrue(viewModel.uiState.value.isDone)
+  }
+
+  @Test
+  fun offlineSaveMakesNoRequest() = runTest {
+    val locations = FakeMapLocationRepository(city = LAUSANNE)
+    val viewModel = createViewModel(locations, FakeConnectivityRepository(isOnline = false))
+    runCurrent()
+    viewModel.fillValidForm()
+
+    viewModel.save()
+    runCurrent()
+
+    assertEquals(PlanSessionError.NEEDS_CONNECTION, viewModel.uiState.value.requestError)
+    assertEquals(emptyList<String>(), locations.searchQueries)
+    assertEquals(0, sessions.saveCalls)
+    assertFalse(viewModel.uiState.value.isSaving)
+  }
+
+  @Test
+  fun connectionLostDuringTheSearchEndsWithNeedsConnection() = runTest {
+    val search = CompletableDeferred<MapLocation?>()
+    val connectivity = FakeConnectivityRepository(isOnline = true)
+    val viewModel = createViewModel(FakeMapLocationRepository(cityResponse = search), connectivity)
+    runCurrent()
+    viewModel.fillValidForm()
+    viewModel.save()
+    runCurrent()
+
+    connectivity.online.value = false
+    runCurrent()
+
+    assertEquals(PlanSessionError.NEEDS_CONNECTION, viewModel.uiState.value.requestError)
+    assertFalse(viewModel.uiState.value.isSaving)
+    assertEquals(0, sessions.saveCalls)
+  }
+
+  // ==========================================
+  // CANCELLING
+  // ==========================================
+
+  @Test
+  fun cancelSessionCancelsAndCloses() = runTest {
+    sessions.saveNextSession(EXISTING)
+    val viewModel = createViewModel()
+    runCurrent()
+    viewModel.openDialog(PlanSessionDialog.CANCEL_CONFIRMATION)
+
+    viewModel.cancelSession()
+    runCurrent()
+
+    assertEquals(1, sessions.cancelCalls)
+    assertNull(storedSession())
+    assertNull(viewModel.uiState.value.openDialog)
+    assertTrue(viewModel.uiState.value.isDone)
+  }
+
+  @Test
+  fun cancelFailureShowsAnErrorAndKeepsTheSession() = runTest {
+    sessions.saveNextSession(EXISTING)
+    val viewModel = createViewModel()
+    runCurrent()
+    sessions.failWith = PlannedSessionError.UNKNOWN
+
+    viewModel.cancelSession()
+    runCurrent()
+
+    assertEquals(PlanSessionError.CANCEL_FAILED, viewModel.uiState.value.requestError)
+    assertFalse(viewModel.uiState.value.isSaving)
+    assertFalse(viewModel.uiState.value.isDone)
+    assertEquals(EXISTING, storedSession())
+  }
+
+  @Test
+  fun offlineCancelMakesNoRequest() = runTest {
+    sessions.saveNextSession(EXISTING)
+    val viewModel = createViewModel(connectivity = FakeConnectivityRepository(isOnline = false))
+    runCurrent()
+
+    viewModel.cancelSession()
+    runCurrent()
+
+    assertEquals(PlanSessionError.NEEDS_CONNECTION, viewModel.uiState.value.requestError)
+    assertEquals(0, sessions.cancelCalls)
+  }
+
+  private companion object {
+    const val GROUP_ID = "group-1"
+    val NOW: LocalDateTime = LocalDateTime.of(2026, 12, 1, 12, 0)
+    val SESSION_DAY: LocalDate = LocalDate.of(2026, 12, 5)
+    val SESSION_TIME: LocalTime = LocalTime.of(20, 0)
+    val LAUSANNE = MapLocation(46.52, 6.63, "Lausanne")
+    val EXISTING =
+        PlannedSession(
+            groupId = GROUP_ID,
+            dateTime = LocalDateTime.of(2026, 12, 10, 19, 30),
+            placeName = "Le Barbare, Lausanne",
+            latitude = 46.0,
+            longitude = 6.0,
+            gameSystem = "Pathfinder 2e",
+            freeSeats = 2,
+            showOnMap = true,
+        )
+  }
+}
