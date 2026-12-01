@@ -5,7 +5,28 @@ package com.github.se.jdrnexus.ui.gameManagement.gm
 
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
+import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * A lore or character sheet placed in the group, as the Game Master reads it on the game screen.
+ *
+ * @property id The id of the sheet's file.
+ * @property name The file's name.
+ * @property type [DocumentType.TEXT] for a lore sheet, [DocumentType.CHARACTER] for a character
+ *   sheet.
+ * @property isHidden Whether players cannot see it: the sheet or a group folder above it is hidden.
+ * @property lore The decoded lore of a readable lore sheet, otherwise null.
+ * @property character The decoded character of a readable character sheet, otherwise null.
+ */
+data class GroupDocument(
+    val id: String,
+    val name: String,
+    val type: DocumentType,
+    val isHidden: Boolean,
+    val lore: LoreFile? = null,
+    val character: CharacterFile? = null,
+)
 
 /** A participant of the live combat, shown in turn order. */
 sealed interface Combatant {
@@ -83,6 +104,10 @@ data class LoreDocument(
  * @property isAdvancingTurn Whether a [GameViewModelGM.nextTurn] request is still being saved.
  * @property isGameStarted Whether the campaign's game session has been started.
  * @property isStartingGame Whether a [GameViewModelGM.startGame] request is still being saved.
+ * @property groupDocuments The group's lore and character sheets, hidden ones included, sorted by
+ *   name.
+ * @property groupDocumentsLoadFailed Whether the group's sheets could not be loaded; cleared by
+ *   [GameViewModelGM.loadGroupDocuments].
  */
 data class GameViewModelGMUiState(
     val combatants: List<Combatant> = emptyList(),
@@ -99,6 +124,8 @@ data class GameViewModelGMUiState(
     val error: String = "",
     val isGameStarted: Boolean = false,
     val isStartingGame: Boolean = false,
+    val groupDocuments: List<GroupDocument> = emptyList(),
+    val groupDocumentsLoadFailed: Boolean = false,
 )
 
 /**
@@ -237,4 +264,12 @@ interface GameViewModelGM {
    * @param isShared True if accessible to players, false if restricted to GM.
    */
   fun setLoreVisibility(documentId: String, isShared: Boolean)
+
+  // ==================== 5. Group Documents ====================
+
+  /**
+   * Observes the group's lore and character sheets into [GameViewModelGMUiState.groupDocuments],
+   * again after a failure. Does nothing while they are already observed.
+   */
+  fun loadGroupDocuments()
 }

@@ -25,6 +25,7 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
+import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.isValidEnemyInput
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
@@ -41,11 +42,11 @@ class GameScreenGMTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private companion object {
-    // Dashboard item indexes when nothing is hidden: header, combat, activity, NPCs, lore.
+    // Dashboard item indexes when nothing is hidden: header, combat, activity, NPCs, documents.
     const val COMBAT_ITEM = 1
     const val ACTIVITY_ITEM = 2
     const val NPCS_ITEM = 3
-    const val LORE_ITEM = 4
+    const val DOCUMENTS_ITEM = 4
     // The Hidden Sections card is inserted right after the header while a section is hidden.
     const val HIDDEN_ITEM = 1
   }
@@ -186,7 +187,7 @@ class GameScreenGMTest {
     assertEquals(1, retries)
   }
 
-  // Verifies an empty session shows the activity, NPC, and lore empty-state messages.
+  // Verifies an empty session shows the activity, NPC, and group document empty-state messages.
   @Test
   fun emptySessionShowsSectionMessages() {
     setContent { GameScreenGMContent(GameViewModelGMUiState()) }
@@ -194,8 +195,8 @@ class GameScreenGMTest {
     composeTestRule.onNodeWithText("No recent player activity.").assertIsDisplayed()
     scrollToItem(NPCS_ITEM)
     composeTestRule.onNodeWithTag(C.Tag.game_gm_empty_npcs).assertIsDisplayed()
-    scrollToItem(LORE_ITEM)
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_empty_lore).assertIsDisplayed()
+    scrollToItem(DOCUMENTS_ITEM)
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_empty_documents).assertIsDisplayed()
   }
 
   // Verifies the feed shows at most the 8 newest entries, in the newest-first repository order.
@@ -239,18 +240,16 @@ class GameScreenGMTest {
     composeTestRule.onAllNodesWithText("A quiet guide.").assertCountEquals(0)
   }
 
-  // Verifies lore expansion and collapse.
+  // Verifies a group document opens in the reader and closes back to the list.
   @Test
-  fun loreDocumentsExpandAndCollapse() {
-    val lore = testLore()
-    setContent { GameScreenGMContent(GameViewModelGMUiState(loreDocuments = listOf(lore))) }
-    scrollToItem(LORE_ITEM)
-    composeTestRule.onNodeWithText("Ancient Ruins").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Read").performClick()
-    composeTestRule.onNodeWithText("History: Fallen kingdom").performScrollTo().assertIsDisplayed()
-    scrollToItem(LORE_ITEM)
-    composeTestRule.onNodeWithText("Collapse").performClick()
-    composeTestRule.onNodeWithText("Read").assertIsDisplayed()
+  fun groupDocumentOpensInTheReaderAndCloses() {
+    val document = testDocument()
+    setContent { GameScreenGMContent(GameViewModelGMUiState(groupDocuments = listOf(document))) }
+    scrollToItem(DOCUMENTS_ITEM)
+    composeTestRule.onNodeWithTag(C.Tag.gameGmDocument(document.id)).performClick()
+    composeTestRule.onNodeWithText("Fallen kingdom").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_document_close).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.gameGmDocument(document.id)).assertIsDisplayed()
   }
 
   // Verifies shared bottom navigation and dice FAB callback dispatch.
@@ -291,11 +290,11 @@ class GameScreenGMTest {
     composeTestRule.onNodeWithTag(C.Tag.gameGmHide("npcs")).performClick()
     scrollToItem(HIDDEN_ITEM)
     composeTestRule.onNodeWithTag(C.Tag.gameGmRestore("npcs")).performClick()
-    scrollToItem(LORE_ITEM)
-    composeTestRule.onNodeWithTag(C.Tag.gameGmHide("lore")).performClick()
+    scrollToItem(DOCUMENTS_ITEM)
+    composeTestRule.onNodeWithTag(C.Tag.gameGmHide("documents")).performClick()
     scrollToItem(HIDDEN_ITEM)
     composeTestRule.onNodeWithTag(C.Tag.game_gm_hidden_sections).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.gameGmRestore("lore")).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.gameGmRestore("documents")).performClick()
     composeTestRule.onAllNodesWithTag(C.Tag.game_gm_hidden_sections).assertCountEquals(0)
   }
 
@@ -401,15 +400,17 @@ class GameScreenGMTest {
               ),
       )
 
-  private fun testLore() =
-      LoreDocument(
+  private fun testDocument() =
+      GroupDocument(
           id = "lore-1",
+          name = "Ancient Ruins",
+          type = DocumentType.TEXT,
+          isHidden = false,
           lore =
               LoreFile(
                   title = "Ancient Ruins",
                   sections = listOf(LoreSection("history", "History", "Fallen kingdom")),
               ),
-          isShared = true,
       )
 
   /** Records every call the screen makes; the state is set by the test, never derived. */
@@ -508,6 +509,10 @@ class GameScreenGMTest {
 
     override fun setLoreVisibility(documentId: String, isShared: Boolean) {
       calls += "setLoreVisibility($documentId, $isShared)"
+    }
+
+    override fun loadGroupDocuments() {
+      calls += "loadGroupDocuments"
     }
   }
 }

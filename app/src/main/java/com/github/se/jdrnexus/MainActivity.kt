@@ -573,6 +573,7 @@ fun JDRNexusApp(
                                           firestore,
                                           DiceRepositoryFirestore(firestore, activeAuthRepository),
                                       ),
+                              workspaceRepository = activeWorkspaceRepository,
                               groupId = groupId,
                           )
                         }

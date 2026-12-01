@@ -23,6 +23,7 @@ import com.github.se.jdrnexus.model.gameManagement.withCombatant
 import com.github.se.jdrnexus.model.gameManagement.withInitiative
 import com.github.se.jdrnexus.model.gameManagement.withNextTurn
 import com.github.se.jdrnexus.model.gameManagement.withoutCombatant
+import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -38,13 +39,14 @@ import kotlinx.coroutines.sync.withLock
 /** Factory for creating a GM session ViewModel with repository interfaces. */
 class GameViewModelGMViewModelFactory(
     private val sessionRepository: GameSessionRepository,
+    private val workspaceRepository: WorkspaceRepository,
     private val groupId: String,
 ) : ViewModelProvider.Factory {
 
   @Suppress("UNCHECKED_CAST")
   override fun <T : ViewModel> create(modelClass: Class<T>): T {
     if (modelClass.isAssignableFrom(GameViewModelGMViewModel::class.java)) {
-      return GameViewModelGMViewModel(sessionRepository, groupId) as T
+      return GameViewModelGMViewModel(sessionRepository, workspaceRepository, groupId) as T
     }
     throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
   }
@@ -60,6 +62,7 @@ class GameViewModelGMViewModelFactory(
  */
 class GameViewModelGMViewModel(
     private val sessionRepository: GameSessionRepository,
+    private val workspaceRepository: WorkspaceRepository,
     private val groupId: String,
 ) : ViewModel(), GameViewModelGM {
 
@@ -344,6 +347,8 @@ class GameViewModelGMViewModel(
       }
     }
   }
+
+  override fun loadGroupDocuments() {}
 
   /** Observes the campaign session and updates the UI state as snapshots arrive. */
   private fun observeSession() {

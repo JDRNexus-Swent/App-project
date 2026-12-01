@@ -52,7 +52,7 @@ import com.github.se.jdrnexus.resources.ScreenBottomBar
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.AddEnemyDialog
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmActivitySection
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmCombatSection
-import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmLoreSection
+import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmDocumentsSection
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmNpcDialog
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmNpcSection
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmSection
@@ -90,6 +90,7 @@ fun GameScreenGM(
         viewModel.loadNPCs()
         viewModel.loadLoreDocuments()
       },
+      onRetryGroupDocuments = viewModel::loadGroupDocuments,
       onTabSelected = onTabSelected,
       onDiceClick = onDiceClick,
       onStartGame = viewModel::startGame,
@@ -147,7 +148,7 @@ private fun GameStartControl(uiState: GameViewModelGMUiState, onStartGame: () ->
 /**
  * Renders the game-master session from supplied state and callbacks.
  *
- * @param uiState Current combat, activity, NPC, and lore state.
+ * @param uiState Current combat, activity, NPC, and group document state.
  * @param groupName Name shown for the active campaign.
  * @param onAddEnemy Adds a validated enemy to the encounter.
  * @param onRemoveEnemy Removes an enemy by ID.
@@ -156,6 +157,7 @@ private fun GameStartControl(uiState: GameViewModelGMUiState, onStartGame: () ->
  * @param onNextRound Advances the encounter round.
  * @param onEndCombat Ends the encounter.
  * @param onRetry Requests the unavailable session data again.
+ * @param onRetryGroupDocuments Loads the group's documents again after a failure.
  * @param onTabSelected Receives shared bottom-navigation selections.
  * @param onDiceClick Opens the dice roller.
  * @param onStartGame Starts the campaign's game session.
@@ -174,6 +176,7 @@ internal fun GameScreenGMContent(
     onNextRound: () -> Unit = {},
     onEndCombat: () -> Unit = {},
     onRetry: () -> Unit = {},
+    onRetryGroupDocuments: () -> Unit = {},
     onTabSelected: (String) -> Unit = {},
     onDiceClick: () -> Unit = {},
     onStartGame: () -> Unit = {},
@@ -184,7 +187,6 @@ internal fun GameScreenGMContent(
   var selectedNpcId by rememberSaveable { mutableStateOf<String?>(null) }
   // A set of enum values is Serializable, so the hidden sections survive rotation.
   var hidden by rememberSaveable { mutableStateOf(emptySet<GmSection>()) }
-  var expandedLoreId by rememberSaveable { mutableStateOf<String?>(null) }
   val selectedNpc = uiState.npcs.firstOrNull { it.id == selectedNpcId }
 
   Scaffold(
@@ -285,13 +287,14 @@ internal fun GameScreenGMContent(
           )
         }
       }
-      if (GmSection.LORE !in hidden) {
+      if (GmSection.DOCUMENTS !in hidden) {
         item {
-          GmLoreSection(
-              loreDocuments = uiState.loreDocuments,
-              expandedLoreId = expandedLoreId,
-              onDismiss = { hidden += GmSection.LORE },
-              onToggleLore = { id -> expandedLoreId = if (expandedLoreId == id) null else id },
+          GmDocumentsSection(
+              documents = uiState.groupDocuments,
+              loadFailed = uiState.groupDocumentsLoadFailed,
+              onDismiss = { hidden += GmSection.DOCUMENTS },
+              onOpen = {},
+              onRetry = onRetryGroupDocuments,
           )
         }
       }

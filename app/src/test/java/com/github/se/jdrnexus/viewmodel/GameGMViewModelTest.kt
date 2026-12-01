@@ -21,6 +21,7 @@ import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModel
 import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModelFactory
 import com.github.se.jdrnexus.ui.gameManagement.gm.LoreDocument
 import com.github.se.jdrnexus.ui.gameManagement.gm.Npc
+import com.github.se.jdrnexus.utils.FakeGroupFolderWorkspaceRepository
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -247,7 +248,7 @@ class GameGMViewModelTest {
   @Test
   // Creates the GM ViewModel and rejects unsupported ViewModel types.
   fun factoryCreatesViewModelAndRejectsUnknownTypes() {
-    val factory = GameViewModelGMViewModelFactory(repository, groupId)
+    val factory = GameViewModelGMViewModelFactory(repository, FakeGroupFolderWorkspaceRepository(), groupId)
     Assert.assertNotNull(factory.create(GameViewModelGMViewModel::class.java))
 
     class DummyViewModel : ViewModel()
@@ -980,7 +981,8 @@ class GameGMViewModelTest {
           false,
       )
 
-  private fun createViewModel() = GameViewModelGMViewModel(repository, groupId)
+  private fun createViewModel() =
+      GameViewModelGMViewModel(repository, FakeGroupFolderWorkspaceRepository(), groupId)
 
   private fun goblinSheet() =
       CharacterFile("Goblin", emptyList(), emptyList(), CharacterHealthPoints(6, 8))
