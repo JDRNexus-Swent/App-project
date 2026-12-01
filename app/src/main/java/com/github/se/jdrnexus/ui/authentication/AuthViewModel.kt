@@ -33,6 +33,17 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/**
+ * What the sign-in and sign-up screens show.
+ *
+ * @property email text in the email field.
+ * @property password text in the password field.
+ * @property username text in the sign-up username field.
+ * @property emailError message under the email field, or `null` when it is valid.
+ * @property passwordError message under the password field, or `null` when it is valid.
+ * @property usernameError message under the username field, or `null` when it is valid.
+ * @property status state of the last authentication request.
+ */
 data class AuthUiState(
     val email: String = "",
     val password: String = "",
@@ -51,13 +62,18 @@ data class AuthUiState(
     val isSignedOut: Boolean = false,
 )
 
+/** State of the last authentication request. */
 sealed interface AuthStatus {
+  /** No request is running and nothing failed. */
   data object Idle : AuthStatus
 
+  /** A request is running; the screens disable their buttons. */
   data object Loading : AuthStatus
 
+  /** [user] is signed in. */
   data class Success(val user: AuthUser) : AuthStatus
 
+  /** The last request or form check failed; [message] is the text the screen shows. */
   data class Error(val message: String) : AuthStatus
 }
 
@@ -66,13 +82,17 @@ sealed interface SessionState {
   /** The repository has not reported the session yet. */
   data object Checking : SessionState
 
+  /** An account is signed in. */
   data object SignedIn : SessionState
 
+  /** Nobody is signed in. */
   data object SignedOut : SessionState
 }
 
 /**
- * Signs the user up, in and out.
+ * Validates the sign-in and sign-up forms and runs email, Google and sign-out requests. Errors are
+ * exposed as the text the screens show, in [AuthStatus.Error] and the field errors of
+ * [AuthUiState].
  *
  * @param repository Authenticates the user.
  * @param workspaceRepository Tells, before signing out, whether changes made offline have not
@@ -85,6 +105,7 @@ class AuthViewModel(
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(AuthUiState())
+  /** The form and request state the screens render. */
   val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
   // The last session the repository reported; only used to spot a session that ends.
@@ -156,10 +177,24 @@ class AuthViewModel(
     }
   }
 
+  /**
+   * Updates the email field and clears its error once the address is valid. Any [AuthStatus.Error]
+   * goes back to [AuthStatus.Idle], unless a request is running or succeeded.
+   */
   fun onEmailChange(email: String) = updateInput { copy(email = email) }
 
+  /**
+   * Updates the password field and clears its error once the rule behind it is met: the sign-in
+   * [AuthError.EMPTY_PASSWORD] error at the first character, the sign-up length error at
+   * [MIN_PASSWORD_LENGTH] characters. Any [AuthStatus.Error] goes back to [AuthStatus.Idle], unless
+   * a request is running or succeeded.
+   */
   fun onPasswordChange(password: String) = updateInput { copy(password = password) }
 
+  /**
+   * Updates the username field and clears its error once it is not blank. Any [AuthStatus.Error]
+   * goes back to [AuthStatus.Idle], unless a request is running or succeeded.
+   */
   fun onUsernameChange(username: String) = updateInput { copy(username = username) }
 
   /**
@@ -182,6 +217,12 @@ class AuthViewModel(
     }
   }
 
+  /**
+   * Validates the form for sign-up (valid email, password of at least [MIN_PASSWORD_LENGTH]
+   * characters, a username) and creates the account. Ignored while a request is running or after a
+   * sign-in or sign-up has succeeded. If validation fails, sets the field errors (and the status to
+   * [AuthStatus.Error] for the first of them) and sends no request.
+   */
   fun signUp() {
     if (isAuthenticationLocked()) return
     val form = _uiState.value
@@ -199,6 +240,11 @@ class AuthViewModel(
     }
   }
 
+  /**
+   * Validates the email and a non-empty password, then signs in. Ignored while a request is running
+   * or after a sign-in or sign-up has succeeded. If validation fails, sets the field errors (and
+   * the status to [AuthStatus.Error] for the first of them) and sends no request.
+   */
   fun signIn() {
     if (isAuthenticationLocked()) return
     val form = _uiState.value
@@ -283,6 +329,10 @@ class AuthViewModel(
     }
   }
 
+  /**
+   * Opens the Google account picker through [credentialManager] and signs in with the chosen
+   * account. Closing the picker returns to [AuthStatus.Idle] without an error.
+   */
   fun googleSignIn(
       context: Context,
       credentialManager: CredentialManager,
@@ -341,6 +391,10 @@ class AuthViewModel(
     }
   }
 
+  /**
+   * Signs in with a Google ID [token] already obtained; a blank token fails without a request.
+   * Ignored while a request is running or after a sign-in or sign-up has succeeded.
+   */
   fun signInWithGoogle(token: String) {
     if (isAuthenticationLocked()) return
     if (token.isBlank()) {
@@ -443,13 +497,16 @@ class AuthViewModel(
   }
 
   companion object {
+    /** Creates the ViewModel with the Firebase repository. */
     val Factory: ViewModelProvider.Factory = viewModelFactory {
       initializer {
         AuthViewModel(AuthRepositoryFirebase(), WorkspaceRepositoryProvider.repository)
       }
     }
 
+    /** Shortest password sign-up accepts. */
     const val MIN_PASSWORD_LENGTH = 6
+    /** Pattern an email must match before any request is sent. */
     val EMAIL_PATTERN = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
   }
 }

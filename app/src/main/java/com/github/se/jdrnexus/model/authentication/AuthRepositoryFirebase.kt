@@ -22,9 +22,16 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
+/**
+ * [AuthRepository] backed by Firebase Authentication. Firebase error codes are turned into
+ * [AuthError] values, so no Firebase type or message reaches the ViewModels.
+ *
+ * The internal constructor takes a [FirebaseAuthClient] so tests can pass a fake.
+ */
 class AuthRepositoryFirebase internal constructor(private val client: FirebaseAuthClient) :
     AuthRepository {
 
+  /** @param firebaseAuth the Firebase Authentication instance; the app's default one if omitted. */
   constructor(
       firebaseAuth: FirebaseAuth = FirebaseAuth.getInstance()
   ) : this(FirebaseAuthClientFirebase(firebaseAuth))
@@ -49,6 +56,14 @@ class AuthRepositoryFirebase internal constructor(private val client: FirebaseAu
           return AuthResult.Failure(authErrorFor(failure))
         }
 
+    // Firebase creates the account and saves the username in two separate calls. If the second one
+    // fails or is cancelled, the account exists without a username and the email is now taken, so
+    // a retry would fail with EMAIL_ALREADY_IN_USE. The account is therefore deleted and signed out
+    // again. That cleanup runs in NonCancellable so it still finishes when the caller is cancelled
+    // mid sign-up (leaving the screen, for example); a cancelled coroutine would otherwise skip the
+    // deletion. If the cleanup fails, its error is attached to the cancellation as a suppressed
+    // exception, or returned as AccountCreatedNeedsRecovery so the screen tells the user to sign in
+    // instead of retrying.
     return try {
       AuthResult.Success(client.updateUsername(createdUser.uid, cleanUsername))
     } catch (cancellation: CancellationException) {
@@ -155,8 +170,9 @@ internal interface FirebaseAuthClient {
   fun signOut()
 
   /**
-   * Reloads the signed-in account from the server. Signs out and throws
-   * [AuthError.SESSION_NOT_FOUND] when the account or its session is no longer valid.
+   * Reloads the signed-in account from the server. Throws an [AuthOperationException] with
+   * [AuthError.SESSION_NOT_FOUND] when nobody is signed in, or when the account or its session is
+   * no longer valid; only in the invalid-account case does it also sign out.
    */
   suspend fun reloadCurrentUser()
 }
