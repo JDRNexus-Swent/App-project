@@ -51,12 +51,12 @@ class GroupManagementViewModel(
    *   again.
    * @property firstReadDone True once the first read has ended, whatever its result.
    */
-  private data class Profiles(
+  private data class ProfileReadState(
       val found: Map<String, UserProfile> = emptyMap(),
       val firstReadDone: Boolean = false,
   )
 
-  private val profiles = MutableStateFlow(Profiles())
+  private val profiles = MutableStateFlow(ProfileReadState())
 
   /** The collection of the group; it ends at the first error, and only [retry] starts another. */
   private var groupJob: Job? = null
@@ -126,7 +126,7 @@ class GroupManagementViewModel(
     }
   }
 
-  private fun showGroup(user: AuthUser?, group: CampaignGroup?, profiles: Profiles) {
+  private fun showGroup(user: AuthUser?, group: CampaignGroup?, profiles: ProfileReadState) {
     if (group == null) {
       _uiState.update { it.copy(isLoading = false, isGroupDeleted = true) }
       return
