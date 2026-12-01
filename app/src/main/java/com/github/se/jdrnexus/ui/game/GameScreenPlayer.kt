@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
@@ -47,7 +51,7 @@ import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.resources.ScreenBottomBar
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 
-/** Displays the player's character sheet and saves pending edits before navigating away. */
+/** Displays the player's turn and character sheet, saving pending edits before navigating away. */
 @Composable
 fun GameScreenPlayer(
     groupId: String,
@@ -158,23 +162,26 @@ private fun GameScreenPlayerContent(
   Scaffold(
       contentColor = MaterialTheme.colorScheme.onSurface,
       topBar = {
-        AppTopBar(
-            title = stringResource(R.string.game_player_title),
-            onBack = onBack,
-            backTestTag = C.Tag.game_player_back,
-            trailingContent = {
-              IconButton(
-                  onClick = { uiState.groupId?.let(onOpenGroupWorkspace) },
-                  enabled = uiState.groupId != null,
-                  modifier = Modifier.testTag(C.Tag.game_player_workspace),
-              ) {
-                Icon(
-                    Icons.Outlined.Folder,
-                    contentDescription = stringResource(R.string.game_player_workspace),
-                )
-              }
-            },
-        )
+        Column {
+          AppTopBar(
+              title = stringResource(R.string.game_player_title),
+              onBack = onBack,
+              backTestTag = C.Tag.game_player_back,
+              trailingContent = {
+                IconButton(
+                    onClick = { uiState.groupId?.let(onOpenGroupWorkspace) },
+                    enabled = uiState.groupId != null,
+                    modifier = Modifier.testTag(C.Tag.game_player_workspace),
+                ) {
+                  Icon(
+                      Icons.Outlined.Folder,
+                      contentDescription = stringResource(R.string.game_player_workspace),
+                  )
+                }
+              },
+          )
+          uiState.yourTurnRound?.let { PlayerTurnBanner(it) }
+        }
       },
       bottomBar = { ScreenBottomBar(selectedTab, onTabSelected) },
   ) { contentPadding ->
@@ -224,6 +231,32 @@ private fun GameScreenPlayerContent(
           )
         }
       }
+    }
+  }
+}
+
+/** Keeps the turn and round visible above the scrollable character sheet. */
+@Composable
+private fun PlayerTurnBanner(round: Int) {
+  Surface(
+      modifier =
+          Modifier.fillMaxWidth()
+              .padding(horizontal = 16.dp)
+              .testTag(C.Tag.game_player_turn_banner)
+              .semantics { liveRegion = LiveRegionMode.Polite },
+      shape = MaterialTheme.shapes.medium,
+      color = MaterialTheme.colorScheme.primaryContainer,
+      contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+  ) {
+    Column(modifier = Modifier.padding(12.dp)) {
+      Text(
+          text = stringResource(R.string.game_player_your_turn),
+          style = MaterialTheme.typography.titleMedium,
+      )
+      Text(
+          text = stringResource(R.string.game_gm_round, round),
+          style = MaterialTheme.typography.bodyMedium,
+      )
     }
   }
 }

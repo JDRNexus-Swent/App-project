@@ -48,6 +48,7 @@
     <string name="enter_workspace_action">Enter workspace</string>
     <!-- Player game screen -->
     <string name="game_player_title">Game session</string>
+    <string name="game_player_your_turn">It\'s your turn</string>
     <string name="game_player_leave_title">Changes could not be saved</string>
     <string name="game_player_leave_anyway">Leave anyway</string>
     <string name="game_player_stay">Stay</string>

@@ -5,6 +5,9 @@ package com.github.se.jdrnexus.ui.game
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.gameManagement.GamePlayerCombatant
+import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
+import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.GroupRepository
@@ -20,10 +23,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -38,6 +44,10 @@ import kotlinx.coroutines.launch
  * hidden folders are skipped. The first readable character file owned by the player is their
  * character.
  *
+ * The turn banner follows [GameSessionRepository.observeSession] and matches the current combatant
+ * to the signed-in player and the displayed character sheet. Combat data can be unavailable while
+ * the character sheet is displayed and edited.
+ *
  * When a remote update arrives while the character has unsaved local edits, the local edits are
  * kept until [saveCharacter] succeeds; otherwise the character always shows the latest version.
  *
@@ -48,6 +58,7 @@ class GamePlayerViewModel(
     private val workspaceRepository: WorkspaceRepository,
     private val groupRepository: GroupRepository,
     private val authRepository: AuthRepository,
+    private val sessionRepository: GameSessionRepository,
 ) : ViewModel(), GamePlayerInterfaceVM {
   private val _uiState = MutableStateFlow(GamePlayerUiState())
   override val uiState: StateFlow<GamePlayerUiState> = _uiState.asStateFlow()
@@ -72,15 +83,20 @@ class GamePlayerViewModel(
                 authRepository.authState.map { it?.uid }.distinctUntilChanged(),
                 groupRepository.getGroupFlow(groupId),
                 observeGroupFiles(folderId = groupId, groupId = groupId),
-            ) { userId, group, files ->
-              Snapshot(userId, group, files)
+                observeCombatSession(groupId),
+            ) { userId, group, files, combat ->
+              Snapshot(userId, group, files, combat)
             }
             .collect { applySnapshot(it) }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
         _uiState.update {
-          it.copy(isLoading = false, error = e.message?.takeIf(String::isNotBlank) ?: LOAD_ERROR)
+          it.copy(
+              isLoading = false,
+              error = e.message?.takeIf(String::isNotBlank) ?: LOAD_ERROR,
+              yourTurnRound = null,
+          )
         }
       }
     }
@@ -236,11 +252,23 @@ class GamePlayerViewModel(
       val userId: String?,
       val group: CampaignGroup?,
       val files: List<JDRFile>,
+      val combat: GameSessionSnapshot?,
   )
+
+  /** Lets the sheet load before the first combat update and clears a turn if the listener fails. */
+  private fun observeCombatSession(groupId: String): Flow<GameSessionSnapshot?> =
+      flow<GameSessionSnapshot?> {
+            emit(null)
+            emitAll(sessionRepository.observeSession(groupId))
+          }
+          .catch { failure ->
+            if (failure is CancellationException || failure !is Exception) throw failure
+            emit(null)
+          }
 
   /** Maps one combined repository emission into screen state, keeping unsaved local edits. */
   private fun applySnapshot(snapshot: Snapshot) {
-    val (userId, group, files) = snapshot
+    val (userId, group, files, combat) = snapshot
     if (userId == null) return failSession(SIGNED_OUT_ERROR)
     if (group == null) return failSession(GROUP_NOT_FOUND_ERROR)
 
@@ -264,13 +292,28 @@ class GamePlayerViewModel(
           isLoading = false,
           error =
               current.error?.takeUnless { it == SIGNED_OUT_ERROR || it == GROUP_NOT_FOUND_ERROR },
+          yourTurnRound = character?.let { combat?.roundForCharacter(userId, it.file.id) },
       )
     }
   }
 
+  /** Returns the active round when both the player and their displayed sheet match the turn. */
+  private fun GameSessionSnapshot.roundForCharacter(userId: String, sheetId: String): Int? {
+    if (!isCombatActive) return null
+    val combatant =
+        combatants.find { it.id == currentCombatantId } as? GamePlayerCombatant ?: return null
+    return currentRound.takeIf { combatant.ownerId == userId && combatant.sheetId == sheetId }
+  }
+
   private fun failSession(message: String) {
     _uiState.update {
-      it.copy(character = null, isLoading = false, error = message, hpError = null)
+      it.copy(
+          character = null,
+          isLoading = false,
+          error = message,
+          hpError = null,
+          yourTurnRound = null,
+      )
     }
   }
 
