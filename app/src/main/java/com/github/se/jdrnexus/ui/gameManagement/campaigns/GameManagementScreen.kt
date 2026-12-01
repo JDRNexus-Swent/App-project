@@ -276,16 +276,16 @@ internal fun GameManagementScreenContent(
         }
         if (!isOnline) item { NeedsConnectionHint(isOnline = false) }
       }
-      if (uiState.successMessage.isNotEmpty()) {
+      uiState.createdGroupName?.let { groupName ->
         item {
           SuccessBanner(
-              message = uiState.successMessage,
+              message = groupName,
               colors = colors,
               onDismiss = onDismissSuccess,
           )
         }
       }
-      when (val loadState = uiState.loadState) {
+      when (uiState.loadState) {
         GroupLoadState.Loading -> item { GroupLoadingCard(colors) }
         GroupLoadState.SignedOut ->
             item {
@@ -295,10 +295,10 @@ internal fun GameManagementScreenContent(
                   modifier = Modifier.padding(vertical = 16.dp),
               )
             }
-        is GroupLoadState.Error ->
+        GroupLoadState.Error ->
             item {
               GroupLoadError(
-                  message = loadState.message,
+                  message = "",
                   colors = colors,
                   onRetry = onRetryLoad,
               )
@@ -991,7 +991,7 @@ private fun CreateGroupDialog(
   var nameTouched by rememberSaveable { mutableStateOf(false) }
   val nameIsEmpty = uiState.groupName.isBlank()
   val showRequiredError = nameTouched && nameIsEmpty
-  val isFailure = uiState.createError.isNotEmpty() && !nameIsEmpty
+  val isFailure = uiState.createError != null && !nameIsEmpty
   val dialogContent: @Composable () -> Unit = {
     Column(
         modifier =

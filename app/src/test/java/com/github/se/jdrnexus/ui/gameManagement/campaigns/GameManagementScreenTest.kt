@@ -28,6 +28,7 @@ import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.RecordingInvitationVM
+import com.github.se.jdrnexus.viewmodel.CreateGroupError
 import com.github.se.jdrnexus.viewmodel.GameManagementUiState
 import com.github.se.jdrnexus.viewmodel.GroupActionState
 import com.github.se.jdrnexus.viewmodel.GroupLoadState
@@ -163,12 +164,12 @@ class GameManagementScreenTest {
   fun loadErrorShowsMessageAndRetryInvokesCallback() {
     var retries = 0
     setContent(
-        uiState = GameManagementUiState(loadState = GroupLoadState.Error("No connection")),
+        uiState = GameManagementUiState(loadState = GroupLoadState.Error),
         onRetryLoad = { retries++ },
     )
 
     composeTestRule.onNodeWithText("Couldn't load groups").assertIsDisplayed()
-    composeTestRule.onNodeWithText("No connection").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Unable to load groups.").assertIsDisplayed()
     composeTestRule.onNodeWithText("Retry loading").performClick()
 
     assertEquals(1, retries)
@@ -225,6 +226,15 @@ class GameManagementScreenTest {
 
   @Test
   fun createDialogShowsFailureAndAllowsRetry() {
+    assertCreateFailureIsShownAndRetryable(CreateGroupError.CREATE_FAILED)
+  }
+
+  @Test
+  fun createDialogShowsTheSameFailureTextWhenOffline() {
+    assertCreateFailureIsShownAndRetryable(CreateGroupError.OFFLINE)
+  }
+
+  private fun assertCreateFailureIsShownAndRetryable(error: CreateGroupError) {
     var attempts = 0
     setContent(
         uiState =
@@ -232,7 +242,7 @@ class GameManagementScreenTest {
                 .copy(
                     isCreateDialogOpen = true,
                     groupName = "Keep this name",
-                    createState = GroupActionState.Error("Offline"),
+                    createState = GroupActionState.Error(error),
                 ),
         onCreateGroup = { attempts++ },
     )
@@ -241,6 +251,42 @@ class GameManagementScreenTest {
     composeTestRule.onNodeWithText("Retry creation").performClick()
 
     assertEquals(1, attempts)
+  }
+
+  @Test
+  fun createDialogShowsNoFailureTextWhileTheNameIsEmpty() {
+    setContent(
+        uiState =
+            stateFor()
+                .copy(
+                    isCreateDialogOpen = true,
+                    groupName = "",
+                    createState = GroupActionState.Error(CreateGroupError.NOT_SIGNED_IN),
+                )
+    )
+
+    composeTestRule
+        .onAllNodesWithText("You must be signed in to create a group.")
+        .assertCountEquals(0)
+    composeTestRule.onAllNodesWithText("Couldn't create your group.").assertCountEquals(0)
+  }
+
+  @Test
+  fun createDialogTellsSignedOutUserToSignInInsteadOfCheckingConnection() {
+    setContent(
+        uiState =
+            stateFor()
+                .copy(
+                    isCreateDialogOpen = true,
+                    groupName = "Keep this name",
+                    createState = GroupActionState.Error(CreateGroupError.NOT_SIGNED_IN),
+                )
+    )
+
+    composeTestRule.onNodeWithText("You must be signed in to create a group.").assertIsDisplayed()
+    composeTestRule
+        .onAllNodesWithText("Check your connection and try again. Your group name is still here.")
+        .assertCountEquals(0)
   }
 
   @Test
@@ -270,7 +316,7 @@ class GameManagementScreenTest {
                     createState =
                         GroupActionState.Success(
                             groupId = "new-campaign",
-                            message = "New campaign was created.",
+                            groupName = "New campaign",
                         )
                 ),
         onDismissSuccess = { dismissals++ },

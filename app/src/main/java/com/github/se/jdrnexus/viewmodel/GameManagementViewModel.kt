@@ -41,6 +41,14 @@ enum class GroupRole {
 /** A campaign and the signed-in user's role in it, ready for presentation by the screen. */
 data class UserGroup(val group: CampaignGroup, val role: GroupRole)
 
+/** Why creating a group failed. */
+enum class CreateGroupError {
+  NOT_SIGNED_IN,
+  NAME_REQUIRED,
+  OFFLINE,
+  CREATE_FAILED,
+}
+
 /** State of group creation. */
 sealed interface GroupActionState {
   data object Idle : GroupActionState
@@ -48,9 +56,9 @@ sealed interface GroupActionState {
   data object Loading : GroupActionState
 
   /** Success may include a message for the screen to display. */
-  data class Success(val groupId: String, val message: String = "") : GroupActionState
+  data class Success(val groupId: String, val groupName: String) : GroupActionState
 
-  data class Error(val message: String) : GroupActionState
+  data class Error(val error: CreateGroupError) : GroupActionState
 }
 
 /** Progress of loading or regenerating the invite code of a group the user manages. */
@@ -98,7 +106,7 @@ sealed interface GroupLoadState {
    * The subscription failed; [message] is displayable and [GameManagementViewModel.loadGroups]
    * retries.
    */
-  data class Error(val message: String) : GroupLoadState
+  data object Error : GroupLoadState
 }
 
 /**
@@ -121,11 +129,11 @@ data class GameManagementUiState(
   val isCreatingGroup: Boolean
     get() = createState == GroupActionState.Loading
 
-  val createError: String
-    get() = (createState as? GroupActionState.Error)?.message.orEmpty()
+  val createError: CreateGroupError?
+    get() = (createState as? GroupActionState.Error)?.error
 
-  val successMessage: String
-    get() = (createState as? GroupActionState.Success)?.message.orEmpty()
+  val createdGroupName: String?
+    get() = (createState as? GroupActionState.Success)?.groupName
 }
 
 /**
@@ -192,8 +200,7 @@ class GameManagementViewModel(
             groupsJob?.cancel()
             groupsJob = null
             currentUserId = null
-            val message = failure.message?.takeIf(String::isNotBlank) ?: "Unable to load groups."
-            _uiState.value = GameManagementUiState(loadState = GroupLoadState.Error(message))
+            _uiState.value = GameManagementUiState(loadState = GroupLoadState.Error)
           }
           .collect { userId ->
             cancelActions()
@@ -276,8 +283,7 @@ class GameManagementViewModel(
         throw cancellation
       } catch (failure: Exception) {
         currentCoroutineContext().ensureActive()
-        val message = failure.message?.takeIf(String::isNotBlank) ?: "Unable to load groups."
-        _uiState.update { it.copy(groups = emptyList(), loadState = GroupLoadState.Error(message)) }
+        _uiState.update { it.copy(groups = emptyList(), loadState = GroupLoadState.Error) }
       }
     }
   }
@@ -308,8 +314,8 @@ class GameManagementViewModel(
     val cleanName = name.trim()
     val error =
         when {
-          userId == null -> "You must be signed in to create a group."
-          cleanName.isEmpty() -> "A group name is required."
+          userId == null -> CreateGroupError.CREATE_FAILED
+          cleanName.isEmpty() -> CreateGroupError.CREATE_FAILED
           else -> null
         }
     if (error != null) {
@@ -336,7 +342,7 @@ class GameManagementViewModel(
         currentCoroutineContext().ensureActive()
         _uiState.update {
           it.copy(
-              createState = GroupActionState.Success(group.id, "${group.name} was created."),
+              createState = GroupActionState.Success(group.id, ""),
               isCreateDialogOpen = false,
               groupName = "",
           )
@@ -345,8 +351,9 @@ class GameManagementViewModel(
         throw cancellation
       } catch (failure: Exception) {
         currentCoroutineContext().ensureActive()
-        val message = failure.message?.takeIf(String::isNotBlank) ?: "Unable to create the group."
-        _uiState.update { it.copy(createState = GroupActionState.Error(message)) }
+        _uiState.update {
+          it.copy(createState = GroupActionState.Error(CreateGroupError.CREATE_FAILED))
+        }
       }
     }
   }
