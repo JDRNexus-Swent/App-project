@@ -46,6 +46,9 @@
     <!-- Game management screen -->
     <string name="play_action">Play</string>
     <string name="enter_workspace_action">Enter workspace</string>
+    <string name="groups_error_load">Unable to load groups.</string>
+    <string name="groups_created">%1$s was created.</string>
+    <string name="groups_create_not_signed_in">You must be signed in to create a group.</string>
     <!-- Player game screen -->
     <string name="game_player_title">Game session</string>
     <string name="game_player_leave_title">Changes could not be saved</string>

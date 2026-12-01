@@ -87,6 +87,7 @@ import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.profile.ProfileButton
 import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.viewmodel.CreateGroupError
 import com.github.se.jdrnexus.viewmodel.GameManagementUiState
 import com.github.se.jdrnexus.viewmodel.GameManagementViewModel
 import com.github.se.jdrnexus.viewmodel.GroupLoadState
@@ -279,7 +280,7 @@ internal fun GameManagementScreenContent(
       uiState.createdGroupName?.let { groupName ->
         item {
           SuccessBanner(
-              message = groupName,
+              message = stringResource(R.string.groups_created, groupName),
               colors = colors,
               onDismiss = onDismissSuccess,
           )
@@ -298,7 +299,7 @@ internal fun GameManagementScreenContent(
         GroupLoadState.Error ->
             item {
               GroupLoadError(
-                  message = "",
+                  message = stringResource(R.string.groups_error_load),
                   colors = colors,
                   onRetry = onRetryLoad,
               )
@@ -1062,7 +1063,14 @@ private fun CreateGroupDialog(
       if (uiState.isCreatingGroup) {
         Text("Creating your group. Please wait...", color = colors.secondaryText, fontSize = 11.sp)
       }
-      if (isFailure) {
+      if (isFailure && uiState.createError == CreateGroupError.NOT_SIGNED_IN) {
+        // Retrying can't fix a signed-out user, so don't suggest checking the connection.
+        Text(
+            stringResource(R.string.groups_create_not_signed_in),
+            color = MaterialTheme.colorScheme.error,
+            fontSize = 12.sp,
+        )
+      } else if (isFailure) {
         Text(
             "Couldn't create your group.",
             color = MaterialTheme.colorScheme.error,
