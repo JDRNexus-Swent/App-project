@@ -68,6 +68,8 @@ object C {
     const val profile_save = "profile_save"
     const val profile_cancel = "profile_cancel"
     const val profile_pick_picture = "profile_pick_picture"
+    const val personal_new_image = "personal_new_image"
+    const val image_upload_progress = "image_upload_progress"
     const val profile_retry = "profile_retry"
     const val profile_loading = "profile_loading"
     const val profile_saving = "profile_saving"
