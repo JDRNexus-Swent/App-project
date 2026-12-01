@@ -77,7 +77,9 @@ data class LoreDocument(
  *
  * @property combatants The combatants in turn order: highest initiative first, ties in the order
  *   they were added.
- * @property currentCombatantId The combatant whose turn it is, null outside a combat.
+ * @property currentCombatantId The combatant whose turn it is. Null outside a combat, and also
+ *   during a combat where nobody has the turn yet: one started with nobody in it, or one saved
+ *   before turns existed. In both cases, the next turn goes to the first combatant of the order.
  * @property isAdvancingTurn Whether a [GameViewModelGM.nextTurn] request is still being saved.
  * @property isGameStarted Whether the campaign's game session has been started.
  * @property isStartingGame Whether a [GameViewModelGM.startGame] request is still being saved.

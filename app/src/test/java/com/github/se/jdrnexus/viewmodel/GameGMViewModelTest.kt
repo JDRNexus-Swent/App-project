@@ -817,7 +817,7 @@ class GameGMViewModelTest {
     viewModel.addEnemy(goblin)
     advanceUntilIdle()
 
-    assertEquals("Enemy already exists.", viewModel.uiState.value.error)
+    assertEquals("Combatant already exists.", viewModel.uiState.value.error)
     assertEquals(listOf(goblin), viewModel.uiState.value.enemies)
     assertEquals(1, repository.savedSessions.size)
   }

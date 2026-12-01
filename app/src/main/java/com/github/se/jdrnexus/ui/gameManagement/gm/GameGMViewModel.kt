@@ -99,7 +99,6 @@ class GameViewModelGMViewModel(
     mutateSession { session ->
       require(enemy.id.isNotBlank()) { "Enemy ID cannot be empty." }
       require(enemy.name.isNotBlank()) { "Enemy name cannot be empty." }
-      require(session.combatants.none { it.id == enemy.id }) { "Enemy already exists." }
       session.withCombatant(enemy.toRepositoryCombatant())
     }
   }
