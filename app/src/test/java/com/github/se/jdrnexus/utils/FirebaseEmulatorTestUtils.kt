@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -40,7 +41,8 @@ import org.robolectric.Shadows.shadowOf
 /**
  * Shared helpers for every test class that talks to the Firestore emulator.
  *
- * Those tests need the emulator started with: firebase emulators:exec --only auth,firestore
+ * Those tests need the emulator started with: firebase emulators:exec --only auth,firestore (add
+ * functions for the tests of the Cloud Functions, see [emulatorProjectFirestore]).
  */
 object FirebaseEmulatorTestUtils {
 
@@ -48,6 +50,10 @@ object FirebaseEmulatorTestUtils {
   const val DEFAULT_TIMEOUT_MS = 5000L
 
   private const val EMULATOR_APP_NAME = "EmulatorApp"
+  private const val EMULATOR_PROJECT_APP_NAME = "EmulatorProjectApp"
+
+  /** Project the emulators are started with (`firebase emulators:exec --project`). */
+  private const val EMULATOR_PROJECT_ID = "demo-jdrnexus"
   private const val EMULATOR_HOST = "127.0.0.1"
   private const val EMULATOR_PORT = 8080
   private const val AUTH_EMULATOR_PORT = 9099
@@ -75,6 +81,27 @@ object FirebaseEmulatorTestUtils {
     val context = ApplicationProvider.getApplicationContext<Context>()
     if (FirebaseApp.getApps(context).isEmpty()) FirebaseApp.initializeApp(context)
     return emulatorFirestore(FirebaseApp.getInstance())
+  }
+
+  /**
+   * Returns a Firestore instance on the emulator for the project the emulators are started with
+   * (`demo-jdrnexus`), instead of the project of google-services.json that the other helpers use.
+   * The Functions emulator only reacts to writes in its own project, so the tests of the Cloud
+   * Functions write and read their data through this instance, with the *BypassingRules helpers.
+   */
+  fun emulatorProjectFirestore(): FirebaseFirestore {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    if (FirebaseApp.getApps(context).isEmpty()) FirebaseApp.initializeApp(context)
+    val app =
+        FirebaseApp.getApps(context).firstOrNull { it.name == EMULATOR_PROJECT_APP_NAME }
+            ?: FirebaseApp.initializeApp(
+                context,
+                FirebaseOptions.Builder(FirebaseApp.getInstance().options)
+                    .setProjectId(EMULATOR_PROJECT_ID)
+                    .build(),
+                EMULATOR_PROJECT_APP_NAME,
+            )
+    return emulatorFirestore(app)
   }
 
   // Points the Firestore instance of [app] to the emulator, or aborts if it already uses a server.
@@ -164,6 +191,17 @@ object FirebaseEmulatorTestUtils {
         JSONObject().put("update", fields.put("name", documentName(firestore, documentPath)))
     commitAsOwner(firestore, listOf(write))
   }
+
+  /**
+   * Deletes the document [documentPath], bypassing the security rules. Its sub-collections are
+   * kept, as with any Firestore delete. For tests where who deletes does not matter, such as the
+   * tests of the Cloud Functions, which react to any deletion.
+   */
+  suspend fun deleteBypassingRules(firestore: FirebaseFirestore, documentPath: String) =
+      commitAsOwner(
+          firestore,
+          listOf(JSONObject().put("delete", documentName(firestore, documentPath))),
+      )
 
   /**
    * Makes [userId] a member of [groupIds] for the rules, which read `users/{uid}.groupIds`, by
