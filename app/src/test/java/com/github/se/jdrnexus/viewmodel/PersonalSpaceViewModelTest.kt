@@ -4,6 +4,7 @@ package com.github.se.jdrnexus.viewmodel
 
 import android.net.Uri
 import android.os.Looper
+import androidx.lifecycle.ViewModelStore
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.FileEdit
@@ -1038,6 +1039,26 @@ class PersonalSpaceViewModelTest {
 
     assertTrue(images.uploadCancelled)
     assertEquals(ImageUploadState(), viewModel.uiState.value.imageUpload)
+  }
+
+  // Leaving the Personal Space for an earlier screen pops its navigation entry, which clears the
+  // ViewModel stored there.
+  @Test
+  fun clearingTheViewModelCancelsTheRunningUpload() {
+    val images = FakeImageRepository(progressSteps = listOf(0.3f), gate = CompletableDeferred())
+    val store = ViewModelStore()
+    val viewModel =
+        PersonalSpaceViewModel(FakePersonalSpaceRepository(), FakeAuthRepository(), images)
+    store.put("personalSpace", viewModel)
+    idleMainLooper()
+    viewModel.uploadImage(picture, "Map")
+    idleMainLooper()
+    assertTrue(viewModel.uiState.value.imageUpload.isUploading)
+
+    store.clear()
+    idleMainLooper()
+
+    assertTrue(images.uploadCancelled)
   }
 
   @Test
