@@ -14,7 +14,8 @@ rules_version = '2';
 //                              but nobody can list them. Its sub-collection redemptions/{uid} holds
 //                              the proof ({ groupId }) that a user joined with the code, written in
 //                              the same batch as their addition to participantIds.
-//   map_sessions/{sessionId}   public session listings shown on the map (read-only for clients)
+//   map_sessions/{groupId}     public listings of the groups' planned sessions, shown on the map.
+//                              The id is the group id; only that group's GM writes it.
 //   profiles/{userId}          { username, bio, pictureUrl }: the profile a user shows. Only its
 //                              owner writes it; the users who share a group with them may read it.
 service cloud.firestore {
@@ -401,6 +402,13 @@ service cloud.firestore {
           && (isGm(groupId) || (isMember(groupId) && resource.data.isShared == true));
         allow write: if signedIn() && isGm(groupId);
       }
+
+      // The group's planned next session (DATA_ARCHITECTURE.md, 1.10): one document, `next`, so a
+      // group has at most one. Members read it; only the GM writes it. No shape check.
+      match /sessions/next {
+        allow read: if signedIn() && isMember(groupId);
+        allow write: if signedIn() && isGm(groupId);
+      }
     }
 
     // ------------------------------------------------------------------ users
@@ -437,10 +445,12 @@ service cloud.firestore {
 
     // ------------------------------------------------------------------ map
 
-    // Public session listings shown on the map. Publishing listings is not implemented yet, so
-    // clients cannot write them; add write rules when that feature lands.
-    match /map_sessions/{sessionId} {
+    // Public listing of a group's planned session, read by every signed-in user
+    // (DATA_ARCHITECTURE.md, 1.10). Its id is the group id, so a group has at most one, and only
+    // that group's GM writes it, in the same batch as the session. No shape check.
+    match /map_sessions/{groupId} {
       allow read: if signedIn();
+      allow write: if signedIn() && isGm(groupId);
     }
 
     // ------------------------------------------------------------------ profiles
