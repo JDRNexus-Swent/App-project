@@ -217,6 +217,7 @@ object C {
     const val game_gm_document_close = "game_gm_document_close"
     const val game_gm_document_unreadable = "game_gm_document_unreadable"
     const val game_gm_document_gone = "game_gm_document_gone"
+    const val game_gm_document_loading = "game_gm_document_loading"
     const val game_gm_add_enemy = "game_gm_add_enemy"
     const val game_gm_add_enemy_dialog = "game_gm_add_enemy_dialog"
     const val game_gm_enemy_name = "game_gm_enemy_name"

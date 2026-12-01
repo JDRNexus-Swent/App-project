@@ -9,11 +9,9 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
-import com.github.se.jdrnexus.model.personalSpace.FileEdit
 import com.github.se.jdrnexus.model.personalSpace.GroupRepository
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.model.personalSpace.Placement
-import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
 import com.github.se.jdrnexus.model.repository.AuthError
 import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthResult
@@ -34,7 +32,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -97,7 +94,8 @@ class GamePlayerViewModelTest {
   ) = GamePlayerViewModel(workspace, groups, auth)
 
   private fun ownSheetSession(): Pair<GamePlayerViewModel, FakeGroupFolderWorkspaceRepository> {
-    val workspace = FakeGroupFolderWorkspaceRepository(group.id to listOf(characterFile("own", player.uid)))
+    val workspace =
+        FakeGroupFolderWorkspaceRepository(group.id to listOf(characterFile("own", player.uid)))
     return createViewModel(workspace) to workspace
   }
 
@@ -136,7 +134,9 @@ class GamePlayerViewModelTest {
     val broken = characterFile("broken", player.uid).copy(content = "not json")
     val viewModel =
         createViewModel(
-            FakeGroupFolderWorkspaceRepository(group.id to listOf(broken, characterFile("own", player.uid)))
+            FakeGroupFolderWorkspaceRepository(
+                group.id to listOf(broken, characterFile("own", player.uid))
+            )
         )
 
     viewModel.loadSession(group.id)
@@ -149,19 +149,25 @@ class GamePlayerViewModelTest {
   @Test
   fun reportsSignedOutMissingGroupAndRepositoryFailures() = runTest {
     val signedOut =
-        createViewModel(FakeGroupFolderWorkspaceRepository(), auth = FakeAuthRepository(user = null))
+        createViewModel(
+            FakeGroupFolderWorkspaceRepository(),
+            auth = FakeAuthRepository(user = null),
+        )
     signedOut.loadSession(group.id)
     advanceUntilIdle()
     assertEquals(SIGNED_OUT_ERROR, signedOut.uiState.value.error)
     assertFalse(signedOut.uiState.value.isLoading)
 
-    val missingGroup = createViewModel(FakeGroupFolderWorkspaceRepository(), FakeGroupRepository(null))
+    val missingGroup =
+        createViewModel(FakeGroupFolderWorkspaceRepository(), FakeGroupRepository(null))
     missingGroup.loadSession(group.id)
     advanceUntilIdle()
     assertEquals(GROUP_NOT_FOUND_ERROR, missingGroup.uiState.value.error)
 
     val failing =
-        createViewModel(FakeGroupFolderWorkspaceRepository(failure = IllegalStateException("Offline")))
+        createViewModel(
+            FakeGroupFolderWorkspaceRepository(failure = IllegalStateException("Offline"))
+        )
     failing.loadSession(group.id)
     advanceUntilIdle()
     assertEquals("Offline", failing.uiState.value.error)
@@ -170,7 +176,8 @@ class GamePlayerViewModelTest {
 
   @Test
   fun loadFailureWithoutMessageShowsGenericLoadError() = runTest {
-    val viewModel = createViewModel(FakeGroupFolderWorkspaceRepository(failure = IllegalStateException()))
+    val viewModel =
+        createViewModel(FakeGroupFolderWorkspaceRepository(failure = IllegalStateException()))
 
     viewModel.loadSession(group.id)
     advanceUntilIdle()
@@ -182,7 +189,8 @@ class GamePlayerViewModelTest {
   @Test
   fun signingBackInClearsTheSignedOutErrorAndLoadsTheCharacter() = runTest {
     val auth = FakeAuthRepository(user = null)
-    val workspace = FakeGroupFolderWorkspaceRepository(group.id to listOf(characterFile("own", player.uid)))
+    val workspace =
+        FakeGroupFolderWorkspaceRepository(group.id to listOf(characterFile("own", player.uid)))
     val viewModel = createViewModel(workspace, auth = auth)
     viewModel.loadSession(group.id)
     advanceUntilIdle()
@@ -246,7 +254,9 @@ class GamePlayerViewModelTest {
   fun editsAndSaveRequireTheirOwnCharacter() = runTest {
     // Only someone else's sheet is in the group, so the player has no character.
     val workspace =
-        FakeGroupFolderWorkspaceRepository(group.id to listOf(characterFile("gm-sheet", group.gameMasterId)))
+        FakeGroupFolderWorkspaceRepository(
+            group.id to listOf(characterFile("gm-sheet", group.gameMasterId))
+        )
     val viewModel = createViewModel(workspace)
     viewModel.loadSession(group.id)
     advanceUntilIdle()

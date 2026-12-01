@@ -82,9 +82,15 @@ class GameScreenGMDocumentsTest {
 
     scrollTo(C.Tag.gameGmDocument("lore")).assertIsDisplayed()
     composeTestRule.onNodeWithText(string(R.string.game_gm_document_lore)).assertIsDisplayed()
+    // The rows are clickable and merge their children, so the marks are in the unmerged tree.
+    composeTestRule
+        .onNodeWithTag(C.Tag.gameGmDocumentHidden("lore"), useUnmergedTree = true)
+        .assertDoesNotExist()
+    scrollTo(C.Tag.gameGmDocument("character")).assertIsDisplayed()
     composeTestRule.onNodeWithText(string(R.string.game_gm_document_character)).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.gameGmDocumentHidden("character")).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.gameGmDocumentHidden("lore")).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(C.Tag.gameGmDocumentHidden("character"), useUnmergedTree = true)
+        .assertIsDisplayed()
   }
 
   @Test
@@ -148,6 +154,36 @@ class GameScreenGMDocumentsTest {
     state.value = GameViewModelGMUiState()
     composeTestRule.onNodeWithTag(C.Tag.game_gm_document_gone).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.game_gm_document_reader).assertIsDisplayed()
+  }
+
+  @Test
+  fun aReaderReopenedBeforeTheSheetsLoadWaitsInsteadOfSayingTheSheetIsGone() {
+    setContent(state.value)
+    open("lore")
+
+    // As after the app is restored: the sheet is still open but the sheets are loading again.
+    // The clock is paused because an endless spinner never lets the test idle.
+    composeTestRule.mainClock.autoAdvance = false
+    state.value = GameViewModelGMUiState(isLoading = true)
+    composeTestRule.mainClock.advanceTimeBy(100)
+
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_document_loading).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_document_gone).assertDoesNotExist()
+  }
+
+  @Test
+  fun aReaderReopenedWhenTheSheetsFailToLoadShowsTheErrorAndRetries() {
+    var retries = 0
+    setContent(state.value, onRetry = { retries++ })
+    open("lore")
+
+    state.value = GameViewModelGMUiState(groupDocumentsLoadFailed = true)
+
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_document_reader).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_documents_error).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_document_gone).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_documents_retry).performClick()
+    assertEquals(1, retries)
   }
 
   @Test

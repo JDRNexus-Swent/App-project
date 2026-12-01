@@ -21,8 +21,8 @@ import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModel
 import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModelFactory
 import com.github.se.jdrnexus.ui.gameManagement.gm.LoreDocument
 import com.github.se.jdrnexus.ui.gameManagement.gm.Npc
-import com.github.se.jdrnexus.utils.FakeGroupFolderWorkspaceRepository
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
+import com.github.se.jdrnexus.utils.FakeGroupFolderWorkspaceRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -248,7 +248,8 @@ class GameGMViewModelTest {
   @Test
   // Creates the GM ViewModel and rejects unsupported ViewModel types.
   fun factoryCreatesViewModelAndRejectsUnknownTypes() {
-    val factory = GameViewModelGMViewModelFactory(repository, FakeGroupFolderWorkspaceRepository(), groupId)
+    val factory =
+        GameViewModelGMViewModelFactory(repository, FakeGroupFolderWorkspaceRepository(), groupId)
     Assert.assertNotNull(factory.create(GameViewModelGMViewModel::class.java))
 
     class DummyViewModel : ViewModel()

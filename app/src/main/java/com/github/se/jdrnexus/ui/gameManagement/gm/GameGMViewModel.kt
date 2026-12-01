@@ -6,6 +6,8 @@ package com.github.se.jdrnexus.ui.gameManagement.gm
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.github.se.jdrnexus.codec.JDRFileCodecException
+import com.github.se.jdrnexus.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
 import com.github.se.jdrnexus.model.gameManagement.GameActivityEntry
@@ -23,7 +25,10 @@ import com.github.se.jdrnexus.model.gameManagement.withCombatant
 import com.github.se.jdrnexus.model.gameManagement.withInitiative
 import com.github.se.jdrnexus.model.gameManagement.withNextTurn
 import com.github.se.jdrnexus.model.gameManagement.withoutCombatant
+import com.github.se.jdrnexus.model.personalSpace.DocumentType
+import com.github.se.jdrnexus.model.personalSpace.GroupFile
 import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
+import com.github.se.jdrnexus.model.personalSpace.observeGroupFiles
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -59,6 +64,9 @@ class GameViewModelGMViewModelFactory(
  * rules remain the authority for GM-only writes; failed permission checks are exposed as UI errors.
  *
  * The combat's turn rules live in `CombatTurns.kt`; this ViewModel saves their result.
+ *
+ * The group's lore and character sheets, hidden ones included, are read through
+ * [WorkspaceRepository.observeGroupFiles] and only shown, never written.
  */
 class GameViewModelGMViewModel(
     private val sessionRepository: GameSessionRepository,
@@ -73,6 +81,7 @@ class GameViewModelGMViewModel(
   private var sessionJob: Job? = null
   private var loreJob: Job? = null
   private var activityJob: Job? = null
+  private var groupDocumentsJob: Job? = null
   /**
    * The last session received or saved. Changes start from it rather than from [uiState], which
    * shows the combatants sorted and so loses the order they were added in.
@@ -82,11 +91,13 @@ class GameViewModelGMViewModel(
   private var sessionLoadCompleted = false
   private var loreLoaded = false
   private var activityLoaded = false
+  private var groupDocumentsLoaded = false
 
   init {
     observeSession()
     observeLoreDocuments()
     observeActivityFeed()
+    loadGroupDocuments()
   }
 
   override fun startGame() {
@@ -348,7 +359,28 @@ class GameViewModelGMViewModel(
     }
   }
 
-  override fun loadGroupDocuments() {}
+  override fun loadGroupDocuments() {
+    if (groupDocumentsJob?.isActive == true) return
+    // Only the first load counts in isLoading: a retry leaves the rest of the screen usable.
+    groupDocumentsJob = viewModelScope.launch {
+      workspaceRepository
+          .observeGroupFiles(groupId, includeHidden = true)
+          .catch { _ ->
+            _uiState.update { it.copy(groupDocumentsLoadFailed = true) }
+            markGroupDocumentsLoaded()
+          }
+          .collect { files ->
+            val documents =
+                files
+                    .mapNotNull { it.toGroupDocument() }
+                    .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, GroupDocument::name))
+            _uiState.update {
+              it.copy(groupDocuments = documents, groupDocumentsLoadFailed = false)
+            }
+            markGroupDocumentsLoaded()
+          }
+    }
+  }
 
   /** Observes the campaign session and updates the UI state as snapshots arrive. */
   private fun observeSession() {
@@ -482,9 +514,41 @@ class GameViewModelGMViewModel(
     refreshLoading()
   }
 
-  /** Keeps the screen loading until the session, lore, and activity feed have all loaded. */
+  /** Marks the group's documents as loaded and refreshes the screen loading state. */
+  private fun markGroupDocumentsLoaded() {
+    groupDocumentsLoaded = true
+    refreshLoading()
+  }
+
+  /**
+   * Keeps the screen loading until the session, lore, activity feed and group documents have all
+   * loaded.
+   */
   private fun refreshLoading() {
-    _uiState.update { it.copy(isLoading = !(sessionLoadCompleted && loreLoaded && activityLoaded)) }
+    _uiState.update {
+      it.copy(
+          isLoading =
+              !(sessionLoadCompleted && loreLoaded && activityLoaded && groupDocumentsLoaded)
+      )
+    }
+  }
+
+  /**
+   * Decodes this lore or character sheet for the reader; null for any other type. A sheet whose
+   * content cannot be decoded is kept without content, so the reader can say it is unreadable.
+   */
+  private fun GroupFile.toGroupDocument(): GroupDocument? {
+    val document = GroupDocument(file.id, file.name, file.type, isHidden)
+    return try {
+      when (file.type) {
+        DocumentType.TEXT -> document.copy(lore = JDRFileJsonCodec.deserializeLore(file.content))
+        DocumentType.CHARACTER ->
+            document.copy(character = JDRFileJsonCodec.deserializeCharacter(file.content))
+        else -> null
+      }
+    } catch (e: JDRFileCodecException) {
+      document
+    }
   }
 
   /** Exposes a failure message in the UI state, using [fallback] when none is available. */

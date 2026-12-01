@@ -120,6 +120,19 @@ class GameGMViewModelDocumentsTest {
   }
 
   @Test
+  fun retryingTheSheetsDoesNotPutTheWholeScreenBackInLoading() = runTest {
+    workspace.failure = IllegalStateException("offline")
+    val viewModel = createViewModel()
+    advanceUntilIdle()
+    workspace.failure = null
+
+    viewModel.loadGroupDocuments()
+
+    // Checked before the retry runs: Start game and the other sections stay usable meanwhile.
+    assertFalse(viewModel.uiState.value.isLoading)
+  }
+
+  @Test
   fun aLoadFailureIsReportedAndRetryLoadsTheSheets() = runTest {
     workspace.failure = IllegalStateException("offline")
     val viewModel = createViewModel()
