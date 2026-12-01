@@ -7,13 +7,35 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import kotlinx.coroutines.flow.StateFlow
 
-/** Represents an enemy participating in the live combat encounter. */
-data class CombatNPC(
-    val id: String,
-    val character: CharacterFile,
-    val initiative: Int = 0,
-) {
+/** A participant of the live combat, shown in turn order. */
+sealed interface Combatant {
+  val id: String
   val name: String
+  val initiative: Int
+}
+
+/** A player's character in the combat; its sheet stays the player's and is never changed. */
+data class PlayerCombatant(
+    override val id: String,
+    val sheetId: String,
+    val ownerId: String,
+    override val name: String,
+    override val initiative: Int,
+) : Combatant
+
+/**
+ * An enemy of the live combat: a copy of a character sheet, so its HP changes never reach the
+ * sheet.
+ *
+ * @property sourceSheetId The sheet it was copied from; null for an enemy typed by hand.
+ */
+data class CombatNPC(
+    override val id: String,
+    val character: CharacterFile,
+    override val initiative: Int = 0,
+    val sourceSheetId: String? = null,
+) : Combatant {
+  override val name: String
     get() = character.name
 
   val hp: Int
@@ -53,11 +75,19 @@ data class LoreDocument(
 /**
  * UI state holding the live game master session data for GameScreenGM.
  *
+ * @property combatants The combatants in turn order: highest initiative first, ties in the order
+ *   they were added.
+ * @property currentCombatantId The combatant whose turn it is. Null outside a combat, and also
+ *   during a combat where nobody has the turn yet: one started with nobody in it, or one saved
+ *   before turns existed. In both cases, the next turn goes to the first combatant of the order.
+ * @property isAdvancingTurn Whether a [GameViewModelGM.nextTurn] request is still being saved.
  * @property isGameStarted Whether the campaign's game session has been started.
  * @property isStartingGame Whether a [GameViewModelGM.startGame] request is still being saved.
  */
 data class GameViewModelGMUiState(
-    val enemies: List<CombatNPC> = emptyList(),
+    val combatants: List<Combatant> = emptyList(),
+    val currentCombatantId: String? = null,
+    val isAdvancingTurn: Boolean = false,
     val isCombatActive: Boolean = false,
     val currentRound: Int = 1,
     val activityFeed: List<ActivityItem> = emptyList(),
@@ -89,35 +119,46 @@ interface GameViewModelGM {
   // ==================== 1. Live Combat Management ====================
 
   /**
-   * Adds an enemy to the current combat encounter.
+   * Adds an enemy typed by hand. Kept for the current add-enemy dialog until the combat interface
+   * builds combats from sheets only.
    *
    * @param enemy The enemy to add.
    */
   fun addEnemy(enemy: CombatNPC)
 
   /**
-   * Removes an enemy from the current combat encounter by its ID.
-   *
-   * @param enemyId The unique identifier of the enemy to remove.
+   * Changes a combatant's initiative. The turn order is sorted again; the current turn stays on the
+   * same combatant.
    */
-  fun removeEnemy(enemyId: String)
+  fun updateInitiative(combatantId: String, initiative: Int)
 
   /**
-   * Increases or decreases an enemy's HP by [change].
+   * Removes a combatant. Removing the current one passes the turn to the next one.
+   *
+   * @param combatantId The unique identifier of the combatant to remove.
+   */
+  fun removeCombatant(combatantId: String)
+
+  /**
+   * Increases or decreases an enemy's HP by [change]. Only the enemy's copy in the session changes,
+   * never the sheet it came from.
    *
    * @param enemyId The unique identifier of the enemy.
-   * @param change The amount to change HP by (positive for healing/damage adjustment, negative for
-   *   damage).
+   * @param change The amount to change HP by (positive to heal, negative for damage).
    */
   fun updateEnemyHP(enemyId: String, change: Int)
 
-  /** Advances the combat encounter to the next round. */
-  fun nextRound()
+  /**
+   * Moves the turn to the next combatant; after the last one, back to the first and the round
+   * increases by one. Does nothing while the previous request is being saved, so a double tap
+   * advances only one turn.
+   */
+  fun nextTurn()
 
-  /** Starts a new combat encounter. */
+  /** Starts a new combat encounter, with the turn on the first combatant. */
   fun startCombat()
 
-  /** Ends the current combat encounter. */
+  /** Ends the current combat encounter and clears the turn marker. */
   fun endCombat()
 
   // ==================== 2. Activity Feed ====================

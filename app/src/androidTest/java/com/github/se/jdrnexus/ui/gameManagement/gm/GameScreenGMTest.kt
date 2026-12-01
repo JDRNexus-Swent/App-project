@@ -71,7 +71,7 @@ class GameScreenGMTest {
     var removed = ""
     setContent {
       GameScreenGMContent(
-          GameViewModelGMUiState(enemies = listOf(enemy, healthy, dying)),
+          GameViewModelGMUiState(combatants = listOf(enemy, healthy, dying)),
           onUpdateEnemyHp = { id, change -> hpChanges += id to change },
           onRemoveEnemy = { removed = it },
       )
@@ -323,7 +323,7 @@ class GameScreenGMTest {
   fun screenForwardsActionsToViewModel() {
     val viewModel =
         FakeGameViewModelGM(
-            GameViewModelGMUiState(enemies = listOf(testEnemy()), error = "Unable to load")
+            GameViewModelGMUiState(combatants = listOf(testEnemy()), error = "Unable to load")
         )
     var selectedTab = ""
     var diceClicks = 0
@@ -353,8 +353,8 @@ class GameScreenGMTest {
         listOf(
             "startCombat",
             "updateEnemyHP(enemy-1, 1)",
-            "removeEnemy(enemy-1)",
-            "nextRound",
+            "removeCombatant(enemy-1)",
+            "nextTurn",
             "endCombat",
             "loadActivityFeed",
             "loadNPCs",
@@ -426,16 +426,20 @@ class GameScreenGMTest {
       calls += "addEnemy(${enemy.id})"
     }
 
-    override fun removeEnemy(enemyId: String) {
-      calls += "removeEnemy($enemyId)"
+    override fun updateInitiative(combatantId: String, initiative: Int) {
+      calls += "updateInitiative($combatantId, $initiative)"
+    }
+
+    override fun removeCombatant(combatantId: String) {
+      calls += "removeCombatant($combatantId)"
     }
 
     override fun updateEnemyHP(enemyId: String, change: Int) {
       calls += "updateEnemyHP($enemyId, $change)"
     }
 
-    override fun nextRound() {
-      calls += "nextRound"
+    override fun nextTurn() {
+      calls += "nextTurn"
     }
 
     override fun startCombat() {
