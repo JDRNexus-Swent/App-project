@@ -263,6 +263,7 @@
     <string name="campaign_help_example_system">Fantasy campaign</string>
     <string name="image_type">IMAGE</string>
     <string name="image_default_name">Image</string>
+    <string name="image_action">Image</string>
     <string name="image_new">New image</string>
     <string name="image_uploading">Uploading image… %1$d%%</string>
     <string name="image_error_too_large">This image is over 10 MB.</string>
