@@ -171,6 +171,7 @@ object C {
     const val workspace_create_item_folder = "create_item_folder"
     const val workspace_create_item_character = "create_item_character"
     const val workspace_create_item_text = "create_item_text"
+    const val workspace_create_item_image = "create_item_image"
     const val workspace_create_item_cancel = "create_item_cancel"
     const val workspace_add_file = "workspace_add_file"
     const val workspace_add_files_dialog = "add_files_dialog"
