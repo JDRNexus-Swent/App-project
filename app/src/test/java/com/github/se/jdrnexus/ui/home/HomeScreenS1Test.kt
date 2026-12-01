@@ -2,8 +2,14 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.home
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -11,12 +17,19 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.repository.AuthError
 import com.github.se.jdrnexus.model.repository.AuthRepository
@@ -26,14 +39,20 @@ import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.authentication.AuthStatus
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.LandscapeTestSizes
 import com.github.se.jdrnexus.utils.PendingWritesWorkspaceRepository
+import com.github.se.jdrnexus.utils.anythingScrollsVertically
+import com.github.se.jdrnexus.utils.bounds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class HomeScreenS1Test {
@@ -420,6 +439,267 @@ class HomeScreenS1Test {
     signOutResult.complete(AuthResult.Success(Unit))
   }
 
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun landscapeQuickToolsSitInTheBottomRightCornerAboveTheBottomBar() {
+    setHomeInWindow(LANDSCAPE_SIZES.first())
+
+    LANDSCAPE_SIZES.forEach { size ->
+      screenSize = size
+      composeTestRule.waitForIdle()
+
+      val bottomBar = bounds(C.Tag.shared_bottom_bar)
+      val placeholder = placeholderBounds()
+      QUICKTOOL_BUTTONS.forEach { tag ->
+        val button = bounds(tag)
+        assertEquals("$tag is not square at $size", button.width.value, button.height.value, 0.5f)
+        assertTrue("$tag is not above the bottom bar at $size", button.bottom <= bottomBar.top)
+        assertTrue("$tag is right of the placeholder at $size", button.left >= placeholder.right)
+      }
+      val last = bounds(QUICKTOOL_BUTTONS.last())
+      assertEquals(
+          "buttons not at the right edge at $size",
+          size.width.value - 16f,
+          last.right.value,
+          1f,
+      )
+      assertEquals(
+          "buttons not above the bottom bar at $size",
+          bottomBar.top.value - 16f,
+          last.bottom.value,
+          1f,
+      )
+      assertTrue(
+          "the label is not above the buttons at $size",
+          bounds(TestTags.QUICKTOOLS).bottom <= last.top,
+      )
+    }
+  }
+
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun landscapeButtonsAreAtMostOneHundredTwentyDpOnATablet() {
+    setHomeInWindow(LandscapeTestSizes.TABLET)
+
+    QUICKTOOL_BUTTONS.forEach { assertEquals(120f, bounds(it).width.value, 0.5f) }
+  }
+
+  /**
+   * In a window this short (30% of the content height is below 48dp) the buttons keep their 48dp
+   * minimum, so the Quicktools block no longer fits and scrolls.
+   */
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun landscapeButtonsAreNeverSmallerThanFortyEightDpOnAVeryShortScreenAndTheBlockScrolls() {
+    setHomeInWindow(VERY_SHORT_SIZE)
+
+    QUICKTOOL_BUTTONS.forEach { assertEquals(48f, bounds(it).width.value, 0.5f) }
+    assertTrue(
+        "the Quicktools block does not scroll in a ${VERY_SHORT_SIZE.height} high window",
+        composeTestRule.anythingScrollsVertically(),
+    )
+    composeTestRule.onNodeWithTag(TestTags.QUICKTOOLS).performScrollTo().assertIsDisplayed()
+  }
+
+  /** The Quicktools block takes at most half of the width left after the padding and the gap. */
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun landscapeQuickToolsTakeAtMostHalfOfTheWidthAndLeaveThePlaceholderOnTheLeft() {
+    setHomeInWindow(NARROW_LANDSCAPE_SIZE)
+
+    val first = bounds(QUICKTOOL_BUTTONS.first())
+    val last = bounds(QUICKTOOL_BUTTONS.last())
+    // (700 - 3 * 16) / 2 = 326
+    assertTrue(
+        "the buttons take ${last.right - first.left} of the 326dp available",
+        last.right - first.left <= 326.5.dp,
+    )
+    assertTrue(
+        "the placeholder is not left of the buttons",
+        placeholderBounds().right <= first.left,
+    )
+  }
+
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun landscapeKeepsTheTopBarItemsAwayFromTheScreenEdges() {
+    setHomeInWindow(LANDSCAPE_SIZES.first(), onProfileClick = {}, onNotificationsClick = {})
+
+    LANDSCAPE_SIZES.forEach { size ->
+      screenSize = size
+      composeTestRule.waitForIdle()
+
+      listOf(C.Tag.open_profile, C.Tag.notification_bell, TestTags.LOGOUT).forEach {
+        composeTestRule.onNodeWithTag(it).assertIsDisplayed()
+      }
+      // 16dp inset plus the 4dp the top bar already keeps around its items.
+      assertEquals(
+          "profile is not 20dp from the left edge at $size",
+          20f,
+          bounds(C.Tag.open_profile).left.value,
+          0.5f,
+      )
+      assertEquals(
+          "Log out is not 20dp from the right edge at $size",
+          20f,
+          (size.width - bounds(TestTags.LOGOUT).right).value,
+          0.5f,
+      )
+    }
+  }
+
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun portraitAndSplitScreenKeepTheTopBarItemsFourDpFromTheScreenEdges() {
+    setHomeInWindow(PORTRAIT_SIZE, onProfileClick = {}, onNotificationsClick = {})
+
+    listOf(PORTRAIT_SIZE, LandscapeTestSizes.SPLIT_SCREEN).forEach { size ->
+      screenSize = size
+      composeTestRule.waitForIdle()
+
+      // The 4dp the top bar keeps around its items, with no extra landscape inset.
+      assertEquals(
+          "profile is not 4dp from the left edge at $size",
+          4f,
+          bounds(C.Tag.open_profile).left.value,
+          0.5f,
+      )
+      assertEquals(
+          "Log out is not 4dp from the right edge at $size",
+          4f,
+          (size.width - bounds(TestTags.LOGOUT).right).value,
+          0.5f,
+      )
+    }
+  }
+
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun landscapeQuickToolSideIsThirtyPercentOfTheContentHeightOnAPhone() {
+    setHomeInWindow(LandscapeTestSizes.PHONE)
+
+    val contentHeight = bounds(C.Tag.shared_bottom_bar).top - bounds(C.Tag.shared_top_bar).bottom
+    QUICKTOOL_BUTTONS.forEach {
+      assertEquals(0.3f * contentHeight.value, bounds(it).width.value, 0.5f)
+    }
+  }
+
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun landscapePlaceholderIsCenteredBetweenTheLeftPaddingAndTheButtons() {
+    setHomeInWindow(LandscapeTestSizes.PHONE)
+
+    val placeholder = placeholderBounds()
+    val contentTop = bounds(C.Tag.shared_top_bar).bottom
+    val contentBottom = bounds(C.Tag.shared_bottom_bar).top
+    // The placeholder's column runs from the 16dp left padding to 16dp before the first button.
+    val columnCenter = (16.dp + (bounds(QUICKTOOL_BUTTONS.first()).left - 16.dp)) / 2
+    assertEquals(columnCenter.value, ((placeholder.left + placeholder.right) / 2).value, 1f)
+    assertEquals(
+        ((contentTop + contentBottom) / 2).value,
+        ((placeholder.top + placeholder.bottom) / 2).value,
+        1f,
+    )
+  }
+
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun landscapeQuickToolButtonsInvokeTheirCallbacks() {
+    val clicks = mutableListOf<String>()
+    setHomeInWindow(
+        LANDSCAPE_SIZES.first(),
+        onDiceClick = { clicks += "dice" },
+        onSoundboardClick = { clicks += "soundboard" },
+        onPersonalSpaceClick = { clicks += "pspace" },
+    )
+
+    QUICKTOOL_BUTTONS.forEach { composeTestRule.onNodeWithTag(it).performClick() }
+
+    assertEquals(listOf("dice", "soundboard", "pspace"), clicks)
+  }
+
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun splitScreenKeepsThePortraitLayout() {
+    setHomeInWindow(LandscapeTestSizes.SPLIT_SCREEN)
+
+    val placeholder = placeholderBounds()
+    val label = bounds(TestTags.QUICKTOOLS)
+    val first = bounds(QUICKTOOL_BUTTONS.first())
+    val last = bounds(QUICKTOOL_BUTTONS.last())
+    assertTrue("the placeholder is not above the label", placeholder.bottom <= label.top)
+    assertEquals(16f, first.left.value, 1f)
+    assertTrue(
+        "the buttons are not in the left two thirds: $last",
+        last.right <= LandscapeTestSizes.SPLIT_SCREEN.width * 2 / 3 + 16.dp,
+    )
+  }
+
+  /** Signing out locks the navigation; the layout switching to landscape must not unlock it. */
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun quickToolsStayDisabledAfterTheWindowBecomesLandscapeWhileSignOutIsPending() {
+    val signOutResult = CompletableDeferred<AuthResult<Unit>>()
+    val repository = FakeAuthRepository { signOutResult.await() }
+    val viewModel = AuthViewModel(repository)
+    var diceClicks = 0
+    screenSize = PORTRAIT_SIZE
+    composeTestRule.setContent {
+      SampleAppTheme {
+        Box(Modifier.size(screenSize)) { HomeScreen(viewModel, onDiceClick = { diceClicks++ }) }
+      }
+    }
+
+    composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
+    composeTestRule.waitUntil(SIGN_OUT_TIMEOUT_MS) { repository.signOutCalls == 1 }
+    QUICKTOOL_BUTTONS.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
+    screenSize = LandscapeTestSizes.PHONE
+    composeTestRule.waitForIdle()
+
+    QUICKTOOL_BUTTONS.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
+    composeTestRule.onNodeWithTag(TestTags.DICEBUTTON).performClick()
+    assertEquals(0, diceClicks)
+    signOutResult.complete(AuthResult.Success(Unit))
+  }
+
+  private var screenSize by mutableStateOf(LANDSCAPE_SIZES.first())
+
+  /**
+   * Shows Home in a [size] box inside the large test window, so no device orientation is needed.
+   * Set [screenSize] afterwards to resize the box while Home stays composed.
+   */
+  private fun setHomeInWindow(
+      size: DpSize,
+      onProfileClick: (() -> Unit)? = null,
+      onNotificationsClick: (() -> Unit)? = null,
+      onDiceClick: () -> Unit = {},
+      onSoundboardClick: () -> Unit = {},
+      onPersonalSpaceClick: () -> Unit = {},
+  ) {
+    screenSize = size
+    composeTestRule.setContent {
+      SampleAppTheme {
+        Box(Modifier.size(screenSize)) {
+          HomeScreen(
+              createViewModel(),
+              onProfileClick = onProfileClick,
+              onNotificationsClick = onNotificationsClick,
+              onDiceClick = onDiceClick,
+              onSoundboardClick = onSoundboardClick,
+              onPersonalSpaceClick = onPersonalSpaceClick,
+          )
+        }
+      }
+    }
+  }
+
+  private fun bounds(tag: String): DpRect = composeTestRule.bounds(tag)
+
+  private fun placeholderBounds(): DpRect =
+      composeTestRule
+          .onNodeWithText("More features coming soon", useUnmergedTree = true)
+          .getUnclippedBoundsInRoot()
+
   private fun createViewModel() = AuthViewModel(FakeAuthRepository())
 
   private class FakeAuthRepository(
@@ -455,5 +735,26 @@ class HomeScreenS1Test {
 
     /** Longest wait for the sign-out request to reach the fake repository. */
     const val SIGN_OUT_TIMEOUT_MS = 5_000L
+
+    /** The three Quicktools buttons, in display order. */
+    val QUICKTOOL_BUTTONS =
+        listOf(TestTags.DICEBUTTON, TestTags.SOUNDBOARDBUTTON, TestTags.PSPACEBUTTON)
+
+    /** Phones in landscape from the largest to the smallest, then a tablet. */
+    val LANDSCAPE_SIZES =
+        listOf(
+            LandscapeTestSizes.PHONE,
+            LandscapeTestSizes.SMALL_PHONE,
+            LandscapeTestSizes.TABLET,
+        )
+
+    /** A portrait phone. */
+    val PORTRAIT_SIZE = DpSize(390.dp, 844.dp)
+
+    /** Landscape and tall enough for 120dp buttons, but narrow enough for the half-width cap. */
+    val NARROW_LANDSCAPE_SIZE = DpSize(700.dp, 600.dp)
+
+    /** A landscape window so short that 30% of the content height is below 48dp. */
+    val VERY_SHORT_SIZE = DpSize(700.dp, 200.dp)
   }
 }
