@@ -6,9 +6,11 @@ package com.github.se.jdrnexus.ui.gameManagement.gm
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.github.se.jdrnexus.codec.JDRFileCodecException
 import com.github.se.jdrnexus.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
+import com.github.se.jdrnexus.model.filerepresentation.characterSheetSummary
 import com.github.se.jdrnexus.model.gameManagement.GameActivityEntry
 import com.github.se.jdrnexus.model.gameManagement.GameCombatNPC
 import com.github.se.jdrnexus.model.gameManagement.GameCombatant
@@ -690,18 +692,22 @@ class GameViewModelGMViewModel(
         is GameCombatNPC -> CombatNPC(id, character, initiative, sourceSheetId)
       }
 
-  /** Reads this group file as a combat sheet; an unreadable content gives a null character. */
+  /**
+   * Reads this group file as a combat sheet. The name follows the group workspace cards
+   * ([characterSheetSummary]): the trimmed sheet name, or the file name when it is blank or the
+   * sheet cannot be read. An unreadable sheet gives a null character.
+   */
   private fun JDRFile.toCombatSheet(): CombatSheet {
     val character =
         try {
           JDRFileJsonCodec.deserializeCharacter(content)
-        } catch (failure: Exception) {
+        } catch (_: JDRFileCodecException) {
           null
         }
     return CombatSheet(
         sheetId = id,
         ownerId = ownerId,
-        name = character?.name?.takeIf(String::isNotBlank) ?: name,
+        name = characterSheetSummary(content).name ?: name,
         character = character,
     )
   }

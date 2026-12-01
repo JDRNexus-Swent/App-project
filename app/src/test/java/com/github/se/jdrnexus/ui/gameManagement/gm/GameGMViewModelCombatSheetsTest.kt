@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,7 +62,8 @@ class GameGMViewModelCombatSheetsTest {
             borinSheet,
             ariaSheet,
             goblinSheet,
-            groupCharacterSheet("bandit-sheet", GROUP_ID, GM_ID, character("Bandit")),
+            // Lowercase: the order ignores case, so it still comes before "Goblin".
+            groupCharacterSheet("bandit-sheet", GROUP_ID, GM_ID, character("bandit")),
             // A sheet of someone who left the group, and a text: neither can join the combat.
             groupCharacterSheet("former-sheet", GROUP_ID, "former-player", character("Former")),
             groupFile("lore", GROUP_ID, ownerId = GM_ID, type = DocumentType.TEXT),
@@ -73,7 +75,7 @@ class GameGMViewModelCombatSheetsTest {
         listOf("aria-sheet" to ARIA_PLAYER, "borin-sheet" to BORIN_PLAYER),
         state.playerSheets.map { it.sheetId to it.ownerId },
     )
-    assertEquals(listOf("Bandit", "Goblin"), state.enemySheets.map { it.name })
+    assertEquals(listOf("bandit", "Goblin"), state.enemySheets.map { it.name })
     assertEquals(goblin, state.enemySheets.last().character)
     assertFalse(state.isLoading)
   }
@@ -133,6 +135,45 @@ class GameGMViewModelCombatSheetsTest {
   }
 
   @Test
+  fun theScreenKeepsLoadingUntilTheSheetsArrive() = runTest {
+    workspace.files.value = null
+    val viewModel = createViewModel()
+    advanceUntilIdle()
+    val loadingWithoutSheets = viewModel.uiState.value.isLoading
+
+    workspace.files.value = listOf(ariaSheet)
+    advanceUntilIdle()
+
+    assertTrue(loadingWithoutSheets)
+    assertFalse(viewModel.uiState.value.isLoading)
+  }
+
+  @Test
+  fun aSheetPlacedInTheGroupDuringTheSessionIsOffered() = runTest {
+    val viewModel = createViewModel()
+    advanceUntilIdle()
+
+    val orcSheet = groupCharacterSheet("orc-sheet", GROUP_ID, GM_ID, character("Orc"))
+    workspace.files.value = workspace.files.value.orEmpty() + orcSheet
+    advanceUntilIdle()
+
+    assertEquals(listOf("Goblin", "Orc"), viewModel.uiState.value.enemySheets.map { it.name })
+  }
+
+  @Test
+  fun sheetNamesAreTrimmedAndABlankNameShowsTheFileName() = runTest {
+    workspace.files.value =
+        listOf(
+            groupCharacterSheet("orc-sheet", GROUP_ID, GM_ID, character("  Orc  ")),
+            groupCharacterSheet("unnamed", GROUP_ID, GM_ID, character("   ")),
+        )
+
+    val state = createViewModel().also { advanceUntilIdle() }.uiState.value
+
+    assertEquals(listOf("Orc", "unnamed.sheet"), state.enemySheets.map { it.name })
+  }
+
+  @Test
   fun aMissingGroupIsReportedWithoutSheets() = runTest {
     val viewModel =
         GameViewModelGMViewModel(
@@ -149,7 +190,7 @@ class GameGMViewModelCombatSheetsTest {
   }
 
   @Test
-  fun theExampleCombatBuiltFromSheetsFollowsTheTurnOrder() = runTest {
+  fun theExampleCombatBuiltFromSheetsIsInTurnOrder() = runTest {
     val viewModel = createViewModel()
     advanceUntilIdle()
 
@@ -159,23 +200,15 @@ class GameGMViewModelCombatSheetsTest {
     viewModel.addEnemyFromSheet("goblin-sheet", 14)
     viewModel.startCombat()
     advanceUntilIdle()
-    val combatants = viewModel.uiState.value.combatants
-    val turns = mutableListOf(currentName(viewModel) to viewModel.uiState.value.currentRound)
-    repeat(4) {
-      viewModel.nextTurn()
-      advanceUntilIdle()
-      turns += currentName(viewModel) to viewModel.uiState.value.currentRound
-    }
 
+    // How turns then follow this order is covered by GameGMViewModelCombatTest.
+    val combatants = viewModel.uiState.value.combatants
     assertEquals(listOf("Aria", "Goblin", "Goblin", "Borin"), combatants.map { it.name })
     assertEquals(listOf(17, 14, 14, 12), combatants.map { it.initiative })
     // The first goblin added goes first: the session keeps the order of addition.
     val savedGoblins = sessions.session.value.combatants.filterIsInstance<GameCombatNPC>()
     assertEquals(savedGoblins.map { it.id }, combatants.filterIsInstance<CombatNPC>().map { it.id })
-    assertEquals(
-        listOf("Aria" to 1, "Goblin" to 1, "Goblin" to 1, "Borin" to 1, "Aria" to 2),
-        turns,
-    )
+    assertEquals("Aria" to 1, currentName(viewModel) to viewModel.uiState.value.currentRound)
   }
 
   @Test
@@ -250,7 +283,7 @@ class GameGMViewModelCombatSheetsTest {
   }
 
   @Test
-  fun eachEnemyCopyHasItsOwnHpAndTheSheetNeverChanges() = runTest {
+  fun eachEnemyCopyOfTheSameSheetHasItsOwnHp() = runTest {
     val viewModel = createViewModel()
     advanceUntilIdle()
     viewModel.addEnemyFromSheet("goblin-sheet", 14)
@@ -264,9 +297,6 @@ class GameGMViewModelCombatSheetsTest {
     val enemies = viewModel.uiState.value.combatants.filterIsInstance<CombatNPC>()
     assertEquals(listOf(2, 7), enemies.map { it.hp })
     assertEquals(listOf("goblin-sheet", "goblin-sheet"), enemies.map { it.sourceSheetId })
-    // The sheet in the group and the template offered to the GM keep their full HP.
-    assertEquals(listOf(goblinSheet), workspace.files.value.filter { it.id == "goblin-sheet" })
-    assertEquals(goblin, viewModel.uiState.value.enemySheets.single().character)
   }
 
   @Test

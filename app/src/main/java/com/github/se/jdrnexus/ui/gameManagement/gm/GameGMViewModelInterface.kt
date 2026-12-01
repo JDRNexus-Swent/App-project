@@ -48,6 +48,11 @@ data class CombatNPC(
 /**
  * A character sheet placed in the group that can join a combat.
  *
+ * @property sheetId The id of the sheet's file in the workspace.
+ * @property ownerId The user who owns the sheet: a player for a player character, the Game Master
+ *   for an enemy template.
+ * @property name The name shown in the list: the trimmed character name, or the file name when the
+ *   character has no name or the sheet cannot be read.
  * @property character The sheet's content, or null when it cannot be read.
  */
 data class CombatSheet(

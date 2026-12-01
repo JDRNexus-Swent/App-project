@@ -10,22 +10,27 @@ import com.github.se.jdrnexus.model.personalSpace.Placement
 import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 /**
  * Serves the files placed in groups from memory, live: changing [files] re-emits every folder
- * listing. Only the group folder reads are supported; when [failure] is set they fail with it.
+ * listing, as Firestore does when a file is shared or moved during a session. While [files] is
+ * null, no listing has arrived yet. Only the group folder reads are supported; when [failure] is
+ * set they fail with it.
  */
 class GroupFilesWorkspaceRepository(files: List<JDRFile> = emptyList()) : WorkspaceRepository {
-  val files = MutableStateFlow(files)
+  val files = MutableStateFlow<List<JDRFile>?>(files)
   var failure: Exception? = null
 
   override fun getGroupFolderFiles(folderId: String, groupId: String): Flow<List<JDRFile>> {
     failure?.let {
       return flow { throw it }
     }
-    return files.map { all -> all.filter { it.placements[groupId]?.folderId == folderId } }
+    return files.filterNotNull().map { all ->
+      all.filter { it.placements[groupId]?.folderId == folderId }
+    }
   }
 
   override fun getNewUid(): String = error("Not used")
