@@ -75,18 +75,25 @@ class ProfilesRulesTest {
 
   @Test
   fun aUserCanReadTheirOwnProfile() = runBlocking {
-    assertEquals("Aria", usernameAs(player, PLAYER_ID))
-
-    // The owner needs no users document: reading one's own profile reads nothing else.
     val newcomer = FirebaseEmulatorTestUtils.signInAs(NEWCOMER_ID)
     FirebaseEmulatorTestUtils.writeBypassingRules(gm, "profiles/$NEWCOMER_ID", profileOf("Nova"))
-    assertEquals("Nova", usernameAs(newcomer, NEWCOMER_ID))
+
+    listOf(
+            Triple(player, PLAYER_ID, "Aria"),
+            // The owner needs no users document: reading one's own profile reads nothing else.
+            Triple(newcomer, NEWCOMER_ID, "Nova"),
+        )
+        .forEach { (reader, userId, username) ->
+          assertEquals(username, usernameAs(reader, userId))
+        }
   }
 
   @Test
   fun membersOfAGroupCanReadEachOthersProfile() = runBlocking {
-    assertEquals("Game Master", usernameAs(player, GM_ID))
-    assertEquals("Aria", usernameAs(gm, PLAYER_ID))
+    listOf(Triple(player, GM_ID, "Game Master"), Triple(gm, PLAYER_ID, "Aria")).forEach {
+        (reader, userId, username) ->
+      assertEquals(username, usernameAs(reader, userId))
+    }
   }
 
   @Test
@@ -116,12 +123,15 @@ class ProfilesRulesTest {
     // What removeUserFromGroup leaves: the group is gone from the player's groupIds.
     FirebaseEmulatorTestUtils.writeUserGroupIdsBypassingRules(gm, PLAYER_ID)
 
-    FirebaseEmulatorTestUtils.assertPermissionDenied("the removed player") {
-      player.profile(GM_ID).get().await()
-    }
-    FirebaseEmulatorTestUtils.assertPermissionDenied("the GM reading the removed player") {
-      gm.profile(PLAYER_ID).get().await()
-    }
+    listOf(
+            Triple("the removed player", player, GM_ID),
+            Triple("the GM reading the removed player", gm, PLAYER_ID),
+        )
+        .forEach { (case, reader, userId) ->
+          FirebaseEmulatorTestUtils.assertPermissionDenied(case) {
+            reader.profile(userId).get().await()
+          }
+        }
   }
 
   // ========================================== list
