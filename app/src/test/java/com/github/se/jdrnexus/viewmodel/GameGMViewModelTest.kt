@@ -14,21 +14,20 @@ import com.github.se.jdrnexus.model.gameManagement.GameActivityEntry
 import com.github.se.jdrnexus.model.gameManagement.GameCombatNPC
 import com.github.se.jdrnexus.model.gameManagement.GameLoreEntry
 import com.github.se.jdrnexus.model.gameManagement.GameNpc
-import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
 import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
+import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.ui.gameManagement.gm.CombatNPC
+import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMUiState
 import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModel
 import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModelFactory
 import com.github.se.jdrnexus.ui.gameManagement.gm.LoreDocument
 import com.github.se.jdrnexus.ui.gameManagement.gm.Npc
+import com.github.se.jdrnexus.utils.FakeGameSessionRepository
+import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
+import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -47,6 +46,8 @@ class GameGMViewModelTest {
   private val testDispatcher = StandardTestDispatcher()
   private lateinit var repository: FakeGameSessionRepository
   private val groupId = "group_123"
+  private val workspace = GroupFilesWorkspaceRepository()
+  private val groups = NavigationGroupRepository(CampaignGroup(id = groupId, gameMasterId = "gm"))
 
   @Before
   fun setup() {
@@ -178,7 +179,7 @@ class GameGMViewModelTest {
     advanceUntilIdle()
 
     viewModel.addEnemy(CombatNPC("enemy-2", goblinSheet(), 4))
-    viewModel.nextRound()
+    viewModel.nextTurn()
     viewModel.endCombat()
     advanceUntilIdle()
 
@@ -233,7 +234,7 @@ class GameGMViewModelTest {
 
     val state = viewModel.uiState.value
     assertEquals(
-        (repository.session.value.combatants.single() as GameCombatNPC).let {
+        repository.session.value.enemies.single().let {
           CombatNPC(it.id, it.character, it.initiative)
         },
         state.enemies.single(),
@@ -251,7 +252,7 @@ class GameGMViewModelTest {
   @Test
   // Creates the GM ViewModel and rejects unsupported ViewModel types.
   fun factoryCreatesViewModelAndRejectsUnknownTypes() {
-    val factory = GameViewModelGMViewModelFactory(repository, groupId)
+    val factory = GameViewModelGMViewModelFactory(repository, workspace, groups, groupId)
     Assert.assertNotNull(factory.create(GameViewModelGMViewModel::class.java))
 
     class DummyViewModel : ViewModel()
@@ -288,10 +289,10 @@ class GameGMViewModelTest {
     viewModel.addEnemy(enemy)
     advanceUntilIdle()
     assertEquals(enemy, viewModel.uiState.value.enemies.single())
-    assertEquals(enemy.toSnapshotEnemy(), repository.session.value.combatants.single())
+    assertEquals(enemy.toSnapshotEnemy(), repository.session.value.enemies.single())
     assertEquals(
         enemy.character.actions,
-        (repository.session.value.combatants.single() as GameCombatNPC).character.actions,
+        repository.session.value.enemies.single().character.actions,
     )
 
     viewModel.updateEnemyHP("e1", -4)
@@ -304,13 +305,13 @@ class GameGMViewModelTest {
     assertEquals(10, viewModel.uiState.value.enemies.single().hp)
 
     viewModel.startCombat()
-    viewModel.nextRound()
+    viewModel.nextTurn()
     advanceUntilIdle()
     assertTrue(viewModel.uiState.value.isCombatActive)
     assertEquals(2, viewModel.uiState.value.currentRound)
 
     viewModel.endCombat()
-    viewModel.removeEnemy("e1")
+    viewModel.removeCombatant("e1")
     advanceUntilIdle()
     assertFalse(viewModel.uiState.value.isCombatActive)
     assertTrue(viewModel.uiState.value.enemies.isEmpty())
@@ -341,11 +342,9 @@ class GameGMViewModelTest {
 
     viewModel.startCombat()
     advanceUntilIdle()
-    viewModel.nextRound()
-    advanceUntilIdle()
     viewModel.startCombat()
     advanceUntilIdle()
-    assertEquals(2, viewModel.uiState.value.currentRound)
+    assertTrue(viewModel.uiState.value.isCombatActive)
     assertEquals("Combat is already active.", viewModel.uiState.value.error)
   }
 
@@ -823,7 +822,7 @@ class GameGMViewModelTest {
     viewModel.addEnemy(goblin)
     advanceUntilIdle()
 
-    assertEquals("Enemy already exists.", viewModel.uiState.value.error)
+    assertEquals("Combatant already exists.", viewModel.uiState.value.error)
     assertEquals(listOf(goblin), viewModel.uiState.value.enemies)
     assertEquals(1, repository.savedSessions.size)
   }
@@ -835,7 +834,7 @@ class GameGMViewModelTest {
     advanceUntilIdle()
 
     viewModel.updateEnemyHP("missing", -3)
-    viewModel.nextRound()
+    viewModel.nextTurn()
     viewModel.endCombat()
     advanceUntilIdle()
 
@@ -848,11 +847,16 @@ class GameGMViewModelTest {
   @Test
   fun roundCannotAdvancePastMaximum() = runTest {
     repository.session.value =
-        GameSessionSnapshot(isCombatActive = true, currentRound = Int.MAX_VALUE)
+        GameSessionSnapshot(
+            combatants = listOf(goblin.toSnapshotEnemy()),
+            isCombatActive = true,
+            currentRound = Int.MAX_VALUE,
+            currentCombatantId = goblin.id,
+        )
     val viewModel = createViewModel()
     advanceUntilIdle()
 
-    viewModel.nextRound()
+    viewModel.nextTurn()
     advanceUntilIdle()
 
     assertEquals("Combat round cannot be advanced further.", viewModel.uiState.value.error)
@@ -981,7 +985,7 @@ class GameGMViewModelTest {
           false,
       )
 
-  private fun createViewModel() = GameViewModelGMViewModel(repository, groupId)
+  private fun createViewModel() = GameViewModelGMViewModel(repository, workspace, groups, groupId)
 
   private fun goblinSheet() =
       CharacterFile("Goblin", emptyList(), emptyList(), CharacterHealthPoints(6, 8))
@@ -993,106 +997,6 @@ class GameGMViewModelTest {
           currentRound = 3,
           npcs = listOf(GameNpc("npc-1", "Guide", null, "Helpful")),
       )
-
-  private class FakeGameSessionRepository : GameSessionRepository {
-    val session = MutableStateFlow(GameSessionSnapshot())
-    val lore = MutableStateFlow<List<GameLoreEntry>>(emptyList())
-    val activityEntries = MutableStateFlow<List<GameActivityEntry>>(emptyList())
-    val savedSessions = mutableListOf<GameSessionSnapshot>()
-    var sessionWriteAttempts = 0
-    var sessionWriteGate: CompletableDeferred<Unit>? = null
-    /** When true, emits the saved session before the save finishes, as Firestore's local write. */
-    var emitBeforeSave = false
-    var sessionWriteFailure: Throwable? = null
-    var loreWriteFailure: Throwable? = null
-    var loreWriteException: Exception? = null
-    var loreObservationFailure: Throwable? = null
-    var visibilityWriteException: Exception? = null
-    var activityFailure: Throwable? = null
-    var sessionObservationFailure: Throwable? = null
-    var activityObservationFailure: Throwable? = null
-    var activityLoadException: Exception? = null
-    var activityHistory: List<GameActivityEntry> = emptyList()
-
-    override fun observeSession(groupId: String): Flow<GameSessionSnapshot> =
-        sessionObservationFailure?.let { failure -> flow { throw failure } }
-            ?: session.asStateFlow()
-
-    override suspend fun saveSession(
-        groupId: String,
-        session: GameSessionSnapshot,
-    ): Result<Unit> {
-      sessionWriteAttempts++
-      if (emitBeforeSave) this.session.value = session
-      sessionWriteGate?.await()
-      sessionWriteFailure?.let {
-        return Result.failure(it)
-      }
-      savedSessions += session
-      this.session.value = session
-      return Result.success(Unit)
-    }
-
-    override fun observeLore(groupId: String): Flow<List<GameLoreEntry>> =
-        loreObservationFailure?.let { failure -> flow { throw failure } } ?: lore.asStateFlow()
-
-    override fun observeSharedLore(groupId: String): Flow<List<GameLoreEntry>> =
-        lore.asStateFlow().map { entries -> entries.filter { it.isShared } }
-
-    override suspend fun saveLore(groupId: String, lore: GameLoreEntry): Result<Unit> {
-      loreWriteException?.let { throw it }
-      loreWriteFailure?.let {
-        return Result.failure(it)
-      }
-      this.lore.value = this.lore.value.filterNot { it.id == lore.id } + lore
-      return Result.success(Unit)
-    }
-
-    override suspend fun setLoreVisibility(
-        groupId: String,
-        documentId: String,
-        isShared: Boolean,
-    ): Result<Unit> {
-      visibilityWriteException?.let { throw it }
-      loreWriteFailure?.let {
-        return Result.failure(it)
-      }
-      lore.value = lore.value.map { if (it.id == documentId) it.copy(isShared = isShared) else it }
-      return Result.success(Unit)
-    }
-
-    override suspend fun loadActivities(groupId: String): Result<List<GameActivityEntry>> {
-      activityLoadException?.let { throw it }
-      return activityFailure?.let { Result.failure(it) } ?: Result.success(activityHistory)
-    }
-
-    override fun observeActivities(groupId: String): Flow<List<GameActivityEntry>> =
-        activityObservationFailure?.let { failure -> flow { throw failure } }
-            ?: activityEntries.asStateFlow()
-
-    override suspend fun recordActivity(
-        groupId: String,
-        userId: String,
-        playerName: String,
-        action: String,
-        diceResult: String?,
-    ): Result<Unit> {
-      if (userId.isBlank() || playerName.isBlank() || action.isBlank()) {
-        return Result.failure(IllegalArgumentException("Invalid activity."))
-      }
-      val entry =
-          GameActivityEntry(
-              id = "action-${activityEntries.value.size + 1}",
-              userId = userId,
-              playerName = playerName,
-              action = action,
-              diceResult = diceResult,
-              timestamp = activityEntries.value.size.toLong(),
-          )
-      activityEntries.value = activityEntries.value + entry
-      return Result.success(Unit)
-    }
-  }
 }
 
 private fun CombatNPC.toSnapshotEnemy() = GameCombatNPC(id, character, initiative)
@@ -1100,3 +1004,10 @@ private fun CombatNPC.toSnapshotEnemy() = GameCombatNPC(id, character, initiativ
 private fun Npc.toSnapshotNpc() = GameNpc(id, name, portraitUrl, information)
 
 private fun LoreDocument.toRepositoryLore() = GameLoreEntry(id, lore, isShared)
+
+/** The enemies of the combat, for the tests written when the combat only had enemies. */
+private val GameViewModelGMUiState.enemies: List<CombatNPC>
+  get() = combatants.filterIsInstance<CombatNPC>()
+
+private val GameSessionSnapshot.enemies: List<GameCombatNPC>
+  get() = combatants.filterIsInstance<GameCombatNPC>()
