@@ -106,13 +106,8 @@ class DocumentSearchViewModelTest {
         viewModel.uiState.value.results.map { it.folderPath },
     )
     assertEquals(
-        listOf(
-            emptyList(),
-            listOf(rootFolder.id),
-            emptyList(),
-            listOf(rootFolder.id, nestedFolder.id),
-        ),
-        viewModel.uiState.value.results.map { it.folderIds },
+        listOf(emptyList(), listOf(rootFolder), emptyList(), listOf(rootFolder, nestedFolder)),
+        viewModel.uiState.value.results.map { it.folders },
     )
     assertEquals(DocumentSearchStatus.Results, viewModel.uiState.value.status)
   }
@@ -173,8 +168,8 @@ class DocumentSearchViewModelTest {
         viewModel.uiState.value.results.map { it.file },
     )
     assertEquals(listOf("Map folder"), viewModel.uiState.value.results.first().folderPath)
-    assertEquals(listOf(visibleFolder.id), viewModel.uiState.value.results.first().folderIds)
-    assertEquals(emptyList<String>(), viewModel.uiState.value.results.last().folderIds)
+    assertEquals(listOf(visibleFolder), viewModel.uiState.value.results.first().folders)
+    assertEquals(emptyList<JDRFile>(), viewModel.uiState.value.results.last().folders)
   }
 
   @Test
@@ -428,7 +423,7 @@ class DocumentSearchViewModelTest {
 
     val results = viewModel.uiState.value.results
     assertEquals(listOf(hiddenFolder, inside), results.map { it.file })
-    assertEquals(listOf(hiddenFolder.id), results.single { it.file == inside }.folderIds)
+    assertEquals(listOf(hiddenFolder), results.single { it.file == inside }.folders)
   }
 
   @Test

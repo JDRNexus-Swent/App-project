@@ -136,18 +136,18 @@ class DocumentSearchViewModel(
 
   private suspend fun collectPersonalDocuments(ownerId: String): List<DocumentSearchResult> {
     val documents = mutableListOf<DocumentSearchResult>()
-    // Each pending folder carries the location of its children: the names and ids down to it.
-    val pendingFolders = ArrayDeque<Triple<String, List<String>, List<String>>>()
+    // Each pending folder carries the location of its children: the folders down to it.
+    val pendingFolders = ArrayDeque<Pair<String, List<JDRFile>>>()
     val visitedFolderIds = mutableSetOf<String>()
-    pendingFolders.addLast(Triple(PERSONAL_ROOT_ID, emptyList(), emptyList()))
+    pendingFolders.addLast(PERSONAL_ROOT_ID to emptyList())
 
     // One-shot reads: the first value of a listener can come from a partial local cache.
     while (pendingFolders.isNotEmpty()) {
-      val (folderId, folderPath, folderIds) = pendingFolders.removeFirst()
+      val (folderId, folders) = pendingFolders.removeFirst()
       repository.fetchPersonalFolderFiles(folderId, ownerId).forEach { item ->
-        documents.add(DocumentSearchResult(item, folderPath, folderIds))
+        documents.add(DocumentSearchResult(item, folders))
         if (item.isContainer() && visitedFolderIds.add(item.id)) {
-          pendingFolders.addLast(Triple(item.id, folderPath + item.name, folderIds + item.id))
+          pendingFolders.addLast(item.id to folders + item)
         }
       }
     }
@@ -230,7 +230,7 @@ class DocumentSearchViewModel(
         parentId = parent.placements[groupId]?.folderId
       }
       parents.reverse()
-      DocumentSearchResult(item, parents.map { it.name }, parents.map { it.id })
+      DocumentSearchResult(item, parents)
     }
   }
 

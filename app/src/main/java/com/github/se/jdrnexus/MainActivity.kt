@@ -472,7 +472,7 @@ fun JDRNexusApp(
               onDocumentClicked = { file -> openDocument(file, null) },
               onFolderClicked = { result ->
                 if (workspaceViewModel != null) {
-                  workspaceViewModel.openFolderAt(result.file, result.folderIds, result.folderPath)
+                  workspaceViewModel.openFolderAt(result.file, result.folders)
                   navigation.popBackStack()
                 } else {
                   navController.replaceSearchWith(AllRoutes.PersoSpace.name, backStackEntry)
@@ -716,7 +716,7 @@ fun JDRNexusApp(
               onDocumentClicked = { file -> openDocument(file, groupId) },
               onFolderClicked = { result ->
                 if (workspaceEntry != null) {
-                  groupWorkspaceViewModel.openFolderAt(result.file.id, result.folderIds)
+                  groupWorkspaceViewModel.openFolderAt(result.file.id, result.folders.map { it.id })
                   navigation.popBackStack()
                 } else {
                   navController.replaceSearchWith(

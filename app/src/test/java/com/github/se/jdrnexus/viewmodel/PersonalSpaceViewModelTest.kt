@@ -280,7 +280,7 @@ class PersonalSpaceViewModelTest {
     val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
 
-    viewModel.openFolderAt(nestedFolder, listOf(rootFolder.id), listOf(rootFolder.name))
+    viewModel.openFolderAt(nestedFolder, listOf(rootFolder))
     idleMainLooper()
 
     assertEquals(nestedFolder.id, viewModel.uiState.value.currentFolderId)
@@ -315,7 +315,7 @@ class PersonalSpaceViewModelTest {
     viewModel.onItemClicked(ownedFolder) {}
     idleMainLooper()
 
-    viewModel.openFolderAt(rootFolder, emptyList(), emptyList())
+    viewModel.openFolderAt(rootFolder, emptyList())
     idleMainLooper()
     viewModel.onNavigateUp()
     idleMainLooper()
@@ -336,32 +336,11 @@ class PersonalSpaceViewModelTest {
 
     val error =
         assertThrows(IllegalArgumentException::class.java) {
-          viewModel.openFolderAt(rootFile, emptyList(), emptyList())
+          viewModel.openFolderAt(rootFile, emptyList())
         }
     idleMainLooper()
 
     assertEquals("Only a folder can be opened.", error.message)
-    assertEquals("", viewModel.uiState.value.currentFolderId)
-    assertEquals(listOf(rootFolder), viewModel.uiState.value.items)
-    assertFalse(viewModel.uiState.value.canNavigateUp)
-  }
-
-  @Test
-  fun openFolderAtRejectsAncestorsWithoutNamesAndStaysWhereItWas() {
-    val viewModel =
-        PersonalSpaceViewModel(
-            FakePersonalSpaceRepository(rootItems = listOf(rootFolder)),
-            FakeAuthRepository(),
-        )
-    idleMainLooper()
-
-    val error =
-        assertThrows(IllegalArgumentException::class.java) {
-          viewModel.openFolderAt(nestedFolder, listOf(rootFolder.id), emptyList())
-        }
-    idleMainLooper()
-
-    assertEquals("Each ancestor folder needs its name.", error.message)
     assertEquals("", viewModel.uiState.value.currentFolderId)
     assertEquals(listOf(rootFolder), viewModel.uiState.value.items)
     assertFalse(viewModel.uiState.value.canNavigateUp)
