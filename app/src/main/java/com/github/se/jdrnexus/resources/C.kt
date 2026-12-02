@@ -211,29 +211,40 @@ object C {
     const val game_gm_empty_combat = "game_gm_empty_combat"
     const val game_gm_empty_npcs = "game_gm_empty_npcs"
     const val game_gm_empty_lore = "game_gm_empty_lore"
-    const val game_gm_add_enemy = "game_gm_add_enemy"
-    const val game_gm_add_enemy_dialog = "game_gm_add_enemy_dialog"
-    const val game_gm_enemy_name = "game_gm_enemy_name"
-    const val game_gm_enemy_hp = "game_gm_enemy_hp"
-    const val game_gm_enemy_max_hp = "game_gm_enemy_max_hp"
-    const val game_gm_enemy_ac = "game_gm_enemy_ac"
-    const val game_gm_enemy_condition = "game_gm_enemy_condition"
+    const val game_gm_add_combatant = "game_gm_add_combatant"
+    const val game_gm_add_combatant_dialog = "game_gm_add_combatant_dialog"
+    const val game_gm_add_combatant_confirm = "game_gm_add_combatant_confirm"
+    const val game_gm_no_sheets = "game_gm_no_sheets"
+    const val game_gm_sheet_list = "game_gm_sheet_list"
+    const val game_gm_initiative_field = "game_gm_initiative_field"
+    const val game_gm_initiative_dialog = "game_gm_initiative_dialog"
+    const val game_gm_initiative_save = "game_gm_initiative_save"
     const val game_gm_start_game = "game_gm_start_game"
     const val game_gm_start_game_progress = "game_gm_start_game_progress"
     const val game_gm_game_in_progress = "game_gm_game_in_progress"
     const val game_gm_start_combat = "game_gm_start_combat"
-    const val game_gm_next_round = "game_gm_next_round"
+    const val game_gm_next_turn = "game_gm_next_turn"
     const val game_gm_end_combat = "game_gm_end_combat"
     const val game_gm_dice = "game_gm_dice"
     const val game_gm_hidden_sections = "game_gm_hidden_sections"
 
-    fun gameGmEnemy(id: String) = "game_gm_enemy_$id"
+    fun gameGmCombatant(id: String) = "game_gm_combatant_$id"
+
+    fun gameGmCombatantInitiative(id: String) = "game_gm_combatant_initiative_$id"
+
+    fun gameGmCombatantEditInitiative(id: String) = "game_gm_combatant_edit_initiative_$id"
+
+    fun gameGmCombatantRemove(id: String) = "game_gm_combatant_remove_$id"
 
     fun gameGmEnemyIncrease(id: String) = "game_gm_enemy_increase_$id"
 
     fun gameGmEnemyDecrease(id: String) = "game_gm_enemy_decrease_$id"
 
-    fun gameGmEnemyRemove(id: String) = "game_gm_enemy_remove_$id"
+    /** Tag of a player's sheet in the add-combatant dialog. */
+    fun gameGmPlayerSheet(sheetId: String) = "game_gm_player_sheet_$sheetId"
+
+    /** Tag of one of the GM's sheets, used as an enemy template, in the add-combatant dialog. */
+    fun gameGmEnemySheet(sheetId: String) = "game_gm_enemy_sheet_$sheetId"
 
     fun gameGmActivity(id: String) = "game_gm_activity_$id"
 

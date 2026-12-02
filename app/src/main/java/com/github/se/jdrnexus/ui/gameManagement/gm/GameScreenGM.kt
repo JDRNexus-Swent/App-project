@@ -49,7 +49,7 @@ import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.AppTopBar
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.resources.ScreenBottomBar
-import com.github.se.jdrnexus.ui.gameManagement.gm.sections.AddEnemyDialog
+import com.github.se.jdrnexus.ui.gameManagement.gm.sections.AddCombatantDialog
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmActivitySection
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmCombatSection
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmLoreSection
@@ -57,6 +57,7 @@ import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmNpcDialog
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmNpcSection
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmSection
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.HiddenSections
+import com.github.se.jdrnexus.ui.gameManagement.gm.sections.InitiativeDialog
 
 /**
  * Connects the GM view model to the stateless game-master session UI.
@@ -79,11 +80,13 @@ fun GameScreenGM(
   GameScreenGMContent(
       uiState = uiState,
       groupName = groupName,
-      onAddEnemy = viewModel::addEnemy,
-      onRemoveEnemy = viewModel::removeCombatant,
+      onAddPlayerCombatant = viewModel::addPlayerCombatant,
+      onAddEnemyFromSheet = viewModel::addEnemyFromSheet,
+      onUpdateInitiative = viewModel::updateInitiative,
+      onRemoveCombatant = viewModel::removeCombatant,
       onUpdateEnemyHp = viewModel::updateEnemyHP,
       onStartCombat = viewModel::startCombat,
-      onNextRound = viewModel::nextTurn,
+      onNextTurn = viewModel::nextTurn,
       onEndCombat = viewModel::endCombat,
       onRetry = {
         viewModel.loadActivityFeed()
@@ -149,43 +152,51 @@ private fun GameStartControl(uiState: GameViewModelGMUiState, onStartGame: () ->
  *
  * @param uiState Current combat, activity, NPC, and lore state.
  * @param groupName Name shown for the active campaign.
- * @param onAddEnemy Adds a validated enemy to the encounter.
- * @param onRemoveEnemy Removes an enemy by ID.
+ * @param onAddPlayerCombatant Adds the player character of a sheet, with its initiative.
+ * @param onAddEnemyFromSheet Adds an enemy copied from a sheet, with its initiative.
+ * @param onUpdateInitiative Changes a combatant's initiative.
+ * @param onRemoveCombatant Removes a combatant by ID.
  * @param onUpdateEnemyHp Changes an enemy's hit points.
  * @param onStartCombat Starts the encounter.
- * @param onNextRound Advances the encounter round.
+ * @param onNextTurn Passes the turn to the next combatant.
  * @param onEndCombat Ends the encounter.
  * @param onRetry Requests the unavailable session data again.
  * @param onTabSelected Receives shared bottom-navigation selections.
  * @param onDiceClick Opens the dice roller.
  * @param onStartGame Starts the campaign's game session.
  * @param onBack Leaves the screen; the top bar shows no back button when it is null.
- * @param renderAddEnemyDialogAsWindow Whether the add-enemy dialog opens in its own window; tests
- *   pass `false` to render it inline.
+ * @param renderDialogsAsWindow Whether the combat dialogs open in their own window; tests pass
+ *   `false` to render them inline.
  */
 @Composable
 internal fun GameScreenGMContent(
     uiState: GameViewModelGMUiState,
     groupName: String = "",
-    onAddEnemy: (CombatNPC) -> Unit = {},
-    onRemoveEnemy: (String) -> Unit = {},
+    onAddPlayerCombatant: (String, Int) -> Unit = { _, _ -> },
+    onAddEnemyFromSheet: (String, Int) -> Unit = { _, _ -> },
+    onUpdateInitiative: (String, Int) -> Unit = { _, _ -> },
+    onRemoveCombatant: (String) -> Unit = {},
     onUpdateEnemyHp: (String, Int) -> Unit = { _, _ -> },
     onStartCombat: () -> Unit = {},
-    onNextRound: () -> Unit = {},
+    onNextTurn: () -> Unit = {},
     onEndCombat: () -> Unit = {},
     onRetry: () -> Unit = {},
     onTabSelected: (String) -> Unit = {},
     onDiceClick: () -> Unit = {},
     onStartGame: () -> Unit = {},
     onBack: (() -> Unit)? = null,
-    renderAddEnemyDialogAsWindow: Boolean = true,
+    renderDialogsAsWindow: Boolean = true,
 ) {
-  var showAddEnemyDialog by rememberSaveable { mutableStateOf(false) }
+  // The dialogs live outside the dashboard list, so scrolling the combat card away keeps them open.
+  var showAddCombatantDialog by rememberSaveable { mutableStateOf(false) }
+  var initiativeCombatantId by rememberSaveable { mutableStateOf<String?>(null) }
   var selectedNpcId by rememberSaveable { mutableStateOf<String?>(null) }
   // A set of enum values is Serializable, so the hidden sections survive rotation.
   var hidden by rememberSaveable { mutableStateOf(emptySet<GmSection>()) }
   var expandedLoreId by rememberSaveable { mutableStateOf<String?>(null) }
   val selectedNpc = uiState.npcs.firstOrNull { it.id == selectedNpcId }
+  // A combatant removed meanwhile closes its initiative dialog.
+  val initiativeCombatant = uiState.combatants.firstOrNull { it.id == initiativeCombatantId }
 
   Scaffold(
       topBar = { AppTopBar(title = stringResource(R.string.game_gm_header), onBack = onBack) },
@@ -234,15 +245,17 @@ internal fun GameScreenGMContent(
           GmCombatSection(
               currentRound = uiState.currentRound,
               isCombatActive = uiState.isCombatActive,
-              // Until the combat interface lists every combatant, the section shows the enemies.
-              enemies = uiState.combatants.filterIsInstance<CombatNPC>(),
+              combatants = uiState.combatants,
+              currentCombatantId = uiState.currentCombatantId,
+              isAdvancingTurn = uiState.isAdvancingTurn,
               onDismiss = { hidden += GmSection.COMBAT },
               onStartCombat = onStartCombat,
-              onNextRound = onNextRound,
+              onNextTurn = onNextTurn,
               onEndCombat = onEndCombat,
-              onOpenAddEnemy = { showAddEnemyDialog = true },
+              onOpenAddCombatant = { showAddCombatantDialog = true },
+              onEditInitiative = { initiativeCombatantId = it },
               onUpdateEnemyHp = onUpdateEnemyHp,
-              onRemoveEnemy = onRemoveEnemy,
+              onRemoveCombatant = onRemoveCombatant,
           )
         }
       }
@@ -298,14 +311,33 @@ internal fun GameScreenGMContent(
     }
   }
 
-  if (showAddEnemyDialog) {
-    AddEnemyDialog(
-        onDismiss = { showAddEnemyDialog = false },
-        onAdd = {
-          onAddEnemy(it)
-          showAddEnemyDialog = false
+  if (showAddCombatantDialog) {
+    AddCombatantDialog(
+        playerSheets = uiState.playerSheets,
+        enemySheets = uiState.enemySheets,
+        playerSheetIdsInCombat =
+            uiState.combatants.filterIsInstance<PlayerCombatant>().map { it.sheetId }.toSet(),
+        renderAsWindow = renderDialogsAsWindow,
+        onDismiss = { showAddCombatantDialog = false },
+        onAddPlayer = { sheetId, initiative ->
+          onAddPlayerCombatant(sheetId, initiative)
+          showAddCombatantDialog = false
         },
-        renderAsWindow = renderAddEnemyDialogAsWindow,
+        onAddEnemy = { sheetId, initiative ->
+          onAddEnemyFromSheet(sheetId, initiative)
+          showAddCombatantDialog = false
+        },
+    )
+  }
+  initiativeCombatant?.let { combatant ->
+    InitiativeDialog(
+        combatant = combatant,
+        renderAsWindow = renderDialogsAsWindow,
+        onDismiss = { initiativeCombatantId = null },
+        onSave = { initiative ->
+          onUpdateInitiative(combatant.id, initiative)
+          initiativeCombatantId = null
+        },
     )
   }
   selectedNpc?.let { npc -> GmNpcDialog(npc, onDismiss = { selectedNpcId = null }) }
