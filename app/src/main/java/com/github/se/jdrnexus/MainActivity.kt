@@ -50,6 +50,7 @@ import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepositoryProvider
 import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
 import com.github.se.jdrnexus.model.gameManagement.GameSessionRepositoryFirestore
+import com.github.se.jdrnexus.model.map.MapRepositoryProvider
 import com.github.se.jdrnexus.model.notification.Notification
 import com.github.se.jdrnexus.model.notification.NotificationRepositoryProvider
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
@@ -63,6 +64,8 @@ import com.github.se.jdrnexus.model.profile.ProfileRepositoryProvider
 import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthRepositoryFirebase
 import com.github.se.jdrnexus.model.repository.DiceRepositoryFirestore
+import com.github.se.jdrnexus.model.session.PlannedSessionRepository
+import com.github.se.jdrnexus.model.session.PlannedSessionRepositoryProvider
 import com.github.se.jdrnexus.model.soundboard.Media3SoundboardPlayer
 import com.github.se.jdrnexus.model.soundboard.SoundboardRepositoryProvider
 import com.github.se.jdrnexus.resources.C
@@ -82,6 +85,8 @@ import com.github.se.jdrnexus.ui.gameManagement.gm.GameScreenGM
 import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModel
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupManagementScreen
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupManagementViewModel
+import com.github.se.jdrnexus.ui.gameManagement.sessions.PlanSessionScreen
+import com.github.se.jdrnexus.ui.gameManagement.sessions.PlanSessionViewModel
 import com.github.se.jdrnexus.ui.groupWorkSpace.GroupWorkSpaceScreen
 import com.github.se.jdrnexus.ui.groupWorkSpace.GroupWorkspaceViewModel
 import com.github.se.jdrnexus.ui.home.HomeScreen
@@ -192,6 +197,15 @@ object ManageGroupRoute {
   fun createRoute(groupId: String): String = "manage_group/${Uri.encode(groupId)}"
 }
 
+/** Route of the screen where a group's Game Master plans, edits or cancels its next session. */
+object PlanSessionRoute {
+  const val route = "plan_session/{groupId}"
+  const val groupIdArgument = "groupId"
+
+  /** Builds the route opening the session planning screen of [groupId]. */
+  fun createRoute(groupId: String): String = "plan_session/${Uri.encode(groupId)}"
+}
+
 /** The first screen for the session found at launch, or null while it is still being checked. */
 internal fun launchRouteFor(session: SessionState): AllRoutes? =
     when (session) {
@@ -224,6 +238,7 @@ fun JDRNexusApp(
     profileViewModel: ProfileViewModelInterface? = null,
     soundboardViewModelFactory: ViewModelProvider.Factory? = null,
     profileRepository: ProfileRepository? = null,
+    plannedSessionRepository: PlannedSessionRepository? = null,
 ) {
   val activeAuthViewModel = authViewModel ?: viewModel(factory = AuthViewModel.Factory)
   val activeAuthRepository = authRepository ?: AuthRepositoryFirebase()
@@ -498,6 +513,9 @@ fun JDRNexusApp(
                                   groupRepository = activeGroupRepository,
                                   authRepository = activeAuthRepository,
                                   connectivityRepository = activeConnectivityRepository,
+                                  plannedSessionRepository =
+                                      plannedSessionRepository
+                                          ?: PlannedSessionRepositoryProvider.repository,
                               )
                             }
                           }
@@ -519,6 +537,11 @@ fun JDRNexusApp(
               },
               onManageGroup = { groupId ->
                 navigation.navigate(ManageGroupRoute.createRoute(groupId)) {
+                  launchSingleTop = true
+                }
+              },
+              onPlanSession = { groupId ->
+                navigation.navigate(PlanSessionRoute.createRoute(groupId)) {
                   launchSingleTop = true
                 }
               },
@@ -557,6 +580,35 @@ fun JDRNexusApp(
               onGroupDeleted = {
                 navigation.popBackStack(AllRoutes.GroupManagement.name, inclusive = false)
               },
+              onTabSelected = onGameTabSelected,
+          )
+        }
+
+        composable(route = PlanSessionRoute.route) { backStackEntry ->
+          val groupId =
+              requireNotNull(backStackEntry.arguments?.getString(PlanSessionRoute.groupIdArgument))
+          val planSessionViewModel: PlanSessionViewModel =
+              viewModel(
+                  factory =
+                      viewModelFactory {
+                        initializer {
+                          PlanSessionViewModel(
+                              groupId = groupId,
+                              plannedSessionRepository =
+                                  plannedSessionRepository
+                                      ?: PlannedSessionRepositoryProvider.repository,
+                              locationRepository =
+                                  MapRepositoryProvider.locationRepository(context),
+                              connectivityRepository = activeConnectivityRepository,
+                          )
+                        }
+                      }
+              )
+          PlanSessionScreen(
+              viewModel = planSessionViewModel,
+              onBack = { navigation.popBackStack() },
+              // Pops this route only, so a second call (after a rotation) cannot leave Campaigns.
+              onDone = { navigation.popBackStack(PlanSessionRoute.route, inclusive = true) },
               onTabSelected = onGameTabSelected,
           )
         }

@@ -354,6 +354,27 @@ class PlanSessionViewModelTest {
   }
 
   @Test
+  fun aTapAfterTheSessionIsSavedIsIgnored() = runTest {
+    val locations = FakeMapLocationRepository(city = LAUSANNE)
+    val viewModel = createViewModel(locations)
+    runCurrent()
+    viewModel.fillValidForm()
+    viewModel.save()
+    runCurrent()
+    assertTrue(viewModel.uiState.value.isDone)
+
+    // The screen has not closed yet: a tap still reaches the ViewModel.
+    viewModel.save()
+    viewModel.cancelSession()
+    runCurrent()
+
+    assertEquals(1, locations.searchQueries.size)
+    assertEquals(1, sessions.saveCalls)
+    assertEquals(0, sessions.cancelCalls)
+    assertFalse(viewModel.uiState.value.isSaving)
+  }
+
+  @Test
   fun offlineSaveMakesNoRequest() = runTest {
     val locations = FakeMapLocationRepository(city = LAUSANNE)
     val viewModel = createViewModel(locations, FakeConnectivityRepository(isOnline = false))

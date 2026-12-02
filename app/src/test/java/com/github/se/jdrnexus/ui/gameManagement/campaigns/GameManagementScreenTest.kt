@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
+import com.github.se.jdrnexus.model.session.PlannedSession
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.RecordingInvitationVM
@@ -33,6 +34,9 @@ import com.github.se.jdrnexus.viewmodel.GroupActionState
 import com.github.se.jdrnexus.viewmodel.GroupLoadState
 import com.github.se.jdrnexus.viewmodel.GroupRole
 import com.github.se.jdrnexus.viewmodel.UserGroup
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -110,6 +114,75 @@ class GameManagementScreenTest {
         .assertTextEquals("See group members")
         .performClick()
     assertEquals("player-group", opened)
+  }
+
+  @Test
+  fun gameMasterPlansTheNextSessionOfTheirGroup() {
+    var opened = ""
+    setContent(
+        uiState = stateFor(CampaignGroup(id = "gm-group", gameMasterId = "user-1")),
+        onPlanSession = { opened = it },
+    )
+
+    composeTestRule.onAllNodesWithTag(C.Tag.group_next_session).assertCountEquals(0)
+    composeTestRule
+        .onNodeWithTag(C.Tag.plan_session_button)
+        .performScrollTo()
+        .assertTextEquals("Plan session")
+        .performClick()
+    assertEquals("gm-group", opened)
+  }
+
+  @Test
+  fun gameMasterEditsThePlannedSessionAndSeesIt() {
+    val group = CampaignGroup(id = "gm-group", gameMasterId = "user-1")
+    setContent(
+        uiState = stateFor(group).copy(nextSessions = mapOf("gm-group" to sessionOf("gm-group")))
+    )
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.plan_session_button)
+        .performScrollTo()
+        .assertTextEquals("Edit session")
+    composeTestRule
+        .onNodeWithTag(C.Tag.group_next_session)
+        .assertTextEquals("Next session: $SESSION_WHEN · Le Barbare, Lausanne")
+  }
+
+  @Test
+  fun playerSeesTheNextSessionButCannotPlanIt() {
+    val group =
+        CampaignGroup(
+            id = "player-group",
+            gameMasterId = "another-user",
+            participantIds = listOf("user-1", "another-user"),
+        )
+    setContent(
+        uiState =
+            stateFor(group).copy(nextSessions = mapOf("player-group" to sessionOf("player-group")))
+    )
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.group_next_session)
+        .performScrollTo()
+        .assertTextEquals("Next session: $SESSION_WHEN · Le Barbare, Lausanne")
+    composeTestRule.onAllNodesWithTag(C.Tag.plan_session_button).assertCountEquals(0)
+  }
+
+  @Test
+  fun eachCardShowsTheSessionOfItsOwnGroup() {
+    setContent(
+        uiState =
+            stateFor(
+                    CampaignGroup(id = "with", name = "With", gameMasterId = "user-1"),
+                    CampaignGroup(id = "without", name = "Without", gameMasterId = "user-1"),
+                )
+                .copy(nextSessions = mapOf("with" to sessionOf("with")))
+    )
+
+    composeTestRule.onAllNodesWithTag(C.Tag.group_next_session).assertCountEquals(1)
+    composeTestRule.onAllNodesWithText("Plan session").assertCountEquals(1)
+    composeTestRule.onAllNodesWithText("Edit session").assertCountEquals(1)
   }
 
   @Test
@@ -400,6 +473,7 @@ class GameManagementScreenTest {
       onEnterWorkspace: (String) -> Unit = {},
       onPlay: (String, GroupRole) -> Unit = { _, _ -> },
       onManageGroup: (String) -> Unit = {},
+      onPlanSession: (String) -> Unit = {},
       onCreateGroup: () -> Unit = {},
       onDismissCreateDialog: () -> Unit = {},
       onRetryLoad: () -> Unit = {},
@@ -428,6 +502,7 @@ class GameManagementScreenTest {
             onEnterWorkspace = onEnterWorkspace,
             onPlay = onPlay,
             onManageGroup = onManageGroup,
+            onPlanSession = onPlanSession,
             invitationVM = RecordingInvitationVM(),
             onTabSelected = {},
             isOnline = isOnline.value,
@@ -439,6 +514,18 @@ class GameManagementScreenTest {
       }
     }
   }
+
+  private fun sessionOf(groupId: String) =
+      PlannedSession(
+          groupId = groupId,
+          dateTime = SESSION_DATE_TIME,
+          placeName = "Le Barbare, Lausanne",
+          latitude = 46.52,
+          longitude = 6.63,
+          gameSystem = "D&D 5e",
+          freeSeats = 2,
+          showOnMap = false,
+      )
 
   private fun stateFor(vararg groups: CampaignGroup) =
       GameManagementUiState(
@@ -456,4 +543,14 @@ class GameManagementScreenTest {
               },
           loadState = if (groups.isEmpty()) GroupLoadState.Empty else GroupLoadState.Success,
       )
+
+  private companion object {
+    val SESSION_DATE_TIME: LocalDateTime = LocalDateTime.of(2026, 12, 5, 20, 0)
+
+    /** How the card writes [SESSION_DATE_TIME]: the localized date, then the time. */
+    val SESSION_WHEN: String =
+        SESSION_DATE_TIME.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) +
+            ", " +
+            SESSION_DATE_TIME.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+  }
 }

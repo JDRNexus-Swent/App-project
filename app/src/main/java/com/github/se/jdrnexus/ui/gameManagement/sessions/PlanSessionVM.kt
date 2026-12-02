@@ -15,8 +15,8 @@ enum class PlanSessionDialog {
 /**
  * What went wrong on the session planning screen. The screen picks the text from `strings.xml`.
  *
- * Field errors are shown under their field, in [PlanSessionUiState.fieldErrors]; request errors
- * are shown above the Save button, in [PlanSessionUiState.requestError].
+ * Field errors are shown under their field, in [PlanSessionUiState.fieldErrors]; request errors are
+ * shown above the Save button, in [PlanSessionUiState.requestError].
  */
 enum class PlanSessionError {
   // Field errors.
@@ -104,9 +104,12 @@ interface PlanSessionVM {
   /** Closes the open dialog. */
   fun closeDialog()
 
-  /** Checks the form, looks up the place and saves the session. Ignored while a request runs. */
+  /**
+   * Checks the form, looks up the place and saves the session. Ignored while a request runs and
+   * once the session was saved or cancelled.
+   */
   fun save()
 
-  /** Cancels the planned session. Ignored while a request runs. */
+  /** Cancels the planned session. Ignored while a request runs and once it is done. */
   fun cancelSession()
 }
