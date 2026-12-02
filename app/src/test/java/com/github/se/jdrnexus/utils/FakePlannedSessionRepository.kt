@@ -44,6 +44,9 @@ class FakePlannedSessionRepository(
    * stored sessions next change. An observer already collecting is not notified when it is set.
    */
   var observeFailure: PlannedSessionError? = null
+
+  // Stub: group ids whose session the user cannot read; no behaviour yet.
+  var deniedGroups: Set<String> = emptySet()
   var saveCalls = 0
   var cancelCalls = 0
 

@@ -49,6 +49,12 @@ data class PlannedSession(
     return if (valid) Result.success(Unit)
     else Result.failure(PlannedSessionException(PlannedSessionError.INVALID_SESSION))
   }
+
+  companion object {
+    // Stub: the limits come with the production change.
+    const val MAX_TEXT_LENGTH = 100
+    const val MAX_PLACE_LENGTH = 200
+  }
 }
 
 /**

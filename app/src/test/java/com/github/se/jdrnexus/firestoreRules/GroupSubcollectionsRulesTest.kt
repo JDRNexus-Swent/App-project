@@ -6,6 +6,7 @@ import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.GeoPoint
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
@@ -38,7 +39,18 @@ class GroupSubcollectionsRulesTest {
     private const val SECRET_LORE_ID = "secret-lore"
     private val SHARED_LORE = mapOf("title" to "The old map", "isShared" to true)
     private val SECRET_LORE = mapOf("title" to "The traitor", "isShared" to false)
-    private val PLANNED_SESSION = mapOf("placeName" to "Lausanne")
+    // A session as the repository writes it: exactly these fields, each within its limit.
+    private val PLANNED_SESSION: Map<String, Any> =
+        mapOf(
+            "dateTime" to Timestamp(1_800_000_000, 0),
+            "placeName" to "Lausanne",
+            "coordinates" to GeoPoint(46.52, 6.63),
+            "gameSystem" to "Pathfinder",
+            "freeSeats" to 2L,
+            "showOnMap" to true,
+            "groupName" to "The Sunken Crown",
+            "gameMasterName" to "Mira",
+        )
   }
 
   private val groupId = UUID.randomUUID().toString()
@@ -386,5 +398,47 @@ class GroupSubcollectionsRulesTest {
 
     next.delete().await()
     assertEquals(null, stored(next))
+  }
+
+  @Test
+  fun theGameMasterCanWriteASessionWithEveryTextAtItsLimitAndDeleteIt() = runBlocking {
+    val atTheLimits =
+        PLANNED_SESSION +
+            mapOf(
+                "gameSystem" to "s".repeat(100),
+                "placeName" to "p".repeat(200),
+                "groupName" to "g".repeat(100),
+                "gameMasterName" to "m".repeat(100),
+            )
+
+    gm.nextSession().set(atTheLimits).await()
+
+    assertEquals(atTheLimits, stored(gm.nextSession()))
+    gm.nextSession().delete().await()
+    assertEquals(null, stored(gm.nextSession()))
+  }
+
+  @Test
+  fun aSessionThatDoesNotMatchTheShapeIsDenied() = runBlocking {
+    listOf(
+            "extra key" to PLANNED_SESSION + ("host" to "Mira"),
+            "missing key" to PLANNED_SESSION - "placeName",
+            "seats as a string" to PLANNED_SESSION + ("freeSeats" to "2"),
+            "negative seats" to PLANNED_SESSION + ("freeSeats" to -1L),
+            "showOnMap as a string" to PLANNED_SESSION + ("showOnMap" to "true"),
+            "game system above 100" to PLANNED_SESSION + ("gameSystem" to "s".repeat(101)),
+            "place above 200" to PLANNED_SESSION + ("placeName" to "p".repeat(201)),
+            "group name above 100" to PLANNED_SESSION + ("groupName" to "g".repeat(101)),
+            "Game Master name above 100" to PLANNED_SESSION + ("gameMasterName" to "m".repeat(101)),
+            "coordinates as a string" to PLANNED_SESSION + ("coordinates" to "46.52, 6.63"),
+            "date as a string" to PLANNED_SESSION + ("dateTime" to "2027-01-15"),
+        )
+        .forEach { (case, session) ->
+          FirebaseEmulatorTestUtils.assertPermissionDenied(case) {
+            gm.nextSession().set(session).await()
+          }
+        }
+
+    assertEquals(emptyList<String>(), storedIds("sessions"))
   }
 }
