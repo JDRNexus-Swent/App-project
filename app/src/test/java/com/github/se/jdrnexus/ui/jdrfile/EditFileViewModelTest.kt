@@ -8,6 +8,7 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
+import com.github.se.jdrnexus.model.filerepresentation.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
@@ -1229,17 +1230,33 @@ class EditFileViewModelTest {
   }
 
   @Test
-  fun savingLoreKeepsTheFileName() = runTest {
+  fun savingLoreRenamesTheFileToTheTrimmedTitle() = runTest {
     val file =
         JDRFile(id = "lore", name = "Kingdom notes", type = DocumentType.TEXT, content = loreJson)
     val repository = FakeRepository(file)
     val viewModel = loadedViewModel(file, repository)
 
-    viewModel.updateLoreTitle("A New Realm")
+    viewModel.updateLoreTitle("  A New Realm  ")
     viewModel.saveJDRfile()
     runCurrent()
 
-    assertEquals(listOf("Kingdom notes"), repository.updatedFiles.map { it.name })
+    assertEquals(listOf("A New Realm"), repository.updatedFiles.map { it.name })
+    assertEquals("A New Realm", viewModel.uiState.value.file?.name)
+  }
+
+  @Test
+  fun savingLoreWithWhitespaceOnlyTitleNamesTheFileNewLore() = runTest {
+    val file =
+        JDRFile(id = "lore", name = "Kingdom notes", type = DocumentType.TEXT, content = loreJson)
+    val repository = FakeRepository(file)
+    val viewModel = loadedViewModel(file, repository)
+
+    viewModel.updateLoreTitle("   ")
+    viewModel.saveJDRfile()
+    runCurrent()
+
+    // A blank title falls back to the default lore name.
+    assertEquals(listOf(DEFAULT_LORE_NAME), repository.updatedFiles.map { it.name })
   }
 
   private fun TestScope.loadedViewModel(

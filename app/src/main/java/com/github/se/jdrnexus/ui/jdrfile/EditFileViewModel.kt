@@ -12,6 +12,7 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
 import com.github.se.jdrnexus.model.filerepresentation.DEFAULT_CHARACTER_NAME
+import com.github.se.jdrnexus.model.filerepresentation.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
@@ -378,12 +379,14 @@ class EditFileViewModel(
           return reportError(e.message?.takeIf(String::isNotBlank) ?: SAVE_ERROR)
         }
 
-    // The file name mirrors the sheet's name, so lists and search show what the sheet shows.
+    // The file name mirrors the sheet's name or the lore's title, so lists and search show what the
+    // sheet shows.
     val name =
-        if (file.type == DocumentType.CHARACTER) {
-          state.character?.name?.trim()?.ifEmpty { null } ?: DEFAULT_CHARACTER_NAME
-        } else {
-          file.name
+        when (file.type) {
+          DocumentType.CHARACTER ->
+              state.character?.name?.trim()?.ifEmpty { null } ?: DEFAULT_CHARACTER_NAME
+          DocumentType.TEXT -> state.lore?.title?.trim()?.ifEmpty { null } ?: DEFAULT_LORE_NAME
+          else -> file.name
         }
     val updatedFile = file.copy(name = name, content = content)
     _uiState.update { it.copy(isSaving = true, isSaved = false, error = null) }
