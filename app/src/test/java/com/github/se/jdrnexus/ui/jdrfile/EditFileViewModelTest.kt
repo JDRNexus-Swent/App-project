@@ -8,6 +8,7 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
+import com.github.se.jdrnexus.model.filerepresentation.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
@@ -1254,7 +1255,8 @@ class EditFileViewModelTest {
     viewModel.saveJDRfile()
     runCurrent()
 
-    assertEquals(listOf("New lore"), repository.updatedFiles.map { it.name })
+    // A blank title falls back to the default lore name.
+    assertEquals(listOf(DEFAULT_LORE_NAME), repository.updatedFiles.map { it.name })
   }
 
   private fun TestScope.loadedViewModel(
