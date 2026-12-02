@@ -93,6 +93,11 @@ class SoundboardEditViewModel(
     }
   }
 
+  /**
+   * Keeps the draft on a same-ID [loadSoundboard] call after rotation, including during an active
+   * load or discard. A failed load can be retried, and a completed save or discard allows a fresh
+   * session. Check the operation status first because a terminal save can still have a ready draft.
+   */
   private fun shouldKeepDraft(): Boolean {
     val current = state.value
     return when {
@@ -227,7 +232,6 @@ class SoundboardEditViewModel(
     publish(state.value.copy(status = SoundboardEditStatus.SAVING, error = null))
     operation = viewModelScope.launch {
       try {
-        currentCoroutineContext().ensureActive()
         repository.saveSoundboard(accountId, draft).getOrThrow()
         currentCoroutineContext().ensureActive()
         original = draft
@@ -304,6 +308,11 @@ class SoundboardEditViewModel(
         ?: throw SoundboardException(SoundboardError.SOUNDBOARD_NOT_FOUND)
   }
 
+  /**
+   * Clears the current draft and cancels its operation. If an import completed or was in progress,
+   * cleanup runs for the previous account after that operation and any earlier cleanup finish. The
+   * next load waits for cleanup before opening an editable draft.
+   */
   private fun resetDraft() {
     val previousOperation = operation
     previousOperation?.cancel()
@@ -324,13 +333,8 @@ class SoundboardEditViewModel(
   }
 
   private suspend fun discardImports(accountId: String) {
-    try {
-      repository.discardUnsavedImports(accountId)
-    } catch (cancelled: CancellationException) {
-      throw cancelled
-    } catch (_: Exception) {
-      // Leaving the editor is still possible if temporary-file cleanup fails.
-    }
+    // Ignore the Result so leaving still works. The next save can remove unused copies.
+    repository.discardUnsavedImports(accountId)
   }
 
   private fun failLoad(reason: SoundboardError) {
@@ -366,6 +370,11 @@ class SoundboardEditViewModel(
 
   private fun clearSaveError() = state.value.error.takeUnless { it is SoundboardEditError.Save }
 
+  /**
+   * Recomputes selection, [SoundboardEditUiState.hasUnsavedChanges], and
+   * [SoundboardEditUiState.canSave] before emitting [next]. Route every open-draft update through
+   * this method. Full resets can publish a fresh state directly.
+   */
   private fun publish(next: SoundboardEditUiState) {
     val draft = next.draft
     val playlists = draft?.playlists.orEmpty()

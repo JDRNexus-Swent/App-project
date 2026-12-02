@@ -301,6 +301,11 @@ class SoundboardEditViewModelTest {
     openBoard()
     vm.selectTrack(FIRE)
 
+    vm.renameTrack(DUNGEON, FIRE, "Wrong playlist")
+    vm.moveTrack(DUNGEON, FIRE, 1)
+    vm.removeTrack(DUNGEON, FIRE)
+    assertEquals(board, state.draft)
+
     vm.renameTrack(TAVERN, FIRE, "Campfire")
     vm.moveTrack(TAVERN, FIRE, 1)
     assertEquals(
