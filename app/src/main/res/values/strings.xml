@@ -183,6 +183,7 @@
     <string name="map_use_device_location_description">Use device location</string>
     <string name="map_retry">Retry</string>
     <string name="map_nearby_adventure">NEARBY ADVENTURE</string>
+    <string name="map_your_group">YOUR GROUP</string>
     <plurals name="map_seats_open">
         <item quantity="one">%1$d seat open</item>
         <item quantity="other">%1$d seats open</item>

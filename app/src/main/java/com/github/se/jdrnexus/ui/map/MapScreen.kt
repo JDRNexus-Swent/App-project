@@ -249,6 +249,7 @@ private fun MapLayer(uiState: MapUiState, onSelectGame: (String) -> Unit, bottom
         // The pin is drawn once into a bitmap and redrawn only when these keys change.
         MarkerComposable(
             selected,
+            game.isOwnGroup,
             isDarkTheme,
             state = rememberMarkerStateAt(game.coordinates),
             onClick = {
@@ -258,7 +259,7 @@ private fun MapLayer(uiState: MapUiState, onSelectGame: (String) -> Unit, bottom
               true
             },
         ) {
-          GamePin(selected = selected)
+          GamePin(selected = selected, isOwnGroup = game.isOwnGroup)
         }
       }
     }
@@ -279,20 +280,24 @@ private fun rememberMarkerStateAt(coordinates: MapCoordinates): MarkerState =
 private fun MapCoordinates.toLatLng() = LatLng(latitude, longitude)
 
 /**
- * Accent-colored pin for a campaign session: larger and filled, with a halo, when [selected].
+ * Accent-colored pin for a campaign session: larger and filled, with a halo, when [selected]. A
+ * session of one of the user's groups ([isOwnGroup]) uses the secondary color instead of the
+ * primary one, so members find it among the public listings.
  *
  * Internal for tests only: Robolectric never draws inside the Google map, so tests render it alone.
  */
 @VisibleForTesting
 @Composable
-internal fun GamePin(selected: Boolean) {
+internal fun GamePin(selected: Boolean, isOwnGroup: Boolean = false) {
   val colors = MaterialTheme.colorScheme
+  val accent = if (isOwnGroup) colors.secondary else colors.primary
+  val onAccent = if (isOwnGroup) colors.onSecondary else colors.onPrimary
   Box(
       modifier =
-          Modifier.testTag(C.Tag.map_game_pin)
+          Modifier.testTag(if (isOwnGroup) C.Tag.map_own_game_pin else C.Tag.map_game_pin)
               .size(if (selected) 56.dp else 36.dp)
               .background(
-                  if (selected) colors.primary.copy(alpha = 0.2f) else Color.Transparent,
+                  if (selected) accent.copy(alpha = 0.2f) else Color.Transparent,
                   CircleShape,
               ),
       contentAlignment = Alignment.Center,
@@ -301,16 +306,16 @@ internal fun GamePin(selected: Boolean) {
         modifier =
             Modifier.size(if (selected) 40.dp else 32.dp)
                 .background(
-                    if (selected) colors.primary else colors.surfaceContainerLowest,
+                    if (selected) accent else colors.surfaceContainerLowest,
                     CircleShape,
                 )
-                .border(2.dp, colors.primary, CircleShape),
+                .border(2.dp, accent, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
       Icon(
           Icons.Default.LocationOn,
           contentDescription = null,
-          tint = if (selected) colors.onPrimary else colors.primary,
+          tint = if (selected) onAccent else accent,
           modifier = Modifier.size(if (selected) 22.dp else 18.dp),
       )
     }
@@ -601,12 +606,22 @@ private fun SelectedGameCard(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.SpaceBetween,
       ) {
-        Text(
-            stringResource(R.string.map_nearby_adventure),
-            color = colors.primary,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-        )
+        if (game.isOwnGroup) {
+          Text(
+              stringResource(R.string.map_your_group),
+              color = colors.secondary,
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.SemiBold,
+              modifier = Modifier.testTag(C.Tag.map_selected_game_own),
+          )
+        } else {
+          Text(
+              stringResource(R.string.map_nearby_adventure),
+              color = colors.primary,
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.SemiBold,
+          )
+        }
         Text(
             pluralStringResource(
                 R.plurals.map_seats_open,

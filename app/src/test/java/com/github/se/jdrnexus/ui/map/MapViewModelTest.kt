@@ -196,6 +196,32 @@ class MapViewModelTest {
   }
 
   @Test
+  fun noEmptyMessageWhileANewPublicLoadRuns() = runTest {
+    // A first load found only the own session; a second load is running when the user signs out.
+    sessions.saveNextSession(ownSession())
+    val repository = FakeMapRepository()
+    val viewModel = memberViewModel(repository)
+    runCurrent()
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+    val secondLoad = CompletableDeferred<List<MapGame>>()
+    repository.response = secondLoad
+    viewModel.loadNearbyGames()
+    runCurrent()
+
+    auth.currentUser.value = null
+    runCurrent()
+
+    assertTrue(viewModel.uiState.value.isLoading)
+    assertNull(viewModel.uiState.value.status)
+
+    secondLoad.complete(emptyList())
+    advanceUntilIdle()
+
+    assertEquals("No games found.", viewModel.uiState.value.status?.message)
+  }
+
+  @Test
   fun signingOutRemovesTheOwnSessions() = runTest {
     sessions.saveNextSession(ownSession())
     val viewModel = memberViewModel()
