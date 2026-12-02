@@ -254,7 +254,7 @@ private fun PlayerTurnBanner(round: Int) {
           style = MaterialTheme.typography.titleMedium,
       )
       Text(
-          text = stringResource(R.string.game_gm_round, round),
+          text = stringResource(R.string.game_player_round, round),
           style = MaterialTheme.typography.bodyMedium,
       )
     }

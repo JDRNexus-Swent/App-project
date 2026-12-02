@@ -12,6 +12,7 @@ import com.github.se.jdrnexus.model.gameManagement.GameCombatant
 import com.github.se.jdrnexus.model.gameManagement.GamePlayerCombatant
 import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
 import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
+import com.github.se.jdrnexus.model.gameManagement.withCombatEnded
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.FileEdit
@@ -41,6 +42,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -139,7 +141,7 @@ class GamePlayerViewModelTest {
   }
 
   @Test
-  fun endingCombatClearsTheTurnEvenWhenTheCombatantRemains() = runTest {
+  fun endingCombatClearsTheTurn() = runTest {
     val session = NavigationGameSessionRepository()
     val (viewModel, _) = ownSheetSession(session)
     val own = ownCombatant()
@@ -149,7 +151,7 @@ class GamePlayerViewModelTest {
     runCurrent()
     assertEquals(3, viewModel.uiState.value.yourTurnRound)
 
-    session.session.value = combat.copy(isCombatActive = false, currentCombatantId = null)
+    session.session.value = combat.withCombatEnded()
     runCurrent()
 
     assertNull(viewModel.uiState.value.yourTurnRound)
@@ -169,13 +171,18 @@ class GamePlayerViewModelTest {
   }
 
   @Test
-  fun sessionReadFailureClearsTheTurnAndPreservesUnsavedCharacterEdits() = runTest {
+  fun sessionReadFailureClearsTheTurnUntilRetrySucceeds() = runTest {
     val own = ownCombatant()
+    val combat = activeCombat(own).copy(currentCombatantId = own.id)
     val failure = CompletableDeferred<Exception>()
+    var subscriptions = 0
     val session = sessionRepository {
       flow {
-        emit(activeCombat(own).copy(currentCombatantId = own.id))
-        throw failure.await()
+        if (++subscriptions == 1) {
+          emit(combat)
+          throw failure.await()
+        }
+        emit(combat.copy(currentRound = 4))
       }
     }
     val (viewModel, _) = ownSheetSession(session)
@@ -189,6 +196,13 @@ class GamePlayerViewModelTest {
     runCurrent()
 
     assertEquals(beforeFailure.copy(yourTurnRound = null), viewModel.uiState.value)
+    assertEquals(1, subscriptions)
+
+    advanceTimeBy(1_000)
+    runCurrent()
+
+    assertEquals(2, subscriptions)
+    assertEquals(beforeFailure.copy(yourTurnRound = 4), viewModel.uiState.value)
   }
 
   private fun ownCombatant() = GamePlayerCombatant("hero", "own", player.uid, "Hero", 10)

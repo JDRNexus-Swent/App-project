@@ -2,6 +2,7 @@
 // Co-authored-by: Codex <noreply@openai.com>
 package com.github.se.jdrnexus.ui.game
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.codec.JDRFileJsonCodec
@@ -19,11 +20,11 @@ import com.github.se.jdrnexus.model.repository.AuthRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -32,6 +33,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -83,9 +86,9 @@ class GamePlayerViewModel(
                 authRepository.authState.map { it?.uid }.distinctUntilChanged(),
                 groupRepository.getGroupFlow(groupId),
                 observeGroupFiles(folderId = groupId, groupId = groupId),
-                observeCombatSession(groupId),
-            ) { userId, group, files, combat ->
-              Snapshot(userId, group, files, combat)
+                observeCombatTurn(groupId),
+            ) { userId, group, files, turn ->
+              Snapshot(userId, group, files, turn)
             }
             .collect { applySnapshot(it) }
       } catch (e: CancellationException) {
@@ -252,23 +255,36 @@ class GamePlayerViewModel(
       val userId: String?,
       val group: CampaignGroup?,
       val files: List<JDRFile>,
-      val combat: GameSessionSnapshot?,
+      val turn: CombatTurn?,
   )
 
-  /** Lets the sheet load before the first combat update and clears a turn if the listener fails. */
-  private fun observeCombatSession(groupId: String): Flow<GameSessionSnapshot?> =
-      flow<GameSessionSnapshot?> {
-            emit(null)
-            emitAll(sessionRepository.observeSession(groupId))
-          }
-          .catch { failure ->
-            if (failure is CancellationException || failure !is Exception) throw failure
-            emit(null)
-          }
+  private data class CombatTurn(val ownerId: String, val sheetId: String, val round: Int)
+
+  /** Emits only player turn changes and clears a stale turn while reconnecting after a failure. */
+  private fun observeCombatTurn(groupId: String): Flow<CombatTurn?> = flow {
+    emitAll(sessionRepository.observeSession(groupId))
+  }
+      .map { it.playerTurn() }
+      .retryWhen { failure, attempt ->
+        if (failure is CancellationException || failure !is Exception) throw failure
+        Log.w(TAG, "Unable to observe the campaign's combat turn", failure)
+        emit(null)
+        delay(1_000L shl attempt.coerceAtMost(5).toInt())
+        true
+      }
+      .onStart { emit(null) }
+      .distinctUntilChanged()
+
+  /** The repository validates that only an active combat can have a current combatant. */
+  private fun GameSessionSnapshot.playerTurn(): CombatTurn? {
+    val combatant =
+        combatants.find { it.id == currentCombatantId } as? GamePlayerCombatant ?: return null
+    return CombatTurn(combatant.ownerId, combatant.sheetId, currentRound)
+  }
 
   /** Maps one combined repository emission into screen state, keeping unsaved local edits. */
   private fun applySnapshot(snapshot: Snapshot) {
-    val (userId, group, files, combat) = snapshot
+    val (userId, group, files, turn) = snapshot
     if (userId == null) return failSession(SIGNED_OUT_ERROR)
     if (group == null) return failSession(GROUP_NOT_FOUND_ERROR)
 
@@ -292,17 +308,10 @@ class GamePlayerViewModel(
           isLoading = false,
           error =
               current.error?.takeUnless { it == SIGNED_OUT_ERROR || it == GROUP_NOT_FOUND_ERROR },
-          yourTurnRound = character?.let { combat?.roundForCharacter(userId, it.file.id) },
+          yourTurnRound =
+              turn?.takeIf { it.ownerId == userId && it.sheetId == character?.file?.id }?.round,
       )
     }
-  }
-
-  /** Returns the active round when both the player and their displayed sheet match the turn. */
-  private fun GameSessionSnapshot.roundForCharacter(userId: String, sheetId: String): Int? {
-    if (!isCombatActive) return null
-    val combatant =
-        combatants.find { it.id == currentCombatantId } as? GamePlayerCombatant ?: return null
-    return currentRound.takeIf { combatant.ownerId == userId && combatant.sheetId == sheetId }
   }
 
   private fun failSession(message: String) {
@@ -322,6 +331,8 @@ class GamePlayerViewModel(
   }
 
   internal companion object {
+    private const val TAG = "GamePlayerViewModel"
+
     const val CHARACTER_REQUIRED_ERROR = "You have no character in this session."
     const val CURRENT_HP_ERROR = "Current HP must be a non-negative number."
     const val CURRENT_HP_EXCEEDS_MAX_ERROR = "Current HP cannot exceed maximum HP."
