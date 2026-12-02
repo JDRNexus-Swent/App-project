@@ -4,9 +4,6 @@ package com.github.se.jdrnexus.ui.profile
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -68,6 +65,7 @@ import com.github.se.jdrnexus.model.profile.ProfileStats
 import com.github.se.jdrnexus.resources.AppTopBar
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.resources.ScreenBottomBar
+import com.github.se.jdrnexus.resources.rememberImagePicker
 import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
 import com.github.se.jdrnexus.viewmodel.ProfileUiState
 import com.github.se.jdrnexus.viewmodel.ProfileViewModelInterface
@@ -88,10 +86,7 @@ fun ProfileScreen(
     selectedTab: String = "Home",
 ) {
   val state by viewModel.uiState.collectAsState()
-  val pickPicture =
-      rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
-        uri?.let(viewModel::updateProfilePicture)
-      }
+  val pickPicture = rememberImagePicker(viewModel::updateProfilePicture)
   LaunchedEffect(viewModel) { viewModel.loadProfile() }
   // The exit waiting for confirmation: BACK_EXIT or the name of a tab. Saveable so the dialog
   // survives a rotation.
@@ -126,9 +121,8 @@ fun ProfileScreen(
       onBack = { requestExit(BACK_EXIT) },
       onTabSelected = requestExit,
       selectedTab = selectedTab,
-  ) {
-    pickPicture.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
-  }
+      onPickPicture = pickPicture,
+  )
 }
 
 /** [ProfileScreen]'s pending exit for the back button, as opposed to a tab name. */
