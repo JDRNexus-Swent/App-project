@@ -8,6 +8,7 @@ import com.github.se.jdrnexus.model.personalSpace.FileEdit
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.model.personalSpace.Placement
 import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -17,12 +18,22 @@ import kotlinx.coroutines.flow.map
 /**
  * Serves the files placed in groups from memory, live: changing [files] re-emits every folder
  * listing, as Firestore does when a file is shared or moved during a session. While [files] is
- * null, no listing has arrived yet. Only the group folder reads are supported; when [failure] is
- * set they fail with it.
+ * null, no listing has arrived yet. Only the group folder reads and [updateFile] are supported.
+ *
+ * @property failure When set, every group folder read fails with it.
+ * @param updateResult What [updateFile] returns.
+ * @param updateGate When set, [updateFile] waits for it before returning.
  */
-class GroupFilesWorkspaceRepository(files: List<JDRFile> = emptyList()) : WorkspaceRepository {
+class GroupFilesWorkspaceRepository(
+    files: List<JDRFile> = emptyList(),
+    var failure: Exception? = null,
+    private val updateResult: Result<Unit> = Result.success(Unit),
+    private val updateGate: CompletableDeferred<Unit>? = null,
+) : WorkspaceRepository {
   val files = MutableStateFlow<List<JDRFile>?>(files)
-  var failure: Exception? = null
+
+  /** Every file [updateFile] received, in order, with the id, name and content of its edit. */
+  val updatedFiles = mutableListOf<JDRFile>()
 
   override fun getGroupFolderFiles(folderId: String, groupId: String): Flow<List<JDRFile>> {
     failure?.let {
@@ -38,8 +49,11 @@ class GroupFilesWorkspaceRepository(files: List<JDRFile> = emptyList()) : Worksp
   override suspend fun createFile(file: JDRFile, waitForServer: Boolean): Result<Unit> =
       error("Not used")
 
-  override suspend fun updateFile(edit: FileEdit, waitForServer: Boolean): Result<Unit> =
-      error("Not used")
+  override suspend fun updateFile(edit: FileEdit, waitForServer: Boolean): Result<Unit> {
+    updatedFiles += JDRFile(id = edit.id, name = edit.name, content = edit.content)
+    updateGate?.await()
+    return updateResult
+  }
 
   override suspend fun deleteFile(fileId: String): Result<Unit> = error("Not used")
 

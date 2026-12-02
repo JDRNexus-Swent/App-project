@@ -10,12 +10,11 @@ import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
-import com.github.se.jdrnexus.model.personalSpace.JDRFile
-import com.github.se.jdrnexus.model.personalSpace.Placement
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
-import com.github.se.jdrnexus.utils.FakeGroupFolderWorkspaceRepository
+import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
+import com.github.se.jdrnexus.utils.groupFile
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -45,15 +44,15 @@ class GameGMViewModelDocumentsTest {
 
   private val loreSheet = loreFile("lore", "Beta", lore)
   private val characterSheet = characterFile("character", "alpha", character, isHidden = true)
-  private val hiddenFolder = file("secret", "Secret", DocumentType.FOLDER, isHidden = true)
+  private val hiddenFolder =
+      groupFile("secret", GROUP_ID, name = "Secret", type = DocumentType.FOLDER, isHidden = true)
   private val loreInHiddenFolder = loreFile("lore-2", "Gamma", lore, folderId = "secret")
-  private val image = file("image", "Map", DocumentType.IMAGE)
+  private val image = groupFile("image", GROUP_ID, name = "Map", type = DocumentType.IMAGE)
 
   private val sessions = FakeGameSessionRepository()
   private val workspace =
-      FakeGroupFolderWorkspaceRepository(
-          GROUP_ID to listOf(loreSheet, characterSheet, hiddenFolder, image),
-          "secret" to listOf(loreInHiddenFolder),
+      GroupFilesWorkspaceRepository(
+          listOf(loreSheet, characterSheet, hiddenFolder, image, loreInHiddenFolder)
       )
 
   @Test
@@ -86,7 +85,7 @@ class GameGMViewModelDocumentsTest {
     advanceUntilIdle()
     val edited = lore.copy(title = "Delta", sections = emptyList())
 
-    workspace.folders.getValue(GROUP_ID).value =
+    workspace.files.value =
         listOf(
             loreFile("lore", "Delta", edited, isHidden = true),
             loreFile("added", "Epsilon", lore),
@@ -104,10 +103,16 @@ class GameGMViewModelDocumentsTest {
 
   @Test
   fun anUnreadableSheetIsListedWithoutContent() = runTest {
-    workspace.folders.getValue(GROUP_ID).value =
+    workspace.files.value =
         listOf(
-            file("bad-lore", "Notes", DocumentType.TEXT, content = "plain text"),
-            file("bad-character", "Broken", DocumentType.CHARACTER, content = "{"),
+            groupFile("bad-lore", GROUP_ID, name = "Notes", content = "plain text"),
+            groupFile(
+                "bad-character",
+                GROUP_ID,
+                name = "Broken",
+                type = DocumentType.CHARACTER,
+                content = "{",
+            ),
         )
     val viewModel = createViewModel()
     advanceUntilIdle()
@@ -180,13 +185,13 @@ class GameGMViewModelDocumentsTest {
       folderId: String = GROUP_ID,
       isHidden: Boolean = false,
   ) =
-      file(
+      groupFile(
           id,
-          name,
-          DocumentType.TEXT,
-          JDRFileJsonCodec.serializeLore(lore),
-          folderId,
-          isHidden,
+          GROUP_ID,
+          folderId = folderId,
+          isHidden = isHidden,
+          name = name,
+          content = JDRFileJsonCodec.serializeLore(lore),
       )
 
   private fun characterFile(
@@ -195,29 +200,13 @@ class GameGMViewModelDocumentsTest {
       character: CharacterFile,
       isHidden: Boolean = false,
   ) =
-      file(
+      groupFile(
           id,
-          name,
-          DocumentType.CHARACTER,
-          JDRFileJsonCodec.serializeCharacter(character),
+          GROUP_ID,
           isHidden = isHidden,
-      )
-
-  private fun file(
-      id: String,
-      name: String,
-      type: DocumentType,
-      content: String = "",
-      folderId: String = GROUP_ID,
-      isHidden: Boolean = false,
-  ) =
-      JDRFile(
-          id = id,
+          type = DocumentType.CHARACTER,
           name = name,
-          type = type,
-          content = content,
-          sharedGroupsIds = listOf(GROUP_ID),
-          placements = mapOf(GROUP_ID to Placement(folderId, isHidden)),
+          content = JDRFileJsonCodec.serializeCharacter(character),
       )
 
   private companion object {

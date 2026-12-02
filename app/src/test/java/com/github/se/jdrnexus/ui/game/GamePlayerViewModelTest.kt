@@ -23,7 +23,7 @@ import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.GROUP_NOT_FO
 import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.LOAD_ERROR
 import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.SAVE_ERROR
 import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.SIGNED_OUT_ERROR
-import com.github.se.jdrnexus.utils.FakeGroupFolderWorkspaceRepository
+import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -88,31 +88,29 @@ class GamePlayerViewModelTest {
       )
 
   private fun createViewModel(
-      workspace: FakeGroupFolderWorkspaceRepository,
+      workspace: GroupFilesWorkspaceRepository,
       groups: FakeGroupRepository = FakeGroupRepository(group),
       auth: FakeAuthRepository = FakeAuthRepository(player),
   ) = GamePlayerViewModel(workspace, groups, auth)
 
-  private fun ownSheetSession(): Pair<GamePlayerViewModel, FakeGroupFolderWorkspaceRepository> {
-    val workspace =
-        FakeGroupFolderWorkspaceRepository(group.id to listOf(characterFile("own", player.uid)))
+  private fun ownSheetSession(): Pair<GamePlayerViewModel, GroupFilesWorkspaceRepository> {
+    val workspace = GroupFilesWorkspaceRepository(listOf(characterFile("own", player.uid)))
     return createViewModel(workspace) to workspace
   }
 
   @Test
   fun loadsOwnCharacterFromTheWholeGroupTree() = runTest {
     val workspace =
-        FakeGroupFolderWorkspaceRepository(
-            group.id to
-                listOf(
-                    characterFile("gm-sheet", group.gameMasterId, villain),
-                    characterFile("other-player", "someone-else"),
-                    characterFile("hidden", group.gameMasterId, isHidden = true),
-                    folder("secret", isHidden = true),
-                    folder("nested"),
-                ),
-            "secret" to listOf(characterFile("secret-own", player.uid, folderId = "secret")),
-            "nested" to listOf(characterFile("own", player.uid, folderId = "nested")),
+        GroupFilesWorkspaceRepository(
+            listOf(
+                characterFile("gm-sheet", group.gameMasterId, villain),
+                characterFile("other-player", "someone-else"),
+                characterFile("hidden", group.gameMasterId, isHidden = true),
+                folder("secret", isHidden = true),
+                folder("nested"),
+                characterFile("secret-own", player.uid, folderId = "secret"),
+                characterFile("own", player.uid, folderId = "nested"),
+            )
         )
     val viewModel = createViewModel(workspace)
 
@@ -134,9 +132,7 @@ class GamePlayerViewModelTest {
     val broken = characterFile("broken", player.uid).copy(content = "not json")
     val viewModel =
         createViewModel(
-            FakeGroupFolderWorkspaceRepository(
-                group.id to listOf(broken, characterFile("own", player.uid))
-            )
+            GroupFilesWorkspaceRepository(listOf(broken, characterFile("own", player.uid)))
         )
 
     viewModel.loadSession(group.id)
@@ -150,7 +146,7 @@ class GamePlayerViewModelTest {
   fun reportsSignedOutMissingGroupAndRepositoryFailures() = runTest {
     val signedOut =
         createViewModel(
-            FakeGroupFolderWorkspaceRepository(),
+            GroupFilesWorkspaceRepository(),
             auth = FakeAuthRepository(user = null),
         )
     signedOut.loadSession(group.id)
@@ -158,16 +154,13 @@ class GamePlayerViewModelTest {
     assertEquals(SIGNED_OUT_ERROR, signedOut.uiState.value.error)
     assertFalse(signedOut.uiState.value.isLoading)
 
-    val missingGroup =
-        createViewModel(FakeGroupFolderWorkspaceRepository(), FakeGroupRepository(null))
+    val missingGroup = createViewModel(GroupFilesWorkspaceRepository(), FakeGroupRepository(null))
     missingGroup.loadSession(group.id)
     advanceUntilIdle()
     assertEquals(GROUP_NOT_FOUND_ERROR, missingGroup.uiState.value.error)
 
     val failing =
-        createViewModel(
-            FakeGroupFolderWorkspaceRepository(failure = IllegalStateException("Offline"))
-        )
+        createViewModel(GroupFilesWorkspaceRepository(failure = IllegalStateException("Offline")))
     failing.loadSession(group.id)
     advanceUntilIdle()
     assertEquals("Offline", failing.uiState.value.error)
@@ -177,7 +170,7 @@ class GamePlayerViewModelTest {
   @Test
   fun loadFailureWithoutMessageShowsGenericLoadError() = runTest {
     val viewModel =
-        createViewModel(FakeGroupFolderWorkspaceRepository(failure = IllegalStateException()))
+        createViewModel(GroupFilesWorkspaceRepository(failure = IllegalStateException()))
 
     viewModel.loadSession(group.id)
     advanceUntilIdle()
@@ -189,8 +182,7 @@ class GamePlayerViewModelTest {
   @Test
   fun signingBackInClearsTheSignedOutErrorAndLoadsTheCharacter() = runTest {
     val auth = FakeAuthRepository(user = null)
-    val workspace =
-        FakeGroupFolderWorkspaceRepository(group.id to listOf(characterFile("own", player.uid)))
+    val workspace = GroupFilesWorkspaceRepository(listOf(characterFile("own", player.uid)))
     val viewModel = createViewModel(workspace, auth = auth)
     viewModel.loadSession(group.id)
     advanceUntilIdle()
@@ -206,7 +198,7 @@ class GamePlayerViewModelTest {
   @Test
   fun playerTextFileIsNotTakenAsTheirCharacter() = runTest {
     val notes = characterFile("notes", player.uid).copy(type = DocumentType.TEXT)
-    val viewModel = createViewModel(FakeGroupFolderWorkspaceRepository(group.id to listOf(notes)))
+    val viewModel = createViewModel(GroupFilesWorkspaceRepository(listOf(notes)))
 
     viewModel.loadSession(group.id)
     advanceUntilIdle()
@@ -254,9 +246,7 @@ class GamePlayerViewModelTest {
   fun editsAndSaveRequireTheirOwnCharacter() = runTest {
     // Only someone else's sheet is in the group, so the player has no character.
     val workspace =
-        FakeGroupFolderWorkspaceRepository(
-            group.id to listOf(characterFile("gm-sheet", group.gameMasterId))
-        )
+        GroupFilesWorkspaceRepository(listOf(characterFile("gm-sheet", group.gameMasterId)))
     val viewModel = createViewModel(workspace)
     viewModel.loadSession(group.id)
     advanceUntilIdle()
@@ -277,8 +267,8 @@ class GamePlayerViewModelTest {
   fun savePersistsThePlayerCharacterAndClearsUnsavedChanges() = runTest {
     val saveGate = CompletableDeferred<Unit>()
     val workspace =
-        FakeGroupFolderWorkspaceRepository(
-            group.id to listOf(characterFile("own", player.uid)),
+        GroupFilesWorkspaceRepository(
+            listOf(characterFile("own", player.uid)),
             updateGate = saveGate,
         )
     val viewModel = createViewModel(workspace)
@@ -321,8 +311,8 @@ class GamePlayerViewModelTest {
   fun savingPendingChangesWritesNewerHpAfterAnInFlightSave() = runTest {
     val saveGate = CompletableDeferred<Unit>()
     val workspace =
-        FakeGroupFolderWorkspaceRepository(
-            group.id to listOf(characterFile("own", player.uid)),
+        GroupFilesWorkspaceRepository(
+            listOf(characterFile("own", player.uid)),
             updateGate = saveGate,
         )
     val viewModel = createViewModel(workspace)
@@ -349,8 +339,8 @@ class GamePlayerViewModelTest {
   fun navigationSurvivesReloadWhileSavingAndIsConsumedOnce() = runTest {
     val saveGate = CompletableDeferred<Unit>()
     val workspace =
-        FakeGroupFolderWorkspaceRepository(
-            group.id to listOf(characterFile("own", player.uid)),
+        GroupFilesWorkspaceRepository(
+            listOf(characterFile("own", player.uid)),
             updateGate = saveGate,
         )
     val viewModel = createViewModel(workspace)
@@ -375,8 +365,8 @@ class GamePlayerViewModelTest {
   @Test
   fun failedNavigationSavePreservesTheEditAndRequiresConfirmation() = runTest {
     val workspace =
-        FakeGroupFolderWorkspaceRepository(
-            group.id to listOf(characterFile("own", player.uid)),
+        GroupFilesWorkspaceRepository(
+            listOf(characterFile("own", player.uid)),
             updateResult = Result.failure(IllegalStateException("Permission denied")),
         )
     val viewModel = createViewModel(workspace)
@@ -405,8 +395,8 @@ class GamePlayerViewModelTest {
   @Test
   fun failedSaveReportsTheErrorAndKeepsLocalEdits() = runTest {
     val workspace =
-        FakeGroupFolderWorkspaceRepository(
-            group.id to listOf(characterFile("own", player.uid)),
+        GroupFilesWorkspaceRepository(
+            listOf(characterFile("own", player.uid)),
             updateResult = Result.failure(IllegalStateException("")),
         )
     val viewModel = createViewModel(workspace)
@@ -428,8 +418,8 @@ class GamePlayerViewModelTest {
   fun editsMadeWhileSavingStayUnsavedAfterTheSave() = runTest {
     val saveGate = CompletableDeferred<Unit>()
     val workspace =
-        FakeGroupFolderWorkspaceRepository(
-            group.id to listOf(characterFile("own", player.uid)),
+        GroupFilesWorkspaceRepository(
+            listOf(characterFile("own", player.uid)),
             updateGate = saveGate,
         )
     val viewModel = createViewModel(workspace)
@@ -454,8 +444,8 @@ class GamePlayerViewModelTest {
   @Test
   fun failedSaveShowsTheRepositoryMessage() = runTest {
     val workspace =
-        FakeGroupFolderWorkspaceRepository(
-            group.id to listOf(characterFile("own", player.uid)),
+        GroupFilesWorkspaceRepository(
+            listOf(characterFile("own", player.uid)),
             updateResult = Result.failure(IllegalStateException("Permission denied")),
         )
     val viewModel = createViewModel(workspace)
@@ -473,8 +463,8 @@ class GamePlayerViewModelTest {
   @Test
   fun cancelledSaveStopsSavingWithoutErrorAndKeepsEditsUnsaved() = runTest {
     val workspace =
-        FakeGroupFolderWorkspaceRepository(
-            group.id to listOf(characterFile("own", player.uid)),
+        GroupFilesWorkspaceRepository(
+            listOf(characterFile("own", player.uid)),
             updateResult = Result.failure(CancellationException("Save cancelled")),
         )
     val viewModel = createViewModel(workspace)
@@ -499,8 +489,7 @@ class GamePlayerViewModelTest {
     advanceUntilIdle()
     viewModel.updateCharacterHp(1)
 
-    workspace.folders.getValue(group.id).value =
-        listOf(characterFile("replacement", player.uid, villain))
+    workspace.files.value = listOf(characterFile("replacement", player.uid, villain))
     advanceUntilIdle()
 
     val sheet = viewModel.uiState.value.character!!
@@ -516,13 +505,12 @@ class GamePlayerViewModelTest {
     advanceUntilIdle()
 
     val remoteHero = hero.copy(name = "Changed elsewhere")
-    workspace.folders.getValue(group.id).value =
-        listOf(characterFile("own", player.uid, remoteHero))
+    workspace.files.value = listOf(characterFile("own", player.uid, remoteHero))
     advanceUntilIdle()
     assertEquals(remoteHero, viewModel.uiState.value.character!!.character)
 
     viewModel.updateCharacterHp(1)
-    workspace.folders.getValue(group.id).value = listOf(characterFile("own", player.uid, villain))
+    workspace.files.value = listOf(characterFile("own", player.uid, villain))
     advanceUntilIdle()
 
     val own = viewModel.uiState.value.character!!
@@ -536,7 +524,7 @@ class GamePlayerViewModelTest {
     viewModel.loadSession(group.id)
     advanceUntilIdle()
 
-    workspace.folders.getValue(group.id).value = emptyList()
+    workspace.files.value = emptyList()
     advanceUntilIdle()
 
     assertNull(viewModel.uiState.value.character)
@@ -546,10 +534,8 @@ class GamePlayerViewModelTest {
   fun loadingAnotherSessionReplacesThePreviousOne() = runTest {
     val other = CampaignGroup(id = "other", gameMasterId = "gm")
     val workspace =
-        FakeGroupFolderWorkspaceRepository(
-            group.id to listOf(characterFile("own", player.uid)),
-            other.id to emptyList(),
-        )
+        // The other group has no files.
+        GroupFilesWorkspaceRepository(listOf(characterFile("own", player.uid)))
     val viewModel = createViewModel(workspace, FakeGroupRepository(group, other))
     viewModel.loadSession(group.id)
     advanceUntilIdle()
@@ -559,7 +545,7 @@ class GamePlayerViewModelTest {
     assertEquals(other.id, viewModel.uiState.value.groupId)
     assertNull(viewModel.uiState.value.character)
 
-    workspace.folders.getValue(group.id).value = listOf(characterFile("late", player.uid))
+    workspace.files.value = listOf(characterFile("late", player.uid))
     advanceUntilIdle()
     assertNull(viewModel.uiState.value.character)
   }
@@ -587,8 +573,8 @@ class GamePlayerViewModelTest {
   @Test
   fun loadingTheSameGroupAgainAfterAFailedLoadTriesAgain() = runTest {
     val workspace =
-        FakeGroupFolderWorkspaceRepository(
-            group.id to listOf(characterFile("own", player.uid)),
+        GroupFilesWorkspaceRepository(
+            listOf(characterFile("own", player.uid)),
             failure = IllegalStateException("Offline"),
         )
     val viewModel = createViewModel(workspace)
