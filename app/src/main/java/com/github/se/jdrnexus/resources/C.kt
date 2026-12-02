@@ -93,6 +93,7 @@ object C {
     const val sign_up_password_visibility = "auth_sign_up_password_visibility"
     const val sign_up_submit = "auth_sign_up_submit"
     const val sign_up_sign_in = "auth_sign_up_sign_in"
+    const val sign_up_scroll_container = "sign_up_scroll_container"
 
     fun bottomTab(name: String) = "bottom_tab_$name"
 

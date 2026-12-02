@@ -26,7 +26,18 @@ class AuthRepositoryProviderTest {
       AuthRepositoryProvider.repository = fake
       assertSame(fake, AuthRepositoryProvider.repository)
     } finally {
-      AuthRepositoryProvider.repository = original
+      AuthRepositoryProvider.resetToFirebase()
     }
+  }
+
+  @Test
+  fun resetToFirebaseGoesBackToTheFirebaseRepository() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    if (FirebaseApp.getApps(context).isEmpty()) FirebaseApp.initializeApp(context)
+    AuthRepositoryProvider.repository = mockk<AuthRepository>()
+
+    AuthRepositoryProvider.resetToFirebase()
+
+    assertEquals(AuthRepositoryFirebase::class, AuthRepositoryProvider.repository::class)
   }
 }
