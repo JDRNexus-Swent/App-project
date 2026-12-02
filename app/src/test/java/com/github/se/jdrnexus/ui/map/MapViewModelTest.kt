@@ -2,6 +2,8 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.map
 
+import com.github.se.jdrnexus.model.map.DeviceLocationError
+import com.github.se.jdrnexus.model.map.DeviceLocationException
 import com.github.se.jdrnexus.model.map.MapGame
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapLocationRepository
@@ -13,6 +15,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -49,7 +52,7 @@ class MapViewModelTest {
     advanceUntilIdle()
 
     assertEquals(
-        MapStatus(MapOperation.GAMES, MapStatusType.EMPTY, "No games found."),
+        MapStatus(MapOperation.GAMES, MapStatusType.EMPTY, MapMessage.NO_GAMES),
         viewModel.uiState.value.status,
     )
     assertTrue(viewModel.uiState.value.games.isEmpty())
@@ -120,7 +123,7 @@ class MapViewModelTest {
 
     assertTrue(locations.searchQueries.isEmpty())
     assertEquals(
-        MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, "Enter a city name."),
+        MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, MapMessage.CITY_NAME_REQUIRED),
         viewModel.uiState.value.status,
     )
   }
@@ -152,7 +155,7 @@ class MapViewModelTest {
     advanceUntilIdle()
 
     assertEquals(
-        MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, "City not found."),
+        MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, MapMessage.CITY_NOT_FOUND),
         viewModel.uiState.value.status,
     )
   }
@@ -169,7 +172,7 @@ class MapViewModelTest {
         MapStatus(
             MapOperation.DEVICE_LOCATION,
             MapStatusType.PERMISSION_DENIED,
-            MapViewModel.PERMISSION_DENIED_MESSAGE,
+            MapMessage.PERMISSION_DENIED,
         ),
         viewModel.uiState.value.status,
     )
@@ -232,34 +235,26 @@ class MapViewModelTest {
 
   @Test
   fun deviceLocationFailureIsExposedToScreen() = runTest {
-    val locations =
-        FakeMapLocationRepository(deviceLocationFailure = IllegalStateException("offline"))
-    val viewModel = MapViewModel(FakeMapRepository(), locations)
-
-    viewModel.onLocationPermissionResult(true)
-    advanceUntilIdle()
-
-    assertEquals(
-        MapStatus(
-            MapOperation.DEVICE_LOCATION,
-            MapStatusType.ERROR,
-            MapViewModel.DEVICE_LOCATION_ERROR,
-            canRetry = true,
-        ),
-        viewModel.uiState.value.status,
+    assertDeviceLocationFailureShows(
+        IllegalStateException("offline"),
+        MapMessage.DEVICE_LOCATION_FAILED,
     )
   }
 
   @Test
-  fun deviceLocationMessageWrittenForUsersIsShownAsIs() = runTest {
-    val message = "Enable device location to find nearby games."
-    val locations = FakeMapLocationRepository(deviceLocationFailure = IOException(message))
-    val viewModel = MapViewModel(FakeMapRepository(), locations)
+  fun disabledLocationProvidersAreExposedAsTheirOwnMessage() = runTest {
+    assertDeviceLocationFailureShows(
+        DeviceLocationException(DeviceLocationError.PROVIDERS_DISABLED),
+        MapMessage.LOCATION_PROVIDERS_DISABLED,
+    )
+  }
 
-    viewModel.onLocationPermissionResult(true)
-    advanceUntilIdle()
-
-    assertEquals(message, viewModel.uiState.value.status?.message)
+  @Test
+  fun missingLocationFixIsExposedAsUnavailableLocation() = runTest {
+    assertDeviceLocationFailureShows(
+        DeviceLocationException(DeviceLocationError.NO_FIX),
+        MapMessage.LOCATION_UNAVAILABLE,
+    )
   }
 
   @Test
@@ -275,7 +270,7 @@ class MapViewModelTest {
         MapStatus(
             MapOperation.DEVICE_LOCATION,
             MapStatusType.PERMISSION_DENIED,
-            MapViewModel.PERMISSION_DENIED_MESSAGE,
+            MapMessage.PERMISSION_DENIED,
         ),
         viewModel.uiState.value.status,
     )
@@ -294,7 +289,7 @@ class MapViewModelTest {
     viewModel.searchCity()
     advanceUntilIdle()
 
-    assertEquals(MapViewModel.CITY_SEARCH_ERROR, viewModel.uiState.value.status?.message)
+    assertEquals(MapMessage.CITY_SEARCH_FAILED, viewModel.uiState.value.status?.message)
   }
 
   @Test
@@ -314,7 +309,7 @@ class MapViewModelTest {
         MapStatus(
             MapOperation.GAMES,
             MapStatusType.ERROR,
-            MapViewModel.GAMES_ERROR,
+            MapMessage.GAMES_LOAD_FAILED,
             canRetry = true,
         ),
         viewModel.uiState.value.status,
@@ -401,7 +396,7 @@ class MapViewModelTest {
         MapStatus(
             MapOperation.CITY_SEARCH,
             MapStatusType.ERROR,
-            MapViewModel.CITY_SEARCH_ERROR,
+            MapMessage.CITY_SEARCH_FAILED,
             canRetry = true,
         ),
         viewModel.uiState.value.status,
@@ -554,7 +549,7 @@ class MapViewModelTest {
     advanceUntilIdle()
 
     assertEquals(
-        MapStatus(MapOperation.GAMES, MapStatusType.EMPTY, "No games match your filters."),
+        MapStatus(MapOperation.GAMES, MapStatusType.EMPTY, MapMessage.NO_GAMES_MATCH_FILTERS),
         viewModel.uiState.value.status,
     )
   }
@@ -648,14 +643,8 @@ class MapViewModelTest {
   }
 
   @Test
-  fun blankDeviceLocationMessageIsReplacedByFixedMessage() = runTest {
-    val locations = FakeMapLocationRepository(deviceLocationFailure = IOException(" "))
-    val viewModel = MapViewModel(FakeMapRepository(), locations)
-
-    viewModel.onLocationPermissionResult(true)
-    advanceUntilIdle()
-
-    assertEquals(MapViewModel.DEVICE_LOCATION_ERROR, viewModel.uiState.value.status?.message)
+  fun otherDeviceLocationIOExceptionShowsTheFixedMessage() = runTest {
+    assertDeviceLocationFailureShows(IOException("x"), MapMessage.DEVICE_LOCATION_FAILED)
   }
 
   @Test
@@ -788,6 +777,23 @@ class MapViewModelTest {
   }
 
   /** Drops consecutive duplicates, so the test checks transitions rather than emission count. */
+  /**
+   * Grants the location permission while the device location request throws [failure], and checks
+   * that the screen gets a retryable device location error with [expected].
+   */
+  private fun TestScope.assertDeviceLocationFailureShows(failure: Exception, expected: MapMessage) {
+    val locations = FakeMapLocationRepository(deviceLocationFailure = failure)
+    val viewModel = MapViewModel(FakeMapRepository(), locations)
+
+    viewModel.onLocationPermissionResult(true)
+    advanceUntilIdle()
+
+    assertEquals(
+        MapStatus(MapOperation.DEVICE_LOCATION, MapStatusType.ERROR, expected, canRetry = true),
+        viewModel.uiState.value.status,
+    )
+  }
+
   private fun List<Boolean>.distinctUntilChangedValues(): List<Boolean> =
       filterIndexed { index, value ->
         index == 0 || value != this[index - 1]

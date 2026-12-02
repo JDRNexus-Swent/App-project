@@ -62,7 +62,7 @@ class MapViewModel(
     if (query.isEmpty()) {
       finishOperation(
           MapOperation.CITY_SEARCH,
-          MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, "Enter a city name."),
+          MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, STUB_MESSAGE),
       )
       return
     }
@@ -76,7 +76,7 @@ class MapViewModel(
           if (location == null) {
             finishOperation(
                 MapOperation.CITY_SEARCH,
-                MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, "City not found."),
+                MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, STUB_MESSAGE),
             )
             return@launchOperation
           }
@@ -112,7 +112,7 @@ class MapViewModel(
           MapStatus(
               MapOperation.DEVICE_LOCATION,
               MapStatusType.PERMISSION_DENIED,
-              PERMISSION_DENIED_MESSAGE,
+              STUB_MESSAGE,
           ),
       )
       return
@@ -193,7 +193,7 @@ class MapViewModel(
     } catch (revoked: SecurityException) {
       finishOperation(
           operation,
-          MapStatus(operation, MapStatusType.PERMISSION_DENIED, PERMISSION_DENIED_MESSAGE),
+          MapStatus(operation, MapStatusType.PERMISSION_DENIED, STUB_MESSAGE),
       )
     } catch (failure: Exception) {
       // Device location errors are written for users; other messages (Firestore, Geocoder) are
@@ -204,7 +204,7 @@ class MapViewModel(
           }
       finishOperation(
           operation,
-          MapStatus(operation, MapStatusType.ERROR, userMessage ?: errorMessage, canRetry = true),
+          MapStatus(operation, MapStatusType.ERROR, STUB_MESSAGE, canRetry = true),
       )
     }
   }
@@ -277,7 +277,8 @@ class MapViewModel(
           else -> null
         }
     return copy(
-        status = emptyMessage?.let { MapStatus(MapOperation.GAMES, MapStatusType.EMPTY, it) }
+        status =
+            emptyMessage?.let { MapStatus(MapOperation.GAMES, MapStatusType.EMPTY, STUB_MESSAGE) }
     )
   }
 
@@ -308,6 +309,9 @@ class MapViewModel(
         )
       }
     }
+
+    /** Failing-test stub: one placeholder for every status until the messages are mapped. */
+    val STUB_MESSAGE = MapMessage.CITY_NAME_REQUIRED
 
     const val PERMISSION_DENIED_MESSAGE = "Location permission was denied."
     const val CITY_SEARCH_ERROR =

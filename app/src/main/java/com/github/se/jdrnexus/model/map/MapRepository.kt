@@ -2,7 +2,19 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.map
 
+import java.io.IOException
 import java.time.LocalDateTime
+
+/** Why [MapLocationRepository.getDeviceLocation] could not return the device location. */
+enum class DeviceLocationError {
+  /** Every location provider (network and GPS) is turned off on the device. */
+  PROVIDERS_DISABLED,
+  /** At least one provider is on, but none returned a location in time. */
+  NO_FIX,
+}
+
+/** Thrown by [MapLocationRepository.getDeviceLocation] with the [error] that stopped it. */
+class DeviceLocationException(val error: DeviceLocationError) : IOException()
 
 /** A campaign session's location and details needed by the map feature. */
 data class MapGame(

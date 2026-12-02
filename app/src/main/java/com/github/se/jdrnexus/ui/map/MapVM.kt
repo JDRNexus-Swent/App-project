@@ -47,6 +47,20 @@ enum class MapStatusType {
   PERMISSION_DENIED,
 }
 
+/** Which message the map screen shows in its status banner. */
+enum class MapMessage {
+  CITY_NAME_REQUIRED,
+  CITY_NOT_FOUND,
+  NO_GAMES,
+  NO_GAMES_MATCH_FILTERS,
+  PERMISSION_DENIED,
+  CITY_SEARCH_FAILED,
+  GAMES_LOAD_FAILED,
+  DEVICE_LOCATION_FAILED,
+  LOCATION_PROVIDERS_DISABLED,
+  LOCATION_UNAVAILABLE,
+}
+
 /**
  * A typed message shown over the map, with retry support when appropriate.
  *
@@ -59,7 +73,7 @@ enum class MapStatusType {
 data class MapStatus(
     val operation: MapOperation,
     val type: MapStatusType,
-    val message: String,
+    val message: MapMessage,
     val canRetry: Boolean = false,
 )
 
