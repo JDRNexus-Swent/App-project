@@ -167,6 +167,7 @@ class MapSessionsAndDefaultRulesTest {
             "missing key" to SESSION - "placeName",
             "seats as a string" to SESSION + ("availableSeats" to "2"),
             "negative seats" to SESSION + ("availableSeats" to -1),
+            "fractional seats" to SESSION + ("availableSeats" to 2.5),
             "coordinates as a string" to SESSION + ("coordinates" to "46.52, 6.63"),
             "date as a string" to SESSION + ("dateTime" to "2027-01-15"),
             "title above 100" to SESSION + ("title" to "t".repeat(101)),
