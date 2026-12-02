@@ -158,21 +158,44 @@ interface WorkspaceRepository {
   // ==========================================
 
   /**
-   * Reads the documents of a personal folder once, without observing changes. Use it instead of the
-   * first value of [getPersonalFolderFiles], which can come from the local cache alone and miss the
+   * Reads every document of [ownerId]'s Personal Space once, at any depth, without observing
+   * changes: one read for the whole space instead of one per folder. Use it instead of the first
+   * values of [getPersonalFolderFiles], which can come from the local cache alone and miss the
    * documents this device has not cached yet. This read waits for the server while it is reachable,
-   * and reads the local cache once the device is known to be offline.
+   * and reads the local cache once the device is known to be offline. Group roots are left out.
    *
-   * The default implementation takes the first value of [getPersonalFolderFiles], which is exact
-   * for repositories without a cache.
+   * The default implementation walks the folders from the Root with [getPersonalFolderFiles], which
+   * is exact for repositories without a cache.
    */
-  suspend fun fetchPersonalFolderFiles(folderId: String, ownerId: String): List<JDRFile> =
-      getPersonalFolderFiles(folderId, ownerId).first()
+  suspend fun fetchAllPersonalFiles(ownerId: String): List<JDRFile> =
+      readTree(PERSONAL_ROOT_ID) { getPersonalFolderFiles(it, ownerId).first() }
 
   /**
-   * Reads the documents of a group folder once, without observing changes, with the same source
-   * rules as [fetchPersonalFolderFiles].
+   * Reads every document shared with [groupId] once, at any depth, with the same source rules as
+   * [fetchAllPersonalFiles]. Documents hidden from players are included: the caller decides what
+   * the user may see.
+   *
+   * The default implementation walks the folders from the group root with [getGroupFolderFiles].
    */
-  suspend fun fetchGroupFolderFiles(folderId: String, groupId: String): List<JDRFile> =
-      getGroupFolderFiles(folderId, groupId).first()
+  suspend fun fetchAllGroupFiles(groupId: String): List<JDRFile> =
+      readTree(groupId) { getGroupFolderFiles(it, groupId).first() }
+
+  /**
+   * The items below [rootId], read folder by folder with [childrenOf]. Each folder is read once.
+   */
+  private suspend fun readTree(
+      rootId: String,
+      childrenOf: suspend (folderId: String) -> List<JDRFile>,
+  ): List<JDRFile> {
+    val files = mutableListOf<JDRFile>()
+    val pendingFolderIds = ArrayDeque(listOf(rootId))
+    val visitedFolderIds = mutableSetOf(rootId)
+    while (pendingFolderIds.isNotEmpty()) {
+      childrenOf(pendingFolderIds.removeFirst()).forEach { item ->
+        files.add(item)
+        if (item.isContainer() && visitedFolderIds.add(item.id)) pendingFolderIds.addLast(item.id)
+      }
+    }
+    return files
+  }
 }

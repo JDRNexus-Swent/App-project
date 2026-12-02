@@ -135,16 +135,17 @@ class DocumentSearchViewModel(
       }
 
   private suspend fun collectPersonalDocuments(ownerId: String): List<DocumentSearchResult> {
+    // One read for the whole space, then the folders are walked in memory.
+    val childrenByFolder = repository.fetchAllPersonalFiles(ownerId).groupBy { it.personalParentId }
     val documents = mutableListOf<DocumentSearchResult>()
     // Each pending folder carries the location of its children: the folders down to it.
     val pendingFolders = ArrayDeque<Pair<String, List<JDRFile>>>()
     val visitedFolderIds = mutableSetOf<String>()
     pendingFolders.addLast(PERSONAL_ROOT_ID to emptyList())
 
-    // One-shot reads: the first value of a listener can come from a partial local cache.
     while (pendingFolders.isNotEmpty()) {
       val (folderId, folders) = pendingFolders.removeFirst()
-      repository.fetchPersonalFolderFiles(folderId, ownerId).forEach { item ->
+      childrenByFolder[folderId].orEmpty().forEach { item ->
         documents.add(DocumentSearchResult(item, folders))
         if (item.isContainer() && visitedFolderIds.add(item.id)) {
           pendingFolders.addLast(item.id to folders + item)
@@ -166,17 +167,19 @@ class DocumentSearchViewModel(
       throw SearchException(SearchError.GROUP_ACCESS_DENIED)
     }
 
+    // One read for the whole group, then the folders are walked in memory from the group root.
+    val childrenByFolder =
+        repository
+            .fetchAllGroupFiles(groupId)
+            .filter { groupId in it.sharedGroupsIds }
+            .groupBy { it.placements[groupId]?.folderId }
     val documentsById = linkedMapOf<String, JDRFile>()
     val pendingFolderIds = ArrayDeque<String>()
     val visitedFolderIds = mutableSetOf(groupId)
     pendingFolderIds.addLast(groupId)
 
     while (pendingFolderIds.isNotEmpty()) {
-      val folderId = pendingFolderIds.removeFirst()
-      repository.fetchGroupFolderFiles(folderId, groupId).forEach { item ->
-        if (groupId !in item.sharedGroupsIds || item.placements[groupId]?.folderId != folderId) {
-          return@forEach
-        }
+      childrenByFolder[pendingFolderIds.removeFirst()].orEmpty().forEach { item ->
         documentsById[item.id] = item
         if (item.isContainer() && visitedFolderIds.add(item.id)) {
           pendingFolderIds.addLast(item.id)
