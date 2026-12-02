@@ -18,7 +18,8 @@ import kotlinx.coroutines.flow.map
 /**
  * Serves the files placed in groups from memory, live: changing [files] re-emits every folder
  * listing, as Firestore does when a file is shared or moved during a session. While [files] is
- * null, no listing has arrived yet. Only the group folder reads and [updateFile] are supported.
+ * null, no listing has arrived yet. Only the group folder reads and [updateFile] are supported;
+ * [hasPendingWrites] returns false and every other call fails the test.
  *
  * @property failure When set, every group folder read fails with it.
  * @param updateResult What [updateFile] returns.

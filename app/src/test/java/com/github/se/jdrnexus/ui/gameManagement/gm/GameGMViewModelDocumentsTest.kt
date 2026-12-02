@@ -10,12 +10,15 @@ import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
+import com.github.se.jdrnexus.model.personalSpace.GroupRepository
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
 import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.groupFile
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -170,13 +173,32 @@ class GameGMViewModelDocumentsTest {
     assertEquals(3, viewModel.uiState.value.groupDocuments.size)
   }
 
+  @Test
+  fun theScreenKeepsLoadingUntilTheSheetsArrive() = runTest {
+    workspace.files.value = null
+    // The combat sheets finish loading (with an error), so only the group documents are pending.
+    val groupWithoutSheets =
+        object : GroupRepository by createGroupRepository() {
+          override fun getGroupFlow(groupId: String): Flow<CampaignGroup?> = flow {
+            throw IllegalStateException("offline")
+          }
+        }
+    val viewModel = GameViewModelGMViewModel(sessions, workspace, groupWithoutSheets, GROUP_ID)
+    advanceUntilIdle()
+
+    assertTrue(viewModel.uiState.value.isLoading)
+
+    workspace.files.value = listOf(loreSheet)
+    advanceUntilIdle()
+
+    assertFalse(viewModel.uiState.value.isLoading)
+  }
+
+  private fun createGroupRepository() =
+      NavigationGroupRepository(CampaignGroup(id = GROUP_ID, gameMasterId = "gm"))
+
   private fun createViewModel() =
-      GameViewModelGMViewModel(
-          sessions,
-          workspace,
-          NavigationGroupRepository(CampaignGroup(id = GROUP_ID, gameMasterId = "gm")),
-          GROUP_ID,
-      )
+      GameViewModelGMViewModel(sessions, workspace, createGroupRepository(), GROUP_ID)
 
   private fun loreFile(
       id: String,

@@ -37,10 +37,10 @@ import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GroupDocumentsLoadEr
  * Shows one group sheet in full screen, read-only: a lore's title and sections, or a character's
  * name, HP, stats and actions. The top bar's back button and the system back call [onClose].
  *
- * When [document] is null, the reader shows a spinner while [isLoading], the load error with a
- * Retry button when [loadFailed], and otherwise says the sheet is no longer in the group. A reader
- * restored after the app was killed opens before the sheets have loaded again, so the first two
- * cases are not the sheet leaving the group.
+ * When [document] is null, the reader shows the load error with a Retry button when [loadFailed]
+ * (checked first, even while [isLoading]), a spinner while [isLoading], and otherwise says the
+ * sheet is no longer in the group. A reader restored after the app was killed opens before the
+ * sheets have loaded again, so the first two cases are not the sheet leaving the group.
  *
  * @param document The sheet to show, or null when it is not among the loaded sheets.
  * @param isLoading Whether the game screen is still loading its data.

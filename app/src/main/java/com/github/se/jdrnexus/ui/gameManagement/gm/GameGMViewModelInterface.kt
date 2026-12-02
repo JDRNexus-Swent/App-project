@@ -127,8 +127,8 @@ data class LoreDocument(
  * @property isStartingGame Whether a [GameViewModelGM.startGame] request is still being saved.
  * @property groupDocuments The group's lore and character sheets, hidden ones included, sorted by
  *   name.
- * @property groupDocumentsLoadFailed Whether the group's sheets could not be loaded; cleared by
- *   [GameViewModelGM.loadGroupDocuments].
+ * @property groupDocumentsLoadFailed Whether the last load of the group's sheets failed; cleared
+ *   once a later [GameViewModelGM.loadGroupDocuments] call loads them.
  */
 data class GameViewModelGMUiState(
     val combatants: List<Combatant> = emptyList(),
