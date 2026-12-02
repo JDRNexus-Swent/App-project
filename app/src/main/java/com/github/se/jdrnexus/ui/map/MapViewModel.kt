@@ -13,7 +13,11 @@ import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapLocationRepository
 import com.github.se.jdrnexus.model.map.MapRepository
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
+import com.github.se.jdrnexus.model.personalSpace.GroupRepository
+import com.github.se.jdrnexus.model.repository.AuthRepository
+import com.github.se.jdrnexus.model.session.PlannedSessionRepository
 import java.io.IOException
+import java.time.LocalDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -27,11 +31,15 @@ import kotlinx.coroutines.launch
 
 /**
  * Coordinates map data requests and exposes map screen state. The screen obtains it with
- * `viewModel<MapViewModel>(factory = MapViewModel.Factory)`; tests pass fake repositories.
+ * `viewModel<MapViewModel>(factory = MapViewModel.factory(...))`; tests pass fake repositories.
  */
 class MapViewModel(
     private val mapRepository: MapRepository,
     private val locationRepository: MapLocationRepository,
+    private val plannedSessionRepository: PlannedSessionRepository,
+    private val groupRepository: GroupRepository,
+    private val authRepository: AuthRepository,
+    private val now: () -> LocalDateTime = LocalDateTime::now,
 ) : ViewModel(), MapVM {
 
   private val _uiState = MutableStateFlow(MapUiState())
@@ -298,13 +306,24 @@ class MapViewModel(
   private fun MapCoordinates.toModel() = MapLocation(latitude, longitude, label)
 
   internal companion object {
-    /** Builds a [MapViewModel] with the app's map repositories. */
-    val Factory: ViewModelProvider.Factory = viewModelFactory {
+    /**
+     * Builds a [MapViewModel] on the app's map repositories, with the user's groups from
+     * [groupRepository], the signed-in user from [authRepository] and the groups' sessions from
+     * [plannedSessionRepository].
+     */
+    fun factory(
+        groupRepository: GroupRepository,
+        authRepository: AuthRepository,
+        plannedSessionRepository: PlannedSessionRepository,
+    ): ViewModelProvider.Factory = viewModelFactory {
       initializer {
         val application = checkNotNull(this[APPLICATION_KEY])
         MapViewModel(
             MapRepositoryProvider.mapRepository,
             MapRepositoryProvider.locationRepository(application),
+            plannedSessionRepository,
+            groupRepository,
+            authRepository,
         )
       }
     }

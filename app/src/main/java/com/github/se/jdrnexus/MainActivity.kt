@@ -848,7 +848,17 @@ fun JDRNexusApp(
 
         composable(route = AllRoutes.Map.name) {
           MapScreen(
-              mapVM = viewModel<MapViewModel>(factory = MapViewModel.Factory),
+              mapVM =
+                  viewModel<MapViewModel>(
+                      factory =
+                          MapViewModel.factory(
+                              groupRepository = activeGroupRepository,
+                              authRepository = activeAuthRepository,
+                              plannedSessionRepository =
+                                  plannedSessionRepository
+                                      ?: PlannedSessionRepositoryProvider.repository,
+                          )
+                  ),
               onTabSelected = { tab ->
                 when (tab) {
                   "Home" -> navigation.popBackStack(AllRoutes.Home.name, false)
