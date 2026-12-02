@@ -45,21 +45,9 @@ import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
+import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.jdrfile.EditFileField
 import com.github.se.jdrnexus.ui.jdrfile.EditFileViewModel
-
-/** Semantic test tags used to locate elements in the character editor. */
-object EditFileCharacterTestTags {
-
-  const val STATS_LIST = "edit_character_stats"
-
-  const val ACTIONS_LIST = "edit_character_actions"
-
-  const val BACK = "edit_character_back"
-  const val CURRENT_HP = "edit_character_current_hp"
-  const val MAX_HP = "edit_character_max_hp"
-  const val LIST = "edit_character_list"
-}
 
 /**
  * Displays an editor for a character file, including its name, stats, actions, and save state.
@@ -83,7 +71,7 @@ fun EditFileCharacter(
       loadingMessage = stringResource(R.string.edit_character_loading),
       hasContent = state.character != null,
       screenTitle = stringResource(R.string.edit_character_title),
-      backTestTag = EditFileCharacterTestTags.BACK,
+      backTestTag = C.Tag.edit_character_back,
       error = state.error,
       emptyMessage = stringResource(R.string.edit_character_empty),
       onBack = onBack,
@@ -99,14 +87,14 @@ fun EditFileCharacter(
             Modifier.fillMaxSize()
                 .imePadding()
                 .padding(horizontal = 12.dp, vertical = 8.dp)
-                .testTag(EditFileCharacterTestTags.LIST),
+                .testTag(C.Tag.edit_character_list),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       item(key = "character-name") {
         OutlinedTextField(
             value = character.name,
             onValueChange = viewModel::updateCharacterName,
-            modifier = Modifier.fillMaxWidth().testTag("edit_character_name"),
+            modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_character_name),
             label = { Text(stringResource(R.string.edit_character_name_label)) },
             singleLine = true,
             enabled = enabled,
@@ -123,7 +111,7 @@ fun EditFileCharacter(
               value = character.hp.current.toString(),
               stateKey = "current-hp",
               error = state.fieldErrors[EditFileField.CharacterCurrentHp],
-              modifier = Modifier.weight(1f).testTag(EditFileCharacterTestTags.CURRENT_HP),
+              modifier = Modifier.weight(1f).testTag(C.Tag.edit_character_current_hp),
               keyboardType = KeyboardType.Number,
               enabled = enabled,
               onValueChange = { value ->
@@ -139,7 +127,7 @@ fun EditFileCharacter(
               value = character.hp.max.toString(),
               stateKey = "max-hp",
               error = state.fieldErrors[EditFileField.CharacterMaxHp],
-              modifier = Modifier.weight(1f).testTag(EditFileCharacterTestTags.MAX_HP),
+              modifier = Modifier.weight(1f).testTag(C.Tag.edit_character_max_hp),
               keyboardType = KeyboardType.Number,
               enabled = enabled,
               onValueChange = { value ->
@@ -156,7 +144,7 @@ fun EditFileCharacter(
         EditFileSectionHeading(
             title = stringResource(R.string.edit_character_stats_title),
             count = character.stats.size,
-            modifier = Modifier.testTag(EditFileCharacterTestTags.STATS_LIST),
+            modifier = Modifier.testTag(C.Tag.edit_character_stats),
             singularCountLabel = stringResource(R.string.edit_character_stat_singular),
             pluralCountLabel = stringResource(R.string.edit_character_stat_plural),
         )
@@ -202,7 +190,7 @@ fun EditFileCharacter(
               OutlinedTextField(
                   value = state.newStatName,
                   onValueChange = viewModel::onAddStatNameChange,
-                  modifier = Modifier.weight(1f).testTag("add_entry_name"),
+                  modifier = Modifier.weight(1f).testTag(C.Tag.edit_character_new_stat_name),
                   label = { Text(stringResource(R.string.edit_character_new_stat_name)) },
                   singleLine = true,
                   isError = newStatNameError != null,
@@ -212,7 +200,7 @@ fun EditFileCharacter(
               OutlinedTextField(
                   value = state.newStatValue,
                   onValueChange = viewModel::onAddStatValueChange,
-                  modifier = Modifier.weight(0.6f).testTag("add_entry_value"),
+                  modifier = Modifier.weight(0.6f).testTag(C.Tag.edit_character_new_stat_value),
                   label = { Text(stringResource(R.string.edit_character_new_stat_value)) },
                   singleLine = true,
                   keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -224,7 +212,7 @@ fun EditFileCharacter(
             OutlinedButton(
                 onClick = viewModel::addCharacterStat,
                 enabled = enabled,
-                modifier = Modifier.fillMaxWidth().testTag("confirm_add_stat"),
+                modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_character_confirm_add_stat),
                 shape = RoundedCornerShape(8.dp),
             ) {
               Icon(Icons.Default.Add, contentDescription = null)
@@ -241,7 +229,7 @@ fun EditFileCharacter(
         EditFileSectionHeading(
             title = stringResource(R.string.edit_character_actions_title),
             count = character.actions.size,
-            modifier = Modifier.testTag(EditFileCharacterTestTags.ACTIONS_LIST),
+            modifier = Modifier.testTag(C.Tag.edit_character_actions),
             singularCountLabel = stringResource(R.string.edit_character_action_singular),
             pluralCountLabel = stringResource(R.string.edit_character_action_plural),
         )
@@ -277,7 +265,7 @@ fun EditFileCharacter(
             OutlinedTextField(
                 value = state.newActionName,
                 onValueChange = viewModel::onAddActionNameChange,
-                modifier = Modifier.fillMaxWidth().testTag("add_action_name"),
+                modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_character_new_action_name),
                 label = { Text(stringResource(R.string.edit_character_new_action_name)) },
                 singleLine = true,
                 isError = newActionNameError != null,
@@ -287,7 +275,8 @@ fun EditFileCharacter(
             OutlinedTextField(
                 value = state.newActionDescription,
                 onValueChange = viewModel::onAddActionDescriptionChange,
-                modifier = Modifier.fillMaxWidth().testTag("add_action_description"),
+                modifier =
+                    Modifier.fillMaxWidth().testTag(C.Tag.edit_character_new_action_description),
                 label = { Text(stringResource(R.string.edit_character_new_action_description)) },
                 singleLine = true,
                 enabled = enabled,
@@ -295,7 +284,7 @@ fun EditFileCharacter(
             OutlinedButton(
                 onClick = viewModel::addCharacterAction,
                 enabled = enabled,
-                modifier = Modifier.fillMaxWidth().testTag("confirm_add_action"),
+                modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_character_confirm_add_action),
                 shape = RoundedCornerShape(8.dp),
             ) {
               Icon(Icons.Default.Add, contentDescription = null)
@@ -308,13 +297,13 @@ fun EditFileCharacter(
         }
       }
       state.error?.let { error ->
-        item(key = "error") { EditFileErrorMessage(error, "edit_character_error") }
+        item(key = "error") { EditFileErrorMessage(error, C.Tag.edit_character_error) }
       }
       item(key = "save") {
         EditFileSaveButton(
             isSaving = state.isSaving,
             isSaved = state.isSaved,
-            testTag = "edit_character_save",
+            testTag = C.Tag.edit_character_save,
             onSave = viewModel::saveJDRfile,
             enabled = enabled,
         )
@@ -351,7 +340,7 @@ private fun StatRow(
     EditableTextField(
         value = stat.name,
         onValueChange = onNameChange,
-        modifier = Modifier.weight(1f).testTag("stat_name_${stat.statID}"),
+        modifier = Modifier.weight(1f).testTag(C.Tag.editCharacterStatName(stat.statID)),
         label = { Text(stringResource(R.string.edit_character_stat_name_label)) },
         singleLine = true,
         isError = nameError != null,
@@ -363,7 +352,7 @@ private fun StatRow(
         value = stat.value.toString(),
         stateKey = stat.statID,
         error = valueError,
-        modifier = Modifier.weight(0.55f).testTag("stat_value_${stat.statID}"),
+        modifier = Modifier.weight(0.55f).testTag(C.Tag.editCharacterStatValue(stat.statID)),
         enabled = enabled,
         onValueChange = onValueChange,
     )
@@ -371,7 +360,9 @@ private fun StatRow(
         onClick = onRemove,
         enabled = enabled,
         modifier =
-            Modifier.padding(bottom = 48.dp).size(40.dp).testTag("remove_stat_${stat.statID}"),
+            Modifier.padding(bottom = 48.dp)
+                .size(40.dp)
+                .testTag(C.Tag.editCharacterRemoveStat(stat.statID)),
     ) {
       Icon(Icons.Default.Close, contentDescription = "Remove ${stat.name}")
     }
@@ -410,7 +401,7 @@ private fun ActionRow(
         EditableTextField(
             value = action.name,
             onValueChange = onNameChange,
-            modifier = Modifier.weight(1f).testTag("action_name_${action.actionID}"),
+            modifier = Modifier.weight(1f).testTag(C.Tag.editCharacterActionName(action.actionID)),
             label = { Text(stringResource(R.string.edit_character_action_label)) },
             singleLine = true,
             isError = nameError != null,
@@ -423,7 +414,7 @@ private fun ActionRow(
             modifier =
                 Modifier.padding(bottom = 48.dp)
                     .size(40.dp)
-                    .testTag("remove_action_${action.actionID}"),
+                    .testTag(C.Tag.editCharacterRemoveAction(action.actionID)),
         ) {
           Icon(Icons.Default.Close, contentDescription = "Remove ${action.name}")
         }
@@ -431,7 +422,9 @@ private fun ActionRow(
       OutlinedTextField(
           value = action.description,
           onValueChange = onDescriptionChange,
-          modifier = Modifier.fillMaxWidth().testTag("action_description_${action.actionID}"),
+          modifier =
+              Modifier.fillMaxWidth()
+                  .testTag(C.Tag.editCharacterActionDescription(action.actionID)),
           label = { Text(stringResource(R.string.edit_character_description_label)) },
           minLines = 2,
           enabled = enabled,

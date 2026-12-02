@@ -489,13 +489,14 @@ class EditFileViewModel(
 
   private fun collectFieldErrors(state: EditFileUiState): Map<EditFileField, String> = buildMap {
     state.character?.let { character ->
-      if (character.hp.current < 0) {
-        put(EditFileField.CharacterCurrentHp, CURRENT_HP_ERROR)
-      }
       if (character.hp.max < 0) {
         put(EditFileField.CharacterMaxHp, MAX_HP_ERROR)
       }
-      if (character.hp.current > character.hp.max) {
+      // A negative current HP keeps its own error even when the max is lower still, so fixing the
+      // max does not reveal a second error on a current HP the user did not change.
+      if (character.hp.current < 0) {
+        put(EditFileField.CharacterCurrentHp, CURRENT_HP_ERROR)
+      } else if (character.hp.current > character.hp.max) {
         put(EditFileField.CharacterCurrentHp, CURRENT_HP_EXCEEDS_MAX_ERROR)
       }
       character.stats.forEach { stat ->

@@ -570,6 +570,30 @@ class EditFileViewModelTest {
   }
 
   @Test
+  fun negativeCurrentHealthPointsKeepTheirOwnErrorWhenTheMaximumIsAlsoNegative() = runTest {
+    val viewModel =
+        loadedViewModel(
+            JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+        )
+
+    viewModel.updateCharacterCurrentHp(-1)
+    viewModel.updateCharacterMaxHp(-2)
+    assertEquals(
+        mapOf(
+            EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_ERROR,
+            EditFileField.CharacterMaxHp to EditFileViewModel.MAX_HP_ERROR,
+        ),
+        viewModel.uiState.value.fieldErrors,
+    )
+
+    viewModel.updateCharacterMaxHp(10)
+    assertEquals(
+        mapOf(EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_ERROR),
+        viewModel.uiState.value.fieldErrors,
+    )
+  }
+
+  @Test
   fun typingANewMaximumDigitByDigitKeepsTheCurrentHealthPoints() = runTest {
     val viewModel =
         loadedViewModel(

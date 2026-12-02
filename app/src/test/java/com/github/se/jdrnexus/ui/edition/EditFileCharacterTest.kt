@@ -59,12 +59,12 @@ class EditFileCharacterTest {
         }
       }
     }
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.LIST).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("save")
 
     composeTestRule.runOnIdle { isOnline = false }
 
     composeTestRule.onNodeWithTag(C.Tag.offline_banner, useUnmergedTree = true).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.BACK).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_back).assertIsDisplayed()
 
     composeTestRule.runOnIdle { isOnline = true }
 
@@ -76,13 +76,13 @@ class EditFileCharacterTest {
     val viewModel = showLoadedEditor()
 
     composeTestRule
-        .onNodeWithTag(EditFileCharacterTestTags.CURRENT_HP)
+        .onNodeWithTag(C.Tag.edit_character_current_hp)
         .performClick()
         .performTextReplacement("25")
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.MAX_HP).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_max_hp).performClick()
 
     composeTestRule
-        .onNodeWithTag(EditFileCharacterTestTags.CURRENT_HP)
+        .onNodeWithTag(C.Tag.edit_character_current_hp)
         .assert(hasText("25"))
         .assert(hasText(EditFileViewModel.CURRENT_HP_EXCEEDS_MAX_ERROR))
     composeTestRule.runOnIdle {
@@ -97,10 +97,13 @@ class EditFileCharacterTest {
   fun aStatValueThatIsNotANumberLeavesNoErrorAfterLeavingTheField() {
     val viewModel = showLoadedEditor()
 
-    composeTestRule.onNodeWithTag("stat_value_s1").performClick().performTextReplacement("-")
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.CURRENT_HP).performClick()
+    composeTestRule
+        .onNodeWithTag(C.Tag.editCharacterStatValue("s1"))
+        .performClick()
+        .performTextReplacement("-")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_current_hp).performClick()
 
-    composeTestRule.onNodeWithTag("stat_value_s1").assert(hasText("1.0"))
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue("s1")).assert(hasText("1.0"))
     composeTestRule.runOnIdle { assertTrue(viewModel.uiState.value.fieldErrors.isEmpty()) }
   }
 
@@ -110,10 +113,13 @@ class EditFileCharacterTest {
 
     // Kotlin parses these as NaN and Infinity, which a stat value cannot hold.
     listOf("NaN", "1e999").forEach { pasted ->
-      composeTestRule.onNodeWithTag("stat_value_s1").performClick().performTextReplacement(pasted)
-      composeTestRule.onNodeWithTag(EditFileCharacterTestTags.CURRENT_HP).performClick()
+      composeTestRule
+          .onNodeWithTag(C.Tag.editCharacterStatValue("s1"))
+          .performClick()
+          .performTextReplacement(pasted)
+      composeTestRule.onNodeWithTag(C.Tag.edit_character_current_hp).performClick()
 
-      composeTestRule.onNodeWithTag("stat_value_s1").assert(hasText("1.0"))
+      composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue("s1")).assert(hasText("1.0"))
       composeTestRule.runOnIdle { assertTrue(viewModel.uiState.value.fieldErrors.isEmpty()) }
     }
   }

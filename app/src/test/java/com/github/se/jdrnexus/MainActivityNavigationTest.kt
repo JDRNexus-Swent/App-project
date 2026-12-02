@@ -61,7 +61,6 @@ import com.github.se.jdrnexus.ui.authentication.AuthStatus
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
 import com.github.se.jdrnexus.ui.dice.FlatDieView
 import com.github.se.jdrnexus.ui.dice.LocalDieView
-import com.github.se.jdrnexus.ui.edition.EditFileCharacterTestTags
 import com.github.se.jdrnexus.ui.edition.EditFileLoreTestTags
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementTestTags
 import com.github.se.jdrnexus.ui.home.TestTags
@@ -727,13 +726,13 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_item).performClick()
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_character).performClick()
 
-    waitForTag(EditFileCharacterTestTags.LIST)
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.LIST).assertIsDisplayed()
+    waitForTag(C.Tag.edit_character_list)
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).assertIsDisplayed()
     val created = workspaceRepository.createdFiles.single()
     assertEquals(DocumentType.CHARACTER, created.type)
     assertEquals(Placement("group-1", false), created.placements["group-1"])
 
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.BACK).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_back).performClick()
     waitForTag(C.Tag.workspace_actions_fab)
     composeTestRule.onNodeWithTag(C.Tag.workspace_actions_fab).assertIsDisplayed()
   }
