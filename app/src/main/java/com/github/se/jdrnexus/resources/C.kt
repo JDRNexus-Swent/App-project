@@ -213,7 +213,14 @@ object C {
     const val game_gm_error = "game_gm_error"
     const val game_gm_empty_combat = "game_gm_empty_combat"
     const val game_gm_empty_npcs = "game_gm_empty_npcs"
-    const val game_gm_empty_lore = "game_gm_empty_lore"
+    const val game_gm_empty_documents = "game_gm_empty_documents"
+    const val game_gm_documents_error = "game_gm_documents_error"
+    const val game_gm_documents_retry = "game_gm_documents_retry"
+    const val game_gm_document_reader = "game_gm_document_reader"
+    const val game_gm_document_close = "game_gm_document_close"
+    const val game_gm_document_unreadable = "game_gm_document_unreadable"
+    const val game_gm_document_gone = "game_gm_document_gone"
+    const val game_gm_document_loading = "game_gm_document_loading"
     const val game_gm_add_enemy = "game_gm_add_enemy"
     const val game_gm_add_enemy_dialog = "game_gm_add_enemy_dialog"
     const val game_gm_enemy_name = "game_gm_enemy_name"
@@ -242,9 +249,11 @@ object C {
 
     fun gameGmNpc(id: String) = "game_gm_npc_$id"
 
-    fun gameGmLore(id: String) = "game_gm_lore_$id"
+    /** Tag of the row of the group document [id] in the GM game screen. */
+    fun gameGmDocument(id: String) = "game_gm_document_$id"
 
-    fun gameGmLoreExpand(id: String) = "game_gm_lore_expand_$id"
+    /** Tag of the "Hidden" mark on the row of the group document [id]. */
+    fun gameGmDocumentHidden(id: String) = "game_gm_document_hidden_$id"
 
     /** Tag of the button hiding the GM dashboard section [key] (e.g. "combat"). */
     fun gameGmHide(key: String) = "game_gm_hide_$key"

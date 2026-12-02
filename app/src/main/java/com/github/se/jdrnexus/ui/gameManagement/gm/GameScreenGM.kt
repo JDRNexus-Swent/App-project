@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -52,7 +53,7 @@ import com.github.se.jdrnexus.resources.ScreenBottomBar
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.AddEnemyDialog
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmActivitySection
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmCombatSection
-import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmLoreSection
+import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmDocumentsSection
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmNpcDialog
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmNpcSection
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmSection
@@ -90,6 +91,7 @@ fun GameScreenGM(
         viewModel.loadNPCs()
         viewModel.loadLoreDocuments()
       },
+      onRetryGroupDocuments = viewModel::loadGroupDocuments,
       onTabSelected = onTabSelected,
       onDiceClick = onDiceClick,
       onStartGame = viewModel::startGame,
@@ -147,7 +149,10 @@ private fun GameStartControl(uiState: GameViewModelGMUiState, onStartGame: () ->
 /**
  * Renders the game-master session from supplied state and callbacks.
  *
- * @param uiState Current combat, activity, NPC, and lore state.
+ * Tapping a group document shows it in [GroupDocumentReader] in place of the session; the open
+ * document is saved across rotation and closing the reader returns to the same list position.
+ *
+ * @param uiState Current combat, activity, NPC, and group document state.
  * @param groupName Name shown for the active campaign.
  * @param onAddEnemy Adds a validated enemy to the encounter.
  * @param onRemoveEnemy Removes an enemy by ID.
@@ -156,6 +161,7 @@ private fun GameStartControl(uiState: GameViewModelGMUiState, onStartGame: () ->
  * @param onNextRound Advances the encounter round.
  * @param onEndCombat Ends the encounter.
  * @param onRetry Requests the unavailable session data again.
+ * @param onRetryGroupDocuments Loads the group's documents again after a failure.
  * @param onTabSelected Receives shared bottom-navigation selections.
  * @param onDiceClick Opens the dice roller.
  * @param onStartGame Starts the campaign's game session.
@@ -174,6 +180,7 @@ internal fun GameScreenGMContent(
     onNextRound: () -> Unit = {},
     onEndCombat: () -> Unit = {},
     onRetry: () -> Unit = {},
+    onRetryGroupDocuments: () -> Unit = {},
     onTabSelected: (String) -> Unit = {},
     onDiceClick: () -> Unit = {},
     onStartGame: () -> Unit = {},
@@ -184,115 +191,130 @@ internal fun GameScreenGMContent(
   var selectedNpcId by rememberSaveable { mutableStateOf<String?>(null) }
   // A set of enum values is Serializable, so the hidden sections survive rotation.
   var hidden by rememberSaveable { mutableStateOf(emptySet<GmSection>()) }
-  var expandedLoreId by rememberSaveable { mutableStateOf<String?>(null) }
   val selectedNpc = uiState.npcs.firstOrNull { it.id == selectedNpcId }
+  var openDocumentId by rememberSaveable { mutableStateOf<String?>(null) }
+  // Kept outside the list, so closing the reader shows the list where the GM left it.
+  val listState = rememberLazyListState()
 
-  Scaffold(
-      topBar = { AppTopBar(title = stringResource(R.string.game_gm_header), onBack = onBack) },
-      bottomBar = { ScreenBottomBar(selectedTab = "Campaigns", onTabSelected = onTabSelected) },
-      contentColor = MaterialTheme.colorScheme.onSurface,
-      floatingActionButton = {
-        FloatingActionButton(
-            onClick = onDiceClick,
-            modifier = Modifier.testTag(C.Tag.game_gm_dice),
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-        ) {
-          Icon(
-              imageVector = Icons.Default.Casino,
-              contentDescription = stringResource(R.string.game_gm_dice_cd),
-          )
-        }
-      },
-  ) { padding ->
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(padding).testTag(C.Tag.game_gm_list),
-        // 96dp = 24dp gap + 56dp FAB + 16dp FAB margin, so the last card can scroll above the FAB.
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      item {
-        Column(
-            modifier = Modifier.padding(horizontal = 2.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          Text(
-              groupName,
-              color = MaterialTheme.colorScheme.onSecondary,
-              fontFamily = FontFamily.Serif,
-              fontSize = 30.sp,
-              lineHeight = 34.sp,
-          )
-          GameStartControl(uiState = uiState, onStartGame = onStartGame)
-        }
-      }
-      if (hidden.isNotEmpty()) {
-        item { HiddenSections(GmSection.entries.filter { it in hidden }) { hidden -= it } }
-      }
-      if (GmSection.COMBAT !in hidden) {
-        item {
-          GmCombatSection(
-              currentRound = uiState.currentRound,
-              isCombatActive = uiState.isCombatActive,
-              // Until the combat interface lists every combatant, the section shows the enemies.
-              enemies = uiState.combatants.filterIsInstance<CombatNPC>(),
-              onDismiss = { hidden += GmSection.COMBAT },
-              onStartCombat = onStartCombat,
-              onNextRound = onNextRound,
-              onEndCombat = onEndCombat,
-              onOpenAddEnemy = { showAddEnemyDialog = true },
-              onUpdateEnemyHp = onUpdateEnemyHp,
-              onRemoveEnemy = onRemoveEnemy,
-          )
-        }
-      }
-      if (uiState.isLoading) {
+  if (openDocumentId != null) {
+    GroupDocumentReader(
+        document = uiState.groupDocuments.firstOrNull { it.id == openDocumentId },
+        isLoading = uiState.isLoading,
+        loadFailed = uiState.groupDocumentsLoadFailed,
+        onRetry = onRetryGroupDocuments,
+        onClose = { openDocumentId = null },
+    )
+  } else {
+    Scaffold(
+        topBar = { AppTopBar(title = stringResource(R.string.game_gm_header), onBack = onBack) },
+        bottomBar = { ScreenBottomBar(selectedTab = "Campaigns", onTabSelected = onTabSelected) },
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        floatingActionButton = {
+          FloatingActionButton(
+              onClick = onDiceClick,
+              modifier = Modifier.testTag(C.Tag.game_gm_dice),
+              containerColor = MaterialTheme.colorScheme.primary,
+              contentColor = MaterialTheme.colorScheme.onPrimary,
+          ) {
+            Icon(
+                imageVector = Icons.Default.Casino,
+                contentDescription = stringResource(R.string.game_gm_dice_cd),
+            )
+          }
+        },
+    ) { padding ->
+      LazyColumn(
+          modifier = Modifier.fillMaxSize().padding(padding).testTag(C.Tag.game_gm_list),
+          state = listState,
+          // 96dp = 24dp gap + 56dp FAB + 16dp FAB margin, so the last card can scroll above the
+          // FAB.
+          contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 96.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
         item {
           Column(
-              modifier = Modifier.fillMaxWidth().testTag(C.Tag.game_gm_loading),
-              horizontalAlignment = Alignment.CenterHorizontally,
+              modifier = Modifier.padding(horizontal = 2.dp),
+              verticalArrangement = Arrangement.spacedBy(10.dp),
           ) {
-            CircularProgressIndicator()
-            Text(stringResource(R.string.game_gm_loading))
+            Text(
+                groupName,
+                color = MaterialTheme.colorScheme.onSecondary,
+                fontFamily = FontFamily.Serif,
+                fontSize = 30.sp,
+                lineHeight = 34.sp,
+            )
+            GameStartControl(uiState = uiState, onStartGame = onStartGame)
           }
         }
-      }
-      if (uiState.error.isNotBlank()) {
-        item {
-          Column(
-              modifier = Modifier.fillMaxWidth().testTag(C.Tag.game_gm_error),
-              verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            Text(uiState.error, color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = onRetry) { Text(stringResource(R.string.game_gm_retry)) }
+        if (hidden.isNotEmpty()) {
+          item { HiddenSections(GmSection.entries.filter { it in hidden }) { hidden -= it } }
+        }
+        if (GmSection.COMBAT !in hidden) {
+          item {
+            GmCombatSection(
+                currentRound = uiState.currentRound,
+                isCombatActive = uiState.isCombatActive,
+                // Until the combat interface lists every combatant, the section shows the enemies.
+                enemies = uiState.combatants.filterIsInstance<CombatNPC>(),
+                onDismiss = { hidden += GmSection.COMBAT },
+                onStartCombat = onStartCombat,
+                onNextRound = onNextRound,
+                onEndCombat = onEndCombat,
+                onOpenAddEnemy = { showAddEnemyDialog = true },
+                onUpdateEnemyHp = onUpdateEnemyHp,
+                onRemoveEnemy = onRemoveEnemy,
+            )
           }
         }
-      }
-      if (GmSection.ACTIVITY !in hidden) {
-        item {
-          GmActivitySection(
-              activityFeed = uiState.activityFeed,
-              onDismiss = { hidden += GmSection.ACTIVITY },
-          )
+        if (uiState.isLoading) {
+          item {
+            Column(
+                modifier = Modifier.fillMaxWidth().testTag(C.Tag.game_gm_loading),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+              CircularProgressIndicator()
+              Text(stringResource(R.string.game_gm_loading))
+            }
+          }
         }
-      }
-      if (GmSection.NPCS !in hidden) {
-        item {
-          GmNpcSection(
-              npcs = uiState.npcs,
-              onDismiss = { hidden += GmSection.NPCS },
-              onSelectNpc = { selectedNpcId = it },
-          )
+        if (uiState.error.isNotBlank()) {
+          item {
+            Column(
+                modifier = Modifier.fillMaxWidth().testTag(C.Tag.game_gm_error),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Text(uiState.error, color = MaterialTheme.colorScheme.error)
+              TextButton(onClick = onRetry) { Text(stringResource(R.string.game_gm_retry)) }
+            }
+          }
         }
-      }
-      if (GmSection.LORE !in hidden) {
-        item {
-          GmLoreSection(
-              loreDocuments = uiState.loreDocuments,
-              expandedLoreId = expandedLoreId,
-              onDismiss = { hidden += GmSection.LORE },
-              onToggleLore = { id -> expandedLoreId = if (expandedLoreId == id) null else id },
-          )
+        if (GmSection.ACTIVITY !in hidden) {
+          item {
+            GmActivitySection(
+                activityFeed = uiState.activityFeed,
+                onDismiss = { hidden += GmSection.ACTIVITY },
+            )
+          }
+        }
+        if (GmSection.NPCS !in hidden) {
+          item {
+            GmNpcSection(
+                npcs = uiState.npcs,
+                onDismiss = { hidden += GmSection.NPCS },
+                onSelectNpc = { selectedNpcId = it },
+            )
+          }
+        }
+        if (GmSection.DOCUMENTS !in hidden) {
+          item {
+            GmDocumentsSection(
+                documents = uiState.groupDocuments,
+                loadFailed = uiState.groupDocumentsLoadFailed,
+                onDismiss = { hidden += GmSection.DOCUMENTS },
+                onOpen = { openDocumentId = it },
+                onRetry = onRetryGroupDocuments,
+            )
+          }
         }
       }
     }

@@ -14,11 +14,10 @@ import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.GroupRepository
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
-import com.github.se.jdrnexus.model.personalSpace.isContainer
+import com.github.se.jdrnexus.model.personalSpace.observeGroupFiles
 import com.github.se.jdrnexus.model.personalSpace.toEdit
 import com.github.se.jdrnexus.model.repository.AuthRepository
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -29,9 +28,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.retryWhen
@@ -43,9 +40,8 @@ import kotlinx.coroutines.launch
  *
  * The session combines the signed-in user ([AuthRepository.authState]), the group
  * ([GroupRepository.getGroupFlow]) and every file placed in the group, walking the folder tree from
- * the group root ([WorkspaceRepository.getGroupFolderFiles]). Hidden files and the content of
- * hidden folders are skipped. The first readable character file owned by the player is their
- * character.
+ * the group root ([WorkspaceRepository.observeGroupFiles]). Hidden files and the content of hidden
+ * folders are skipped. The first readable character file owned by the player is their character.
  *
  * The turn banner follows [GameSessionRepository.observeSession] and matches the current combatant
  * to the signed-in player and the displayed character sheet. Combat data can be unavailable while
@@ -85,7 +81,9 @@ class GamePlayerViewModel(
         combine(
                 authRepository.authState.map { it?.uid }.distinctUntilChanged(),
                 groupRepository.getGroupFlow(groupId),
-                observeGroupFiles(folderId = groupId, groupId = groupId),
+                workspaceRepository.observeGroupFiles(groupId).map { files ->
+                  files.map { it.file }
+                },
                 observeCombatTurn(groupId),
             ) { userId, group, files, turn ->
               Snapshot(userId, group, files, turn)
@@ -236,20 +234,6 @@ class GamePlayerViewModel(
   override fun dismissError() {
     _uiState.update { it.copy(error = null) }
   }
-
-  /** Emits every visible, non-folder file below [folderId], following nested group folders. */
-  @OptIn(ExperimentalCoroutinesApi::class)
-  private fun observeGroupFiles(folderId: String, groupId: String): Flow<List<JDRFile>> =
-      workspaceRepository.getGroupFolderFiles(folderId, groupId).flatMapLatest { children ->
-        val visible = children.filterNot { it.placements[groupId]?.isHidden == true }
-        val files = visible.filterNot { it.isContainer() }
-        val folders = visible.filter { it.isContainer() && it.id != folderId }
-        if (folders.isEmpty()) flowOf(files)
-        else
-            combine(folders.map { observeGroupFiles(it.id, groupId) }) { nested ->
-              files + nested.flatMap { it }
-            }
-      }
 
   private data class Snapshot(
       val userId: String?,
