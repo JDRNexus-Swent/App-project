@@ -59,7 +59,7 @@
     <string name="game_player_max_hp">Max HP: %1$s</string>
     <string name="game_player_stats">Stats</string>
     <string name="game_player_stat_value">Value: %1$s</string>
-    <string name="game_player_roll">Modifier +0 · Roll</string>
+    <string name="game_player_roll">Roll %1$s</string>
     <string name="game_player_actions">Actions</string>
     <string name="game_player_saving">Saving changes...</string>
     <string name="game_player_save">Save Changes</string>

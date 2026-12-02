@@ -29,6 +29,21 @@ import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 
+/** Group whose rolls the group dice save. */
+private const val GROUP_ID = "group_1"
+
+/** Modifier the dice receive from a stat, as when a player rolls a stat of 3. */
+private const val STAT_MODIFIER = 3
+
+/** Face the mocked die lands on. */
+private const val ROLLED_VALUE = 12
+
+/** A modifier above the highest one the dice accept. */
+private const val ABOVE_MAX_MODIFIER = MAX_DICE_MODIFIER + 5
+
+/** A modifier below the lowest one the dice accept. */
+private const val BELOW_MIN_MODIFIER = MIN_DICE_MODIFIER - 5
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiceViewModelTest {
 
@@ -80,6 +95,53 @@ class DiceViewModelTest {
       // Check the fail message is the good one
       assertTrue(e.message?.contains("Unknown ViewModel class") == true)
     }
+  }
+
+  @Test
+  fun startsWithTheGivenModifier() {
+    val viewModel = DiceViewModel(diceLogic, diceRepository, initialModifier = STAT_MODIFIER)
+
+    assertEquals(STAT_MODIFIER, viewModel.uiState.value.modifier)
+  }
+
+  @Test
+  fun factoryGivesTheInitialModifierToTheViewModel() {
+    val factory =
+        DiceViewModelFactory(diceLogic, diceRepository, GROUP_ID, initialModifier = STAT_MODIFIER)
+
+    assertEquals(STAT_MODIFIER, factory.create(DiceViewModel::class.java).uiState.value.modifier)
+  }
+
+  @Test
+  fun initialModifierOutOfTheLimitsStartsAtTheNearestLimit() {
+    val tooHigh = DiceViewModel(diceLogic, diceRepository, initialModifier = ABOVE_MAX_MODIFIER)
+    val tooLow = DiceViewModel(diceLogic, diceRepository, initialModifier = BELOW_MIN_MODIFIER)
+
+    assertEquals(MAX_DICE_MODIFIER, tooHigh.uiState.value.modifier)
+    assertEquals(MIN_DICE_MODIFIER, tooLow.uiState.value.modifier)
+  }
+
+  @Test
+  fun groupRollWithTheInitialModifierIsSavedForTheGroup() = runTest {
+    val viewModel =
+        DiceViewModel(diceLogic, diceRepository, GROUP_ID, initialModifier = STAT_MODIFIER)
+    val result =
+        DiceRollResult(DiceType.D20, ROLLED_VALUE, STAT_MODIFIER, ROLLED_VALUE + STAT_MODIFIER)
+    every { diceLogic.roll(DiceType.D20, STAT_MODIFIER) } returns result
+
+    viewModel.rollDice()
+    advanceUntilIdle()
+
+    assertEquals(listOf(GROUP_ID to result), diceRepository.savedRolls)
+  }
+
+  @Test
+  fun initialModifierCanStillBeChangedBeforeRolling() {
+    val viewModel = DiceViewModel(diceLogic, diceRepository, initialModifier = STAT_MODIFIER)
+
+    viewModel.increaseModifier(1)
+
+    assertEquals(STAT_MODIFIER + 1, viewModel.uiState.value.modifier)
   }
 
   @Test
