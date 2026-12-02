@@ -230,6 +230,17 @@ fun JDRNexusApp(
   val activeGroupRepository =
       groupRepository ?: GroupRepositoryFirestore(FirebaseFirestore.getInstance())
   val activeWorkspaceRepository = workspaceRepository ?: WorkspaceRepositoryProvider.repository
+  fun campaignSessionRepository(): GameSessionRepository {
+    gameSessionRepository?.let {
+      return it
+    }
+    val firestore = FirebaseFirestore.getInstance()
+    return GameSessionRepositoryFirestore(
+        firestore,
+        DiceRepositoryFirestore(firestore, activeAuthRepository),
+    )
+  }
+
   val context = LocalContext.current
   val credentialManager = remember(context) { CredentialManager.create(context) }
   val navController = rememberNavController()
@@ -569,14 +580,8 @@ fun JDRNexusApp(
                   factory =
                       viewModelFactory {
                         initializer {
-                          val firestore = FirebaseFirestore.getInstance()
                           GameViewModelGMViewModel(
-                              sessionRepository =
-                                  gameSessionRepository
-                                      ?: GameSessionRepositoryFirestore(
-                                          firestore,
-                                          DiceRepositoryFirestore(firestore, activeAuthRepository),
-                                      ),
+                              sessionRepository = campaignSessionRepository(),
                               workspaceRepository = activeWorkspaceRepository,
                               groupRepository = activeGroupRepository,
                               groupId = groupId,
@@ -614,6 +619,7 @@ fun JDRNexusApp(
                               workspaceRepository = activeWorkspaceRepository,
                               groupRepository = activeGroupRepository,
                               authRepository = activeAuthRepository,
+                              sessionRepository = campaignSessionRepository(),
                           )
                         }
                       }
