@@ -9,7 +9,6 @@ import com.github.se.jdrnexus.codec.JDRFileCodecException
 import com.github.se.jdrnexus.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
-import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
 import com.github.se.jdrnexus.model.filerepresentation.DEFAULT_CHARACTER_NAME
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
@@ -133,32 +132,22 @@ class EditFileViewModel(
     _uiState.update { it.copy(newActionDescription = description) }
   }
 
+  // The HP fields store every number typed, even out of bounds: the field then shows exactly what
+  // is stored, and mutateCharacter derives the bound errors from it through collectFieldErrors,
+  // which also blocks saveJDRfile until they are fixed.
   override fun updateCharacterCurrentHp(current: Int) {
     if (!ensureEditable()) return
-    val hp = _uiState.value.character?.hp ?: return reportError(CHARACTER_REQUIRED_ERROR)
-    when {
-      current < 0 -> rejectField(EditFileField.CharacterCurrentHp, CURRENT_HP_ERROR)
-      current > hp.max ->
-          rejectField(EditFileField.CharacterCurrentHp, CURRENT_HP_EXCEEDS_MAX_ERROR)
-      else ->
-          mutateCharacter(clearFieldErrors = setOf(EditFileField.CharacterCurrentHp)) {
-            it.copy(hp = hp.copy(current = current))
-          }
+    mutateCharacter(clearFieldErrors = setOf(EditFileField.CharacterCurrentHp)) {
+      it.copy(hp = it.hp.copy(current = current))
     }
   }
 
   override fun updateCharacterMaxHp(max: Int) {
     if (!ensureEditable()) return
-    val hp = _uiState.value.character?.hp ?: return reportError(CHARACTER_REQUIRED_ERROR)
-    when {
-      max < 0 -> rejectField(EditFileField.CharacterMaxHp, MAX_HP_ERROR)
-      else ->
-          mutateCharacter(
-              clearFieldErrors =
-                  setOf(EditFileField.CharacterCurrentHp, EditFileField.CharacterMaxHp)
-          ) {
-            it.copy(hp = CharacterHealthPoints(current = minOf(hp.current, max), max = max))
-          }
+    mutateCharacter(
+        clearFieldErrors = setOf(EditFileField.CharacterCurrentHp, EditFileField.CharacterMaxHp)
+    ) {
+      it.copy(hp = it.hp.copy(max = max))
     }
   }
 

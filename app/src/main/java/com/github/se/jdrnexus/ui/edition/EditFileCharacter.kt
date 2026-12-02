@@ -167,11 +167,12 @@ fun EditFileCharacter(
             nameError = state.fieldErrors[EditFileField.CharacterStatName(stat.statID)],
             valueError = state.fieldErrors[EditFileField.CharacterStatValue(stat.statID)],
             onNameChange = { viewModel.updateCharacterStatName(stat.statID, it) },
-            onValueChange = {
-              viewModel.updateCharacterStatValue(
-                  stat.statID,
-                  it.toDoubleOrNull() ?: Double.NaN,
-              )
+            onValueChange = { value ->
+              // Text that is not a finite number ("-", "", or a pasted "NaN" / "1e999", which
+              // toDoubleOrNull accepts) is a draft: the field goes back to the stored value when
+              // it loses focus, so it must not record an error.
+              val parsed = value.toDoubleOrNull()?.takeIf { it.isFinite() } ?: return@StatRow
+              viewModel.updateCharacterStatValue(stat.statID, parsed)
             },
             onRemove = { viewModel.removeCharacterStat(stat.statID) },
             enabled = enabled,

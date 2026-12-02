@@ -5,18 +5,25 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.resources.LocalIsOnline
+import com.github.se.jdrnexus.ui.jdrfile.EditFileField
 import com.github.se.jdrnexus.ui.jdrfile.EditFileViewModel
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,6 +69,64 @@ class EditFileCharacterTest {
     composeTestRule.runOnIdle { isOnline = true }
 
     composeTestRule.onNodeWithTag(C.Tag.offline_banner, useUnmergedTree = true).assertDoesNotExist()
+  }
+
+  @Test
+  fun currentHealthPointsAboveTheMaximumStayShownWithTheirErrorAfterLeavingTheField() {
+    val viewModel = showLoadedEditor()
+
+    composeTestRule
+        .onNodeWithTag(EditFileCharacterTestTags.CURRENT_HP)
+        .performClick()
+        .performTextReplacement("25")
+    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.MAX_HP).performClick()
+
+    composeTestRule
+        .onNodeWithTag(EditFileCharacterTestTags.CURRENT_HP)
+        .assert(hasText("25"))
+        .assert(hasText(EditFileViewModel.CURRENT_HP_EXCEEDS_MAX_ERROR))
+    composeTestRule.runOnIdle {
+      assertEquals(
+          mapOf(EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_EXCEEDS_MAX_ERROR),
+          viewModel.uiState.value.fieldErrors,
+      )
+    }
+  }
+
+  @Test
+  fun aStatValueThatIsNotANumberLeavesNoErrorAfterLeavingTheField() {
+    val viewModel = showLoadedEditor()
+
+    composeTestRule.onNodeWithTag("stat_value_s1").performClick().performTextReplacement("-")
+    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.CURRENT_HP).performClick()
+
+    composeTestRule.onNodeWithTag("stat_value_s1").assert(hasText("1.0"))
+    composeTestRule.runOnIdle { assertTrue(viewModel.uiState.value.fieldErrors.isEmpty()) }
+  }
+
+  @Test
+  fun aPastedStatValueThatIsNotFiniteLeavesNoErrorAfterLeavingTheField() {
+    val viewModel = showLoadedEditor()
+
+    // Kotlin parses these as NaN and Infinity, which a stat value cannot hold.
+    listOf("NaN", "1e999").forEach { pasted ->
+      composeTestRule.onNodeWithTag("stat_value_s1").performClick().performTextReplacement(pasted)
+      composeTestRule.onNodeWithTag(EditFileCharacterTestTags.CURRENT_HP).performClick()
+
+      composeTestRule.onNodeWithTag("stat_value_s1").assert(hasText("1.0"))
+      composeTestRule.runOnIdle { assertTrue(viewModel.uiState.value.fieldErrors.isEmpty()) }
+    }
+  }
+
+  /** Loads [longCharacter] into a real [EditFileViewModel] and shows its editor. */
+  private fun showLoadedEditor(): EditFileViewModel {
+    val viewModel = EditFileViewModel(NavigationWorkspaceRepository(listOf(longCharacter)))
+    viewModel.loadFile(CHARACTER_ID)
+    composeTestRule.waitUntil(TIMEOUT_MILLIS) { viewModel.uiState.value.character != null }
+    composeTestRule.setContent {
+      SampleAppTheme { EditFileCharacter(viewModel = viewModel, onBack = {}, onSaved = {}) }
+    }
+    return viewModel
   }
 
   private companion object {
