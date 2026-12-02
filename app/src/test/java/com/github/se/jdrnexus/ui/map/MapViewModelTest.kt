@@ -605,6 +605,38 @@ class MapViewModelTest {
   }
 
   @Test
+  fun reloadShowsTheSelectedGamesUpdatedDetails() = runTest {
+    val repository = FakeMapRepository(games = listOf(game("one")))
+    val viewModel = MapViewModel(repository, FakeMapLocationRepository())
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+    viewModel.selectGame("one")
+    repository.games = listOf(game("one").copy(title = "Renamed campaign"))
+
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+
+    assertEquals("Renamed campaign", viewModel.uiState.value.selectedGame?.title)
+  }
+
+  @Test
+  fun selectionDoesNotReappearAfterItsGameLeavesAndReturns() = runTest {
+    val viewModel =
+        MapViewModel(FakeMapRepository(games = listOf(game("one"))), FakeMapLocationRepository())
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+    viewModel.selectGame("one")
+    viewModel.onFiltersChange(MapFilters(gameSystem = "D&D"))
+    viewModel.applyFilters()
+
+    viewModel.onFiltersChange(MapFilters())
+    viewModel.applyFilters()
+
+    assertEquals(listOf("one"), viewModel.uiState.value.games.map(MapGameUiModel::id))
+    assertNull(viewModel.uiState.value.selectedGame)
+  }
+
+  @Test
   fun gamesRetryAfterFailureRecoversGames() = runTest {
     val repository =
         FakeMapRepository(games = listOf(game("one")), failure = IllegalStateException())
@@ -806,7 +838,7 @@ class MapViewModelTest {
       )
 
   private class FakeMapRepository(
-      private val games: List<MapGame> = emptyList(),
+      var games: List<MapGame> = emptyList(),
       var failure: Exception? = null,
       var response: CompletableDeferred<List<MapGame>>? = null,
   ) : MapRepository {
