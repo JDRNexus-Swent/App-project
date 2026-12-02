@@ -52,6 +52,8 @@ data class GamePlayerUiState(
     /** Displayable reason why the last HP update was rejected, cleared by the next valid one. */
     val hpError: String? = null,
     val navigation: GamePlayerNavigation? = null,
+    /** The active round when it is the displayed character's turn, or null otherwise. */
+    val yourTurnRound: Int? = null,
 )
 
 /**
@@ -62,13 +64,13 @@ data class GamePlayerUiState(
  * [GamePlayerUiState.error] instead of throwing.
  */
 interface GamePlayerInterfaceVM {
-  /** StateFlow containing the player's character and operation status. */
+  /** StateFlow containing the player's character, turn round, and operation status. */
   val uiState: StateFlow<GamePlayerUiState>
 
   /**
-   * Starts observing the files of [groupId], replacing any previous session. Calling it again for
-   * the same group while that session is live, or while [requestNavigation] is saving, does
-   * nothing, so unsaved edits survive; after a failed load, it starts again.
+   * Starts observing the files and combat of [groupId], replacing any previous session. Calling it
+   * again for the same group while that session is live, or while [requestNavigation] is saving,
+   * does nothing, so unsaved edits survive; after a failed load, it starts again.
    */
   fun loadSession(groupId: String)
 

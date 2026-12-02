@@ -35,6 +35,7 @@ object C {
     const val game_player_character_name = "game_player_character_name"
     const val game_player_saving = "game_player_saving"
     const val game_player_workspace = "game_player_workspace"
+    const val game_player_turn_banner = "game_player_turn_banner"
 
     fun gamePlayerStatRoll(statId: String) = "game_player_stat_roll_$statId"
 
