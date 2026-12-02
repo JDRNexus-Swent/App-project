@@ -5,17 +5,23 @@ package com.github.se.jdrnexus.ui.gameManagement.groups
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -31,10 +37,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.AppTopBar
 import com.github.se.jdrnexus.resources.C
@@ -120,22 +128,24 @@ fun GroupManagementScreen(
       }
       if (state.isLoading) {
         CircularProgressIndicator(Modifier.testTag(C.Tag.group_management_loading))
-      }
-      LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(state.members, key = { it.uid }) { member ->
-          MemberCard(
-              member = member,
-              canRemove = state.canManage && !member.isGameMaster,
-              enabled = !state.isWorking,
-              onRemove = { playerToRemove = member.uid },
-          )
+      } else {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          items(state.members, key = { it.uid }) { member ->
+            MemberCard(
+                member = member,
+                canRemove = state.canManage && !member.isGameMaster,
+                enabled = !state.isWorking,
+                onRemove = { playerToRemove = member.uid },
+            )
+          }
         }
       }
     }
   }
 
   playerToRemove?.let { uid ->
-    val label = state.members.firstOrNull { it.uid == uid }?.label ?: uid
+    // A player who left meanwhile is no longer in the list: they get the neutral label.
+    val label = displayName(uid, state.members.firstOrNull { it.uid == uid }?.name)
     ConfirmDialog(
         title = stringResource(R.string.group_management_remove_title),
         message = stringResource(R.string.group_management_remove_message, label),
@@ -155,9 +165,20 @@ fun GroupManagementScreen(
   }
 }
 
+/** Number of characters of the user id shown in the label of a member without a username. */
+private const val FALLBACK_ID_LENGTH = 4
+
+/** Diameter of a member's avatar. */
+private val AVATAR_SIZE = 40.dp
+
+/** The member's [name], or "Member" and the start of their user id [uid] when it is not known. */
+@Composable
+private fun displayName(uid: String, name: String?): String =
+    name ?: stringResource(R.string.group_member_fallback, uid.take(FALLBACK_ID_LENGTH))
+
 /**
  * One member of the group, drawn like the group cards of the Campaigns screen: rounded card with an
- * outline, and a role badge. [onRemove] is offered only when [canRemove].
+ * outline, the member's avatar, and a role badge. [onRemove] is offered only when [canRemove].
  */
 @Composable
 private fun MemberCard(
@@ -178,8 +199,13 @@ private fun MemberCard(
               .testTag(C.Tag.groupManagementMember(member.uid)),
       verticalAlignment = Alignment.CenterVertically,
   ) {
+    MemberAvatar(member, Modifier.padding(end = 12.dp))
     Column(Modifier.weight(1f)) {
-      Text(member.label, color = colors.text, style = MaterialTheme.typography.titleMedium)
+      Text(
+          displayName(member.uid, member.name),
+          color = colors.text,
+          style = MaterialTheme.typography.titleMedium,
+      )
       RoleBadge(member.isGameMaster, colors, Modifier.padding(top = 4.dp))
     }
     if (canRemove) {
@@ -190,6 +216,37 @@ private fun MemberCard(
       ) {
         Text(stringResource(R.string.group_management_remove))
       }
+    }
+  }
+}
+
+/**
+ * The round avatar of [member], drawn like the profile button of the top bars. The default person
+ * icon is always drawn; the profile picture, when the member has one, covers it once loaded, so the
+ * icon stays while the picture loads and when it fails.
+ */
+@Composable
+private fun MemberAvatar(member: GroupMember, modifier: Modifier = Modifier) {
+  val colors = MaterialTheme.colorScheme
+  Box(
+      modifier =
+          modifier
+              .size(AVATAR_SIZE)
+              .clip(CircleShape)
+              .background(colors.surfaceContainerLowest)
+              .border(1.dp, colors.outline, CircleShape)
+              .testTag(C.Tag.groupManagementAvatar(member.uid)),
+      contentAlignment = Alignment.Center,
+  ) {
+    // Decorative: the member's name is written next to it.
+    Icon(Icons.Filled.Person, contentDescription = null, tint = colors.onSurfaceVariant)
+    if (member.pictureUrl.isNotBlank()) {
+      AsyncImage(
+          model = member.pictureUrl,
+          contentDescription = null,
+          modifier = Modifier.fillMaxSize().testTag(C.Tag.groupManagementPicture(member.uid)),
+          contentScale = ContentScale.Crop,
+      )
     }
   }
 }

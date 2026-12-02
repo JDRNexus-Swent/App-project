@@ -259,6 +259,14 @@ object C {
     /** Tag of the row of the group member [uid] on the group management screen. */
     fun groupManagementMember(uid: String) = "group_management_member_$uid"
 
+    /** Tag of the avatar of the group member [uid] on the group management screen. */
+    fun groupManagementAvatar(uid: String) = "group_management_avatar_$uid"
+
+    /**
+     * Tag of the profile picture inside the avatar of the group member [uid], when they have one.
+     */
+    fun groupManagementPicture(uid: String) = "group_management_picture_$uid"
+
     /** Tag of the button removing the player [uid] on the group management screen. */
     fun groupManagementRemove(uid: String) = "group_management_remove_$uid"
 
