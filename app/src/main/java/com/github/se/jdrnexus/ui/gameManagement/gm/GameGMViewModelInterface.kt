@@ -66,6 +66,23 @@ data class CombatNPC(
     get() = character.hp.max
 }
 
+/**
+ * A character sheet placed in the group that can join a combat.
+ *
+ * @property sheetId The id of the sheet's file in the workspace.
+ * @property ownerId The user who owns the sheet: a player for a player character, the Game Master
+ *   for an enemy template.
+ * @property name The name shown in the list: the trimmed character name, or the file name when the
+ *   character has no name or the sheet cannot be read.
+ * @property character The sheet's content, or null when it cannot be read.
+ */
+data class CombatSheet(
+    val sheetId: String,
+    val ownerId: String,
+    val name: String,
+    val character: CharacterFile?,
+)
+
 /** Represents a Non-Player Character (NPC) in the campaign. */
 data class Npc(
     val id: String,
@@ -102,6 +119,10 @@ data class LoreDocument(
  *   during a combat where nobody has the turn yet: one started with nobody in it, or one saved
  *   before turns existed. In both cases, the next turn goes to the first combatant of the order.
  * @property isAdvancingTurn Whether a [GameViewModelGM.nextTurn] request is still being saved.
+ * @property playerSheets The players' character sheets placed in the group, sorted by name: they
+ *   join as player characters.
+ * @property enemySheets The Game Master's own character sheets placed in the group, hidden ones
+ *   included, sorted by name: each one can be copied as an enemy any number of times.
  * @property isGameStarted Whether the campaign's game session has been started.
  * @property isStartingGame Whether a [GameViewModelGM.startGame] request is still being saved.
  * @property groupDocuments The group's lore and character sheets, hidden ones included, sorted by
@@ -113,6 +134,8 @@ data class GameViewModelGMUiState(
     val combatants: List<Combatant> = emptyList(),
     val currentCombatantId: String? = null,
     val isAdvancingTurn: Boolean = false,
+    val playerSheets: List<CombatSheet> = emptyList(),
+    val enemySheets: List<CombatSheet> = emptyList(),
     val isCombatActive: Boolean = false,
     val currentRound: Int = 1,
     val activityFeed: List<ActivityItem> = emptyList(),
@@ -144,6 +167,23 @@ interface GameViewModelGM {
   fun startGame()
 
   // ==================== 1. Live Combat Management ====================
+
+  /**
+   * Adds the player character of [sheetId], one of [GameViewModelGMUiState.playerSheets]. A sheet
+   * already in the combat is rejected.
+   *
+   * @param initiative The whole number the player rolled, typed by the GM.
+   */
+  fun addPlayerCombatant(sheetId: String, initiative: Int)
+
+  /**
+   * Adds an enemy copied from [sheetId], one of [GameViewModelGMUiState.enemySheets]. The same
+   * sheet can be added several times; each copy has its own HP. An unreadable sheet is reported in
+   * [uiState].
+   *
+   * @param initiative The whole number rolled for this enemy, typed by the GM.
+   */
+  fun addEnemyFromSheet(sheetId: String, initiative: Int)
 
   /**
    * Adds an enemy typed by hand. Kept for the current add-enemy dialog until the combat interface

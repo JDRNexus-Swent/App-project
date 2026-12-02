@@ -427,6 +427,14 @@ class GameScreenGMTest {
       calls += "addEnemy(${enemy.id})"
     }
 
+    override fun addPlayerCombatant(sheetId: String, initiative: Int) {
+      calls += "addPlayerCombatant($sheetId, $initiative)"
+    }
+
+    override fun addEnemyFromSheet(sheetId: String, initiative: Int) {
+      calls += "addEnemyFromSheet($sheetId, $initiative)"
+    }
+
     override fun updateInitiative(combatantId: String, initiative: Int) {
       calls += "updateInitiative($combatantId, $initiative)"
     }

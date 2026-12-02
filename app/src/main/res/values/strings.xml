@@ -274,6 +274,8 @@
         <item quantity="one">%d member</item>
         <item quantity="other">%d members</item>
     </plurals>
+    <!-- A member without a username: "Member" and the first characters of their user id. -->
+    <string name="group_member_fallback">Member %1$s</string>
     <string name="group_management_remove">Remove</string>
     <string name="group_management_delete">Delete group</string>
     <string name="group_management_cancel">Cancel</string>

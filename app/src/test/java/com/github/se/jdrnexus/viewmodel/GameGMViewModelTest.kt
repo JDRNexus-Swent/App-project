@@ -15,6 +15,7 @@ import com.github.se.jdrnexus.model.gameManagement.GameCombatNPC
 import com.github.se.jdrnexus.model.gameManagement.GameLoreEntry
 import com.github.se.jdrnexus.model.gameManagement.GameNpc
 import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
+import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.ui.gameManagement.gm.CombatNPC
 import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMUiState
 import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModel
@@ -22,7 +23,8 @@ import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModelFacto
 import com.github.se.jdrnexus.ui.gameManagement.gm.LoreDocument
 import com.github.se.jdrnexus.ui.gameManagement.gm.Npc
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
-import com.github.se.jdrnexus.utils.FakeGroupFolderWorkspaceRepository
+import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
+import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -44,6 +46,8 @@ class GameGMViewModelTest {
   private val testDispatcher = StandardTestDispatcher()
   private lateinit var repository: FakeGameSessionRepository
   private val groupId = "group_123"
+  private val workspace = GroupFilesWorkspaceRepository()
+  private val groups = NavigationGroupRepository(CampaignGroup(id = groupId, gameMasterId = "gm"))
 
   @Before
   fun setup() {
@@ -248,8 +252,7 @@ class GameGMViewModelTest {
   @Test
   // Creates the GM ViewModel and rejects unsupported ViewModel types.
   fun factoryCreatesViewModelAndRejectsUnknownTypes() {
-    val factory =
-        GameViewModelGMViewModelFactory(repository, FakeGroupFolderWorkspaceRepository(), groupId)
+    val factory = GameViewModelGMViewModelFactory(repository, workspace, groups, groupId)
     Assert.assertNotNull(factory.create(GameViewModelGMViewModel::class.java))
 
     class DummyViewModel : ViewModel()
@@ -982,8 +985,7 @@ class GameGMViewModelTest {
           false,
       )
 
-  private fun createViewModel() =
-      GameViewModelGMViewModel(repository, FakeGroupFolderWorkspaceRepository(), groupId)
+  private fun createViewModel() = GameViewModelGMViewModel(repository, workspace, groups, groupId)
 
   private fun goblinSheet() =
       CharacterFile("Goblin", emptyList(), emptyList(), CharacterHealthPoints(6, 8))

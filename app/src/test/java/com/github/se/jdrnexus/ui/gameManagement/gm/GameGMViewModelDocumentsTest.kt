@@ -8,12 +8,14 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
+import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.model.personalSpace.Placement
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
 import com.github.se.jdrnexus.utils.FakeGroupFolderWorkspaceRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
+import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -163,7 +165,13 @@ class GameGMViewModelDocumentsTest {
     assertEquals(3, viewModel.uiState.value.groupDocuments.size)
   }
 
-  private fun createViewModel() = GameViewModelGMViewModel(sessions, workspace, GROUP_ID)
+  private fun createViewModel() =
+      GameViewModelGMViewModel(
+          sessions,
+          workspace,
+          NavigationGroupRepository(CampaignGroup(id = GROUP_ID, gameMasterId = "gm")),
+          GROUP_ID,
+      )
 
   private fun loreFile(
       id: String,

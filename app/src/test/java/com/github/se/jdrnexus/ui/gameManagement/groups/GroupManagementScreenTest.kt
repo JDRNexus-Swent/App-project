@@ -32,8 +32,8 @@ class GroupManagementScreenTest {
           groupName = "The Sunken Crown",
           members =
               listOf(
-                  GroupMember("gm", "Alice", isGameMaster = true),
-                  GroupMember("p1", "p1", isGameMaster = false),
+                  GroupMember("gm", "Alice", "https://example.com/gm.png", isGameMaster = true),
+                  GroupMember("p1", "Bob", "", isGameMaster = false),
               ),
           isLoading = false,
           canManage = true,
@@ -59,12 +59,64 @@ class GroupManagementScreenTest {
   }
 
   @Test
+  fun aMemberWithoutANameIsShownAsMemberAndTheStartOfTheirId() {
+    viewModel.uiState.value =
+        managed.copy(
+            members = managed.members + GroupMember("x7Kq92Lm", null, "", isGameMaster = false)
+        )
+    setContent()
+
+    composeTestRule.onNodeWithText("Member x7Kq").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.groupManagementRemove("x7Kq92Lm")).performClick()
+    composeTestRule
+        .onNodeWithText("Member x7Kq will lose access to the group and its workspace.")
+        .assertIsDisplayed()
+  }
+
+  @Test
+  fun theListIsHiddenWhileTheNamesLoad() {
+    // The members are known before their names: the list waits for the names.
+    viewModel.uiState.value = managed.copy(isLoading = true)
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_loading).assertIsDisplayed()
+    composeTestRule.onAllNodesWithTag(C.Tag.groupManagementMember("p1")).assertCountEquals(0)
+  }
+
+  @Test
+  fun aPlayerWhoLeftWhileTheDialogIsOpenIsNamedWithTheNeutralLabel() {
+    viewModel.uiState.value =
+        managed.copy(
+            members = managed.members + GroupMember("x7Kq92Lm", "Cleo", "", isGameMaster = false)
+        )
+    setContent()
+    composeTestRule.onNodeWithTag(C.Tag.groupManagementRemove("x7Kq92Lm")).performClick()
+
+    viewModel.uiState.value = managed
+
+    composeTestRule
+        .onNodeWithText("Member x7Kq will lose access to the group and its workspace.")
+        .assertIsDisplayed()
+  }
+
+  @Test
+  fun everyMemberHasAnAvatarWithOrWithoutAPicture() {
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.groupManagementAvatar("gm")).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.groupManagementAvatar("p1")).assertIsDisplayed()
+    // Only gm has a picture; p1 keeps the default icon alone.
+    composeTestRule.onNodeWithTag(C.Tag.groupManagementPicture("gm")).assertExists()
+    composeTestRule.onAllNodesWithTag(C.Tag.groupManagementPicture("p1")).assertCountEquals(0)
+  }
+
+  @Test
   fun removingAPlayerAsksForConfirmationFirst() {
     setContent()
 
     composeTestRule.onNodeWithTag(C.Tag.groupManagementRemove("p1")).performClick()
     composeTestRule
-        .onNodeWithText("p1 will lose access to the group and its workspace.")
+        .onNodeWithText("Bob will lose access to the group and its workspace.")
         .assertIsDisplayed()
     assertEquals(emptyList<String>(), viewModel.removed)
     composeTestRule.onNodeWithTag(C.Tag.group_management_confirm).performClick()

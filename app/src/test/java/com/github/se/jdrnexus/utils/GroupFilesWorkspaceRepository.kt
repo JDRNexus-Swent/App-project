@@ -1,0 +1,110 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+package com.github.se.jdrnexus.utils
+
+import com.github.se.jdrnexus.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
+import com.github.se.jdrnexus.model.personalSpace.DocumentType
+import com.github.se.jdrnexus.model.personalSpace.FileEdit
+import com.github.se.jdrnexus.model.personalSpace.JDRFile
+import com.github.se.jdrnexus.model.personalSpace.Placement
+import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+
+/**
+ * Serves the files placed in groups from memory, live: changing [files] re-emits every folder
+ * listing, as Firestore does when a file is shared or moved during a session. While [files] is
+ * null, no listing has arrived yet. Only the group folder reads are supported; when [failure] is
+ * set they fail with it.
+ */
+class GroupFilesWorkspaceRepository(files: List<JDRFile> = emptyList()) : WorkspaceRepository {
+  val files = MutableStateFlow<List<JDRFile>?>(files)
+  var failure: Exception? = null
+
+  override fun getGroupFolderFiles(folderId: String, groupId: String): Flow<List<JDRFile>> {
+    failure?.let {
+      return flow { throw it }
+    }
+    return files.filterNotNull().map { all ->
+      all.filter { it.placements[groupId]?.folderId == folderId }
+    }
+  }
+
+  override fun getNewUid(): String = error("Not used")
+
+  override suspend fun createFile(file: JDRFile, waitForServer: Boolean): Result<Unit> =
+      error("Not used")
+
+  override suspend fun updateFile(edit: FileEdit, waitForServer: Boolean): Result<Unit> =
+      error("Not used")
+
+  override suspend fun deleteFile(fileId: String): Result<Unit> = error("Not used")
+
+  override suspend fun getFile(fileId: String): Result<JDRFile?> = error("Not used")
+
+  override suspend fun removeItemFromGroup(itemId: String, groupId: String): Result<Unit> =
+      error("Not used")
+
+  override suspend fun addItemToGroup(
+      itemId: String,
+      groupId: String,
+      folderId: String,
+      isHidden: Boolean,
+      includeContent: Boolean,
+  ): Result<Unit> = error("Not used")
+
+  override suspend fun setItemHidden(
+      itemId: String,
+      groupId: String,
+      isHidden: Boolean,
+  ): Result<Unit> = error("Not used")
+
+  override suspend fun hasPendingWrites(): Boolean = false
+
+  override fun getFileFlow(fileId: String): Flow<JDRFile?> = error("Not used")
+
+  override fun getPersonalFolderFiles(folderId: String, ownerId: String): Flow<List<JDRFile>> =
+      error("Not used")
+}
+
+/** A file of [groupId] placed in [folderId] (the group root by default). */
+fun groupFile(
+    id: String,
+    groupId: String,
+    ownerId: String = "owner",
+    folderId: String = groupId,
+    isHidden: Boolean = false,
+    type: DocumentType = DocumentType.TEXT,
+    name: String = id,
+    content: String = "",
+) =
+    JDRFile(
+        id = id,
+        name = name,
+        ownerId = ownerId,
+        sharedGroupsIds = listOf(groupId),
+        placements = mapOf(groupId to Placement(folderId, isHidden)),
+        type = type,
+        content = content,
+    )
+
+/** A character sheet of [groupId] holding [character]. */
+fun groupCharacterSheet(
+    id: String,
+    groupId: String,
+    ownerId: String,
+    character: CharacterFile,
+    isHidden: Boolean = false,
+) =
+    groupFile(
+        id = id,
+        groupId = groupId,
+        ownerId = ownerId,
+        isHidden = isHidden,
+        type = DocumentType.CHARACTER,
+        name = "$id.sheet",
+        content = JDRFileJsonCodec.serializeCharacter(character),
+    )
