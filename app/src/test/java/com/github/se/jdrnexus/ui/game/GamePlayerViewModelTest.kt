@@ -7,6 +7,12 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
+import com.github.se.jdrnexus.model.gameManagement.GameCombatNPC
+import com.github.se.jdrnexus.model.gameManagement.GameCombatant
+import com.github.se.jdrnexus.model.gameManagement.GamePlayerCombatant
+import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
+import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
+import com.github.se.jdrnexus.model.gameManagement.withCombatEnded
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.FileEdit
@@ -26,14 +32,17 @@ import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.LOAD_ERROR
 import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.SAVE_ERROR
 import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.SIGNED_OUT_ERROR
 import com.github.se.jdrnexus.utils.MainDispatcherRule
+import com.github.se.jdrnexus.utils.NavigationGameSessionRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -93,12 +102,120 @@ class GamePlayerViewModelTest {
       workspace: FakeWorkspaceRepository,
       groups: FakeGroupRepository = FakeGroupRepository(group),
       auth: FakeAuthRepository = FakeAuthRepository(player),
-  ) = GamePlayerViewModel(workspace, groups, auth)
+      session: GameSessionRepository = NavigationGameSessionRepository(),
+  ) = GamePlayerViewModel(workspace, groups, auth, session)
 
-  private fun ownSheetSession(): Pair<GamePlayerViewModel, FakeWorkspaceRepository> {
+  private fun ownSheetSession(
+      session: GameSessionRepository = NavigationGameSessionRepository(),
+  ): Pair<GamePlayerViewModel, FakeWorkspaceRepository> {
     val workspace = FakeWorkspaceRepository(group.id to listOf(characterFile("own", player.uid)))
-    return createViewModel(workspace) to workspace
+    return createViewModel(workspace, session = session) to workspace
   }
+
+  @Test
+  fun liveCombatUpdatesExposeOnlyTheDisplayedCharacterTurn() = runTest {
+    val session = NavigationGameSessionRepository()
+    val (viewModel, _) = ownSheetSession(session)
+    val own = ownCombatant()
+    val otherPlayer = GamePlayerCombatant("other", "own", "other-user", "Other", 9)
+    val otherSheet = GamePlayerCombatant("reserve", "reserve-sheet", player.uid, "Reserve", 8)
+    val enemy = GameCombatNPC("enemy", villain, 7, sourceSheetId = "own")
+    val combat = activeCombat(own, otherPlayer, otherSheet, enemy)
+    viewModel.loadSession(group.id)
+    runCurrent()
+    assertNull(viewModel.uiState.value.yourTurnRound)
+
+    session.session.value = combat.copy(currentCombatantId = own.id)
+    runCurrent()
+
+    assertEquals(3, viewModel.uiState.value.yourTurnRound)
+    for (combatant in listOf(otherPlayer, otherSheet, enemy)) {
+      session.session.value = combat.copy(currentCombatantId = combatant.id)
+      runCurrent()
+      assertEquals(combatant.name, null, viewModel.uiState.value.yourTurnRound)
+
+      session.session.value = combat.copy(currentCombatantId = own.id, currentRound = 4)
+      runCurrent()
+      assertEquals(4, viewModel.uiState.value.yourTurnRound)
+    }
+  }
+
+  @Test
+  fun endingCombatClearsTheTurn() = runTest {
+    val session = NavigationGameSessionRepository()
+    val (viewModel, _) = ownSheetSession(session)
+    val own = ownCombatant()
+    val combat = activeCombat(own).copy(currentCombatantId = own.id)
+    session.session.value = combat
+    viewModel.loadSession(group.id)
+    runCurrent()
+    assertEquals(3, viewModel.uiState.value.yourTurnRound)
+
+    session.session.value = combat.withCombatEnded()
+    runCurrent()
+
+    assertNull(viewModel.uiState.value.yourTurnRound)
+  }
+
+  @Test
+  fun waitingForCombatDoesNotDelayCharacterLoading() = runTest {
+    val session = sessionRepository { flow { awaitCancellation() } }
+    val (viewModel, _) = ownSheetSession(session)
+
+    viewModel.loadSession(group.id)
+    runCurrent()
+
+    assertFalse(viewModel.uiState.value.isLoading)
+    assertEquals(hero, viewModel.uiState.value.character?.character)
+    assertNull(viewModel.uiState.value.yourTurnRound)
+  }
+
+  @Test
+  fun sessionReadFailureClearsTheTurnUntilRetrySucceeds() = runTest {
+    val own = ownCombatant()
+    val combat = activeCombat(own).copy(currentCombatantId = own.id)
+    val failure = CompletableDeferred<Exception>()
+    var subscriptions = 0
+    val session = sessionRepository {
+      flow {
+        if (++subscriptions == 1) {
+          emit(combat)
+          throw failure.await()
+        }
+        emit(combat.copy(currentRound = 4))
+      }
+    }
+    val (viewModel, _) = ownSheetSession(session)
+    viewModel.loadSession(group.id)
+    runCurrent()
+    assertEquals(3, viewModel.uiState.value.yourTurnRound)
+    viewModel.updateCharacterHp(8)
+    val beforeFailure = viewModel.uiState.value
+
+    failure.complete(IllegalStateException("Combat unavailable"))
+    runCurrent()
+
+    assertEquals(beforeFailure.copy(yourTurnRound = null), viewModel.uiState.value)
+    assertEquals(1, subscriptions)
+
+    advanceTimeBy(1_000)
+    runCurrent()
+
+    assertEquals(2, subscriptions)
+    assertEquals(beforeFailure.copy(yourTurnRound = 4), viewModel.uiState.value)
+  }
+
+  private fun ownCombatant() = GamePlayerCombatant("hero", "own", player.uid, "Hero", 10)
+
+  private fun activeCombat(vararg combatants: GameCombatant) =
+      GameSessionSnapshot(combatants = combatants.toList(), isCombatActive = true, currentRound = 3)
+
+  private fun sessionRepository(
+      snapshots: (String) -> Flow<GameSessionSnapshot>,
+  ): GameSessionRepository =
+      object : GameSessionRepository by NavigationGameSessionRepository() {
+        override fun observeSession(groupId: String): Flow<GameSessionSnapshot> = snapshots(groupId)
+      }
 
   @Test
   fun loadsOwnCharacterFromTheWholeGroupTree() = runTest {
@@ -539,17 +656,31 @@ class GamePlayerViewModelTest {
             group.id to listOf(characterFile("own", player.uid)),
             other.id to emptyList(),
         )
-    val viewModel = createViewModel(workspace, FakeGroupRepository(group, other))
+    val own = ownCombatant()
+    val combat = MutableStateFlow(activeCombat(own).copy(currentCombatantId = own.id))
+    val otherSession = MutableStateFlow(GameSessionSnapshot())
+    val sessions = mapOf(group.id to combat, other.id to otherSession)
+    val viewModel =
+        createViewModel(
+            workspace,
+            FakeGroupRepository(group, other),
+            session = sessionRepository { sessions.getValue(it) },
+        )
     viewModel.loadSession(group.id)
-    advanceUntilIdle()
+    runCurrent()
+    assertEquals(3, viewModel.uiState.value.yourTurnRound)
 
     viewModel.loadSession(other.id)
-    advanceUntilIdle()
+    runCurrent()
+
     assertEquals(other.id, viewModel.uiState.value.groupId)
     assertNull(viewModel.uiState.value.character)
+    assertNull(viewModel.uiState.value.yourTurnRound)
+    assertEquals(0, combat.subscriptionCount.value)
+    assertEquals(1, otherSession.subscriptionCount.value)
 
     workspace.folders.getValue(group.id).value = listOf(characterFile("late", player.uid))
-    advanceUntilIdle()
+    runCurrent()
     assertNull(viewModel.uiState.value.character)
   }
 

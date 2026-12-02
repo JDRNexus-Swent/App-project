@@ -6,12 +6,44 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import kotlinx.coroutines.flow.Flow
 
-/** An enemy whose combat state is synchronized with the campaign. */
+/**
+ * One participant of a combat. The session keeps combatants in the order they were added; the turn
+ * order is computed from it with [inTurnOrder].
+ */
+sealed interface GameCombatant {
+  /** Identifies this combatant in the session; two copies of one sheet have different IDs. */
+  val id: String
+  val name: String
+  /** The whole number typed by the GM; the app never rolls it. */
+  val initiative: Int
+}
+
+/** A player's character, referenced by its sheet: the sheet itself stays the player's. */
+data class GamePlayerCombatant(
+    override val id: String,
+    val sheetId: String,
+    val ownerId: String,
+    override val name: String,
+    override val initiative: Int,
+) : GameCombatant
+
+/**
+ * An enemy whose combat state is synchronized with the campaign.
+ *
+ * [character] is a copy: changing its HP never changes the sheet it came from.
+ *
+ * @property sourceSheetId The sheet it was copied from, or null for an enemy typed by hand in a
+ *   session saved before enemies came from sheets.
+ */
 data class GameCombatNPC(
-    val id: String,
+    override val id: String,
     val character: CharacterFile,
-    val initiative: Int,
-)
+    override val initiative: Int,
+    val sourceSheetId: String? = null,
+) : GameCombatant {
+  override val name: String
+    get() = character.name
+}
 
 /** A campaign NPC whose information is synchronized with the campaign. */
 data class GameNpc(
@@ -24,39 +56,70 @@ data class GameNpc(
 /**
  * Persisted combat and NPC state for one campaign.
  *
+ * @property combatants The combatants in the order they were added (see [inTurnOrder]).
+ * @property currentCombatantId The combatant whose turn it is, null outside a combat or while the
+ *   combat has nobody in it.
  * @property isGameStarted Whether the Game Master has started the campaign's game session.
  */
 data class GameSessionSnapshot(
-    val enemies: List<GameCombatNPC> = emptyList(),
+    val combatants: List<GameCombatant> = emptyList(),
     val isCombatActive: Boolean = false,
     val currentRound: Int = 1,
+    val currentCombatantId: String? = null,
     val npcs: List<GameNpc> = emptyList(),
     val isGameStarted: Boolean = false,
 ) {
   /** Checks the invariants required before this session can be persisted or used by the UI. */
   fun validate() {
     require(currentRound >= 1) { "Combat round must be at least one." }
-    require(enemies.map { it.id }.toSet().size == enemies.size) { "Enemy IDs must be unique." }
-    enemies.forEach { enemy ->
-      require(enemy.id.isNotBlank() && enemy.character.name.isNotBlank()) {
-        "Enemy ID and name are required."
+    require(combatants.map { it.id }.toSet().size == combatants.size) {
+      "Combatant IDs must be unique."
+    }
+    combatants.forEach { combatant ->
+      when (combatant) {
+        is GamePlayerCombatant -> validatePlayer(combatant)
+        is GameCombatNPC -> validateEnemy(combatant)
       }
-      require(
-          enemy.character.hp.max > 0 && enemy.character.hp.current in 0..enemy.character.hp.max
-      ) {
-        "Enemy HP must be between zero and max HP."
-      }
-      require(
-          enemy.character.stats
-              .filter { it.statID == "armorClass" }
-              .all { it.value.isFinite() && it.value >= 0.0 }
-      ) {
-        "Enemy AC must be finite and non-negative."
-      }
+    }
+    require(currentCombatantId == null || isCombatActive) {
+      "Only an active combat has a current turn."
+    }
+    require(currentCombatantId == null || combatants.any { it.id == currentCombatantId }) {
+      "The current combatant is not in the combat."
     }
     require(npcs.map { it.id }.toSet().size == npcs.size) { "NPC IDs must be unique." }
     npcs.forEach { npc ->
       require(npc.id.isNotBlank() && npc.name.isNotBlank()) { "NPC ID and name are required." }
+    }
+  }
+
+  private fun validatePlayer(player: GamePlayerCombatant) {
+    require(
+        player.id.isNotBlank() &&
+            player.sheetId.isNotBlank() &&
+            player.ownerId.isNotBlank() &&
+            player.name.isNotBlank()
+    ) {
+      "Player character ID, sheet, owner and name are required."
+    }
+  }
+
+  private fun validateEnemy(enemy: GameCombatNPC) {
+    require(enemy.id.isNotBlank() && enemy.character.name.isNotBlank()) {
+      "Enemy ID and name are required."
+    }
+    require(enemy.sourceSheetId == null || enemy.sourceSheetId.isNotBlank()) {
+      "Enemy source sheet ID cannot be blank."
+    }
+    require(enemy.character.hp.max > 0 && enemy.character.hp.current in 0..enemy.character.hp.max) {
+      "Enemy HP must be between zero and max HP."
+    }
+    require(
+        enemy.character.stats
+            .filter { it.statID == "armorClass" }
+            .all { it.value.isFinite() && it.value >= 0.0 }
+    ) {
+      "Enemy AC must be finite and non-negative."
     }
   }
 }
@@ -86,7 +149,10 @@ data class GameActivityEntry(
  * invalid or unauthorized updates.
  */
 interface GameSessionRepository {
-  /** Observes the campaign's current combat and NPC state until collection is cancelled. */
+  /**
+   * Observes the campaign's current combat and NPC state until collection is cancelled. A session
+   * saved before combatants existed loads its enemies as enemies without a source sheet.
+   */
   fun observeSession(groupId: String): Flow<GameSessionSnapshot>
 
   /**

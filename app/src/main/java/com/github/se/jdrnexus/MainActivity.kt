@@ -58,6 +58,8 @@ import com.github.se.jdrnexus.model.personalSpace.GroupRepositoryFirestore
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
 import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepositoryProvider
+import com.github.se.jdrnexus.model.profile.ProfileRepository
+import com.github.se.jdrnexus.model.profile.ProfileRepositoryProvider
 import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthRepositoryFirebase
 import com.github.se.jdrnexus.model.repository.DiceRepositoryFirestore
@@ -178,8 +180,9 @@ object GamePlayerRoute {
 }
 
 /**
- * Route of the screen where a Game Master manages one group (members, removal, deletion). The list
- * of the user's groups (Campaigns) is [AllRoutes.GroupManagement].
+ * Route of the screen listing the members of one group, where its Game Master can also remove a
+ * player or delete the group. The list of the user's groups (Campaigns) is
+ * [AllRoutes.GroupManagement].
  */
 object ManageGroupRoute {
   const val route = "manage_group/{groupId}"
@@ -220,12 +223,24 @@ fun JDRNexusApp(
     connectivityRepository: ConnectivityRepository? = null,
     profileViewModel: ProfileViewModelInterface? = null,
     soundboardViewModelFactory: ViewModelProvider.Factory? = null,
+    profileRepository: ProfileRepository? = null,
 ) {
   val activeAuthViewModel = authViewModel ?: viewModel(factory = AuthViewModel.Factory)
   val activeAuthRepository = authRepository ?: AuthRepositoryFirebase()
   val activeGroupRepository =
       groupRepository ?: GroupRepositoryFirestore(FirebaseFirestore.getInstance())
   val activeWorkspaceRepository = workspaceRepository ?: WorkspaceRepositoryProvider.repository
+  fun campaignSessionRepository(): GameSessionRepository {
+    gameSessionRepository?.let {
+      return it
+    }
+    val firestore = FirebaseFirestore.getInstance()
+    return GameSessionRepositoryFirestore(
+        firestore,
+        DiceRepositoryFirestore(firestore, activeAuthRepository),
+    )
+  }
+
   val context = LocalContext.current
   val credentialManager = remember(context) { CredentialManager.create(context) }
   val navController = rememberNavController()
@@ -539,6 +554,7 @@ fun JDRNexusApp(
                               groupId,
                               activeGroupRepository,
                               activeAuthRepository,
+                              profileRepository ?: ProfileRepositoryProvider.repository,
                           )
                         }
                       }
@@ -561,14 +577,10 @@ fun JDRNexusApp(
                   factory =
                       viewModelFactory {
                         initializer {
-                          val firestore = FirebaseFirestore.getInstance()
                           GameViewModelGMViewModel(
-                              sessionRepository =
-                                  gameSessionRepository
-                                      ?: GameSessionRepositoryFirestore(
-                                          firestore,
-                                          DiceRepositoryFirestore(firestore, activeAuthRepository),
-                                      ),
+                              sessionRepository = campaignSessionRepository(),
+                              workspaceRepository = activeWorkspaceRepository,
+                              groupRepository = activeGroupRepository,
                               groupId = groupId,
                           )
                         }
@@ -604,6 +616,7 @@ fun JDRNexusApp(
                               workspaceRepository = activeWorkspaceRepository,
                               groupRepository = activeGroupRepository,
                               authRepository = activeAuthRepository,
+                              sessionRepository = campaignSessionRepository(),
                           )
                         }
                       }

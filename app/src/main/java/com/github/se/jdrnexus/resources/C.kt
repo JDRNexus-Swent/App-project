@@ -35,6 +35,7 @@ object C {
     const val game_player_character_name = "game_player_character_name"
     const val game_player_saving = "game_player_saving"
     const val game_player_workspace = "game_player_workspace"
+    const val game_player_turn_banner = "game_player_turn_banner"
 
     fun gamePlayerStatRoll(statId: String) = "game_player_stat_roll_$statId"
 
@@ -129,6 +130,7 @@ object C {
     const val dice_offline_shake_toggle = "dice_offline_shake_toggle"
 
     const val invite_button = "game_management_invite"
+    const val group_members_button = "game_management_group_members"
     const val join_group_button = "game_management_join_group"
     const val invite_dialog = "invite_dialog"
     const val invite_close = "invite_close"
@@ -259,6 +261,14 @@ object C {
 
     /** Tag of the row of the group member [uid] on the group management screen. */
     fun groupManagementMember(uid: String) = "group_management_member_$uid"
+
+    /** Tag of the avatar of the group member [uid] on the group management screen. */
+    fun groupManagementAvatar(uid: String) = "group_management_avatar_$uid"
+
+    /**
+     * Tag of the profile picture inside the avatar of the group member [uid], when they have one.
+     */
+    fun groupManagementPicture(uid: String) = "group_management_picture_$uid"
 
     /** Tag of the button removing the player [uid] on the group management screen. */
     fun groupManagementRemove(uid: String) = "group_management_remove_$uid"

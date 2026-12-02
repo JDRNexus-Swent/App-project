@@ -56,6 +56,7 @@ class ProfileRepositoryFirestoreTest {
           PROFILES_COLLECTION_PATH,
           GROUPS_COLLECTION,
           DOCUMENTS_COLLECTION,
+          USERS_COLLECTION,
       )
     }
   }
@@ -153,6 +154,84 @@ class ProfileRepositoryFirestoreTest {
     seedProfile(OTHER_USER_ID, mapOf("username" to "Morgane", "bio" to "", "pictureUrl" to ""))
 
     val result = repository.getProfile(OTHER_USER_ID)
+
+    assertPermissionDenied(result)
+  }
+
+  // ============ getProfiles ============
+
+  // Makes the signed-in user and [others] members of one group, as the rules read it.
+  private suspend fun shareAGroupWith(vararg others: String) =
+      (listOf(USER_ID) + others).forEach {
+        FirebaseEmulatorTestUtils.writeUserGroupIdsBypassingRules(firestore, it, SHARED_GROUP_ID)
+      }
+
+  @Test
+  fun getProfilesReturnsTheProfilesOfTheMembersOfAGroup() = runBlocking {
+    shareAGroupWith(OTHER_USER_ID)
+    seedProfile(USER_ID, mapOf("username" to USERNAME, "bio" to BIO, "pictureUrl" to PICTURE_URL))
+    seedProfile(OTHER_USER_ID, mapOf("username" to "Morgane", "bio" to "", "pictureUrl" to ""))
+
+    val result = repository.getProfiles(listOf(USER_ID, OTHER_USER_ID, OTHER_USER_ID))
+
+    assertEquals(
+        mapOf(
+            USER_ID to UserProfile(USER_ID, USERNAME, BIO, PICTURE_URL),
+            OTHER_USER_ID to UserProfile(OTHER_USER_ID, "Morgane", "", ""),
+        ),
+        result.getOrNull(),
+    )
+  }
+
+  @Test
+  fun getProfilesLeavesOutTheMembersWithoutAProfile() = runBlocking {
+    shareAGroupWith(OTHER_USER_ID, THIRD_USER_ID)
+    seedProfile(OTHER_USER_ID, mapOf("username" to "Morgane", "bio" to "", "pictureUrl" to ""))
+
+    val result = repository.getProfiles(listOf(USER_ID, OTHER_USER_ID, THIRD_USER_ID))
+
+    assertEquals(
+        mapOf(OTHER_USER_ID to UserProfile(OTHER_USER_ID, "Morgane", "", "")),
+        result.getOrNull(),
+    )
+  }
+
+  @Test
+  fun getProfilesReturnsAnEmptyMapForNoUser() = runBlocking {
+    assertEquals(emptyMap<String, UserProfile>(), repository.getProfiles(emptyList()).getOrNull())
+  }
+
+  @Test
+  fun getProfilesFailsForABlankUserId() = runBlocking {
+    shareAGroupWith(OTHER_USER_ID)
+
+    val result = repository.getProfiles(listOf(OTHER_USER_ID, " "))
+
+    assertEquals(BLANK_USER_ID_MESSAGE, result.exceptionOrNull()?.message)
+  }
+
+  @Test
+  fun getProfilesLeavesOutAProfileItCannotRead() = runBlocking {
+    shareAGroupWith(OTHER_USER_ID)
+    seedProfile(OTHER_USER_ID, mapOf("username" to "Morgane", "bio" to "", "pictureUrl" to ""))
+    // The third user shares no group with the signed-in user: their profile is denied.
+    seedProfile(THIRD_USER_ID, mapOf("username" to "Stranger", "bio" to "", "pictureUrl" to ""))
+
+    val result = repository.getProfiles(listOf(OTHER_USER_ID, THIRD_USER_ID))
+
+    assertEquals(
+        mapOf(OTHER_USER_ID to UserProfile(OTHER_USER_ID, "Morgane", "", "")),
+        result.getOrNull(),
+    )
+  }
+
+  @Test
+  fun getProfilesFailsWhenNoProfileCanBeRead() = runBlocking {
+    // No shared group: both profiles are denied.
+    seedProfile(OTHER_USER_ID, mapOf("username" to "Morgane", "bio" to "", "pictureUrl" to ""))
+    seedProfile(THIRD_USER_ID, mapOf("username" to "Stranger", "bio" to "", "pictureUrl" to ""))
+
+    val result = repository.getProfiles(listOf(OTHER_USER_ID, THIRD_USER_ID))
 
     assertPermissionDenied(result)
   }
@@ -346,5 +425,8 @@ class ProfileRepositoryFirestoreTest {
     private const val PICTURE_URL = "https://example.com/aelis.png"
     private const val GROUPS_COLLECTION = "campaign_groups"
     private const val DOCUMENTS_COLLECTION = "documents"
+    private const val USERS_COLLECTION = "users"
+    private const val SHARED_GROUP_ID = "profile-shared-group"
+    private const val THIRD_USER_ID = "profile-third"
   }
 }

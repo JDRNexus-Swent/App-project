@@ -53,6 +53,7 @@ import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.model.personalSpace.Placement
 import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
 import com.github.se.jdrnexus.model.profile.ProfileRepositoryProvider
+import com.github.se.jdrnexus.model.profile.UserProfile
 import com.github.se.jdrnexus.model.repository.AuthError
 import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthResult
@@ -1573,12 +1574,49 @@ class MainActivityNavigationTest {
     assertEquals("group-1", groupRepository.deletedGroupId)
   }
 
-  private fun openGroupManagement(groupRepository: NavigationGroupRepository) {
-    showApp(groupRepository = groupRepository)
+  @Test
+  fun aPlayerOpensTheGroupMembersAndBackReturnsToCampaigns() {
+    openGroupManagement(groupRepository("gm-1"))
+
+    composeTestRule.onNodeWithText("Group members").assertIsDisplayed()
+    composeTestRule.onAllNodesWithTag(C.Tag.group_management_delete).assertCountEquals(0)
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+
+    assertBackOnCampaigns(C.Tag.groupManagementMember("user-1"))
+  }
+
+  @Test
+  fun campaignsTabOnTheGroupMembersScreenReturnsToCampaigns() {
+    openGroupManagement(groupRepository("gm-1"))
+
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
+
+    assertBackOnCampaigns(C.Tag.groupManagementMember("user-1"))
+  }
+
+  @Test
+  fun theGroupMembersScreenNamesTheMembersByTheirProfile() {
+    val profiles = FakeProfileRepository()
+    profiles.savedProfiles = mapOf("gm-1" to UserProfile(userId = "gm-1", username = "Morgane"))
+
+    openGroupManagement(groupRepository("gm-1"), profiles)
+
+    composeTestRule.onNodeWithText("Morgane").assertIsDisplayed()
+  }
+
+  /**
+   * Signs in as `user-1`, opens Campaigns and taps the members button of the only group's card
+   * ("Manage group" for its Game Master, "See group members" for a player).
+   */
+  private fun openGroupManagement(
+      groupRepository: NavigationGroupRepository,
+      profileRepository: FakeProfileRepository = FakeProfileRepository(),
+  ) {
+    showApp(groupRepository = groupRepository, profileRepository = profileRepository)
     signInAndOpenCampaigns()
-    waitForText("Manage group")
-    composeTestRule.onNodeWithText("Manage group").performClick()
-    waitForTag(C.Tag.group_management_delete)
+    waitForTag(C.Tag.group_members_button)
+    composeTestRule.onNodeWithTag(C.Tag.group_members_button).performClick()
+    waitForTag(C.Tag.groupManagementMember("user-1"))
   }
 
   @Test
@@ -1740,6 +1778,7 @@ class MainActivityNavigationTest {
       soundboardViewModelFactory: ViewModelProvider.Factory? = soundboardFactory,
       personalSpaceViewModel: PersonalSpaceViewModel? = null,
       personalSearchViewModel: DocumentSearchInterfaceVM? = null,
+      profileRepository: FakeProfileRepository = FakeProfileRepository(),
   ) {
     val context = ApplicationProvider.getApplicationContext<Context>()
     if (FirebaseApp.getApps(context).isEmpty()) {
@@ -1767,6 +1806,7 @@ class MainActivityNavigationTest {
             soundboardViewModelFactory = soundboardViewModelFactory,
             personalSpaceViewModel = personalSpaceViewModel,
             personalSearchViewModel = personalSearchViewModel,
+            profileRepository = profileRepository,
         )
       }
     }
