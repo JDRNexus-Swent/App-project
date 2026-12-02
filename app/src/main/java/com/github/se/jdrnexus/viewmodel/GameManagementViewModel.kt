@@ -112,6 +112,7 @@ data class GameManagementUiState(
     val loadState: GroupLoadState = GroupLoadState.Loading,
     val createState: GroupActionState = GroupActionState.Idle,
     val inviteCode: String? = null,
+    val inviteGroupId: String? = null,
     val invitationState: InvitationState = InvitationState.Idle,
     val joinState: JoinState = JoinState.Idle,
     val isCreateDialogOpen: Boolean = false,

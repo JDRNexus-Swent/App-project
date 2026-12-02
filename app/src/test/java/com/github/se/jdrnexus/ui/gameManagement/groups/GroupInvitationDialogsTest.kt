@@ -209,13 +209,19 @@ class GroupInvitationDialogsTest {
   @Test
   fun invitingOpensTheDialogForThatGroupAndLoadsItsCode() {
     setContent(gameMasterGroup(), gameMasterGroup(id = OTHER_GROUP_ID, name = OTHER_GROUP_NAME))
+    val otherInviteButton = composeTestRule.onAllNodesWithTag(C.Tag.invite_button)[1]
+    otherInviteButton.performScrollTo()
+    // The state holds no code for this group, so its dialog shows the endless loading spinner.
+    composeTestRule.mainClock.autoAdvance = false
 
-    composeTestRule.onAllNodesWithTag(C.Tag.invite_button)[1].performScrollTo().performClick()
+    otherInviteButton.performClick()
+    composeTestRule.mainClock.advanceTimeBy(FRAME_MS)
 
     assertEquals(listOf(OTHER_GROUP_ID), invitationVM.loadedGroups)
     composeTestRule
         .onNodeWithText(string(R.string.invite_dialog_subtitle, OTHER_GROUP_NAME))
         .assertIsDisplayed()
+    closeInviteDialogWhileTheClockIsPaused()
   }
 
   @Test
@@ -235,6 +241,21 @@ class GroupInvitationDialogsTest {
     openInviteDialog()
 
     composeTestRule.onNodeWithTag(C.Tag.invite_code).assertTextEquals(CODE)
+  }
+
+  @Test
+  fun inviteDialogHidesCodeLoadedForAnotherGroup() {
+    setContent(gameMasterGroup())
+    uiState.update { it.copy(inviteCode = CODE, inviteGroupId = OTHER_GROUP_ID) }
+    // The other group's code counts as this group's code still loading: an endless spinner.
+    composeTestRule.mainClock.autoAdvance = false
+
+    composeTestRule.onNodeWithTag(C.Tag.invite_button).performClick()
+    composeTestRule.mainClock.advanceTimeBy(FRAME_MS)
+
+    composeTestRule.onAllNodesWithTag(C.Tag.invite_code).assertCountEquals(0)
+    composeTestRule.onNodeWithTag(C.Tag.invite_loading).assertIsDisplayed()
+    closeInviteDialogWhileTheClockIsPaused()
   }
 
   @Test
@@ -612,7 +633,8 @@ class GroupInvitationDialogsTest {
   private fun openInviteDialog(code: String? = CODE, renderDialogsAsWindow: Boolean = false) {
     setContent(gameMasterGroup(), renderDialogsAsWindow = renderDialogsAsWindow)
     composeTestRule.onNodeWithTag(C.Tag.invite_button).performClick()
-    uiState.update { it.copy(inviteCode = code) }
+    // The ViewModel records which group the code belongs to; the dialog shows only its own group's.
+    uiState.update { it.copy(inviteCode = code, inviteGroupId = GROUP_ID) }
   }
 
   private fun openJoinDialog(renderDialogsAsWindow: Boolean = false) {
