@@ -89,7 +89,6 @@ fun GameScreenGM(
       onRetry = {
         viewModel.loadActivityFeed()
         viewModel.loadNPCs()
-        viewModel.loadLoreDocuments()
       },
       onRetryGroupDocuments = viewModel::loadGroupDocuments,
       onTabSelected = onTabSelected,

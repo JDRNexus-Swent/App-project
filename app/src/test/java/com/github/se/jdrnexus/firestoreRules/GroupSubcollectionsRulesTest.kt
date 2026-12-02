@@ -11,7 +11,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,9 +18,9 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * Security rules of the sub-collections of `campaign_groups/{groupId}` (`dice_rolls`, `activities`,
- * `gm_data`, `gm_lore`), on the Firestore emulator started with the project rules ("firebase
- * emulators:exec --only auth,firestore"). Each test makes requests as signed-in users (or signed
- * out) and checks that the rules allow them, or deny them and leave the stored data unchanged.
+ * `gm_data`), on the Firestore emulator started with the project rules ("firebase emulators:exec
+ * --only auth,firestore"). Each test makes requests as signed-in users (or signed out) and checks
+ * that the rules allow them, or deny them and leave the stored data unchanged.
  */
 @RunWith(RobolectricTestRunner::class)
 class GroupSubcollectionsRulesTest {
@@ -33,10 +32,7 @@ class GroupSubcollectionsRulesTest {
     private const val SESSION_ID = "session"
     private const val ROLL_ID = "roll"
     private const val ACTIVITY_ID = "activity"
-    private const val SHARED_LORE_ID = "shared-lore"
-    private const val SECRET_LORE_ID = "secret-lore"
-    private val SHARED_LORE = mapOf("title" to "The old map", "isShared" to true)
-    private val SECRET_LORE = mapOf("title" to "The traitor", "isShared" to false)
+    private const val UNDECLARED_SUBCOLLECTION = "undeclared_notes"
   }
 
   private val groupId = UUID.randomUUID().toString()
@@ -93,7 +89,7 @@ class GroupSubcollectionsRulesTest {
         "campaign_groups/$groupId/dice_rolls",
         "campaign_groups/$groupId/activities",
         "campaign_groups/$groupId/gm_data",
-        "campaign_groups/$groupId/gm_lore",
+        "campaign_groups/$groupId/$UNDECLARED_SUBCOLLECTION",
         "campaign_groups",
         "users",
     )
@@ -262,75 +258,27 @@ class GroupSubcollectionsRulesTest {
     assertEquals(mapOf("round" to 1L), stored(gm.sub("gm_data").document(SESSION_ID)))
   }
 
-  // ========================================== gm_lore
+  // ========================================== undeclared sub-collections
 
-  private suspend fun seedLore() {
+  @Test
+  fun anUndeclaredSubCollectionOfAGroupIsDeniedToEveryone() = runBlocking {
     FirebaseEmulatorTestUtils.writeBypassingRules(
         gm,
-        "campaign_groups/$groupId/gm_lore/$SHARED_LORE_ID",
-        SHARED_LORE,
+        "campaign_groups/$groupId/$UNDECLARED_SUBCOLLECTION/existing",
+        mapOf("title" to "Notes"),
     )
-    FirebaseEmulatorTestUtils.writeBypassingRules(
-        gm,
-        "campaign_groups/$groupId/gm_lore/$SECRET_LORE_ID",
-        SECRET_LORE,
-    )
-  }
 
-  @Test
-  fun theGameMasterCanReadAllTheLore() = runBlocking {
-    seedLore()
-
-    val lore = gm.sub("gm_lore").get().await()
-    val secretById = gm.sub("gm_lore").document(SECRET_LORE_ID).get().await()
-
-    assertEquals(setOf(SHARED_LORE_ID, SECRET_LORE_ID), lore.documents.map { it.id }.toSet())
-    assertEquals("The traitor", secretById.getString("title"))
-  }
-
-  @Test
-  fun aPlayerCanReadOnlySharedLore() = runBlocking {
-    seedLore()
-
-    val byId = player.sub("gm_lore").document(SHARED_LORE_ID).get().await()
-    val byQuery = player.sub("gm_lore").whereEqualTo("isShared", true).get().await()
-    assertEquals("The old map", byId.getString("title"))
-    assertEquals(listOf(SHARED_LORE_ID), byQuery.documents.map { it.id })
-
-    FirebaseEmulatorTestUtils.assertPermissionDenied("secret lore by id") {
-      player.sub("gm_lore").document(SECRET_LORE_ID).get().await()
+    for ((role, db) in listOf("gm" to gm, "player" to player, "outsider" to outsider)) {
+      val collection = db.sub(UNDECLARED_SUBCOLLECTION)
+      FirebaseEmulatorTestUtils.assertPermissionDenied("$role get") {
+        collection.document("existing").get().await()
+      }
+      FirebaseEmulatorTestUtils.assertPermissionDenied("$role list") { collection.get().await() }
+      FirebaseEmulatorTestUtils.assertPermissionDenied("$role create") {
+        collection.document("new-$role").set(mapOf("title" to "Notes")).await()
+      }
     }
-    // A query that could return secret lore is denied as a whole.
-    FirebaseEmulatorTestUtils.assertPermissionDenied("query without the isShared filter") {
-      player.sub("gm_lore").get().await()
-    }
-  }
 
-  @Test
-  fun aSignedInUserReadingAMissingLoreIdGetsNotFound() = runBlocking {
-    assertFalse(player.sub("gm_lore").document("missing").get().await().exists())
-    // Not only members: any signed-in user learns the id is missing (DATA_ARCHITECTURE.md §8).
-    assertFalse(outsider.sub("gm_lore").document("missing").get().await().exists())
-  }
-
-  @Test
-  fun anOutsiderCannotReadSharedLore() = runBlocking {
-    seedLore()
-
-    FirebaseEmulatorTestUtils.assertPermissionDenied {
-      outsider.sub("gm_lore").document(SHARED_LORE_ID).get().await()
-    }
-  }
-
-  @Test
-  fun onlyTheGameMasterCanWriteLore() = runBlocking {
-    FirebaseEmulatorTestUtils.assertPermissionDenied("player") {
-      player.sub("gm_lore").document(SHARED_LORE_ID).set(SHARED_LORE).await()
-    }
-    assertEquals(null, stored(gm.sub("gm_lore").document(SHARED_LORE_ID)))
-
-    gm.sub("gm_lore").document(SHARED_LORE_ID).set(SHARED_LORE).await()
-
-    assertEquals(SHARED_LORE, stored(gm.sub("gm_lore").document(SHARED_LORE_ID)))
+    assertEquals(listOf("existing"), storedIds(UNDECLARED_SUBCOLLECTION))
   }
 }

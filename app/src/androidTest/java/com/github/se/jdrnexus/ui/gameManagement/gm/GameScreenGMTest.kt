@@ -357,7 +357,6 @@ class GameScreenGMTest {
             "endCombat",
             "loadActivityFeed",
             "loadNPCs",
-            "loadLoreDocuments",
         ),
         viewModel.calls,
     )
@@ -481,42 +480,6 @@ class GameScreenGMTest {
 
     override fun removeNPC(npcId: String) {
       calls += "removeNPC($npcId)"
-    }
-
-    override fun loadLoreDocuments() {
-      calls += "loadLoreDocuments"
-    }
-
-    override fun selectLoreDocument(documentId: String) {
-      calls += "selectLoreDocument($documentId)"
-    }
-
-    override fun updateLoreTitle(title: String) {
-      calls += "updateLoreTitle($title)"
-    }
-
-    override fun addLoreSection(title: String, description: String) {
-      calls += "addLoreSection($title)"
-    }
-
-    override fun updateLoreSectionTitle(sectionID: String, title: String) {
-      calls += "updateLoreSectionTitle($sectionID)"
-    }
-
-    override fun updateLoreSectionDescription(sectionID: String, description: String) {
-      calls += "updateLoreSectionDescription($sectionID)"
-    }
-
-    override fun removeLoreSection(sectionID: String) {
-      calls += "removeLoreSection($sectionID)"
-    }
-
-    override fun saveLoreDocument(document: LoreDocument) {
-      calls += "saveLoreDocument(${document.id})"
-    }
-
-    override fun setLoreVisibility(documentId: String, isShared: Boolean) {
-      calls += "setLoreVisibility($documentId, $isShared)"
     }
 
     override fun loadGroupDocuments() {

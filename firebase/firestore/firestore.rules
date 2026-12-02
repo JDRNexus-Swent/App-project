@@ -390,17 +390,6 @@ service cloud.firestore {
         allow read: if signedIn() && isMember(groupId);
         allow write: if signedIn() && isGm(groupId);
       }
-
-      match /gm_lore/{loreId} {
-        // A get of a missing id is allowed so the app receives "not found" instead of a denial.
-        allow get: if signedIn()
-          && (resource == null
-              || isGm(groupId)
-              || (isMember(groupId) && resource.data.isShared == true));
-        allow list: if signedIn()
-          && (isGm(groupId) || (isMember(groupId) && resource.data.isShared == true));
-        allow write: if signedIn() && isGm(groupId);
-      }
     }
 
     // ------------------------------------------------------------------ users

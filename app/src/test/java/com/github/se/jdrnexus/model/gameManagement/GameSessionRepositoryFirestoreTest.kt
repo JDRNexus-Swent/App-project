@@ -5,8 +5,6 @@ package com.github.se.jdrnexus.model.gameManagement
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
-import com.github.se.jdrnexus.model.filerepresentation.LoreFile
-import com.github.se.jdrnexus.model.filerepresentation.LoreSection
 import com.github.se.jdrnexus.model.repository.DiceRollEntity
 import com.github.se.jdrnexus.utils.FakeDiceRepository
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
@@ -56,7 +54,6 @@ class GameSessionRepositoryFirestoreTest {
       FirebaseEmulatorTestUtils.tearDown(
           firestore,
           "campaign_groups/$groupId/gm_data",
-          "campaign_groups/$groupId/gm_lore",
           "campaign_groups/$groupId/activities",
           "campaign_groups",
           "users",
@@ -167,57 +164,6 @@ class GameSessionRepositoryFirestoreTest {
   @Test
   fun observeSession_emitsDefaultsForMissingDocument() = runBlocking {
     assertEquals(GameSessionSnapshot(), repository.observeSession(groupId).waitFor { true })
-  }
-
-  @Test
-  fun observeLore_filtersSharedEntries_andVisibilityUpdates() = runBlocking {
-    val sharedLore = GameLoreEntry("shared", LoreFile("Shared", emptyList()), true)
-    val privateLore =
-        GameLoreEntry(
-            "private",
-            LoreFile("Private", listOf(LoreSection("s1", "History", "Secret"))),
-            false,
-        )
-    assertTrue(repository.saveLore(groupId, sharedLore).isSuccess)
-    assertTrue(repository.saveLore(groupId, privateLore).isSuccess)
-
-    assertEquals(2, repository.observeLore(groupId).waitFor { it.size == 2 }.size)
-    assertEquals(listOf(sharedLore), repository.observeSharedLore(groupId).waitFor { it.size == 1 })
-
-    assertTrue(repository.setLoreVisibility(groupId, privateLore.id, true).isSuccess)
-    assertEquals(
-        setOf(sharedLore.id, privateLore.id),
-        repository.observeSharedLore(groupId).waitFor { it.size == 2 }.map { it.id }.toSet(),
-    )
-  }
-
-  @Test
-  fun loreWrites_rejectBlankIdsAndTitles() = runBlocking {
-    val lore = GameLoreEntry("lore", LoreFile("Title", emptyList()), false)
-
-    assertEquals(
-        "Group ID cannot be empty.",
-        repository.saveLore("", lore).exceptionOrNull()?.message,
-    )
-    assertEquals(
-        "Lore document ID cannot be empty.",
-        repository.saveLore(groupId, lore.copy(id = " ")).exceptionOrNull()?.message,
-    )
-    assertEquals(
-        "Lore document title cannot be empty.",
-        repository
-            .saveLore(groupId, lore.copy(lore = LoreFile(" ", emptyList())))
-            .exceptionOrNull()
-            ?.message,
-    )
-    assertEquals(
-        "Group ID cannot be empty.",
-        repository.setLoreVisibility("", lore.id, true).exceptionOrNull()?.message,
-    )
-    assertEquals(
-        "Lore document ID cannot be empty.",
-        repository.setLoreVisibility(groupId, " ", true).exceptionOrNull()?.message,
-    )
   }
 
   @Test
@@ -378,20 +324,6 @@ class GameSessionRepositoryFirestoreTest {
         ),
         session,
     )
-  }
-
-  @Test
-  fun loreWithoutVisibilityIsPrivate() = runBlocking {
-    firestore
-        .collection("campaign_groups/$groupId/gm_lore")
-        .document("old-map")
-        .set(mapOf("content" to """{"version":1,"type":"lore","title":"Old Map"}"""))
-        .await()
-
-    val lore = repository.observeLore(groupId).waitFor { it.size == 1 }
-
-    assertEquals(listOf(GameLoreEntry("old-map", LoreFile("Old Map", emptyList()), false)), lore)
-    assertTrue(repository.observeSharedLore(groupId).waitFor { true }.isEmpty())
   }
 
   @Test

@@ -8,7 +8,6 @@ import com.github.se.jdrnexus.model.personalSpace.safeFirestoreRequest
 import com.github.se.jdrnexus.model.repository.DiceRepository
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -193,68 +192,6 @@ class GameSessionRepositoryFirestore(
         .await()
   }
 
-  override fun observeLore(groupId: String): Flow<List<GameLoreEntry>> =
-      observeLoreQuery(groupId, sharedOnly = false)
-
-  override fun observeSharedLore(groupId: String): Flow<List<GameLoreEntry>> =
-      observeLoreQuery(groupId, sharedOnly = true)
-
-  private fun observeLoreQuery(
-      groupId: String,
-      sharedOnly: Boolean,
-  ): Flow<List<GameLoreEntry>> = callbackFlow {
-    val collection =
-        firestore.collection(GROUPS_COLLECTION).document(groupId).collection(LORE_COLLECTION)
-    val query: Query = if (sharedOnly) collection.whereEqualTo("isShared", true) else collection
-    val registration = query.addSnapshotListener { snapshot, error ->
-      when {
-        error != null -> close(error)
-        snapshot != null -> {
-          try {
-            trySend(
-                snapshot.documents.mapNotNull { document ->
-                  document.data?.let { decodeLore(document.id, it) }
-                }
-            )
-          } catch (failure: Exception) {
-            close(failure)
-          }
-        }
-      }
-    }
-    awaitClose { registration.remove() }
-  }
-
-  override suspend fun saveLore(groupId: String, lore: GameLoreEntry): Result<Unit> =
-      safeFirestoreRequest {
-        require(groupId.isNotBlank()) { "Group ID cannot be empty." }
-        require(lore.id.isNotBlank()) { "Lore document ID cannot be empty." }
-        require(lore.lore.title.isNotBlank()) { "Lore document title cannot be empty." }
-        firestore
-            .collection(GROUPS_COLLECTION)
-            .document(groupId)
-            .collection(LORE_COLLECTION)
-            .document(lore.id)
-            .set(encodeLore(lore))
-            .await()
-      }
-
-  override suspend fun setLoreVisibility(
-      groupId: String,
-      documentId: String,
-      isShared: Boolean,
-  ): Result<Unit> = safeFirestoreRequest {
-    require(groupId.isNotBlank()) { "Group ID cannot be empty." }
-    require(documentId.isNotBlank()) { "Lore document ID cannot be empty." }
-    firestore
-        .collection(GROUPS_COLLECTION)
-        .document(groupId)
-        .collection(LORE_COLLECTION)
-        .document(documentId)
-        .update("isShared", isShared)
-        .await()
-  }
-
   private fun encodeSession(session: GameSessionSnapshot): Map<String, Any?> =
       mapOf(
           COMBATANTS_FIELD to session.combatants.map(::encodeCombatant),
@@ -359,24 +296,6 @@ class GameSessionRepositoryFirestore(
           sourceSheetId = data["sourceSheetId"] as? String,
       )
 
-  private fun encodeLore(lore: GameLoreEntry): Map<String, Any?> =
-      mapOf(
-          "content" to JDRFileJsonCodec.serializeLore(lore.lore),
-          "isShared" to lore.isShared,
-      )
-
-  private fun decodeLore(id: String, data: Map<String, Any>): GameLoreEntry {
-    val file =
-        JDRFileJsonCodec.deserializeLore(
-            data["content"] as? String ?: error("Invalid lore content.")
-        )
-    return GameLoreEntry(
-        id = id,
-        lore = file,
-        isShared = data["isShared"] as? Boolean ?: false,
-    )
-  }
-
   private fun Map<*, *>.string(key: String): String =
       this[key] as? String ?: error("Invalid $key value.")
 
@@ -391,7 +310,6 @@ class GameSessionRepositoryFirestore(
   private companion object {
     const val GROUPS_COLLECTION = "campaign_groups"
     const val GM_DATA_COLLECTION = "gm_data"
-    const val LORE_COLLECTION = "gm_lore"
     const val ACTIVITIES_COLLECTION = "activities"
     const val SESSION_DOCUMENT = "session"
     const val COMBATANTS_FIELD = "combatants"
