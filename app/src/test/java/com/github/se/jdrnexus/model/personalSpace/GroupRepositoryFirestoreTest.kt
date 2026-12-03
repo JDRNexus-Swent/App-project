@@ -767,8 +767,8 @@ class GroupRepositoryFirestoreTest {
   // CASCADES ON THE GROUP'S DOCUMENTS (DATA_ARCHITECTURE.md §9)
   // ==========================================
 
-  /** A group of [GM_ID] with player1 and player2, created through the repository. */
-  private suspend fun groupWithPlayers(): String {
+  /** A group of [GM_ID] alone, created through the repository. */
+  private suspend fun groupOfTheGameMaster(): String {
     val groupId = UUID.randomUUID().toString()
     val group =
         CampaignGroup(
@@ -778,6 +778,12 @@ class GroupRepositoryFirestoreTest {
             participantIds = listOf(GM_ID),
         )
     assertEquals(Result.success(Unit), repository.createGroup(group))
+    return groupId
+  }
+
+  /** A group of [GM_ID] with player1 and player2, created through the repository. */
+  private suspend fun groupWithPlayers(): String {
+    val groupId = groupOfTheGameMaster()
     listOf("player1", "player2").forEach {
       assertEquals(Result.success(Unit), repository.addUserToGroup(groupId, it))
     }
@@ -941,15 +947,7 @@ class GroupRepositoryFirestoreTest {
 
   @Test
   fun deleteGroup_refusesWhenTooManyDocumentsWouldChange() = runBlocking {
-    val groupId = UUID.randomUUID().toString()
-    val group =
-        CampaignGroup(
-            id = groupId,
-            name = "Party",
-            gameMasterId = GM_ID,
-            participantIds = listOf(GM_ID),
-        )
-    assertEquals(Result.success(Unit), repository.createGroup(group))
+    val groupId = groupOfTheGameMaster()
     // The group, its root and the GM's groupIds (3 writes) + 498 documents = 501 writes.
     seedFiles((1..498).map { sharedFile("gm-$it", GM_ID, mapOf(groupId to Placement(groupId))) })
 
@@ -1019,15 +1017,7 @@ class GroupRepositoryFirestoreTest {
 
   @Test
   fun deleteGroup_countsTheInvitationInTheLimit() = runBlocking {
-    val groupId = UUID.randomUUID().toString()
-    val group =
-        CampaignGroup(
-            id = groupId,
-            name = "Party",
-            gameMasterId = GM_ID,
-            participantIds = listOf(GM_ID),
-        )
-    assertEquals(Result.success(Unit), repository.createGroup(group))
+    val groupId = groupOfTheGameMaster()
     assertTrue(repository.createInvitation(groupId, GM_ID).isSuccess)
     // The group, its root, its invitation and the GM's groupIds (4 writes) + 497 documents = 501.
     seedFiles((1..497).map { sharedFile("gm-$it", GM_ID, mapOf(groupId to Placement(groupId))) })

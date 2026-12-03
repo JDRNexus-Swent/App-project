@@ -360,12 +360,7 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
 
   /** [root] and everything below it in the folder tree of [groupId], read with one query. */
   private suspend fun collectGroupSubtree(root: JDRFile, groupId: String): List<JDRFile> {
-    val allGroupFiles =
-        collection
-            .whereArrayContains(FIELD_SHARED_GROUPS_IDS, groupId)
-            .get()
-            .await()
-            .toObjects(JDRFile::class.java)
+    val allGroupFiles = collection.filesPlacedIn(groupId)
     return subtreeOf(root) { folder ->
       allGroupFiles.filter { it.placements[groupId]?.folderId == folder.id }
     }

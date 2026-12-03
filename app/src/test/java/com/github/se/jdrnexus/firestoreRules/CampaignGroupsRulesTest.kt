@@ -1,6 +1,8 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.firestoreRules
 
+import com.github.se.jdrnexus.model.personalSpace.addPlacementUpdate
+import com.github.se.jdrnexus.model.personalSpace.removePlacementUpdate
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -57,9 +59,7 @@ class CampaignGroupsRulesTest {
   private fun FirebaseFirestore.group(id: String = groupId) =
       collection("campaign_groups").document(id)
 
-  private fun FirebaseFirestore.root(id: String = groupId) = collection("documents").document(id)
-
-  // A document of the group other than its root.
+  // A document of the documents collection: the group's root (id = groupId) or another one.
   private fun FirebaseFirestore.doc(id: String) = collection("documents").document(id)
 
   private fun FirebaseFirestore.user(userId: String) = collection("users").document(userId)
@@ -194,7 +194,7 @@ class CampaignGroupsRulesTest {
     batch.set(client.group(newGroupId), group)
     if (withRoot) {
       batch.set(
-          client.root(newGroupId),
+          client.doc(newGroupId),
           FirebaseEmulatorTestUtils.groupRootOf(newGroupId, OUTSIDER_ID, group["name"] as String),
       )
     }
@@ -257,7 +257,7 @@ class CampaignGroupsRulesTest {
   private suspend fun rename(client: FirebaseFirestore, name: String) {
     val batch = client.batch()
     batch.update(client.group(), mapOf("name" to name, "description" to "A drowned city."))
-    batch.update(client.root(), "name", name)
+    batch.update(client.doc(groupId), "name", name)
     batch.commit().await()
   }
 
@@ -267,7 +267,7 @@ class CampaignGroupsRulesTest {
 
     assertEquals("The Risen Crown", stored("name"))
     assertEquals("A drowned city.", stored("description"))
-    assertEquals("The Risen Crown", gm.root().get().await().getString("name"))
+    assertEquals("The Risen Crown", gm.doc(groupId).get().await().getString("name"))
   }
 
   @Test
@@ -287,7 +287,7 @@ class CampaignGroupsRulesTest {
     assertEquals(NAME, stored("name"))
     assertEquals("", stored("description"))
     assertEquals(GM_ID, stored("gameMasterId"))
-    assertEquals(NAME, gm.root().get().await().getString("name"))
+    assertEquals(NAME, gm.doc(groupId).get().await().getString("name"))
   }
 
   // ========================================== invite code
@@ -511,7 +511,7 @@ class CampaignGroupsRulesTest {
     // members' groupIds.
     val batch = gm.batch()
     batch.delete(gm.group())
-    batch.delete(gm.root())
+    batch.delete(gm.doc(groupId))
     batch.delete(gm.invitation(CODE))
     listOf(GM_ID, PLAYER_ID, COMPANION_ID).forEach {
       batch.update(gm.user(it), "groupIds", FieldValue.arrayRemove(groupId))
@@ -580,19 +580,6 @@ class CampaignGroupsRulesTest {
     )
   }
 
-  // The writes of GroupRepositoryFirestore on the placements (PlacementUpdates.kt).
-  private fun unshared() =
-      mapOf(
-          "placements.$groupId" to FieldValue.delete(),
-          "sharedGroupsIds" to FieldValue.arrayRemove(groupId),
-      )
-
-  private fun reattached(folderId: String) =
-      mapOf(
-          "placements.$groupId" to mapOf("folderId" to folderId, "isHidden" to false),
-          "sharedGroupsIds" to FieldValue.arrayUnion(groupId),
-      )
-
   // Read bypassing the rules: the groups of the stored document [id].
   @Suppress("UNCHECKED_CAST")
   private suspend fun placementsOf(id: String) =
@@ -607,9 +594,13 @@ class CampaignGroupsRulesTest {
     val batch = gm.batch()
     batch.update(gm.group(), "participantIds", FieldValue.arrayRemove(PLAYER_ID))
     batch.set(gm.user(PLAYER_ID), removed(groupId), SetOptions.merge())
-    batch.update(gm.doc(playerFolder), unshared())
-    batch.update(gm.doc(playerFile), unshared())
-    batch.update(gm.doc(companionFile), reattached(groupId))
+    // The placement writes GroupRepositoryFirestore sends, built by PlacementUpdates.kt.
+    batch.update(gm.doc(playerFolder), removePlacementUpdate(groupId))
+    batch.update(gm.doc(playerFile), removePlacementUpdate(groupId))
+    batch.update(
+        gm.doc(companionFile),
+        addPlacementUpdate(groupId, folderId = groupId, isHidden = false),
+    )
     batch.commit().await()
 
     assertEquals(listOf(GM_ID, COMPANION_ID), stored("participantIds"))
@@ -627,13 +618,13 @@ class CampaignGroupsRulesTest {
 
     val batch = gm.batch()
     batch.delete(gm.group())
-    batch.delete(gm.root())
+    batch.delete(gm.doc(groupId))
     batch.delete(gm.invitation(CODE))
     listOf(GM_ID, PLAYER_ID, COMPANION_ID).forEach {
       batch.update(gm.user(it), "groupIds", FieldValue.arrayRemove(groupId))
     }
     listOf(playerFolder, playerFile, companionFile, gmFile).forEach {
-      batch.update(gm.doc(it), unshared())
+      batch.update(gm.doc(it), removePlacementUpdate(groupId))
     }
     batch.commit().await()
 
@@ -648,10 +639,10 @@ class CampaignGroupsRulesTest {
     seedGroupDocuments()
 
     FirebaseEmulatorTestUtils.assertPermissionDenied("the companion's file") {
-      player.doc(companionFile).update(unshared()).await()
+      player.doc(companionFile).update(removePlacementUpdate(groupId)).await()
     }
     FirebaseEmulatorTestUtils.assertPermissionDenied("the GM's file") {
-      player.doc(gmFile).update(unshared()).await()
+      player.doc(gmFile).update(removePlacementUpdate(groupId)).await()
     }
 
     assertEquals(setOf(groupId), placementsOf(companionFile).keys)

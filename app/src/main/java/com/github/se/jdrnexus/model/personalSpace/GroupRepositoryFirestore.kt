@@ -171,11 +171,7 @@ class GroupRepositoryFirestore(private val firestore: FirebaseFirestore) : Group
    * the read fails and nothing is written.
    */
   private suspend fun groupFiles(groupId: String): List<JDRFile> =
-      documentsCollection
-          .whereArrayContains(FIELD_SHARED_GROUPS_IDS, groupId)
-          .get(Source.SERVER)
-          .await()
-          .toObjects(JDRFile::class.java)
+      documentsCollection.filesPlacedIn(groupId, Source.SERVER)
 
   /**
    * Throws [TooManyDocumentsException] when a batch of [writes] writes is above [MAX_BATCH_WRITES].
