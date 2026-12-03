@@ -181,21 +181,13 @@ interface WorkspaceRepository {
       readTree(groupId) { getGroupFolderFiles(it, groupId).first() }
 
   /**
-   * The items below [rootId], read folder by folder with [childrenOf]. Each folder is read once.
+   * The items below [rootId], read folder by folder with [childrenOf], each listed once. The Root
+   * and the group root are not documents, so a stand-in folder starts the walk of [subtreeOf] and
+   * is left out of the result.
    */
   private suspend fun readTree(
       rootId: String,
       childrenOf: suspend (folderId: String) -> List<JDRFile>,
-  ): List<JDRFile> {
-    val files = mutableListOf<JDRFile>()
-    val pendingFolderIds = ArrayDeque(listOf(rootId))
-    val visitedFolderIds = mutableSetOf(rootId)
-    while (pendingFolderIds.isNotEmpty()) {
-      childrenOf(pendingFolderIds.removeFirst()).forEach { item ->
-        files.add(item)
-        if (item.isContainer() && visitedFolderIds.add(item.id)) pendingFolderIds.addLast(item.id)
-      }
-    }
-    return files
-  }
+  ): List<JDRFile> =
+      subtreeOf(JDRFile(id = rootId, type = DocumentType.FOLDER)) { childrenOf(it.id) }.drop(1)
 }

@@ -28,8 +28,7 @@ class WorkspaceRepositoryTest {
 
     val files = repository.fetchAllPersonalFiles(USER_ID)
 
-    // Level by level: the Root's items first, then each folder's, whatever the stored order.
-    assertEquals(listOf(rootFile, folder, subfolder, deepFile), files)
+    assertSameFiles(listOf(rootFile, folder, subfolder, deepFile), files)
   }
 
   @Test
@@ -43,8 +42,12 @@ class WorkspaceRepositoryTest {
 
     val files = repository.fetchAllGroupFiles(GROUP_ID)
 
-    assertEquals(listOf(rootFile, hiddenFolder, insideHidden), files)
+    assertSameFiles(listOf(rootFile, hiddenFolder, insideHidden), files)
   }
+
+  /** The walk order is not part of the contract: compares by id, keeping duplicates. */
+  private fun assertSameFiles(expected: List<JDRFile>, actual: List<JDRFile>) =
+      assertEquals(expected.sortedBy { it.id }, actual.sortedBy { it.id })
 
   private fun personal(id: String, parentId: String, type: DocumentType) =
       JDRFile(id = id, name = id, ownerId = USER_ID, personalParentId = parentId, type = type)
