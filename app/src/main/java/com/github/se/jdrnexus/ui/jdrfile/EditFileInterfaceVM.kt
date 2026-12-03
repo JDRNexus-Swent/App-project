@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.jdrfile
 
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
@@ -72,10 +73,17 @@ interface EditFileInterfaceVM {
   /** Stores the new action description draft. */
   fun onAddActionDescriptionChange(description: String)
 
-  /** Updates current HP without allowing negative values or values above max HP. */
+  /**
+   * Stores [current] as the current HP, even when it is negative or above max HP; such a value gets
+   * a field error, and saving is refused until it is fixed.
+   */
   fun updateCharacterCurrentHp(current: Int)
 
-  /** Updates max HP without allowing negative values, clamping current HP when necessary. */
+  /**
+   * Stores [max] as the max HP and leaves the current HP unchanged. A negative max gets an error on
+   * the max HP field; a max below the current HP puts an error on the current HP field. Saving is
+   * refused until both are fixed.
+   */
   fun updateCharacterMaxHp(max: Int)
 
   /** Validates and adds the stat draft, clearing its inputs only on success. */

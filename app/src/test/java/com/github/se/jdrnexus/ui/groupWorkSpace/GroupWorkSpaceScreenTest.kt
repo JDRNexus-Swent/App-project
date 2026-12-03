@@ -194,11 +194,57 @@ class GroupWorkSpaceScreenTest {
   }
 
   @Test
-  fun textCardKeepsItsFileNameAndContent() {
-    setCard(JDRFile(id = CARD_ID, name = "Journal", type = DocumentType.TEXT, content = "Day one"))
+  fun loreCardShowsItsNameAndNeverItsJson() {
+    setCard(
+        JDRFile(
+            id = CARD_ID,
+            name = "Kingdom",
+            type = DocumentType.TEXT,
+            content =
+                """{"version":1,"type":"lore","title":"Kingdom","sections":[{"sectionID":"castle","title":"Castle","content":"Stone walls"}]}""",
+        )
+    )
 
-    assertTagText(C.Tag.workspaceItemTitle(CARD_ID), "Journal")
-    assertTagText(C.Tag.workspaceItemDescription(CARD_ID), "Day one")
+    assertTagText(C.Tag.workspaceItemTitle(CARD_ID), "Kingdom")
+    assertTagText(C.Tag.workspaceItemDescription(CARD_ID), "No description available")
+  }
+
+  @Test
+  fun createDialogLoreOptionCreatesALoreAndPassesItOn() {
+    val group =
+        CampaignGroup(id = GROUP_ID, gameMasterId = USER_ID, participantIds = listOf(USER_ID))
+    val repository = NavigationWorkspaceRepository()
+    val viewModel =
+        GroupWorkspaceViewModel(
+            GROUP_ID,
+            NavigationGroupRepository(group),
+            repository,
+            SignedInAuthRepository,
+            FakeConnectivityRepository(),
+        )
+    val created = mutableListOf<JDRFile>()
+    composeTestRule.setContent {
+      SampleAppTheme {
+        GroupWorkSpaceScreen(
+            gwViewModel = viewModel,
+            groupId = GROUP_ID,
+            groupName = "Crown",
+            onFileCreated = { created += it },
+        )
+      }
+    }
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithTag(C.Tag.workspace_actions_fab).fetchSemanticsNodes().size == 1
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.workspace_actions_fab).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_text).assertIsEnabled().performClick()
+    composeTestRule.waitUntil(5_000) { created.isNotEmpty() }
+
+    assertEquals(repository.createdFiles, created)
+    assertEquals(DocumentType.TEXT, created.single().type)
+    composeTestRule.onAllNodesWithTag(C.Tag.workspace_create_item_dialog).assertCountEquals(0)
   }
 
   @Test

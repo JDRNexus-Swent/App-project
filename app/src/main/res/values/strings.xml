@@ -159,8 +159,7 @@
     <string name="workspace_folder_action">Folder</string>
     <string name="workspace_share_item_action">Share</string>
     <string name="workspace_character_action">Character</string>
-    <string name="workspace_text_action">Text</string>
-    <string name="workspace_coming_soon">Coming soon</string>
+    <string name="workspace_lore_action">Lore</string>
     <string name="workspace_create_item_title">Create an item in the current workspace</string>
     <string name="workspace_create_item_description">Choose what you want to create.</string>
     <string name="map_you">You</string>
@@ -184,6 +183,8 @@
     <string name="map_searched_city">searched city</string>
     <string name="map_view_game_details">View game details</string>
     <string name="search_title">Search</string>
+    <string name="personal_space_new_character">New character sheet</string>
+    <string name="personal_space_new_lore">New lore sheet</string>
     <string name="search_open">Search documents</string>
     <string name="search_hint">Search documents</string>
     <string name="search_clear">Clear search</string>

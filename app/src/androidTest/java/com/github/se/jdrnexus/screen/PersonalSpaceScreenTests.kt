@@ -143,7 +143,7 @@ class PersonalSpaceScreenTests {
       viewModel: PersonalSpaceViewModel = viewModel(),
       onBackButton: () -> Unit = {},
       onDocumentClicked: (JDRFile) -> Unit = {},
-      onCreateFile: (String) -> Unit = {},
+      onCreateFile: (JDRFile) -> Unit = {},
       onTabSelected: (String) -> Unit = {},
   ) {
     composeTestRule.setContent {
@@ -196,7 +196,8 @@ class PersonalSpaceScreenTests {
     composeTestRule.onNodeWithContentDescription("Add item").assertHasClickAction().performClick()
 
     composeTestRule.onNodeWithText("New folder").assertIsDisplayed()
-    composeTestRule.onNodeWithText("New file").assertIsDisplayed()
+    composeTestRule.onNodeWithText("New character sheet").assertIsDisplayed()
+    composeTestRule.onNodeWithText("New lore sheet").assertIsDisplayed()
     assertTrue(viewModel.uiState.value.isAddMenuExpanded)
   }
 
@@ -204,10 +205,10 @@ class PersonalSpaceScreenTests {
   fun newFileClosesMenuAndNavigatesToCreatedFile() {
     val viewModel = viewModel()
     var createdFileId: String? = null
-    setScreen(viewModel, onCreateFile = { createdFileId = it })
+    setScreen(viewModel, onCreateFile = { createdFileId = it.id })
 
     composeTestRule.onNodeWithContentDescription("Add item").performClick()
-    composeTestRule.onNodeWithText("New file").performClick()
+    composeTestRule.onNodeWithText("New character sheet").performClick()
     composeTestRule.waitForIdle()
 
     assertEquals("new-folder-id", createdFileId)
@@ -598,7 +599,8 @@ class PersonalSpaceScreenTests {
     }
 
     composeTestRule.onNodeWithText("TEXT DOCUMENT").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Lore of a forgotten kingdom").assertIsDisplayed()
+    // A lore card never shows its content (its saved JSON).
+    composeTestRule.onAllNodesWithText("Lore of a forgotten kingdom").assertCountEquals(0)
     composeTestRule.onNodeWithText("The Sunken Citadel").performClick()
 
     assertTrue(clicked)

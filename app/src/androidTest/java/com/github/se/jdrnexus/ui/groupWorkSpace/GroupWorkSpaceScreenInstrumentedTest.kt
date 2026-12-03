@@ -404,28 +404,26 @@ class GroupWorkSpaceScreenInstrumentedTest {
     composeTestRule.onNodeWithText("Choose what you want to create.").assertIsDisplayed()
     composeTestRule.onNodeWithText("Folder").assertIsDisplayed()
     composeTestRule.onNodeWithText("Character").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Text").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Coming soon").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Lore").assertIsDisplayed()
     composeTestRule.onAllNodesWithTag(C.Tag.workspace_create_item, true).assertCountEquals(0)
   }
 
-  // Verifies the Text option is disabled and clicking it creates nothing.
+  // Verifies Lore creates a lore sheet in the group root and reports it.
   @Test
-  fun textOptionIsDisabledAndTriggersNothing() {
+  fun loreOptionCreatesLoreAndReportsItsId() {
     val repository = WorkspaceFakeRepository()
     val createdIds = mutableListOf<String>()
-    showScreen(repository, Role.GAME_MASTER, onCharacterCreated = { createdIds += it })
+    showScreen(repository, Role.PLAYER, onFileCreated = { createdIds += it.id })
     openCreateItemDialog()
 
-    composeTestRule
-        .onNodeWithTag(C.Tag.workspace_create_item_text, true)
-        .assertIsNotEnabled()
-        .performClick()
-    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_text, true).performClick()
 
-    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_dialog, true).assertIsDisplayed()
-    assertEquals(emptyList<String>(), createdIds)
-    assertEquals(emptyMap<String, JDRFile>(), repository.files)
+    composeTestRule.waitUntil(5_000) { createdIds.isNotEmpty() }
+    assertEquals(listOf("created-1"), createdIds)
+    val created = repository.files.getValue("created-1")
+    assertEquals(DocumentType.TEXT, created.type)
+    assertEquals("New lore", created.name)
+    composeTestRule.onAllNodesWithTag(C.Tag.workspace_create_item_dialog, true).assertCountEquals(0)
   }
 
   // Verifies Character creates the file in the open folder and reports its ID.
@@ -434,7 +432,7 @@ class GroupWorkSpaceScreenInstrumentedTest {
     val folder = file("folder", "Maps", DocumentType.FOLDER)
     val repository = WorkspaceFakeRepository(listOf(folder))
     val createdIds = mutableListOf<String>()
-    showScreen(repository, Role.PLAYER, onCharacterCreated = { createdIds += it })
+    showScreen(repository, Role.PLAYER, onFileCreated = { createdIds += it.id })
     composeTestRule.onNodeWithTag(C.Tag.workspaceItem(folder.id), true).performClick()
     composeTestRule.waitUntil(5_000) {
       composeTestRule.onAllNodesWithText("No files yet").fetchSemanticsNodes().isNotEmpty()
@@ -458,7 +456,7 @@ class GroupWorkSpaceScreenInstrumentedTest {
     showScreen(
         WorkspaceFakeRepository(operationFailure = "Create denied"),
         Role.GAME_MASTER,
-        onCharacterCreated = { createdIds += it },
+        onFileCreated = { createdIds += it.id },
     )
     openCreateItemDialog()
 
@@ -471,7 +469,7 @@ class GroupWorkSpaceScreenInstrumentedTest {
     assertEquals(emptyList<String>(), createdIds)
   }
 
-  // Verifies Folder and Character are disabled while an operation is running.
+  // Verifies Folder, Character and Lore are disabled while an operation is running.
   @Test
   fun createOptionsAreDisabledWhileAnOperationIsInProgress() {
     val gate = CompletableDeferred<Unit>()
@@ -485,6 +483,7 @@ class GroupWorkSpaceScreenInstrumentedTest {
 
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_folder, true).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_character, true).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_text, true).assertIsNotEnabled()
     gate.complete(Unit)
     composeTestRule.waitUntil(5_000) { "created-1" in repository.files }
   }
@@ -494,7 +493,7 @@ class GroupWorkSpaceScreenInstrumentedTest {
   fun cancellingCreateItemDialogCreatesNothing() {
     val repository = WorkspaceFakeRepository()
     val createdIds = mutableListOf<String>()
-    showScreen(repository, Role.GAME_MASTER, onCharacterCreated = { createdIds += it })
+    showScreen(repository, Role.GAME_MASTER, onFileCreated = { createdIds += it.id })
     openCreateItemDialog()
 
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_cancel, true).performClick()
@@ -507,7 +506,7 @@ class GroupWorkSpaceScreenInstrumentedTest {
   fun systemBackOnCreateItemDialogCreatesNothing() {
     val repository = WorkspaceFakeRepository()
     val createdIds = mutableListOf<String>()
-    showScreen(repository, Role.GAME_MASTER, onCharacterCreated = { createdIds += it })
+    showScreen(repository, Role.GAME_MASTER, onFileCreated = { createdIds += it.id })
     openCreateItemDialog()
     composeTestRule.waitForIdle()
 
@@ -1081,7 +1080,7 @@ class GroupWorkSpaceScreenInstrumentedTest {
     composeTestRule
         .onNodeWithTag(C.Tag.workspace_create_item_text, true)
         .assertIsDisplayed()
-        .assertIsNotEnabled()
+        .assertIsEnabled()
   }
 
   private fun assertCreateItemDialogClosedWithoutEffect(
@@ -1108,7 +1107,7 @@ class GroupWorkSpaceScreenInstrumentedTest {
       onBack: () -> Unit = {},
       onTabSelected: (String) -> Unit = {},
       onItemClicked: ((JDRFile, Boolean) -> Unit)? = null,
-      onCharacterCreated: (String) -> Unit = {},
+      onFileCreated: (JDRFile) -> Unit = {},
       setContent: Boolean = true,
       authRepository: FakeAuthRepository = FakeAuthRepository(),
       isOnline: MutableState<Boolean> = mutableStateOf(true),
@@ -1146,7 +1145,7 @@ class GroupWorkSpaceScreenInstrumentedTest {
                 onTabSelected = onTabSelected,
                 onItemClicked = onItemClicked,
                 personalItems = personalItems,
-                onCharacterCreated = onCharacterCreated,
+                onFileCreated = onFileCreated,
             )
           }
         }
@@ -1167,6 +1166,8 @@ class GroupWorkSpaceScreenInstrumentedTest {
           name = name,
           ownerId = ownerId,
           type = type,
+          // A TEXT file is a lore sheet: it holds a readable one, so it can be renamed.
+          content = if (type == DocumentType.TEXT) """{"version":1,"type":"lore"}""" else "",
           sharedGroupsIds = listOf(GROUP),
           placements = mapOf(GROUP to Placement(parent, false)),
       )

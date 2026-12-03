@@ -157,10 +157,8 @@ fun DocumentSearchScreen(
           ) {
             items(uiState.results, key = { it.file.id }) { result ->
               FolderItem(
-                  folder =
-                      result.file.copy(
-                          content = result.folderPath.joinToString(" / ").ifEmpty { rootPathLabel }
-                      ),
+                  folder = result.file,
+                  description = result.folderPath.joinToString(" / ").ifEmpty { rootPathLabel },
                   onFolderClicked = {
                     if (result.file.isContainer()) onFolderClicked(result)
                     else onDocumentClicked(result.file)
