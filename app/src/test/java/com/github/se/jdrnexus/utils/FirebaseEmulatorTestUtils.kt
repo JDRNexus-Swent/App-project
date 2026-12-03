@@ -17,7 +17,10 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.GeoPoint
 import com.google.firebase.firestore.util.CustomClassMapper
 import com.google.firebase.storage.FirebaseStorage
+import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.URL
 import java.time.Instant
 import java.util.Base64
@@ -58,6 +61,8 @@ object FirebaseEmulatorTestUtils {
   private const val EMULATOR_PORT = 8080
   private const val AUTH_EMULATOR_PORT = 9099
   private const val STORAGE_EMULATOR_PORT = 9199
+  private const val FUNCTIONS_EMULATOR_PORT = 5001
+  private const val PROBE_TIMEOUT_MS = 1_000
 
   /** Firestore refuses batches of more than 500 writes. */
   private const val MAX_BATCH_SIZE = 500
@@ -103,6 +108,21 @@ object FirebaseEmulatorTestUtils {
             )
     return emulatorFirestore(app)
   }
+
+  /**
+   * Returns whether the Functions emulator accepts connections on its port (firebase.json). Lets
+   * the tests of the Cloud Functions fail at once when the emulators were started without
+   * `functions`, instead of waiting for a deletion that never comes.
+   */
+  fun isFunctionsEmulatorRunning(): Boolean =
+      try {
+        Socket().use {
+          it.connect(InetSocketAddress(EMULATOR_HOST, FUNCTIONS_EMULATOR_PORT), PROBE_TIMEOUT_MS)
+        }
+        true
+      } catch (e: IOException) {
+        false
+      }
 
   // Points the Firestore instance of [app] to the emulator, or aborts if it already uses a server.
   private fun emulatorFirestore(app: FirebaseApp): FirebaseFirestore {

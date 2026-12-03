@@ -74,14 +74,20 @@ class GroupCleanupFunctionsTest {
   private suspend fun waitUntilDeleted(path: String) =
       FirebaseEmulatorTestUtils.pumpMainLooperUntil(
           timeoutMs = FUNCTION_TIMEOUT_MS,
-          timeoutMessage = { "$path was not deleted. Are the emulators started with functions?" },
+          timeoutMessage = { "$path was not deleted" },
       ) {
         !exists(path)
       }
 
   @Before
   fun setUp() {
+    // Before the check below, because tearDown also runs when setUp fails.
     firestore = FirebaseEmulatorTestUtils.emulatorProjectFirestore()
+    assertTrue(
+        "The Functions emulator is not running. Start the emulators with " +
+            "--only auth,firestore,functions",
+        FirebaseEmulatorTestUtils.isFunctionsEmulatorRunning(),
+    )
     runBlocking {
       writeGroupWithData(groupId)
       writeGroupWithData(otherGroupId)
@@ -119,8 +125,9 @@ class GroupCleanupFunctionsTest {
   @Test
   fun deletingAGroupKeepsTheDataOfTheOtherGroups() = runBlocking {
     deleteToStartTheFunction("campaign_groups/$groupId")
-    // The listing is deleted last: once it is gone, the function has finished.
-    waitUntilDeleted("map_sessions/$groupId")
+    // The listing is deleted first, then the group's documents: once they are gone, the function
+    // has finished.
+    GROUP_DOCUMENTS.forEach { waitUntilDeleted("campaign_groups/$groupId/$it") }
 
     val kept =
         GROUP_DOCUMENTS.map { "campaign_groups/$otherGroupId/$it" } +

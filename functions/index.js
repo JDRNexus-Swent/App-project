@@ -20,15 +20,17 @@ initializeApp();
 setGlobalOptions({ region: "europe-west1" });
 
 /**
- * When a campaign group is deleted, deletes everything stored under it (dice_rolls, activities,
- * gm_data, gm_lore, sessions and any later sub-collection) and its public Map listing,
- * map_sessions/{groupId}, which is a top-level document whose id is the group id.
+ * When a campaign group is deleted, deletes its public Map listing, map_sessions/{groupId} (a
+ * top-level document whose id is the group id), then everything stored under the group
+ * (dice_rolls, activities, gm_data, gm_lore, sessions and any later sub-collection).
  */
 exports.deleteGroupData = onDocumentDeleted("campaign_groups/{groupId}", async (event) => {
   const db = getFirestore();
   const groupId = event.params.groupId;
-  await db.recursiveDelete(db.doc(`campaign_groups/${groupId}`));
+  // First, because any signed-in user can read the listing, while the group's members already
+  // cannot read what is under it: if the run fails later, only unreadable documents stay.
   await db.doc(`map_sessions/${groupId}`).delete();
+  await db.recursiveDelete(db.doc(`campaign_groups/${groupId}`));
 });
 
 /**
