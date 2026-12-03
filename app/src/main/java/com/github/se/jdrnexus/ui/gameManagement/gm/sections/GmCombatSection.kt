@@ -63,6 +63,8 @@ import com.github.se.jdrnexus.ui.gameManagement.gm.PlayerCombatant
  * @param currentCombatantId The combatant whose turn it is, or null when nobody has the turn.
  * @param isAdvancingTurn Whether the previous turn change is still being saved; Next turn is
  *   disabled meanwhile.
+ * @param canAddCombatant Whether the group's character sheets are loaded; Add combatant is disabled
+ *   until then, so the dialog never shows an empty group while they load.
  * @param onDismiss Called when the GM hides the combat section.
  * @param onStartCombat Called when the GM starts combat from the inactive state.
  * @param onNextTurn Called when the GM passes the turn to the next combatant.
@@ -79,6 +81,7 @@ internal fun GmCombatSection(
     combatants: List<Combatant>,
     currentCombatantId: String?,
     isAdvancingTurn: Boolean,
+    canAddCombatant: Boolean,
     onDismiss: () -> Unit,
     onStartCombat: () -> Unit,
     onNextTurn: () -> Unit,
@@ -136,6 +139,7 @@ internal fun GmCombatSection(
           stringResource(R.string.game_gm_add_combatant),
           C.Tag.game_gm_add_combatant,
           onOpenAddCombatant,
+          enabled = canAddCombatant,
       )
     }
     if (combatants.isEmpty()) {
@@ -158,16 +162,21 @@ internal fun GmCombatSection(
   }
 }
 
-/** Round outlined encounter control showing only [icon], announced as [label]. */
+/**
+ * Round outlined encounter control showing only [icon], announced as [label]; it ignores clicks
+ * when not [enabled].
+ */
 @Composable
 private fun CombatIconButton(
     icon: ImageVector,
     label: String,
     testTag: String,
     onClick: () -> Unit,
+    enabled: Boolean = true,
 ) {
   OutlinedButton(
       onClick = onClick,
+      enabled = enabled,
       modifier = Modifier.testTag(testTag),
       shape = CircleShape,
       contentPadding = PaddingValues(horizontal = 14.dp),

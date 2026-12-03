@@ -272,6 +272,17 @@ class GameScreenGMCombatTest {
   }
 
   @Test
+  fun addCombatantIsDisabledWhileTheSheetsAreLoading() {
+    setContent(SHEETS.copy(isLoading = true))
+
+    tag(C.Tag.game_gm_list).performScrollToIndex(COMBAT_ITEM)
+    tag(C.Tag.game_gm_add_combatant).assertIsNotEnabled().performClick()
+
+    composeTestRule.onAllNodesWithTag(C.Tag.game_gm_add_combatant_dialog).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.game_gm_no_sheets).assertCountEquals(0)
+  }
+
+  @Test
   fun cancellingTheAddDialogAddsNobody() {
     setContent(SHEETS)
 

@@ -248,6 +248,8 @@ internal fun GameScreenGMContent(
               combatants = uiState.combatants,
               currentCombatantId = uiState.currentCombatantId,
               isAdvancingTurn = uiState.isAdvancingTurn,
+              // The sheets load with the rest of the screen: until then the group looks empty.
+              canAddCombatant = !uiState.isLoading,
               onDismiss = { hidden += GmSection.COMBAT },
               onStartCombat = onStartCombat,
               onNextTurn = onNextTurn,
