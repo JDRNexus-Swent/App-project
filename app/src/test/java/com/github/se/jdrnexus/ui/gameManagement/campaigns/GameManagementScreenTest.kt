@@ -6,6 +6,7 @@ package com.github.se.jdrnexus.ui.gameManagement.campaigns
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -21,8 +22,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.model.session.PlannedSession
@@ -42,6 +45,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class GameManagementScreenTest {
@@ -167,6 +172,30 @@ class GameManagementScreenTest {
         .performScrollTo()
         .assertTextEquals("Next session: $SESSION_WHEN · Le Barbare, Lausanne")
     composeTestRule.onAllNodesWithTag(C.Tag.plan_session_button).assertCountEquals(0)
+  }
+
+  @Test
+  @Config(qualifiers = "w320dp-h700dp", fontScale = 1.3f)
+  @GraphicsMode(GraphicsMode.Mode.NATIVE) // real font metrics, so text widths are measured
+  fun cardButtonsKeepTheirLabelOnOneLine() {
+    val group = CampaignGroup(id = "gm-group", gameMasterId = "user-1")
+    setContent(
+        uiState = stateFor(group).copy(nextSessions = mapOf("gm-group" to sessionOf("gm-group")))
+    )
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_button).performScrollTo()
+
+    // A small phone with a large font: no button label may wrap or be cut.
+    for (label in listOf("Manage group", "Invite", "Edit session")) {
+      val layouts = mutableListOf<TextLayoutResult>()
+      composeTestRule.onNodeWithText(label, useUnmergedTree = true).performSemanticsAction(
+          SemanticsActions.GetTextLayoutResult
+      ) {
+        it(layouts)
+      }
+      // The first line holds the whole label, and nothing is cut after it.
+      assertEquals(label, label.length, layouts.single().getLineEnd(0))
+      assertEquals(label, 1, layouts.single().lineCount)
+    }
   }
 
   @Test

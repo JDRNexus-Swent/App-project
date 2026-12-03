@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -797,10 +798,12 @@ internal fun CampaignGroupCard(
                     .testTag(C.Tag.enter_workspace_button),
         )
       }
-      Row(
+      // Wraps, so on a narrow screen or with a large font a button moves to a second line instead
+      // of being squeezed.
+      FlowRow(
           modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalAlignment = Alignment.CenterVertically,
+          itemVerticalAlignment = Alignment.CenterVertically,
       ) {
         TextButton(
             onClick = onManageGroup,
@@ -822,6 +825,7 @@ internal fun CampaignGroupCard(
               ),
               color = colors.text,
               fontSize = 10.sp,
+              maxLines = 1,
               modifier = Modifier.padding(start = 4.dp),
           )
         }
@@ -849,6 +853,7 @@ internal fun CampaignGroupCard(
                 stringResource(R.string.invite_action),
                 color = if (inviteEnabled) colors.text else colors.secondaryText,
                 fontSize = 10.sp,
+                maxLines = 1,
                 modifier = Modifier.padding(start = 4.dp),
             )
           }
@@ -877,6 +882,7 @@ internal fun CampaignGroupCard(
                 ),
                 color = colors.text,
                 fontSize = 10.sp,
+                maxLines = 1,
                 modifier = Modifier.padding(start = 4.dp),
             )
           }
