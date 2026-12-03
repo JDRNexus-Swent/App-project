@@ -52,7 +52,7 @@ import com.github.se.jdrnexus.resources.C
  *
  * @param onDocumentClicked opens a lore or character result.
  * @param onFolderClicked opens a folder result in its workspace; the result carries the folders
- *   above it ([DocumentSearchResult.folderIds]).
+ *   above it ([DocumentSearchResult.folders]).
  * @param rootPathLabel the location shown for a result at the root of the searched workspace, such
  *   as "Personal Space" or the group's name.
  */

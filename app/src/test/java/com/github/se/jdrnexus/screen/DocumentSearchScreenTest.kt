@@ -257,6 +257,7 @@ class DocumentSearchScreenTest {
   }
 
   private companion object {
+    val campaignFolder = JDRFile(id = "campaign", name = "Campaign", type = DocumentType.FOLDER)
     val result =
         DocumentSearchResult(
             file =
@@ -265,18 +266,17 @@ class DocumentSearchScreenTest {
                     name = "Dragon",
                     type = DocumentType.TEXT,
                 ),
-            folderPath = listOf("Campaign"),
+            folders = listOf(campaignFolder),
         )
     val rootResult =
         DocumentSearchResult(
             file = JDRFile(id = "dragon-map", name = "Dragon map", type = DocumentType.TEXT),
-            folderPath = emptyList(),
+            folders = emptyList(),
         )
     val folderResult =
         DocumentSearchResult(
             file = JDRFile(id = "maps", name = "Maps", type = DocumentType.FOLDER),
-            folderPath = listOf("Campaign"),
-            folderIds = listOf("campaign"),
+            folders = listOf(campaignFolder),
         )
   }
 }

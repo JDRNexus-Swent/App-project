@@ -32,7 +32,6 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -308,8 +307,8 @@ class WorkspaceRepositoryFirestoreTest {
     FirebaseEmulatorTestUtils.writeUserGroupIdsBypassingRules(firestore, USER_ID, groupId)
 
     val failingRepository = spyk(WorkspaceRepositoryFirestore(firestore))
-    every { failingRepository.getGroupFolderFiles(folder.id, groupId) } returns
-        flow { throw IllegalStateException("descendant read failed") }
+    coEvery { failingRepository.fetchAllGroupFiles(groupId) } throws
+        IllegalStateException("descendant read failed")
 
     val result =
         removeItemFromGroupAndPumpMainLooper(
@@ -480,7 +479,7 @@ class WorkspaceRepositoryFirestoreTest {
     persistFiles(groupRootOf("group"), inGroup("folder", "group", "group", DocumentType.FOLDER))
     val repositorySpy = spyk(WorkspaceRepositoryFirestore(firestore))
     val children = (1..500).map { inGroup("child-$it", "group", "folder", ownerId = "B") }
-    every { repositorySpy.getGroupFolderFiles("folder", "group") } returns flowOf(children)
+    coEvery { repositorySpy.fetchAllGroupFiles("group") } returns children
 
     val result =
         removeItemFromGroupAndPumpMainLooper("folder", "group", targetRepository = repositorySpy)

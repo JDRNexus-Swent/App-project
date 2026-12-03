@@ -127,8 +127,14 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
 
     val parentHidden = isHiddenIn(placement.folderId, groupId)
 
-    val removal =
-        planRemoval(root, groupId, parentHidden) { getGroupFolderFiles(it.id, groupId).first() }
+    // A folder's subtree comes from one read of the whole group, not one read per folder.
+    val childrenByFolder =
+        if (root.isContainer()) {
+          fetchAllGroupFiles(groupId).groupBy { it.placements[groupId]?.folderId }
+        } else {
+          emptyMap()
+        }
+    val removal = planRemoval(root, groupId, parentHidden) { childrenByFolder[it.id].orEmpty() }
     check(removal.leaving.size + removal.reattached.size <= MAX_BATCH_WRITES) {
       "Too many items to update at once (maximum $MAX_BATCH_WRITES)."
     }
@@ -360,7 +366,7 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
 
   /** [root] and everything below it in the folder tree of [groupId], read with one query. */
   private suspend fun collectGroupSubtree(root: JDRFile, groupId: String): List<JDRFile> {
-    val allGroupFiles = collection.filesPlacedIn(groupId)
+    val allGroupFiles = fetchAllGroupFiles(groupId)
     return subtreeOf(root) { folder ->
       allGroupFiles.filter { it.placements[groupId]?.folderId == folder.id }
     }
@@ -505,11 +511,11 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
           sortCondition = byLowercaseName,
       )
 
-  override suspend fun fetchPersonalFolderFiles(folderId: String, ownerId: String): List<JDRFile> =
-      getQueryOnce(personalFolderQuery(folderId, ownerId))
-          .toFiles("personal folder", filterCondition = notGroupRoot)
+  override suspend fun fetchAllPersonalFiles(ownerId: String): List<JDRFile> =
+      getQueryOnce(collection.whereEqualTo("ownerId", ownerId))
+          .toFiles("personal space", filterCondition = notGroupRoot)
 
-  override suspend fun fetchGroupFolderFiles(folderId: String, groupId: String): List<JDRFile> =
-      getQueryOnce(groupFolderQuery(folderId, groupId))
-          .toFiles("group folder", sortCondition = byLowercaseName)
+  override suspend fun fetchAllGroupFiles(groupId: String): List<JDRFile> =
+      getQueryOnce(collection.whereArrayContains(FIELD_SHARED_GROUPS_IDS, groupId))
+          .toFiles("group", sortCondition = byLowercaseName)
 }
