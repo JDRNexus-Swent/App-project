@@ -3,10 +3,12 @@ package com.github.se.jdrnexus.ui.gameManagement.sessions
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -113,6 +116,34 @@ class PlanSessionScreenTest {
   }
 
   @Test
+  fun theMapSwitchIsOneControlWithItsLabel() {
+    setContent()
+
+    // TalkBack reads the label with the switch, and the label reacts to a tap.
+    composeTestRule
+        .onNodeWithTag(C.Tag.plan_session_show_on_map)
+        .assertTextContains("Show on the map")
+    composeTestRule.onNodeWithText("Show on the map").performClick()
+
+    assertEquals(listOf("showOnMap(false)"), viewModel.calls)
+  }
+
+  @Test
+  fun aTalkBackClickOpensThePickers() {
+    setContent()
+
+    // TalkBack runs the click action instead of sending a touch.
+    composeTestRule
+        .onNodeWithTag(C.Tag.plan_session_date)
+        .performSemanticsAction(SemanticsActions.OnClick)
+    composeTestRule
+        .onNodeWithTag(C.Tag.plan_session_time)
+        .performSemanticsAction(SemanticsActions.OnClick)
+
+    assertEquals(listOf("openDialog(DATE)", "openDialog(TIME)"), viewModel.calls)
+  }
+
+  @Test
   fun fieldErrorsAreShownUnderTheirFields() {
     viewModel.uiState.value =
         PlanSessionUiState(
@@ -181,6 +212,8 @@ class PlanSessionScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.plan_session_place).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.plan_session_date).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.plan_session_show_on_map).assertIsNotEnabled()
+    // Home and Campaigns pop this screen, which would drop the request.
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).assertIsNotEnabled()
   }
 
   @Test
@@ -192,6 +225,21 @@ class PlanSessionScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.plan_session_save).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.plan_session_cancel).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.plan_session_needs_connection).assertIsDisplayed()
+  }
+
+  @Test
+  fun aLostConnectionIsSaidOnceWhileOffline() {
+    viewModel.uiState.value = filled.copy(requestError = PlanSessionRequestError.NEEDS_CONNECTION)
+    viewModel.isOnline.value = false
+    setContent()
+
+    // The offline hint already says it.
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_needs_connection).assertIsDisplayed()
+    composeTestRule.onAllNodesWithTag(C.Tag.plan_session_error).assertCountEquals(0)
+
+    // Back online, the hint is gone: only the error says the request failed.
+    viewModel.isOnline.value = true
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_error).assertIsDisplayed()
   }
 
   @Test
@@ -225,6 +273,7 @@ class PlanSessionScreenTest {
   fun theBottomBarSelectsCampaignsAndForwardsTabs() {
     setContent()
 
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).assertIsSelected()
     composeTestRule.onNodeWithText("Map").performClick()
 
     assertEquals(listOf("Map"), tabs)
@@ -324,7 +373,7 @@ class PlanSessionScreenTest {
   // ==========================================
 
   @Test
-  fun typedValuesSurviveRecreationBecauseTheyLiveInTheViewModel() {
+  fun recreationShowsTheViewModelStateAgain() {
     val restoration = StateRestorationTester(composeTestRule)
     restoration.setContent { Screen() }
 

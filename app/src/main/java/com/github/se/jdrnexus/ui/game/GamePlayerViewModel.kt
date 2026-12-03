@@ -2,30 +2,36 @@
 // Co-authored-by: Codex <noreply@openai.com>
 package com.github.se.jdrnexus.ui.game
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.gameManagement.GamePlayerCombatant
+import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
+import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.GroupRepository
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
-import com.github.se.jdrnexus.model.personalSpace.isContainer
+import com.github.se.jdrnexus.model.personalSpace.observeGroupFiles
 import com.github.se.jdrnexus.model.personalSpace.toEdit
 import com.github.se.jdrnexus.model.repository.AuthRepository
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -34,9 +40,12 @@ import kotlinx.coroutines.launch
  *
  * The session combines the signed-in user ([AuthRepository.authState]), the group
  * ([GroupRepository.getGroupFlow]) and every file placed in the group, walking the folder tree from
- * the group root ([WorkspaceRepository.getGroupFolderFiles]). Hidden files and the content of
- * hidden folders are skipped. The first readable character file owned by the player is their
- * character.
+ * the group root ([WorkspaceRepository.observeGroupFiles]). Hidden files and the content of hidden
+ * folders are skipped. The first readable character file owned by the player is their character.
+ *
+ * The turn banner follows [GameSessionRepository.observeSession] and matches the current combatant
+ * to the signed-in player and the displayed character sheet. Combat data can be unavailable while
+ * the character sheet is displayed and edited.
  *
  * When a remote update arrives while the character has unsaved local edits, the local edits are
  * kept until [saveCharacter] succeeds; otherwise the character always shows the latest version.
@@ -48,6 +57,7 @@ class GamePlayerViewModel(
     private val workspaceRepository: WorkspaceRepository,
     private val groupRepository: GroupRepository,
     private val authRepository: AuthRepository,
+    private val sessionRepository: GameSessionRepository,
 ) : ViewModel(), GamePlayerInterfaceVM {
   private val _uiState = MutableStateFlow(GamePlayerUiState())
   override val uiState: StateFlow<GamePlayerUiState> = _uiState.asStateFlow()
@@ -71,16 +81,23 @@ class GamePlayerViewModel(
         combine(
                 authRepository.authState.map { it?.uid }.distinctUntilChanged(),
                 groupRepository.getGroupFlow(groupId),
-                observeGroupFiles(folderId = groupId, groupId = groupId),
-            ) { userId, group, files ->
-              Snapshot(userId, group, files)
+                workspaceRepository.observeGroupFiles(groupId).map { files ->
+                  files.map { it.file }
+                },
+                observeCombatTurn(groupId),
+            ) { userId, group, files, turn ->
+              Snapshot(userId, group, files, turn)
             }
             .collect { applySnapshot(it) }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
         _uiState.update {
-          it.copy(isLoading = false, error = e.message?.takeIf(String::isNotBlank) ?: LOAD_ERROR)
+          it.copy(
+              isLoading = false,
+              error = e.message?.takeIf(String::isNotBlank) ?: LOAD_ERROR,
+              yourTurnRound = null,
+          )
         }
       }
     }
@@ -218,29 +235,40 @@ class GamePlayerViewModel(
     _uiState.update { it.copy(error = null) }
   }
 
-  /** Emits every visible, non-folder file below [folderId], following nested group folders. */
-  @OptIn(ExperimentalCoroutinesApi::class)
-  private fun observeGroupFiles(folderId: String, groupId: String): Flow<List<JDRFile>> =
-      workspaceRepository.getGroupFolderFiles(folderId, groupId).flatMapLatest { children ->
-        val visible = children.filterNot { it.placements[groupId]?.isHidden == true }
-        val files = visible.filterNot { it.isContainer() }
-        val folders = visible.filter { it.isContainer() && it.id != folderId }
-        if (folders.isEmpty()) flowOf(files)
-        else
-            combine(folders.map { observeGroupFiles(it.id, groupId) }) { nested ->
-              files + nested.flatMap { it }
-            }
-      }
-
   private data class Snapshot(
       val userId: String?,
       val group: CampaignGroup?,
       val files: List<JDRFile>,
+      val turn: CombatTurn?,
   )
+
+  private data class CombatTurn(val ownerId: String, val sheetId: String, val round: Int)
+
+  /** Emits only player turn changes and clears a stale turn while reconnecting after a failure. */
+  private fun observeCombatTurn(groupId: String): Flow<CombatTurn?> = flow {
+    emitAll(sessionRepository.observeSession(groupId))
+  }
+      .map { it.playerTurn() }
+      .retryWhen { failure, attempt ->
+        if (failure is CancellationException || failure !is Exception) throw failure
+        Log.w(TAG, "Unable to observe the campaign's combat turn", failure)
+        emit(null)
+        delay(1_000L shl attempt.coerceAtMost(5).toInt())
+        true
+      }
+      .onStart { emit(null) }
+      .distinctUntilChanged()
+
+  /** The repository validates that only an active combat can have a current combatant. */
+  private fun GameSessionSnapshot.playerTurn(): CombatTurn? {
+    val combatant =
+        combatants.find { it.id == currentCombatantId } as? GamePlayerCombatant ?: return null
+    return CombatTurn(combatant.ownerId, combatant.sheetId, currentRound)
+  }
 
   /** Maps one combined repository emission into screen state, keeping unsaved local edits. */
   private fun applySnapshot(snapshot: Snapshot) {
-    val (userId, group, files) = snapshot
+    val (userId, group, files, turn) = snapshot
     if (userId == null) return failSession(SIGNED_OUT_ERROR)
     if (group == null) return failSession(GROUP_NOT_FOUND_ERROR)
 
@@ -264,13 +292,21 @@ class GamePlayerViewModel(
           isLoading = false,
           error =
               current.error?.takeUnless { it == SIGNED_OUT_ERROR || it == GROUP_NOT_FOUND_ERROR },
+          yourTurnRound =
+              turn?.takeIf { it.ownerId == userId && it.sheetId == character?.file?.id }?.round,
       )
     }
   }
 
   private fun failSession(message: String) {
     _uiState.update {
-      it.copy(character = null, isLoading = false, error = message, hpError = null)
+      it.copy(
+          character = null,
+          isLoading = false,
+          error = message,
+          hpError = null,
+          yourTurnRound = null,
+      )
     }
   }
 
@@ -279,6 +315,8 @@ class GamePlayerViewModel(
   }
 
   internal companion object {
+    private const val TAG = "GamePlayerViewModel"
+
     const val CHARACTER_REQUIRED_ERROR = "You have no character in this session."
     const val CURRENT_HP_ERROR = "Current HP must be a non-negative number."
     const val CURRENT_HP_EXCEEDS_MAX_ERROR = "Current HP cannot exceed maximum HP."

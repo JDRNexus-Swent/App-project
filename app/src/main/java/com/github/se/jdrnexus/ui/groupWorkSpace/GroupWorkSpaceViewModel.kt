@@ -10,6 +10,7 @@ import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.filerepresentation.DEFAULT_CHARACTER_NAME
+import com.github.se.jdrnexus.model.filerepresentation.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.filerepresentation.renameCharacterSheet
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.GroupRepository
@@ -110,6 +111,9 @@ class GroupWorkspaceViewModel(
   // Prevents two workspace modifications from running their critical sections simultaneously within
   // this ViewModel.
   private val operationMutex = Mutex()
+
+  // Whether createSheet is creating a sheet; a second call meanwhile creates nothing.
+  private var isCreatingSheet = false
 
   // Counts how many workspace operations have started but have not yet finished.
   private val pendingOperations = AtomicInteger(0)
@@ -623,37 +627,54 @@ class GroupWorkspaceViewModel(
   }
 
   /**
-   * Creates an empty character in the currently displayed folder. Any group member may create one.
+   * Creates an empty sheet in the currently displayed folder: [DocumentType.CHARACTER] creates a
+   * character sheet, [DocumentType.TEXT] a lore sheet, each with its default name and the codec's
+   * empty template. Any group member may create one.
    *
-   * @param onCreated Called with the new file's ID, only when the creation succeeds.
+   * While a sheet is being created, another call returns null and creates nothing, so a double tap
+   * creates one sheet.
+   *
+   * @param onCreated Called with the stored file, only when the creation succeeds.
+   * @throws IllegalArgumentException if [type] is not a sheet type.
    */
-  fun createCharacter(onCreated: (fileId: String) -> Unit): Job {
+  fun createSheet(type: DocumentType, onCreated: (file: JDRFile) -> Unit): Job? {
+    require(type == DocumentType.CHARACTER || type == DocumentType.TEXT) { NOT_A_SHEET }
+    // Set before launching: two taps in one frame both reach this line before the job runs.
+    if (isCreatingSheet) return null
+    isCreatingSheet = true
     val parentId = _uiState.value.currentFolderId
     return viewModelScope.launch {
-      var createdId: String? = null
-      performOperation {
-        createdId =
-            createItemInFolder(
-                parentId = parentId,
-                name = DEFAULT_CHARACTER_NAME,
-                type = DocumentType.CHARACTER,
-                content = JDRFileJsonCodec.serializeCharacter(null),
-            )
+      var created: JDRFile? = null
+      try {
+        performOperation {
+          created =
+              createItemInFolder(
+                  parentId = parentId,
+                  name =
+                      if (type == DocumentType.TEXT) DEFAULT_LORE_NAME else DEFAULT_CHARACTER_NAME,
+                  type = type,
+                  content =
+                      if (type == DocumentType.TEXT) JDRFileJsonCodec.serializeLore(null)
+                      else JDRFileJsonCodec.serializeCharacter(null),
+              )
+        }
+      } finally {
+        isCreatingSheet = false
       }
-      createdId?.let(onCreated)
+      created?.let(onCreated)
     }
   }
 
   /**
-   * Creates an item owned by the current user directly in this group and returns its ID. The parent
-   * folder must be accessible to the user, and its hidden state is inherited.
+   * Creates an item owned by the current user directly in this group and returns it as stored. The
+   * parent folder must be accessible to the user, and its hidden state is inherited.
    */
   private suspend fun createItemInFolder(
       parentId: String,
       name: String,
       type: DocumentType,
       content: String = "",
-  ): String {
+  ): JDRFile {
     requireMember()
     val uid = requireUid()
     val parent =
@@ -679,7 +700,7 @@ class GroupWorkspaceViewModel(
 
     // The Group Workspace only works online: wait for the server so a refusal is shown.
     repository.createFile(item, waitForServer = true).getOrThrow()
-    return itemId
+    return item
   }
 
   /**
@@ -763,16 +784,24 @@ class GroupWorkspaceViewModel(
         requireCanEdit(existing, uid)
 
         val name = updatedItem.name.trim()
-        // A character's name lives in its sheet: rename both in the same write.
+        // A character's name and a lore's title live in the content: rename both in the same write.
         val content =
-            if (existing.type == DocumentType.CHARACTER) {
-              try {
-                renameCharacterSheet(updatedItem.content, name)
-              } catch (_: JDRFileCodecException) {
-                throw IllegalStateException(CHARACTER_SHEET_UNREADABLE)
-              }
-            } else {
-              updatedItem.content
+            when (existing.type) {
+              DocumentType.CHARACTER ->
+                  try {
+                    renameCharacterSheet(updatedItem.content, name)
+                  } catch (_: JDRFileCodecException) {
+                    throw IllegalStateException(CHARACTER_SHEET_UNREADABLE)
+                  }
+              DocumentType.TEXT ->
+                  try {
+                    JDRFileJsonCodec.serializeLore(
+                        JDRFileJsonCodec.deserializeLore(updatedItem.content).copy(title = name)
+                    )
+                  } catch (_: JDRFileCodecException) {
+                    throw IllegalStateException(LORE_SHEET_UNREADABLE)
+                  }
+              else -> updatedItem.content
             }
 
         repository
@@ -838,5 +867,7 @@ class GroupWorkspaceViewModel(
 
   internal companion object {
     const val CHARACTER_SHEET_UNREADABLE = "Unable to rename: the character sheet cannot be read."
+    const val LORE_SHEET_UNREADABLE = "Unable to rename: the lore sheet cannot be read."
+    const val NOT_A_SHEET = "Only character and lore sheets can be created here."
   }
 }

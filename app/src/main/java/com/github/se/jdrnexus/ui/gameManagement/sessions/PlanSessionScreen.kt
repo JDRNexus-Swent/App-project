@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -46,6 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
@@ -93,7 +97,14 @@ fun PlanSessionScreen(
             else R.string.plan_session_title_plan
         AppTopBar(stringResource(title), onBack = { if (!state.isSaving) onBack() })
       },
-      bottomBar = { ScreenBottomBar(selectedTab = "Campaigns", onTabSelected = onTabSelected) },
+      bottomBar = {
+        // Like back, the tabs wait for the request: Home and Campaigns would pop this screen.
+        ScreenBottomBar(
+            selectedTab = "Campaigns",
+            onTabSelected = onTabSelected,
+            enabled = !state.isSaving,
+        )
+      },
   ) { padding ->
     Box(Modifier.fillMaxSize().padding(padding)) {
       when {
@@ -181,7 +192,19 @@ private fun PlanSessionForm(
         tag = C.Tag.plan_session_seats,
         keyboardType = KeyboardType.Number,
     )
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // The whole row is the switch, so TalkBack reads the label with it and the label reacts to a
+    // tap.
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier.toggleable(
+                    value = state.showOnMap,
+                    enabled = enabled,
+                    role = Role.Switch,
+                    onValueChange = viewModel::onShowOnMapChange,
+                )
+                .testTag(C.Tag.plan_session_show_on_map),
+    ) {
       Column(Modifier.weight(1f)) {
         Text(
             stringResource(R.string.plan_session_show_on_map),
@@ -193,20 +216,18 @@ private fun PlanSessionForm(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
-      Switch(
-          checked = state.showOnMap,
-          onCheckedChange = viewModel::onShowOnMapChange,
-          enabled = enabled,
-          modifier = Modifier.testTag(C.Tag.plan_session_show_on_map),
-      )
+      Switch(checked = state.showOnMap, onCheckedChange = null, enabled = enabled)
     }
-    state.requestError?.let { error ->
-      Text(
-          stringResource(error.messageId()),
-          color = MaterialTheme.colorScheme.error,
-          modifier = Modifier.testTag(C.Tag.plan_session_error),
-      )
-    }
+    // Offline, the hint under the buttons already says the connection is missing.
+    state.requestError
+        ?.takeUnless { it == PlanSessionRequestError.NEEDS_CONNECTION && !isOnline }
+        ?.let { error ->
+          Text(
+              stringResource(error.messageId()),
+              color = MaterialTheme.colorScheme.error,
+              modifier = Modifier.testTag(C.Tag.plan_session_error),
+          )
+        }
     Button(
         onClick = viewModel::save,
         enabled = canSend,
@@ -235,8 +256,9 @@ private fun PlanSessionForm(
 
 /**
  * A read-only field showing a picked [value], which opens its picker when tapped. A read-only text
- * field keeps its text readable by accessibility services but has no click action, so the tap is
- * read from its [MutableInteractionSource].
+ * field keeps its text readable by accessibility services, but its own click action only takes
+ * focus: a touch is read from its [MutableInteractionSource], and TalkBack's click, which sends no
+ * touch, gets its own click action.
  */
 @Composable
 private fun PickerField(
@@ -262,7 +284,13 @@ private fun PickerField(
       isError = error != null,
       supportingText = error?.let { { Text(stringResource(it.messageId())) } },
       interactionSource = interactions,
-      modifier = modifier,
+      modifier =
+          modifier.semantics {
+            onClick {
+              if (enabled) currentOnClick()
+              enabled
+            }
+          },
   )
 }
 

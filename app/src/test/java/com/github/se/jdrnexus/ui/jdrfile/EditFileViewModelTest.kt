@@ -8,6 +8,7 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
+import com.github.se.jdrnexus.model.filerepresentation.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
@@ -530,36 +531,105 @@ class EditFileViewModelTest {
   }
 
   @Test
-  fun healthPointUpdatesValidateBoundsAndClampCurrentWhenMaximumDrops() = runTest {
+  fun healthPointUpdatesKeepTheTypedValueAndFlagItWhenOutOfBounds() = runTest {
     val viewModel =
         loadedViewModel(
             JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
         )
 
     viewModel.updateCharacterCurrentHp(-1)
+    assertEquals(CharacterHealthPoints(-1, 24), viewModel.uiState.value.character?.hp)
     assertEquals(
-        EditFileViewModel.CURRENT_HP_ERROR,
-        viewModel.uiState.value.fieldErrors[EditFileField.CharacterCurrentHp],
+        mapOf(EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_ERROR),
+        viewModel.uiState.value.fieldErrors,
     )
-    assertEquals(CharacterHealthPoints(18, 24), viewModel.uiState.value.character?.hp)
 
     viewModel.updateCharacterCurrentHp(25)
+    assertEquals(CharacterHealthPoints(25, 24), viewModel.uiState.value.character?.hp)
     assertEquals(
-        EditFileViewModel.CURRENT_HP_EXCEEDS_MAX_ERROR,
-        viewModel.uiState.value.fieldErrors[EditFileField.CharacterCurrentHp],
+        mapOf(EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_EXCEEDS_MAX_ERROR),
+        viewModel.uiState.value.fieldErrors,
     )
 
     viewModel.updateCharacterCurrentHp(20)
     assertEquals(CharacterHealthPoints(20, 24), viewModel.uiState.value.character?.hp)
-    viewModel.updateCharacterMaxHp(16)
-    assertEquals(CharacterHealthPoints(16, 16), viewModel.uiState.value.character?.hp)
+    assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
 
     viewModel.updateCharacterMaxHp(-1)
+    assertEquals(CharacterHealthPoints(20, -1), viewModel.uiState.value.character?.hp)
     assertEquals(
-        EditFileViewModel.MAX_HP_ERROR,
-        viewModel.uiState.value.fieldErrors[EditFileField.CharacterMaxHp],
+        mapOf(
+            EditFileField.CharacterMaxHp to EditFileViewModel.MAX_HP_ERROR,
+            EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_EXCEEDS_MAX_ERROR,
+        ),
+        viewModel.uiState.value.fieldErrors,
     )
-    assertEquals(CharacterHealthPoints(16, 16), viewModel.uiState.value.character?.hp)
+
+    viewModel.updateCharacterMaxHp(24)
+    assertEquals(CharacterHealthPoints(20, 24), viewModel.uiState.value.character?.hp)
+    assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
+  }
+
+  @Test
+  fun negativeCurrentHealthPointsKeepTheirOwnErrorWhenTheMaximumIsAlsoNegative() = runTest {
+    val viewModel =
+        loadedViewModel(
+            JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+        )
+
+    viewModel.updateCharacterCurrentHp(-1)
+    viewModel.updateCharacterMaxHp(-2)
+    assertEquals(
+        mapOf(
+            EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_ERROR,
+            EditFileField.CharacterMaxHp to EditFileViewModel.MAX_HP_ERROR,
+        ),
+        viewModel.uiState.value.fieldErrors,
+    )
+
+    viewModel.updateCharacterMaxHp(10)
+    assertEquals(
+        mapOf(EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_ERROR),
+        viewModel.uiState.value.fieldErrors,
+    )
+  }
+
+  @Test
+  fun typingANewMaximumDigitByDigitKeepsTheCurrentHealthPoints() = runTest {
+    val viewModel =
+        loadedViewModel(
+            JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+        )
+
+    // Typing "30" over "24" sends the intermediate maximum 3 first.
+    viewModel.updateCharacterMaxHp(3)
+    viewModel.updateCharacterMaxHp(30)
+
+    assertEquals(CharacterHealthPoints(18, 30), viewModel.uiState.value.character?.hp)
+    assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
+  }
+
+  @Test
+  fun currentHealthPointsAboveTheMaximumBlockSavingUntilFixed() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val repository = FakeRepository(file)
+    val viewModel = loadedViewModel(file, repository)
+
+    viewModel.updateCharacterCurrentHp(30)
+    viewModel.saveJDRfile()
+    runCurrent()
+    assertTrue(repository.updatedFiles.isEmpty())
+
+    viewModel.updateCharacterMaxHp(30)
+    viewModel.saveJDRfile()
+    runCurrent()
+
+    val savedHp =
+        JSONObject(repository.updatedFiles.single().content)
+            .getJSONObject("character")
+            .getJSONObject("hp")
+    assertEquals(30, savedHp.getInt("current"))
+    assertEquals(30, savedHp.getInt("max"))
   }
 
   @Test
@@ -1229,17 +1299,33 @@ class EditFileViewModelTest {
   }
 
   @Test
-  fun savingLoreKeepsTheFileName() = runTest {
+  fun savingLoreRenamesTheFileToTheTrimmedTitle() = runTest {
     val file =
         JDRFile(id = "lore", name = "Kingdom notes", type = DocumentType.TEXT, content = loreJson)
     val repository = FakeRepository(file)
     val viewModel = loadedViewModel(file, repository)
 
-    viewModel.updateLoreTitle("A New Realm")
+    viewModel.updateLoreTitle("  A New Realm  ")
     viewModel.saveJDRfile()
     runCurrent()
 
-    assertEquals(listOf("Kingdom notes"), repository.updatedFiles.map { it.name })
+    assertEquals(listOf("A New Realm"), repository.updatedFiles.map { it.name })
+    assertEquals("A New Realm", viewModel.uiState.value.file?.name)
+  }
+
+  @Test
+  fun savingLoreWithWhitespaceOnlyTitleNamesTheFileNewLore() = runTest {
+    val file =
+        JDRFile(id = "lore", name = "Kingdom notes", type = DocumentType.TEXT, content = loreJson)
+    val repository = FakeRepository(file)
+    val viewModel = loadedViewModel(file, repository)
+
+    viewModel.updateLoreTitle("   ")
+    viewModel.saveJDRfile()
+    runCurrent()
+
+    // A blank title falls back to the default lore name.
+    assertEquals(listOf(DEFAULT_LORE_NAME), repository.updatedFiles.map { it.name })
   }
 
   private fun TestScope.loadedViewModel(
