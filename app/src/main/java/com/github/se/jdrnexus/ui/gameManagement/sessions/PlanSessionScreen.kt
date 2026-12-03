@@ -218,13 +218,16 @@ private fun PlanSessionForm(
       }
       Switch(checked = state.showOnMap, onCheckedChange = null, enabled = enabled)
     }
-    state.requestError?.let { error ->
-      Text(
-          stringResource(error.messageId()),
-          color = MaterialTheme.colorScheme.error,
-          modifier = Modifier.testTag(C.Tag.plan_session_error),
-      )
-    }
+    // Offline, the hint under the buttons already says the connection is missing.
+    state.requestError
+        ?.takeUnless { it == PlanSessionRequestError.NEEDS_CONNECTION && !isOnline }
+        ?.let { error ->
+          Text(
+              stringResource(error.messageId()),
+              color = MaterialTheme.colorScheme.error,
+              modifier = Modifier.testTag(C.Tag.plan_session_error),
+          )
+        }
     Button(
         onClick = viewModel::save,
         enabled = canSend,

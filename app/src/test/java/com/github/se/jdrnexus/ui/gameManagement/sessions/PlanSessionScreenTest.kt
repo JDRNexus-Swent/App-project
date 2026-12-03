@@ -228,6 +228,21 @@ class PlanSessionScreenTest {
   }
 
   @Test
+  fun aLostConnectionIsSaidOnceWhileOffline() {
+    viewModel.uiState.value = filled.copy(requestError = PlanSessionRequestError.NEEDS_CONNECTION)
+    viewModel.isOnline.value = false
+    setContent()
+
+    // The offline hint already says it.
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_needs_connection).assertIsDisplayed()
+    composeTestRule.onAllNodesWithTag(C.Tag.plan_session_error).assertCountEquals(0)
+
+    // Back online, the hint is gone: only the error says the request failed.
+    viewModel.isOnline.value = true
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_error).assertIsDisplayed()
+  }
+
+  @Test
   fun backIsIgnoredWhileSaving() {
     viewModel.uiState.value = filled.copy(isSaving = true)
     setContent()
