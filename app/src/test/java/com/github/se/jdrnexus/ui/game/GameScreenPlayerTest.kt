@@ -49,6 +49,28 @@ class GameScreenPlayerTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   @Test
+  fun turnBannerAppearsWithTheRoundAndDisappearsWhenTheTurnClears() {
+    val initial = initialGameState()
+    val viewModel = FakeGamePlayerViewModel(initial)
+    setContent(viewModel)
+    val banner = composeTestRule.onNodeWithTag(C.Tag.game_player_turn_banner)
+    banner.assertDoesNotExist()
+
+    composeTestRule.runOnIdle { viewModel.setState(initial.copy(yourTurnRound = 3)) }
+
+    banner.assertIsDisplayed()
+    composeTestRule.onNodeWithText("It's your turn").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Round 3").assertIsDisplayed()
+
+    composeTestRule.runOnIdle { viewModel.setState(initial) }
+
+    banner.assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.game_player_character_name).assertTextEquals("Ilyra Vane")
+    composeTestRule.onNodeWithTag(C.Tag.game_player_hp_decrease).performClick()
+    assertEquals(listOf(17), viewModel.hpUpdates)
+  }
+
+  @Test
   fun rendersDynamicCharacterDataAndRoutesDiceWorkspaceAndTabs() {
     val viewModel = FakeGamePlayerViewModel()
     var diceModifier: Int? = null

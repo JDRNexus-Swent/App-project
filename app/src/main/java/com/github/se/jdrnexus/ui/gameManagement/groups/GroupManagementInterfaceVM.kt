@@ -8,10 +8,17 @@ import kotlinx.coroutines.flow.StateFlow
  * One member of a campaign group, as shown by the group management screen.
  *
  * @property uid The member's user id.
- * @property label The text that names the member on screen.
+ * @property name The member's username, or null when it is not known; the screen then shows a
+ *   neutral label made from [uid].
+ * @property pictureUrl The URL of the member's profile picture, or "" when they have none.
  * @property isGameMaster Whether the member is the group's Game Master, who cannot be removed.
  */
-data class GroupMember(val uid: String, val label: String, val isGameMaster: Boolean)
+data class GroupMember(
+    val uid: String,
+    val name: String?,
+    val pictureUrl: String,
+    val isGameMaster: Boolean,
+)
 
 /** A failure the group management screen reports; the screen picks the matching text. */
 enum class GroupManagementError {
@@ -30,7 +37,7 @@ enum class GroupManagementError {
  *
  * @property groupName The name of the group.
  * @property members The Game Master first, then the players.
- * @property isLoading True until the group is read for the first time.
+ * @property isLoading True until the group and its members' profiles are read for the first time.
  * @property canManage True when the signed-in user is the Game Master of the group.
  * @property isWorking True while a removal or the deletion of the group is running.
  * @property error The last failure, cleared when the next action starts.

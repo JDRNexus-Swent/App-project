@@ -4,8 +4,8 @@ package com.github.se.jdrnexus.ui.map
 
 import com.github.se.jdrnexus.model.map.MapGame
 import com.github.se.jdrnexus.model.map.MapLocation
-import com.github.se.jdrnexus.model.map.MapLocationRepository
 import com.github.se.jdrnexus.model.map.MapRepository
+import com.github.se.jdrnexus.utils.FakeMapLocationRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import java.io.IOException
 import java.time.LocalDateTime
@@ -816,30 +816,6 @@ class MapViewModelTest {
       requestedLocations += location
       failure?.let { throw it }
       return response?.await() ?: games
-    }
-  }
-
-  private class FakeMapLocationRepository(
-      private val city: MapLocation? = null,
-      private val deviceLocation: MapLocation = MapLocation(0.0, 0.0),
-      var deviceLocationFailure: Exception? = null,
-      var cityFailure: Exception? = null,
-      var cityResponse: CompletableDeferred<MapLocation?>? = null,
-      val deviceResponse: CompletableDeferred<MapLocation>? = null,
-  ) : MapLocationRepository {
-    val searchQueries = mutableListOf<String>()
-    var deviceLocationRequests = 0
-
-    override suspend fun searchCity(query: String): MapLocation? {
-      searchQueries += query
-      cityFailure?.let { throw it }
-      return cityResponse?.await() ?: city
-    }
-
-    override suspend fun getDeviceLocation(): MapLocation {
-      deviceLocationRequests += 1
-      deviceLocationFailure?.let { throw it }
-      return deviceResponse?.await() ?: deviceLocation
     }
   }
 

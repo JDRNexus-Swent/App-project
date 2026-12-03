@@ -58,6 +58,8 @@ import com.github.se.jdrnexus.model.personalSpace.GroupRepositoryFirestore
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
 import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepositoryProvider
+import com.github.se.jdrnexus.model.profile.ProfileRepository
+import com.github.se.jdrnexus.model.profile.ProfileRepositoryProvider
 import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthRepositoryFirebase
 import com.github.se.jdrnexus.model.repository.DiceRepositoryFirestore
@@ -221,12 +223,24 @@ fun JDRNexusApp(
     connectivityRepository: ConnectivityRepository? = null,
     profileViewModel: ProfileViewModelInterface? = null,
     soundboardViewModelFactory: ViewModelProvider.Factory? = null,
+    profileRepository: ProfileRepository? = null,
 ) {
   val activeAuthViewModel = authViewModel ?: viewModel(factory = AuthViewModel.Factory)
   val activeAuthRepository = authRepository ?: AuthRepositoryFirebase()
   val activeGroupRepository =
       groupRepository ?: GroupRepositoryFirestore(FirebaseFirestore.getInstance())
   val activeWorkspaceRepository = workspaceRepository ?: WorkspaceRepositoryProvider.repository
+  fun campaignSessionRepository(): GameSessionRepository {
+    gameSessionRepository?.let {
+      return it
+    }
+    val firestore = FirebaseFirestore.getInstance()
+    return GameSessionRepositoryFirestore(
+        firestore,
+        DiceRepositoryFirestore(firestore, activeAuthRepository),
+    )
+  }
+
   val context = LocalContext.current
   val credentialManager = remember(context) { CredentialManager.create(context) }
   val navController = rememberNavController()
@@ -438,10 +452,7 @@ fun JDRNexusApp(
               onBackButton = { navigation.popBackStack() },
               personalSpaceViewModel = personalSpaceViewModel ?: viewModel(),
               onDocumentClicked = { document -> openDocument(document, null) },
-              onCreateFile = { fileId ->
-                activeEditFileViewModel.loadFile(fileId)
-                navigation.navigate(AllRoutes.EditChar.name)
-              },
+              onCreateFile = { file -> openDocument(file, null) },
               onTabSelected = { tab ->
                 when (tab) {
                   "Home" -> navigation.popBackStack(AllRoutes.Home.name, false)
@@ -543,6 +554,7 @@ fun JDRNexusApp(
                               groupId,
                               activeGroupRepository,
                               activeAuthRepository,
+                              profileRepository ?: ProfileRepositoryProvider.repository,
                           )
                         }
                       }
@@ -565,14 +577,10 @@ fun JDRNexusApp(
                   factory =
                       viewModelFactory {
                         initializer {
-                          val firestore = FirebaseFirestore.getInstance()
                           GameViewModelGMViewModel(
-                              sessionRepository =
-                                  gameSessionRepository
-                                      ?: GameSessionRepositoryFirestore(
-                                          firestore,
-                                          DiceRepositoryFirestore(firestore, activeAuthRepository),
-                                      ),
+                              sessionRepository = campaignSessionRepository(),
+                              workspaceRepository = activeWorkspaceRepository,
+                              groupRepository = activeGroupRepository,
                               groupId = groupId,
                           )
                         }
@@ -608,6 +616,7 @@ fun JDRNexusApp(
                               workspaceRepository = activeWorkspaceRepository,
                               groupRepository = activeGroupRepository,
                               authRepository = activeAuthRepository,
+                              sessionRepository = campaignSessionRepository(),
                           )
                         }
                       }
@@ -639,10 +648,7 @@ fun JDRNexusApp(
               personalItems = uiState.personalFiles,
               onBack = { navController.popBackStack() },
               onItemClicked = { file, _ -> openDocument(file, groupId) },
-              onCharacterCreated = { fileId ->
-                activeEditFileViewModel.loadFile(fileId, groupId)
-                navigation.navigate(AllRoutes.EditChar.name)
-              },
+              onFileCreated = { file -> openDocument(file, groupId) },
               onTabSelected = { tab ->
                 when (tab) {
                   "Home" -> navigation.popBackStack(AllRoutes.Home.name, false)
