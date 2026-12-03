@@ -204,12 +204,21 @@ object FirebaseEmulatorTestUtils {
    * document [documentPath], bypassing the security rules. For test setup only: the code under test
    * must go through a [signInAs] instance so the rules apply to it.
    */
-  suspend fun writeBypassingRules(firestore: FirebaseFirestore, documentPath: String, data: Any) {
-    val fields =
-        toRestValue(CustomClassMapper.convertToPlainJavaTypes(data)).getJSONObject("mapValue")
-    val write =
-        JSONObject().put("update", fields.put("name", documentName(firestore, documentPath)))
-    commitAsOwner(firestore, listOf(write))
+  suspend fun writeBypassingRules(firestore: FirebaseFirestore, documentPath: String, data: Any) =
+      writeAllBypassingRules(firestore, mapOf(documentPath to data))
+
+  /**
+   * Writes each value of [documents] at its document path, like [writeBypassingRules], in one
+   * commit. For test setup that needs many documents. The emulator refuses a commit above
+   * [MAX_BATCH_SIZE] writes, so callers keep [documents] within it; this function does not split.
+   */
+  suspend fun writeAllBypassingRules(firestore: FirebaseFirestore, documents: Map<String, Any>) {
+    val writes = documents.map { (documentPath, data) ->
+      val fields =
+          toRestValue(CustomClassMapper.convertToPlainJavaTypes(data)).getJSONObject("mapValue")
+      JSONObject().put("update", fields.put("name", documentName(firestore, documentPath)))
+    }
+    commitAsOwner(firestore, writes)
   }
 
   /**

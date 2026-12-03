@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.personalSpace
 
 import kotlin.to
@@ -245,6 +246,18 @@ class CascadeRulesTest {
           type = type,
           sharedGroupsIds = listOf("group"),
           placements = mapOf("group" to Placement(folder, hidden)),
+      )
+
+  /**
+   * The root of "group". Owned by "A", the member removed in the planMemberRemoval tests, so that
+   * only its type keeps it in the group.
+   */
+  private val groupRoot =
+      JDRFile(
+          id = "group",
+          ownerId = "A",
+          sharedGroupsIds = listOf("group"),
+          type = DocumentType.GROUP_ROOT,
       )
 
   private suspend fun removal(
@@ -555,5 +568,123 @@ class CascadeRulesTest {
     val result = deletion(listOf(folder), tree).getValue("group")
 
     assertEquals(true, result.reattached.single().isHidden)
+  }
+
+  // ---- planMemberRemoval
+
+  @Test
+  fun planMemberRemoval_everyDocumentOfTheMemberLeavesWhereverItSits() = runBlocking {
+    val files =
+        listOf(
+            placed("aFolder", type = DocumentType.FOLDER),
+            placed("aFile", "aFolder"),
+            placed("bFolder", owner = "B", type = DocumentType.FOLDER),
+            placed("aInB", "bFolder"),
+            placed("bFile", owner = "B"),
+        )
+
+    val result = planMemberRemoval(files, "group", "A")
+
+    assertEquals(listOf("aFolder", "aFile", "aInB"), result.leaving.map { it.id })
+    assertEquals(emptyList<GroupPlacement>(), result.reattached)
+  }
+
+  @Test
+  fun planMemberRemoval_reattachesOthersToTheNearestFolderThatStays() = runBlocking {
+    // group
+    // └── a1 (A)
+    //     ├── b (B)
+    //     │   └── a2 (A)
+    //     │       └── c (C)
+    //     └── a3 (A)
+    //         └── e (B)
+    val files =
+        listOf(
+            placed("a1", type = DocumentType.FOLDER),
+            placed("b", "a1", owner = "B", type = DocumentType.FOLDER),
+            placed("a2", "b", type = DocumentType.FOLDER),
+            placed("c", "a2", owner = "C"),
+            placed("a3", "a1", type = DocumentType.FOLDER),
+            placed("e", "a3", owner = "B"),
+        )
+
+    val result = planMemberRemoval(files, "group", "A")
+
+    // The order of the writes does not matter: they all go in one batch.
+    assertEquals(setOf("a1", "a2", "a3"), result.leaving.map { it.id }.toSet())
+    assertEquals(
+        setOf(
+            GroupPlacement("b", "group", false),
+            GroupPlacement("c", "b", false),
+            GroupPlacement("e", "group", false),
+        ),
+        result.reattached.toSet(),
+    )
+    // Each document is written once.
+    assertEquals(3, result.leaving.size)
+    assertEquals(3, result.reattached.size)
+  }
+
+  @Test
+  fun planMemberRemoval_aReattachedDocumentIsHiddenUnderAHiddenFolderAndNeverRevealed() =
+      runBlocking {
+        val files =
+            listOf(
+                placed("hidden", owner = "B", type = DocumentType.FOLDER, hidden = true),
+                placed("aInHidden", "hidden", type = DocumentType.FOLDER, hidden = true),
+                // Visible under a hidden folder: the rules let a member reveal it
+                // (DATA_ARCHITECTURE.md §7.5).
+                placed("underHidden", "aInHidden", owner = "C"),
+                placed("aVisible", type = DocumentType.FOLDER),
+                placed("hiddenUnderVisible", "aVisible", owner = "C", hidden = true),
+                placed("visibleUnderVisible", "aVisible", owner = "C"),
+            )
+
+        val result = planMemberRemoval(files, "group", "A")
+
+        assertEquals(
+            listOf(
+                GroupPlacement("underHidden", "hidden", true),
+                GroupPlacement("hiddenUnderVisible", "group", true),
+                GroupPlacement("visibleUnderVisible", "group", false),
+            ),
+            result.reattached,
+        )
+      }
+
+  @Test
+  fun planMemberRemoval_changesNothingForAMemberWithoutDocuments() = runBlocking {
+    val files =
+        listOf(
+            placed("bFolder", owner = "B", type = DocumentType.FOLDER),
+            placed("bFile", "bFolder", owner = "B"),
+        )
+
+    val result = planMemberRemoval(files, "group", "A")
+
+    assertEquals(GroupRemoval(emptyList(), emptyList()), result)
+  }
+
+  @Test
+  fun planMemberRemoval_ignoresTheGroupRoot() = runBlocking {
+    val result = planMemberRemoval(listOf(groupRoot, placed("aFile")), "group", "A")
+
+    assertEquals(listOf("aFile"), result.leaving.map { it.id })
+  }
+
+  // ---- planGroupDeletion
+
+  @Test
+  fun planGroupDeletion_everyPlacedDocumentLeavesButNotTheRoot() {
+    val files =
+        listOf(
+            groupRoot,
+            placed("aFolder", type = DocumentType.FOLDER),
+            placed("bFile", "aFolder", owner = "B", hidden = true),
+        )
+
+    val result = planGroupDeletion(files, "group")
+
+    assertEquals(listOf("aFolder", "bFile"), result.map { it.id })
   }
 }
