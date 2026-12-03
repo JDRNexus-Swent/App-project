@@ -267,6 +267,8 @@ fun JDRNexusApp(
   val activeGroupRepository =
       groupRepository ?: GroupRepositoryFirestore(FirebaseFirestore.getInstance())
   val activeWorkspaceRepository = workspaceRepository ?: WorkspaceRepositoryProvider.repository
+  val activePlannedSessionRepository =
+      plannedSessionRepository ?: PlannedSessionRepositoryProvider.repository
   fun campaignSessionRepository(): GameSessionRepository {
     gameSessionRepository?.let {
       return it
@@ -579,9 +581,7 @@ fun JDRNexusApp(
                                   groupRepository = activeGroupRepository,
                                   authRepository = activeAuthRepository,
                                   connectivityRepository = activeConnectivityRepository,
-                                  plannedSessionRepository =
-                                      plannedSessionRepository
-                                          ?: PlannedSessionRepositoryProvider.repository,
+                                  plannedSessionRepository = activePlannedSessionRepository,
                               )
                             }
                           }
@@ -660,9 +660,7 @@ fun JDRNexusApp(
                         initializer {
                           PlanSessionViewModel(
                               groupId = groupId,
-                              plannedSessionRepository =
-                                  plannedSessionRepository
-                                      ?: PlannedSessionRepositoryProvider.repository,
+                              plannedSessionRepository = activePlannedSessionRepository,
                               locationRepository =
                                   MapRepositoryProvider.locationRepository(context),
                               connectivityRepository = activeConnectivityRepository,
@@ -848,7 +846,15 @@ fun JDRNexusApp(
 
         composable(route = AllRoutes.Map.name) {
           MapScreen(
-              mapVM = viewModel<MapViewModel>(factory = MapViewModel.Factory),
+              mapVM =
+                  viewModel<MapViewModel>(
+                      factory =
+                          MapViewModel.factory(
+                              groupRepository = activeGroupRepository,
+                              authRepository = activeAuthRepository,
+                              plannedSessionRepository = activePlannedSessionRepository,
+                          )
+                  ),
               onTabSelected = { tab ->
                 when (tab) {
                   "Home" -> navigation.popBackStack(AllRoutes.Home.name, false)
