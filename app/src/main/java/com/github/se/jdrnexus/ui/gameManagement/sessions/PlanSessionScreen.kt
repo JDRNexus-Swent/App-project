@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -46,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -190,7 +192,19 @@ private fun PlanSessionForm(
         tag = C.Tag.plan_session_seats,
         keyboardType = KeyboardType.Number,
     )
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // The whole row is the switch, so TalkBack reads the label with it and the label reacts to a
+    // tap.
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier.toggleable(
+                    value = state.showOnMap,
+                    enabled = enabled,
+                    role = Role.Switch,
+                    onValueChange = viewModel::onShowOnMapChange,
+                )
+                .testTag(C.Tag.plan_session_show_on_map),
+    ) {
       Column(Modifier.weight(1f)) {
         Text(
             stringResource(R.string.plan_session_show_on_map),
@@ -202,12 +216,7 @@ private fun PlanSessionForm(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
-      Switch(
-          checked = state.showOnMap,
-          onCheckedChange = viewModel::onShowOnMapChange,
-          enabled = enabled,
-          modifier = Modifier.testTag(C.Tag.plan_session_show_on_map),
-      )
+      Switch(checked = state.showOnMap, onCheckedChange = null, enabled = enabled)
     }
     state.requestError?.let { error ->
       Text(

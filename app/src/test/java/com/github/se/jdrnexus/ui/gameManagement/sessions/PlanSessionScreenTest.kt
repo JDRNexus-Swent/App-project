@@ -116,6 +116,19 @@ class PlanSessionScreenTest {
   }
 
   @Test
+  fun theMapSwitchIsOneControlWithItsLabel() {
+    setContent()
+
+    // TalkBack reads the label with the switch, and the label reacts to a tap.
+    composeTestRule
+        .onNodeWithTag(C.Tag.plan_session_show_on_map)
+        .assertTextContains("Show on the map")
+    composeTestRule.onNodeWithText("Show on the map").performClick()
+
+    assertEquals(listOf("showOnMap(false)"), viewModel.calls)
+  }
+
+  @Test
   fun aTalkBackClickOpensThePickers() {
     setContent()
 
