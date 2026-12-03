@@ -117,8 +117,16 @@ class NavigationWorkspaceRepository(
     return Result.success(Unit)
   }
 
-  override suspend fun updateFile(edit: FileEdit, waitForServer: Boolean): Result<Unit> =
-      error("Not used")
+  /** Applies [edit] like the real repository, so a saved file is found by its new name. */
+  override suspend fun updateFile(edit: FileEdit, waitForServer: Boolean): Result<Unit> {
+    if (files.none { it.id == edit.id }) {
+      return Result.failure(IllegalStateException("Document not found"))
+    }
+    files = files.map {
+      if (it.id == edit.id) it.copy(name = edit.name, content = edit.content) else it
+    }
+    return Result.success(Unit)
+  }
 
   override suspend fun deleteFile(fileId: String): Result<Unit> = error("Not used")
 

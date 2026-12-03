@@ -6,7 +6,6 @@ package com.github.se.jdrnexus.ui.gameManagement.gm
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -16,22 +15,19 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
-import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
+import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.ui.gameManagement.gm.sections.isValidEnemyInput
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,11 +37,11 @@ class GameScreenGMTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private companion object {
-    // Dashboard item indexes when nothing is hidden: header, combat, activity, NPCs, lore.
+    // Dashboard item indexes when nothing is hidden: header, combat, activity, NPCs, documents.
     const val COMBAT_ITEM = 1
     const val ACTIVITY_ITEM = 2
     const val NPCS_ITEM = 3
-    const val LORE_ITEM = 4
+    const val DOCUMENTS_ITEM = 4
     // The Hidden Sections card is inserted right after the header while a section is hidden.
     const val HIDDEN_ITEM = 1
   }
@@ -73,97 +69,40 @@ class GameScreenGMTest {
       GameScreenGMContent(
           GameViewModelGMUiState(combatants = listOf(enemy, healthy, dying)),
           onUpdateEnemyHp = { id, change -> hpChanges += id to change },
-          onRemoveEnemy = { removed = it },
+          onRemoveCombatant = { removed = it },
       )
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.gameGmEnemy(enemy.id)).performScrollTo()
+    composeTestRule.onNodeWithTag(C.Tag.gameGmCombatant(enemy.id)).performScrollTo()
     composeTestRule.onNodeWithText("Goblin").assertIsDisplayed()
     composeTestRule.onNodeWithText("7").assertIsDisplayed()
     composeTestRule.onNodeWithText("/ 12 HP").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Poisoned · AC 14").assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.gameGmEnemyIncrease(enemy.id)).performClick()
     composeTestRule.onNodeWithTag(C.Tag.gameGmEnemyDecrease(enemy.id)).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.gameGmEnemyRemove(enemy.id)).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.gameGmCombatantRemove(enemy.id)).performClick()
     assertEquals(listOf(enemy.id to 1, enemy.id to -1), hpChanges)
     assertEquals(enemy.id, removed)
     // Full and empty HP disable the control that would overshoot.
     composeTestRule.onNodeWithTag(C.Tag.gameGmEnemyIncrease(healthy.id)).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.gameGmEnemyDecrease(dying.id)).assertIsNotEnabled()
-    composeTestRule.onAllNodesWithText("Normal · AC 14").assertCountEquals(2)
   }
 
-  // Verifies active combat exposes and dispatches next-round and end-combat actions.
+  // Verifies active combat exposes and dispatches next-turn and end-combat actions.
   @Test
-  fun activeCombatShowsRoundControls() {
-    var nextRound = 0
+  fun activeCombatShowsTurnControls() {
+    var nextTurn = 0
     var ended = 0
     setContent {
       GameScreenGMContent(
-          GameViewModelGMUiState(isCombatActive = true),
-          onNextRound = { nextRound++ },
+          GameViewModelGMUiState(isCombatActive = true, combatants = listOf(testEnemy())),
+          onNextTurn = { nextTurn++ },
           onEndCombat = { ended++ },
       )
     }
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_next_round).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_next_turn).performClick()
     composeTestRule.onNodeWithTag(C.Tag.game_gm_end_combat).performClick()
-    assertEquals(1, nextRound)
+    assertEquals(1, nextTurn)
     assertEquals(1, ended)
-  }
-
-  // Verifies that the add-enemy dialog can be cancelled and submits valid values.
-  @Test
-  fun addEnemyDialogOpensClosesAndSubmitsValidEnemy() {
-    var added: CombatNPC? = null
-    setContent {
-      GameScreenGMContent(
-          GameViewModelGMUiState(),
-          onAddEnemy = { added = it },
-          renderAddEnemyDialogAsWindow = false,
-      )
-    }
-
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_add_enemy).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_add_enemy_dialog).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_name).performTextInput("Orc")
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_condition).performTextInput("Stunned")
-    composeTestRule.onNodeWithText("Add").assertIsEnabled().performClick()
-    assertEquals("Orc", added?.name)
-    assertEquals(10, added?.hp)
-    assertEquals(10, added?.maxHp)
-    assertEquals("condition_stunned", added?.character?.actions?.single()?.actionID)
-    composeTestRule.onAllNodesWithTag(C.Tag.game_gm_add_enemy_dialog).assertCountEquals(0)
-
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_add_enemy).performClick()
-    composeTestRule.onNodeWithText("Cancel").performClick()
-    composeTestRule.onAllNodesWithTag(C.Tag.game_gm_add_enemy_dialog).assertCountEquals(0)
-  }
-
-  // Verifies invalid enemy input disables submission.
-  @Test
-  fun invalidEnemyInputDisablesAddButton() {
-    setContent {
-      GameScreenGMContent(GameViewModelGMUiState(), renderAddEnemyDialogAsWindow = false)
-    }
-
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_add_enemy).performClick()
-    composeTestRule.onNodeWithText("Add").assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_name).performTextInput("Orc")
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_max_hp).performTextClearance()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_max_hp).performTextInput("0")
-    composeTestRule.onNodeWithText("Add").assertIsNotEnabled()
-    // Current HP above max HP, then a negative AC, are rejected as well.
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_max_hp).performTextClearance()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_max_hp).performTextInput("10")
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_hp).performTextClearance()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_hp).performTextInput("11")
-    composeTestRule.onNodeWithText("Add").assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_hp).performTextClearance()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_hp).performTextInput("5")
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_ac).performTextClearance()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_ac).performTextInput("-1")
-    composeTestRule.onNodeWithText("Add").assertIsNotEnabled()
-    assertFalse(isValidEnemyInput("Orc", 10, 0, 10))
   }
 
   // Verifies the loading state displays its progress indicator.
@@ -186,7 +125,7 @@ class GameScreenGMTest {
     assertEquals(1, retries)
   }
 
-  // Verifies an empty session shows the activity, NPC, and lore empty-state messages.
+  // Verifies an empty session shows the activity, NPC, and group document empty-state messages.
   @Test
   fun emptySessionShowsSectionMessages() {
     setContent { GameScreenGMContent(GameViewModelGMUiState()) }
@@ -194,8 +133,8 @@ class GameScreenGMTest {
     composeTestRule.onNodeWithText("No recent player activity.").assertIsDisplayed()
     scrollToItem(NPCS_ITEM)
     composeTestRule.onNodeWithTag(C.Tag.game_gm_empty_npcs).assertIsDisplayed()
-    scrollToItem(LORE_ITEM)
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_empty_lore).assertIsDisplayed()
+    scrollToItem(DOCUMENTS_ITEM)
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_empty_documents).assertIsDisplayed()
   }
 
   // Verifies the feed shows at most the 8 newest entries, in the newest-first repository order.
@@ -239,18 +178,16 @@ class GameScreenGMTest {
     composeTestRule.onAllNodesWithText("A quiet guide.").assertCountEquals(0)
   }
 
-  // Verifies lore expansion and collapse.
+  // Verifies a group document opens in the reader and closes back to the list.
   @Test
-  fun loreDocumentsExpandAndCollapse() {
-    val lore = testLore()
-    setContent { GameScreenGMContent(GameViewModelGMUiState(loreDocuments = listOf(lore))) }
-    scrollToItem(LORE_ITEM)
-    composeTestRule.onNodeWithText("Ancient Ruins").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Read").performClick()
-    composeTestRule.onNodeWithText("History: Fallen kingdom").performScrollTo().assertIsDisplayed()
-    scrollToItem(LORE_ITEM)
-    composeTestRule.onNodeWithText("Collapse").performClick()
-    composeTestRule.onNodeWithText("Read").assertIsDisplayed()
+  fun groupDocumentOpensInTheReaderAndCloses() {
+    val document = testDocument()
+    setContent { GameScreenGMContent(GameViewModelGMUiState(groupDocuments = listOf(document))) }
+    scrollToItem(DOCUMENTS_ITEM)
+    composeTestRule.onNodeWithTag(C.Tag.gameGmDocument(document.id)).performClick()
+    composeTestRule.onNodeWithText("Fallen kingdom").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_document_close).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.gameGmDocument(document.id)).assertIsDisplayed()
   }
 
   // Verifies shared bottom navigation and dice FAB callback dispatch.
@@ -291,22 +228,26 @@ class GameScreenGMTest {
     composeTestRule.onNodeWithTag(C.Tag.gameGmHide("npcs")).performClick()
     scrollToItem(HIDDEN_ITEM)
     composeTestRule.onNodeWithTag(C.Tag.gameGmRestore("npcs")).performClick()
-    scrollToItem(LORE_ITEM)
-    composeTestRule.onNodeWithTag(C.Tag.gameGmHide("lore")).performClick()
+    scrollToItem(DOCUMENTS_ITEM)
+    composeTestRule.onNodeWithTag(C.Tag.gameGmHide("documents")).performClick()
     scrollToItem(HIDDEN_ITEM)
     composeTestRule.onNodeWithTag(C.Tag.game_gm_hidden_sections).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.gameGmRestore("lore")).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.gameGmRestore("documents")).performClick()
     composeTestRule.onAllNodesWithTag(C.Tag.game_gm_hidden_sections).assertCountEquals(0)
   }
 
   // Verifies hiding active combat preserves the current combat state and callbacks.
   @Test
   fun hidingCombatDoesNotStopCombat() {
-    var nextRound = 0
+    var nextTurn = 0
     setContent {
       GameScreenGMContent(
-          GameViewModelGMUiState(isCombatActive = true, currentRound = 3),
-          onNextRound = { nextRound++ },
+          GameViewModelGMUiState(
+              isCombatActive = true,
+              currentRound = 3,
+              combatants = listOf(testEnemy()),
+          ),
+          onNextTurn = { nextTurn++ },
       )
     }
 
@@ -314,8 +255,8 @@ class GameScreenGMTest {
     composeTestRule.onNodeWithTag(C.Tag.gameGmRestore("combat")).performClick()
     composeTestRule.onNodeWithText("ACTIVE").assertIsDisplayed()
     composeTestRule.onNodeWithText("Round 3").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_next_round).performClick()
-    assertEquals(1, nextRound)
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_next_turn).performClick()
+    assertEquals(1, nextTurn)
   }
 
   // Verifies the ViewModel-connected screen renders the state and forwards every action.
@@ -339,10 +280,10 @@ class GameScreenGMTest {
     composeTestRule.onNodeWithText("Sunken Crown").assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.game_gm_start_combat).performClick()
     composeTestRule.onNodeWithTag(C.Tag.gameGmEnemyIncrease("enemy-1")).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.gameGmEnemyRemove("enemy-1")).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.gameGmCombatantRemove("enemy-1")).performClick()
     viewModel.state.value = viewModel.state.value.copy(isCombatActive = true)
     scrollToItem(COMBAT_ITEM)
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_next_round).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_next_turn).performClick()
     composeTestRule.onNodeWithTag(C.Tag.game_gm_end_combat).performClick()
     scrollToItem(ACTIVITY_ITEM) // the error item takes the slot before the activity card
     composeTestRule.onNodeWithText("Retry").performClick()
@@ -364,6 +305,33 @@ class GameScreenGMTest {
     )
     assertEquals("Map", selectedTab)
     assertEquals(1, diceClicks)
+  }
+
+  // Verifies the combat dialogs, opened in their own window, reach the ViewModel.
+  @Test
+  fun combatDialogsForwardTheirActionsToViewModel() {
+    val viewModel =
+        FakeGameViewModelGM(
+            GameViewModelGMUiState(
+                combatants = listOf(testEnemy()),
+                playerSheets = listOf(CombatSheet("aria-sheet", "aria-player", "Aria", null)),
+            )
+        )
+    setContent { GameScreenGM(viewModel = viewModel) }
+
+    scrollToItem(COMBAT_ITEM)
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_add_combatant).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.gameGmPlayerSheet("aria-sheet")).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_initiative_field).performTextInput("17")
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_add_combatant_confirm).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.gameGmCombatantEditInitiative("enemy-1")).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_initiative_field).performTextReplacement("9")
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_initiative_save).performClick()
+
+    assertEquals(
+        listOf("addPlayerCombatant(aria-sheet, 17)", "updateInitiative(enemy-1, 9)"),
+        viewModel.calls,
+    )
   }
 
   private fun setContent(content: @Composable () -> Unit) {
@@ -390,26 +358,23 @@ class GameScreenGMTest {
           character =
               CharacterFile(
                   name = name,
-                  stats = listOf(CharacterStat("armorClass", "Armor Class", 14.0)),
-                  // Only the default enemy carries a condition, so the "Normal" fallback is shown
-                  // too.
-                  actions =
-                      if (id == "enemy-1")
-                          listOf(CharacterAction("condition_poisoned", "Poisoned", ""))
-                      else emptyList(),
+                  stats = emptyList(),
+                  actions = emptyList(),
                   hp = CharacterHealthPoints(hp, maxHp),
               ),
       )
 
-  private fun testLore() =
-      LoreDocument(
+  private fun testDocument() =
+      GroupDocument(
           id = "lore-1",
+          name = "Ancient Ruins",
+          type = DocumentType.TEXT,
+          isHidden = false,
           lore =
               LoreFile(
                   title = "Ancient Ruins",
                   sections = listOf(LoreSection("history", "History", "Fallen kingdom")),
               ),
-          isShared = true,
       )
 
   /** Records every call the screen makes; the state is set by the test, never derived. */
@@ -424,6 +389,14 @@ class GameScreenGMTest {
 
     override fun addEnemy(enemy: CombatNPC) {
       calls += "addEnemy(${enemy.id})"
+    }
+
+    override fun addPlayerCombatant(sheetId: String, initiative: Int) {
+      calls += "addPlayerCombatant($sheetId, $initiative)"
+    }
+
+    override fun addEnemyFromSheet(sheetId: String, initiative: Int) {
+      calls += "addEnemyFromSheet($sheetId, $initiative)"
     }
 
     override fun updateInitiative(combatantId: String, initiative: Int) {
@@ -508,6 +481,10 @@ class GameScreenGMTest {
 
     override fun setLoreVisibility(documentId: String, isShared: Boolean) {
       calls += "setLoreVisibility($documentId, $isShared)"
+    }
+
+    override fun loadGroupDocuments() {
+      calls += "loadGroupDocuments"
     }
   }
 }

@@ -5,7 +5,28 @@ package com.github.se.jdrnexus.ui.gameManagement.gm
 
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
+import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * A lore or character sheet placed in the group, as the Game Master reads it on the game screen.
+ *
+ * @property id The id of the sheet's file.
+ * @property name The file's name.
+ * @property type [DocumentType.TEXT] for a lore sheet, [DocumentType.CHARACTER] for a character
+ *   sheet.
+ * @property isHidden Whether players cannot see it: the sheet or a group folder above it is hidden.
+ * @property lore The decoded lore of a readable lore sheet, otherwise null.
+ * @property character The decoded character of a readable character sheet, otherwise null.
+ */
+data class GroupDocument(
+    val id: String,
+    val name: String,
+    val type: DocumentType,
+    val isHidden: Boolean,
+    val lore: LoreFile? = null,
+    val character: CharacterFile? = null,
+)
 
 /** A participant of the live combat, shown in turn order. */
 sealed interface Combatant {
@@ -45,6 +66,23 @@ data class CombatNPC(
     get() = character.hp.max
 }
 
+/**
+ * A character sheet placed in the group that can join a combat.
+ *
+ * @property sheetId The id of the sheet's file in the workspace.
+ * @property ownerId The user who owns the sheet: a player for a player character, the Game Master
+ *   for an enemy template.
+ * @property name The name shown in the list: the trimmed character name, or the file name when the
+ *   character has no name or the sheet cannot be read.
+ * @property character The sheet's content, or null when it cannot be read.
+ */
+data class CombatSheet(
+    val sheetId: String,
+    val ownerId: String,
+    val name: String,
+    val character: CharacterFile?,
+)
+
 /** Represents a Non-Player Character (NPC) in the campaign. */
 data class Npc(
     val id: String,
@@ -81,13 +119,23 @@ data class LoreDocument(
  *   during a combat where nobody has the turn yet: one started with nobody in it, or one saved
  *   before turns existed. In both cases, the next turn goes to the first combatant of the order.
  * @property isAdvancingTurn Whether a [GameViewModelGM.nextTurn] request is still being saved.
+ * @property playerSheets The players' character sheets placed in the group, sorted by name: they
+ *   join as player characters.
+ * @property enemySheets The Game Master's own character sheets placed in the group, hidden ones
+ *   included, sorted by name: each one can be copied as an enemy any number of times.
  * @property isGameStarted Whether the campaign's game session has been started.
  * @property isStartingGame Whether a [GameViewModelGM.startGame] request is still being saved.
+ * @property groupDocuments The group's lore and character sheets, hidden ones included, sorted by
+ *   name.
+ * @property groupDocumentsLoadFailed Whether the last load of the group's sheets failed; cleared
+ *   once a later [GameViewModelGM.loadGroupDocuments] call loads them.
  */
 data class GameViewModelGMUiState(
     val combatants: List<Combatant> = emptyList(),
     val currentCombatantId: String? = null,
     val isAdvancingTurn: Boolean = false,
+    val playerSheets: List<CombatSheet> = emptyList(),
+    val enemySheets: List<CombatSheet> = emptyList(),
     val isCombatActive: Boolean = false,
     val currentRound: Int = 1,
     val activityFeed: List<ActivityItem> = emptyList(),
@@ -99,6 +147,8 @@ data class GameViewModelGMUiState(
     val error: String = "",
     val isGameStarted: Boolean = false,
     val isStartingGame: Boolean = false,
+    val groupDocuments: List<GroupDocument> = emptyList(),
+    val groupDocumentsLoadFailed: Boolean = false,
 )
 
 /**
@@ -117,6 +167,23 @@ interface GameViewModelGM {
   fun startGame()
 
   // ==================== 1. Live Combat Management ====================
+
+  /**
+   * Adds the player character of [sheetId], one of [GameViewModelGMUiState.playerSheets]. A sheet
+   * already in the combat is rejected.
+   *
+   * @param initiative The whole number the player rolled, typed by the GM.
+   */
+  fun addPlayerCombatant(sheetId: String, initiative: Int)
+
+  /**
+   * Adds an enemy copied from [sheetId], one of [GameViewModelGMUiState.enemySheets]. The same
+   * sheet can be added several times; each copy has its own HP. An unreadable sheet is reported in
+   * [uiState].
+   *
+   * @param initiative The whole number rolled for this enemy, typed by the GM.
+   */
+  fun addEnemyFromSheet(sheetId: String, initiative: Int)
 
   /**
    * Adds an enemy typed by hand. Kept for the current add-enemy dialog until the combat interface
@@ -237,4 +304,12 @@ interface GameViewModelGM {
    * @param isShared True if accessible to players, false if restricted to GM.
    */
   fun setLoreVisibility(documentId: String, isShared: Boolean)
+
+  // ==================== 5. Group Documents ====================
+
+  /**
+   * Observes the group's lore and character sheets into [GameViewModelGMUiState.groupDocuments],
+   * again after a failure. Does nothing while they are already observed.
+   */
+  fun loadGroupDocuments()
 }

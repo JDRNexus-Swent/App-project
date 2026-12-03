@@ -14,9 +14,11 @@ import kotlinx.coroutines.flow.Flow
  * @property longitude Longitude of [placeName], as found by the city search.
  * @property freeSeats Seats still open to new players; 0 means the table is full.
  * @property showOnMap Whether the session is also listed publicly on the Map.
- * @property groupName The group's name. The repository fills it when it reads a session; the value
- *   given to [PlannedSessionRepository.saveNextSession] is ignored.
- * @property gameMasterName The Game Master's display name, filled and ignored like [groupName].
+ * @property groupName The group's name. [PlannedSessionRepository.saveNextSession] ignores the
+ *   value given and stores a copy of the group's name, cut to [MAX_TEXT_LENGTH] characters; a
+ *   session read back holds that copy, or "" when the stored document has none.
+ * @property gameMasterName The Game Master's display name, saved, cut and read back like
+ *   [groupName].
  */
 data class PlannedSession(
     val groupId: String,
@@ -33,21 +35,37 @@ data class PlannedSession(
 
   /**
    * Checks that the session can be stored: a group id, a place and a game system that are not
-   * blank, coordinates on the globe, and no negative seats. A date in the past is not checked here,
-   * because only the caller knows the current time.
+   * blank, a game system of at most [MAX_TEXT_LENGTH] characters, a place of at most
+   * [MAX_PLACE_LENGTH], coordinates on the globe, and no negative seats. A date in the past is not
+   * checked here, because only the caller knows the current time.
    *
-   * @return [PlannedSessionError.INVALID_SESSION] for the first field that fails.
+   * @return success, or a [PlannedSessionException] with [PlannedSessionError.INVALID_SESSION] when
+   *   any check fails, without saying which.
    */
   fun validate(): Result<Unit> {
     val valid =
         groupId.isNotBlank() &&
             placeName.isNotBlank() &&
             gameSystem.isNotBlank() &&
+            gameSystem.length <= MAX_TEXT_LENGTH &&
+            placeName.length <= MAX_PLACE_LENGTH &&
             latitude in -90.0..90.0 &&
             longitude in -180.0..180.0 &&
             freeSeats >= 0
     return if (valid) Result.success(Unit)
     else Result.failure(PlannedSessionException(PlannedSessionError.INVALID_SESSION))
+  }
+
+  companion object {
+    /**
+     * Longest game system, group name and Game Master name, in characters. The `map_sessions` rule
+     * in `firestore.rules` applies the same limit to the listing's `title`, `gameMasterName` and
+     * `gameSystem`.
+     */
+    const val MAX_TEXT_LENGTH = 100
+
+    /** Longest place name, in characters. The `map_sessions` rule applies the same limit. */
+    const val MAX_PLACE_LENGTH = 200
   }
 }
 
@@ -63,8 +81,9 @@ data class PlannedSession(
  * time filters by time itself.
  *
  * Failures are returned as a [Result.failure] holding a [PlannedSessionException], except
- * [kotlinx.coroutines.CancellationException], which is rethrown. The flows instead end with the
- * [PlannedSessionException], for example when the user leaves the group or signs out.
+ * [kotlinx.coroutines.CancellationException], which is rethrown. [observeNextSession] instead ends
+ * with the [PlannedSessionException], for example when the user leaves the group or signs out;
+ * [observeNextSessions] handles a refused group itself, see there.
  */
 interface PlannedSessionRepository {
 
@@ -75,6 +94,11 @@ interface PlannedSessionRepository {
    * Emits the next sessions of the groups in [groupIds] (the user's own groups, for the Map), then
    * again after each change. Groups without a session are left out; an empty [groupIds] emits an
    * empty list.
+   *
+   * A group whose read is refused ([PlannedSessionError.PERMISSION_DENIED], for example after the
+   * user left it) counts as having no session; that group is not watched again until the flow is
+   * collected again. Any other error ends the flow with the [PlannedSessionException]. Signed out,
+   * every group is refused, so the flow emits an empty list and ends.
    */
   fun observeNextSessions(groupIds: List<String>): Flow<List<PlannedSession>>
 

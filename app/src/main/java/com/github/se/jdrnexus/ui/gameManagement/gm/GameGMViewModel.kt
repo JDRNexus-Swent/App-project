@@ -6,8 +6,11 @@ package com.github.se.jdrnexus.ui.gameManagement.gm
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.github.se.jdrnexus.codec.JDRFileCodecException
+import com.github.se.jdrnexus.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
+import com.github.se.jdrnexus.model.filerepresentation.characterSheetSummary
 import com.github.se.jdrnexus.model.gameManagement.GameActivityEntry
 import com.github.se.jdrnexus.model.gameManagement.GameCombatNPC
 import com.github.se.jdrnexus.model.gameManagement.GameCombatant
@@ -23,6 +26,13 @@ import com.github.se.jdrnexus.model.gameManagement.withCombatant
 import com.github.se.jdrnexus.model.gameManagement.withInitiative
 import com.github.se.jdrnexus.model.gameManagement.withNextTurn
 import com.github.se.jdrnexus.model.gameManagement.withoutCombatant
+import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
+import com.github.se.jdrnexus.model.personalSpace.DocumentType
+import com.github.se.jdrnexus.model.personalSpace.GroupFile
+import com.github.se.jdrnexus.model.personalSpace.GroupRepository
+import com.github.se.jdrnexus.model.personalSpace.JDRFile
+import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
+import com.github.se.jdrnexus.model.personalSpace.observeGroupFiles
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -30,6 +40,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -38,13 +50,21 @@ import kotlinx.coroutines.sync.withLock
 /** Factory for creating a GM session ViewModel with repository interfaces. */
 class GameViewModelGMViewModelFactory(
     private val sessionRepository: GameSessionRepository,
+    private val workspaceRepository: WorkspaceRepository,
+    private val groupRepository: GroupRepository,
     private val groupId: String,
 ) : ViewModelProvider.Factory {
 
   @Suppress("UNCHECKED_CAST")
   override fun <T : ViewModel> create(modelClass: Class<T>): T {
     if (modelClass.isAssignableFrom(GameViewModelGMViewModel::class.java)) {
-      return GameViewModelGMViewModel(sessionRepository, groupId) as T
+      return GameViewModelGMViewModel(
+          sessionRepository,
+          workspaceRepository,
+          groupRepository,
+          groupId,
+      )
+          as T
     }
     throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
   }
@@ -56,10 +76,19 @@ class GameViewModelGMViewModelFactory(
  * Writes are serialized and only reflected in the UI after the repository accepts them. Firestore
  * rules remain the authority for GM-only writes; failed permission checks are exposed as UI errors.
  *
- * The combat's turn rules live in `CombatTurns.kt`; this ViewModel saves their result.
+ * The combat is built from the character sheets placed in the group, read through
+ * [WorkspaceRepository.observeGroupFiles] with hidden ones included: the players' sheets join as
+ * player characters, the Game Master's own sheets are copied as enemies. The turn rules live in
+ * `CombatTurns.kt`.
+ *
+ * The group's lore and character sheets, hidden ones included, are also read through
+ * [WorkspaceRepository.observeGroupFiles] for the group documents section, and only shown, never
+ * written.
  */
 class GameViewModelGMViewModel(
     private val sessionRepository: GameSessionRepository,
+    private val workspaceRepository: WorkspaceRepository,
+    private val groupRepository: GroupRepository,
     private val groupId: String,
 ) : ViewModel(), GameViewModelGM {
 
@@ -70,6 +99,8 @@ class GameViewModelGMViewModel(
   private var sessionJob: Job? = null
   private var loreJob: Job? = null
   private var activityJob: Job? = null
+  private var sheetsJob: Job? = null
+  private var groupDocumentsJob: Job? = null
   /**
    * The last session received or saved. Changes start from it rather than from [uiState], which
    * shows the combatants sorted and so loses the order they were added in.
@@ -79,11 +110,15 @@ class GameViewModelGMViewModel(
   private var sessionLoadCompleted = false
   private var loreLoaded = false
   private var activityLoaded = false
+  private var sheetsLoaded = false
+  private var groupDocumentsLoaded = false
 
   init {
     observeSession()
     observeLoreDocuments()
     observeActivityFeed()
+    observeCombatSheets()
+    loadGroupDocuments()
   }
 
   override fun startGame() {
@@ -93,6 +128,43 @@ class GameViewModelGMViewModel(
     // The save can end in several ways, including before it starts: clear the flag for all of them.
     mutateSession { session -> session.copy(isGameStarted = true) }
         .invokeOnCompletion { _uiState.update { it.copy(isStartingGame = false) } }
+  }
+
+  override fun addPlayerCombatant(sheetId: String, initiative: Int) {
+    mutateSession { session ->
+      val sheet =
+          _uiState.value.playerSheets.find { it.sheetId == sheetId }
+              ?: throw IllegalArgumentException(PLAYER_SHEET_NOT_FOUND_ERROR)
+      require(session.combatants.none { it is GamePlayerCombatant && it.sheetId == sheetId }) {
+        PLAYER_ALREADY_IN_COMBAT_ERROR
+      }
+      session.withCombatant(
+          GamePlayerCombatant(
+              id = UUID.randomUUID().toString(),
+              sheetId = sheet.sheetId,
+              ownerId = sheet.ownerId,
+              name = sheet.name,
+              initiative = initiative,
+          )
+      )
+    }
+  }
+
+  override fun addEnemyFromSheet(sheetId: String, initiative: Int) {
+    mutateSession { session ->
+      val sheet =
+          _uiState.value.enemySheets.find { it.sheetId == sheetId }
+              ?: throw IllegalArgumentException(ENEMY_SHEET_NOT_FOUND_ERROR)
+      val character = sheet.character ?: throw IllegalArgumentException(UNREADABLE_SHEET_ERROR)
+      session.withCombatant(
+          GameCombatNPC(
+              id = UUID.randomUUID().toString(),
+              character = character,
+              initiative = initiative,
+              sourceSheetId = sheet.sheetId,
+          )
+      )
+    }
   }
 
   override fun addEnemy(enemy: CombatNPC) {
@@ -345,6 +417,29 @@ class GameViewModelGMViewModel(
     }
   }
 
+  override fun loadGroupDocuments() {
+    if (groupDocumentsJob?.isActive == true) return
+    // Only the first load counts in isLoading: a retry leaves the rest of the screen usable.
+    groupDocumentsJob = viewModelScope.launch {
+      workspaceRepository
+          .observeGroupFiles(groupId, includeHidden = true)
+          .catch { _ ->
+            _uiState.update { it.copy(groupDocumentsLoadFailed = true) }
+            markGroupDocumentsLoaded()
+          }
+          .collect { files ->
+            val documents =
+                files
+                    .mapNotNull { it.toGroupDocument() }
+                    .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, GroupDocument::name))
+            _uiState.update {
+              it.copy(groupDocuments = documents, groupDocumentsLoadFailed = false)
+            }
+            markGroupDocumentsLoaded()
+          }
+    }
+  }
+
   /** Observes the campaign session and updates the UI state as snapshots arrive. */
   private fun observeSession() {
     if (sessionJob?.isActive == true) return
@@ -398,6 +493,61 @@ class GameViewModelGMViewModel(
             }
             markLoreLoaded()
           }
+    }
+  }
+
+  /**
+   * Observes the character sheets placed in the group, hidden ones included, and splits them into
+   * the players' sheets and the Game Master's own sheets.
+   */
+  private fun observeCombatSheets() {
+    if (sheetsJob?.isActive == true) return
+    sheetsLoaded = false
+    refreshLoading()
+    sheetsJob = viewModelScope.launch {
+      combine(
+              groupRepository.getGroupFlow(groupId),
+              workspaceRepository.observeGroupFiles(groupId, includeHidden = true).map { files ->
+                files.map { it.file }
+              },
+          ) { group, files ->
+            group to files
+          }
+          .catch { failure ->
+            reportError(failure, SHEETS_LOAD_ERROR)
+            markSheetsLoaded()
+          }
+          .collect { (group, files) ->
+            setCombatSheets(group, files)
+            markSheetsLoaded()
+          }
+    }
+  }
+
+  private fun setCombatSheets(group: CampaignGroup?, files: List<JDRFile>) {
+    if (group == null) {
+      _uiState.update {
+        it.copy(
+            playerSheets = emptyList(),
+            enemySheets = emptyList(),
+            error = GROUP_NOT_FOUND_ERROR,
+        )
+      }
+      return
+    }
+    val sheets =
+        files
+            .filter { it.type == DocumentType.CHARACTER }
+            .map { it.toCombatSheet() }
+            .sortedBy { it.name.lowercase() }
+    _uiState.update {
+      it.copy(
+          playerSheets =
+              sheets.filter { sheet ->
+                sheet.ownerId != group.gameMasterId && sheet.ownerId in group.participantIds
+              },
+          enemySheets = sheets.filter { sheet -> sheet.ownerId == group.gameMasterId },
+      )
     }
   }
 
@@ -471,15 +621,57 @@ class GameViewModelGMViewModel(
     refreshLoading()
   }
 
+  /** Marks the group's character sheets as loaded and refreshes the screen loading state. */
+  private fun markSheetsLoaded() {
+    sheetsLoaded = true
+    refreshLoading()
+  }
+
   /** Marks the activity feed as loaded and refreshes the screen loading state. */
   private fun markActivityLoaded() {
     activityLoaded = true
     refreshLoading()
   }
 
-  /** Keeps the screen loading until the session, lore, and activity feed have all loaded. */
+  /** Marks the group's documents as loaded and refreshes the screen loading state. */
+  private fun markGroupDocumentsLoaded() {
+    groupDocumentsLoaded = true
+    refreshLoading()
+  }
+
+  /**
+   * Keeps the screen loading until the session, lore, activity feed, character sheets and group
+   * documents have all loaded.
+   */
   private fun refreshLoading() {
-    _uiState.update { it.copy(isLoading = !(sessionLoadCompleted && loreLoaded && activityLoaded)) }
+    _uiState.update {
+      it.copy(
+          isLoading =
+              !(sessionLoadCompleted &&
+                  loreLoaded &&
+                  activityLoaded &&
+                  sheetsLoaded &&
+                  groupDocumentsLoaded)
+      )
+    }
+  }
+
+  /**
+   * Decodes this lore or character sheet for the reader; null for any other type. A sheet whose
+   * content cannot be decoded is kept without content, so the reader can say it is unreadable.
+   */
+  private fun GroupFile.toGroupDocument(): GroupDocument? {
+    val document = GroupDocument(file.id, file.name, file.type, isHidden)
+    return try {
+      when (file.type) {
+        DocumentType.TEXT -> document.copy(lore = JDRFileJsonCodec.deserializeLore(file.content))
+        DocumentType.CHARACTER ->
+            document.copy(character = JDRFileJsonCodec.deserializeCharacter(file.content))
+        else -> null
+      }
+    } catch (e: JDRFileCodecException) {
+      document
+    }
   }
 
   /** Exposes a failure message in the UI state, using [fallback] when none is available. */
@@ -546,6 +738,26 @@ class GameViewModelGMViewModel(
         is GameCombatNPC -> CombatNPC(id, character, initiative, sourceSheetId)
       }
 
+  /**
+   * Reads this group file as a combat sheet. The name follows the group workspace cards
+   * ([characterSheetSummary]): the trimmed sheet name, or the file name when it is blank or the
+   * sheet cannot be read. An unreadable sheet gives a null character.
+   */
+  private fun JDRFile.toCombatSheet(): CombatSheet {
+    val character =
+        try {
+          JDRFileJsonCodec.deserializeCharacter(content)
+        } catch (_: JDRFileCodecException) {
+          null
+        }
+    return CombatSheet(
+        sheetId = id,
+        ownerId = ownerId,
+        name = characterSheetSummary(content).name ?: name,
+        character = character,
+    )
+  }
+
   /** Converts this UI NPC to its repository model. */
   private fun Npc.toRepositoryNpc() = GameNpc(id, name, portraitUrl, information)
 
@@ -558,7 +770,7 @@ class GameViewModelGMViewModel(
   /** Converts this repository lore entry to its UI model. */
   private fun GameLoreEntry.toUiLore() = LoreDocument(id, lore, isShared)
 
-  private companion object {
+  internal companion object {
     const val SESSION_LOAD_ERROR = "Failed to load the campaign session."
     const val SESSION_SAVE_ERROR = "Failed to save the campaign session."
     const val LORE_LOAD_ERROR = "Failed to load campaign lore."
@@ -570,5 +782,11 @@ class GameViewModelGMViewModel(
     const val LORE_VISIBILITY_ERROR = "Failed to update lore visibility."
     const val ACTIVITY_LOAD_ERROR = "Failed to load the activity feed."
     const val ACTIVITY_SYNC_ERROR = "Failed to synchronize the activity feed."
+    const val SHEETS_LOAD_ERROR = "Failed to load the group's character sheets."
+    const val GROUP_NOT_FOUND_ERROR = "This group no longer exists."
+    const val PLAYER_SHEET_NOT_FOUND_ERROR = "This player character is not in the group."
+    const val ENEMY_SHEET_NOT_FOUND_ERROR = "This enemy sheet is not in the group."
+    const val PLAYER_ALREADY_IN_COMBAT_ERROR = "This player character is already in the combat."
+    const val UNREADABLE_SHEET_ERROR = "This character sheet cannot be read."
   }
 }
