@@ -15,6 +15,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Lowest modifier a roll can have; a lower one makes no sense for a single die. */
+const val MIN_DICE_MODIFIER = -20
+
+/** Highest modifier a roll can have; a higher one makes no sense for a single die. */
+const val MAX_DICE_MODIFIER = 20
+
+/** Brings [modifier] within [MIN_DICE_MODIFIER]..[MAX_DICE_MODIFIER]. */
+fun limitDiceModifier(modifier: Int): Int = modifier.coerceIn(MIN_DICE_MODIFIER, MAX_DICE_MODIFIER)
+
 /**
  * Factory responsible for instantiating the DiceViewModel with its required dependencies. This
  * class tells the Android framework exactly how to construct the ViewModel.
@@ -24,6 +33,7 @@ class DiceViewModelFactory(
     private val diceRepository: DiceRepository?,
     private val groupId: String? = null,
     private val connectivityRepository: ConnectivityRepository? = null,
+    private val initialModifier: Int = 0,
 ) : ViewModelProvider.Factory {
 
   @Suppress("UNCHECKED_CAST")
@@ -31,7 +41,14 @@ class DiceViewModelFactory(
     // Verify that the requested ViewModel class matches our DiceViewModel
     if (modelClass.isAssignableFrom(DiceViewModel::class.java)) {
       // Construct and return the ViewModel with the provided parameters
-      return DiceViewModel(diceLogic, diceRepository, groupId, connectivityRepository) as T
+      return DiceViewModel(
+          diceLogic,
+          diceRepository,
+          groupId,
+          connectivityRepository,
+          initialModifier,
+      )
+          as T
     }
     throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
   }
@@ -48,16 +65,20 @@ class DiceViewModelFactory(
  * @property connectivityRepository Tells whether the device is online, for group rolls: saving one
  *   needs the server, so offline, or when the connection drops while it is saved, the save stops
  *   with an error instead of waiting forever. May be null when [groupId] is null.
+ * @param initialModifier The modifier the dice start with, for example a stat of the player's
+ *   character; brought within [MIN_DICE_MODIFIER]..[MAX_DICE_MODIFIER].
  */
 class DiceViewModel(
     private val diceLogic: DiceLogic,
     private val diceRepository: DiceRepository?,
     private val groupId: String? = null,
     private val connectivityRepository: ConnectivityRepository? = null,
+    initialModifier: Int = 0,
 ) : ViewModel(), DiceInterfaceVM {
 
   // Internal mutable state
-  private val _uiState = MutableStateFlow(DiceUiState())
+  private val _uiState =
+      MutableStateFlow(DiceUiState(modifier = limitDiceModifier(initialModifier)))
   // Public immutable state exposed to the UI
   val uiState: StateFlow<DiceUiState> = _uiState.asStateFlow()
 
@@ -66,15 +87,12 @@ class DiceViewModel(
   }
 
   override fun setModifier(modifier: Int) {
-    val newModifier = modifier.coerceIn(-20, 20)
-    _uiState.update { currentState -> currentState.copy(modifier = newModifier) }
+    _uiState.update { currentState -> currentState.copy(modifier = limitDiceModifier(modifier)) }
   }
 
   override fun increaseModifier(modifier: Int) {
     _uiState.update { currentState ->
-      // modifier should be between 20 and -20 (more is incoherent)
-      val newModifier = (currentState.modifier + modifier).coerceIn(-20, 20)
-      currentState.copy(modifier = newModifier)
+      currentState.copy(modifier = limitDiceModifier(currentState.modifier + modifier))
     }
   }
 

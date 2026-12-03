@@ -9,12 +9,10 @@ import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.codec.JDRFileCodecException
 import com.github.se.jdrnexus.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
-import com.github.se.jdrnexus.model.filerepresentation.LoreSection
 import com.github.se.jdrnexus.model.filerepresentation.characterSheetSummary
 import com.github.se.jdrnexus.model.gameManagement.GameActivityEntry
 import com.github.se.jdrnexus.model.gameManagement.GameCombatNPC
 import com.github.se.jdrnexus.model.gameManagement.GameCombatant
-import com.github.se.jdrnexus.model.gameManagement.GameLoreEntry
 import com.github.se.jdrnexus.model.gameManagement.GameNpc
 import com.github.se.jdrnexus.model.gameManagement.GamePlayerCombatant
 import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
@@ -97,7 +95,6 @@ class GameViewModelGMViewModel(
 
   private val writeMutex = Mutex()
   private var sessionJob: Job? = null
-  private var loreJob: Job? = null
   private var activityJob: Job? = null
   private var sheetsJob: Job? = null
   private var groupDocumentsJob: Job? = null
@@ -108,14 +105,12 @@ class GameViewModelGMViewModel(
   private var session = GameSessionSnapshot()
   private var sessionLoaded = false
   private var sessionLoadCompleted = false
-  private var loreLoaded = false
   private var activityLoaded = false
   private var sheetsLoaded = false
   private var groupDocumentsLoaded = false
 
   init {
     observeSession()
-    observeLoreDocuments()
     observeActivityFeed()
     observeCombatSheets()
     loadGroupDocuments()
@@ -289,134 +284,6 @@ class GameViewModelGMViewModel(
     mutateSession { session -> session.copy(npcs = session.npcs.filterNot { it.id == npcId }) }
   }
 
-  override fun loadLoreDocuments() {
-    observeLoreDocuments()
-  }
-
-  override fun selectLoreDocument(documentId: String) {
-    _uiState.update { state ->
-      state.copy(
-          selectedLoreDocument = state.loreDocuments.find { it.id == documentId },
-          hasUnsavedLoreChanges = false,
-      )
-    }
-  }
-
-  override fun updateLoreTitle(title: String) {
-    updateSelectedLoreDocument { document ->
-      document.copy(lore = document.lore.copy(title = title))
-    }
-  }
-
-  override fun addLoreSection(title: String, description: String) {
-    if (title.isBlank()) {
-      reportError(IllegalArgumentException(LORE_SECTION_TITLE_ERROR), LORE_EDIT_ERROR)
-      return
-    }
-    val section = LoreSection(UUID.randomUUID().toString(), title, description)
-    updateSelectedLoreDocument { document ->
-      document.copy(lore = document.lore.copy(sections = document.lore.sections + section))
-    }
-  }
-
-  override fun updateLoreSectionTitle(sectionID: String, title: String) {
-    updateLoreSection(sectionID) { it.copy(title = title) }
-  }
-
-  override fun updateLoreSectionDescription(sectionID: String, description: String) {
-    updateLoreSection(sectionID) { it.copy(description = description) }
-  }
-
-  override fun removeLoreSection(sectionID: String) {
-    updateSelectedLoreDocument { document ->
-      if (document.lore.sections.none { it.sectionID == sectionID }) {
-        reportError(IllegalArgumentException(LORE_SECTION_NOT_FOUND_ERROR), LORE_EDIT_ERROR)
-        null
-      } else {
-        document.copy(
-            lore =
-                document.lore.copy(
-                    sections = document.lore.sections.filterNot { it.sectionID == sectionID }
-                )
-        )
-      }
-    }
-  }
-
-  override fun saveLoreDocument(document: LoreDocument) {
-    viewModelScope.launch {
-      if (document.id.isBlank() || document.lore.title.isBlank()) {
-        reportError(IllegalArgumentException("Lore ID and title are required."), LORE_SAVE_ERROR)
-        return@launch
-      }
-      try {
-        sessionRepository
-            .saveLore(groupId, document.toRepositoryLore())
-            .fold(
-                onSuccess = {
-                  _uiState.update { state ->
-                    val documents =
-                        state.loreDocuments.filterNot { it.id == document.id } + document
-                    val selected =
-                        if (state.selectedLoreDocument?.id == document.id) document
-                        else state.selectedLoreDocument
-                    state.copy(
-                        loreDocuments = documents,
-                        selectedLoreDocument = selected,
-                        hasUnsavedLoreChanges =
-                            if (state.selectedLoreDocument?.id == document.id) false
-                            else state.hasUnsavedLoreChanges,
-                        error = "",
-                    )
-                  }
-                },
-                onFailure = { failure -> reportError(failure, LORE_SAVE_ERROR) },
-            )
-      } catch (cancellation: CancellationException) {
-        throw cancellation
-      } catch (failure: Exception) {
-        reportError(failure, LORE_SAVE_ERROR)
-      }
-    }
-  }
-
-  override fun setLoreVisibility(documentId: String, isShared: Boolean) {
-    viewModelScope.launch {
-      if (_uiState.value.loreDocuments.none { it.id == documentId }) {
-        reportError(IllegalArgumentException("Lore document was not found."), LORE_VISIBILITY_ERROR)
-        return@launch
-      }
-      try {
-        sessionRepository
-            .setLoreVisibility(groupId, documentId, isShared)
-            .fold(
-                onSuccess = {
-                  _uiState.update { state ->
-                    val documents =
-                        state.loreDocuments.map {
-                          if (it.id == documentId) it.copy(isShared = isShared) else it
-                        }
-                    val selected =
-                        state.selectedLoreDocument?.let {
-                          if (it.id == documentId) it.copy(isShared = isShared) else it
-                        }
-                    state.copy(
-                        loreDocuments = documents,
-                        selectedLoreDocument = selected,
-                        error = "",
-                    )
-                  }
-                },
-                onFailure = { failure -> reportError(failure, LORE_VISIBILITY_ERROR) },
-            )
-      } catch (cancellation: CancellationException) {
-        throw cancellation
-      } catch (failure: Exception) {
-        reportError(failure, LORE_VISIBILITY_ERROR)
-      }
-    }
-  }
-
   override fun loadGroupDocuments() {
     if (groupDocumentsJob?.isActive == true) return
     // Only the first load counts in isLoading: a retry leaves the rest of the screen usable.
@@ -463,35 +330,6 @@ class GameViewModelGMViewModel(
               else updated
             }
             markSessionLoaded()
-          }
-    }
-  }
-
-  /** Observes campaign lore and updates the document list while preserving the selection. */
-  private fun observeLoreDocuments() {
-    if (loreJob?.isActive == true) return
-    loreLoaded = false
-    refreshLoading()
-    loreJob = viewModelScope.launch {
-      sessionRepository
-          .observeLore(groupId)
-          .catch { failure ->
-            reportError(failure, LORE_LOAD_ERROR)
-            markLoreLoaded()
-          }
-          .collect { entries ->
-            _uiState.update { state ->
-              val documents = entries.map { it.toUiLore() }
-              state.copy(
-                  loreDocuments = documents,
-                  selectedLoreDocument =
-                      state.selectedLoreDocument?.let { selected ->
-                        if (state.hasUnsavedLoreChanges) selected
-                        else documents.find { it.id == selected.id }
-                      },
-              )
-            }
-            markLoreLoaded()
           }
     }
   }
@@ -615,12 +453,6 @@ class GameViewModelGMViewModel(
     refreshLoading()
   }
 
-  /** Marks campaign lore as loaded and refreshes the screen loading state. */
-  private fun markLoreLoaded() {
-    loreLoaded = true
-    refreshLoading()
-  }
-
   /** Marks the group's character sheets as loaded and refreshes the screen loading state. */
   private fun markSheetsLoaded() {
     sheetsLoaded = true
@@ -640,18 +472,14 @@ class GameViewModelGMViewModel(
   }
 
   /**
-   * Keeps the screen loading until the session, lore, activity feed, character sheets and group
-   * documents have all loaded.
+   * Keeps the screen loading until the session, activity feed, character sheets and group documents
+   * have all loaded.
    */
   private fun refreshLoading() {
     _uiState.update {
       it.copy(
           isLoading =
-              !(sessionLoadCompleted &&
-                  loreLoaded &&
-                  activityLoaded &&
-                  sheetsLoaded &&
-                  groupDocumentsLoaded)
+              !(sessionLoadCompleted && activityLoaded && sheetsLoaded && groupDocumentsLoaded)
       )
     }
   }
@@ -678,42 +506,6 @@ class GameViewModelGMViewModel(
   private fun reportError(failure: Throwable, fallback: String) {
     val message = failure.message?.takeIf(String::isNotBlank) ?: fallback
     _uiState.update { it.copy(error = message) }
-  }
-
-  private fun updateLoreSection(sectionID: String, transform: (LoreSection) -> LoreSection) {
-    updateSelectedLoreDocument { document ->
-      if (document.lore.sections.none { it.sectionID == sectionID }) {
-        reportError(IllegalArgumentException(LORE_SECTION_NOT_FOUND_ERROR), LORE_EDIT_ERROR)
-        null
-      } else {
-        document.copy(
-            lore =
-                document.lore.copy(
-                    sections =
-                        document.lore.sections.map { section ->
-                          if (section.sectionID == sectionID) transform(section) else section
-                        }
-                )
-        )
-      }
-    }
-  }
-
-  private fun updateSelectedLoreDocument(transform: (LoreDocument) -> LoreDocument?) {
-    val state = _uiState.value
-    val document =
-        state.selectedLoreDocument
-            ?: return reportError(
-                IllegalStateException(LORE_DOCUMENT_REQUIRED_ERROR),
-                LORE_EDIT_ERROR,
-            )
-    val updated = transform(document) ?: return
-    _uiState.value =
-        state.copy(
-            selectedLoreDocument = updated,
-            hasUnsavedLoreChanges = true,
-            error = "",
-        )
   }
 
   /** Copies session data into this UI state while preserving unrelated screen state. */
@@ -764,22 +556,9 @@ class GameViewModelGMViewModel(
   /** Converts this repository NPC to its UI model. */
   private fun GameNpc.toUiNpc() = Npc(id, name, portraitUrl, information)
 
-  /** Converts this UI lore document to its repository model. */
-  private fun LoreDocument.toRepositoryLore() = GameLoreEntry(id, lore, isShared)
-
-  /** Converts this repository lore entry to its UI model. */
-  private fun GameLoreEntry.toUiLore() = LoreDocument(id, lore, isShared)
-
   internal companion object {
     const val SESSION_LOAD_ERROR = "Failed to load the campaign session."
     const val SESSION_SAVE_ERROR = "Failed to save the campaign session."
-    const val LORE_LOAD_ERROR = "Failed to load campaign lore."
-    const val LORE_EDIT_ERROR = "Failed to edit campaign lore."
-    const val LORE_SAVE_ERROR = "Failed to save campaign lore."
-    const val LORE_DOCUMENT_REQUIRED_ERROR = "Select a lore document before editing."
-    const val LORE_SECTION_TITLE_ERROR = "Lore section title cannot be empty."
-    const val LORE_SECTION_NOT_FOUND_ERROR = "Lore section was not found."
-    const val LORE_VISIBILITY_ERROR = "Failed to update lore visibility."
     const val ACTIVITY_LOAD_ERROR = "Failed to load the activity feed."
     const val ACTIVITY_SYNC_ERROR = "Failed to synchronize the activity feed."
     const val SHEETS_LOAD_ERROR = "Failed to load the group's character sheets."

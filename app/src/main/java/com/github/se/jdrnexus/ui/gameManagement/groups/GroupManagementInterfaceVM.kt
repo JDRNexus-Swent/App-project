@@ -30,6 +30,12 @@ enum class GroupManagementError {
 
   /** Deleting the group failed; the group is unchanged. */
   DELETE_FAILED,
+
+  /**
+   * Removing a player or deleting the group was refused: too many documents would change at once.
+   * The group is unchanged.
+   */
+  TOO_MANY_DOCUMENTS,
 }
 
 /**

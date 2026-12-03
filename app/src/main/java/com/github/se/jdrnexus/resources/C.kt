@@ -135,6 +135,7 @@ object C {
     const val map_screen = "map_screen"
     const val map_google_map = "map_google_map"
     const val map_game_pin = "map_game_pin"
+    const val map_own_game_pin = "map_own_game_pin"
     const val map_city_search_field = "map_city_search_field"
     const val map_city_search_button = "map_city_search_button"
     const val map_filters_toggle = "map_filters_toggle"
@@ -145,6 +146,7 @@ object C {
     const val map_status_message = "map_status_message"
     const val map_retry = "map_retry"
     const val map_selected_game_title = "map_selected_game_title"
+    const val map_selected_game_own = "map_selected_game_own"
     const val map_selected_game_distance = "map_selected_game_distance"
     const val map_view_game_details = "map_view_game_details"
 
@@ -165,6 +167,22 @@ object C {
 
     const val invite_button = "game_management_invite"
     const val group_members_button = "game_management_group_members"
+    const val plan_session_button = "game_management_plan_session"
+    const val group_next_session = "game_management_next_session"
+
+    const val plan_session_loading = "plan_session_loading"
+    const val plan_session_date = "plan_session_date"
+    const val plan_session_time = "plan_session_time"
+    const val plan_session_place = "plan_session_place"
+    const val plan_session_game_system = "plan_session_game_system"
+    const val plan_session_seats = "plan_session_seats"
+    const val plan_session_show_on_map = "plan_session_show_on_map"
+    const val plan_session_save = "plan_session_save"
+    const val plan_session_cancel = "plan_session_cancel"
+    const val plan_session_confirm_cancel = "plan_session_confirm_cancel"
+    const val plan_session_error = "plan_session_error"
+    const val plan_session_retry = "plan_session_retry"
+    const val plan_session_needs_connection = "plan_session_needs_connection"
     const val join_group_button = "game_management_join_group"
     const val invite_dialog = "invite_dialog"
     const val invite_close = "invite_close"
@@ -255,29 +273,40 @@ object C {
     const val game_gm_document_unreadable = "game_gm_document_unreadable"
     const val game_gm_document_gone = "game_gm_document_gone"
     const val game_gm_document_loading = "game_gm_document_loading"
-    const val game_gm_add_enemy = "game_gm_add_enemy"
-    const val game_gm_add_enemy_dialog = "game_gm_add_enemy_dialog"
-    const val game_gm_enemy_name = "game_gm_enemy_name"
-    const val game_gm_enemy_hp = "game_gm_enemy_hp"
-    const val game_gm_enemy_max_hp = "game_gm_enemy_max_hp"
-    const val game_gm_enemy_ac = "game_gm_enemy_ac"
-    const val game_gm_enemy_condition = "game_gm_enemy_condition"
+    const val game_gm_add_combatant = "game_gm_add_combatant"
+    const val game_gm_add_combatant_dialog = "game_gm_add_combatant_dialog"
+    const val game_gm_add_combatant_confirm = "game_gm_add_combatant_confirm"
+    const val game_gm_no_sheets = "game_gm_no_sheets"
+    const val game_gm_sheet_list = "game_gm_sheet_list"
+    const val game_gm_initiative_field = "game_gm_initiative_field"
+    const val game_gm_initiative_dialog = "game_gm_initiative_dialog"
+    const val game_gm_initiative_save = "game_gm_initiative_save"
     const val game_gm_start_game = "game_gm_start_game"
     const val game_gm_start_game_progress = "game_gm_start_game_progress"
     const val game_gm_game_in_progress = "game_gm_game_in_progress"
     const val game_gm_start_combat = "game_gm_start_combat"
-    const val game_gm_next_round = "game_gm_next_round"
+    const val game_gm_next_turn = "game_gm_next_turn"
     const val game_gm_end_combat = "game_gm_end_combat"
     const val game_gm_dice = "game_gm_dice"
     const val game_gm_hidden_sections = "game_gm_hidden_sections"
 
-    fun gameGmEnemy(id: String) = "game_gm_enemy_$id"
+    fun gameGmCombatant(id: String) = "game_gm_combatant_$id"
+
+    fun gameGmCombatantInitiative(id: String) = "game_gm_combatant_initiative_$id"
+
+    fun gameGmCombatantEditInitiative(id: String) = "game_gm_combatant_edit_initiative_$id"
+
+    fun gameGmCombatantRemove(id: String) = "game_gm_combatant_remove_$id"
 
     fun gameGmEnemyIncrease(id: String) = "game_gm_enemy_increase_$id"
 
     fun gameGmEnemyDecrease(id: String) = "game_gm_enemy_decrease_$id"
 
-    fun gameGmEnemyRemove(id: String) = "game_gm_enemy_remove_$id"
+    /** Tag of a player's sheet in the add-combatant dialog. */
+    fun gameGmPlayerSheet(sheetId: String) = "game_gm_player_sheet_$sheetId"
+
+    /** Tag of one of the GM's sheets, used as an enemy template, in the add-combatant dialog. */
+    fun gameGmEnemySheet(sheetId: String) = "game_gm_enemy_sheet_$sheetId"
 
     fun gameGmActivity(id: String) = "game_gm_activity_$id"
 

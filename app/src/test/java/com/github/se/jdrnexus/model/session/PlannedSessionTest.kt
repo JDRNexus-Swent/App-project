@@ -54,6 +54,22 @@ class PlannedSessionTest {
   }
 
   @Test
+  fun aGameSystemIsValidUpToTheMaximumLength() {
+    assertTrue(
+        valid.copy(gameSystem = "g".repeat(PlannedSession.MAX_TEXT_LENGTH)).validate().isSuccess
+    )
+    assertInvalid(valid.copy(gameSystem = "g".repeat(PlannedSession.MAX_TEXT_LENGTH + 1)))
+  }
+
+  @Test
+  fun aPlaceNameIsValidUpToTheMaximumLength() {
+    assertTrue(
+        valid.copy(placeName = "p".repeat(PlannedSession.MAX_PLACE_LENGTH)).validate().isSuccess
+    )
+    assertInvalid(valid.copy(placeName = "p".repeat(PlannedSession.MAX_PLACE_LENGTH + 1)))
+  }
+
+  @Test
   fun coordinatesOnTheEdgesAreValid() {
     assertTrue(valid.copy(latitude = 90.0, longitude = -180.0).validate().isSuccess)
   }

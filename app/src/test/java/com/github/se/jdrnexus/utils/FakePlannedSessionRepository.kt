@@ -26,8 +26,8 @@ data class SessionNames(val groupName: String, val gameMasterName: String)
  * that starts while it is observed stays until the next change.
  *
  * Set [failWith] to make the next save or cancel fail with that error, and [observeFailure] to make
- * the flows fail; [namesOf] maps a group id to the group and Game Master names the real repository
- * would read.
+ * the flows fail, and [deniedGroups] to make some groups unreadable; [namesOf] maps a group id to
+ * the group and Game Master names the real repository would read.
  */
 class FakePlannedSessionRepository(
     private val now: () -> LocalDateTime = { LocalDateTime.now() },
@@ -44,18 +44,31 @@ class FakePlannedSessionRepository(
    * stored sessions next change. An observer already collecting is not notified when it is set.
    */
   var observeFailure: PlannedSessionError? = null
+
+  /**
+   * Group ids the user cannot read, as after leaving them. [observeNextSession] of such an id ends
+   * with [PlannedSessionError.PERMISSION_DENIED]; [observeNextSessions] leaves it out and still
+   * emits the other groups. Read at each emission: an observer already collecting is not notified
+   * when it is set, and unlike the real repository, a group removed from it shows again at the next
+   * change.
+   */
+  var deniedGroups: Set<String> = emptySet()
   var saveCalls = 0
   var cancelCalls = 0
 
   override fun observeNextSession(groupId: String): Flow<PlannedSession?> = sessions.map { all ->
     observeFailure?.let { throw PlannedSessionException(it) }
+    if (groupId in deniedGroups)
+        throw PlannedSessionException(PlannedSessionError.PERMISSION_DENIED)
     all[groupId]?.takeIf { it.dateTime.isAfter(now()) }
   }
 
   override fun observeNextSessions(groupIds: List<String>): Flow<List<PlannedSession>> =
       sessions.map { all ->
         observeFailure?.let { throw PlannedSessionException(it) }
-        groupIds.mapNotNull { id -> all[id]?.takeIf { it.dateTime.isAfter(now()) } }
+        groupIds
+            .filter { it !in deniedGroups }
+            .mapNotNull { id -> all[id]?.takeIf { it.dateTime.isAfter(now()) } }
       }
 
   override suspend fun saveNextSession(session: PlannedSession): Result<Unit> {

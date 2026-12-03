@@ -9,6 +9,9 @@ import com.github.se.jdrnexus.model.map.MapGame
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapRepository
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
+import com.github.se.jdrnexus.utils.FakeAuthRepository
+import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
+import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.google.firebase.FirebaseApp
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,7 +49,13 @@ class MapViewModelFactoryTest {
     val repository = RecordingMapRepository()
     MapRepositoryProvider.mapRepository = repository
     val extras = MutableCreationExtras().apply { set(APPLICATION_KEY, application) }
-    val viewModel = MapViewModel.Factory.create(MapViewModel::class.java, extras)
+    val viewModel =
+        MapViewModel.factory(
+                groupRepository = FakeUserGroupsRepository(),
+                authRepository = FakeAuthRepository(),
+                plannedSessionRepository = FakePlannedSessionRepository(),
+            )
+            .create(MapViewModel::class.java, extras)
 
     viewModel.loadNearbyGames()
     advanceUntilIdle()

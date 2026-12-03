@@ -641,6 +641,7 @@ class GroupInvitationDialogsTest {
             onEnterWorkspace = {},
             onPlay = { _, _ -> },
             onManageGroup = {},
+            onPlanSession = {},
             invitationVM = invitationVM,
             onTabSelected = {},
             isOnline = online,

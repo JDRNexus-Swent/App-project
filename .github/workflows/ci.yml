@@ -50,10 +50,14 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Install Firebase CLI
         run: npm install -g firebase-tools
+
+      # The Functions emulator runs the Cloud Functions of functions/, which need their packages.
+      - name: Install Cloud Functions dependencies
+        run: npm ci --prefix functions
 
       - name: Cache Firebase Emulators
         uses: actions/cache@v4
@@ -64,7 +68,7 @@ jobs:
             ${{ runner.os }}-firebase-emulators-
 
       - name: Run checks and tests with Firebase Emulator
-        run: firebase emulators:exec --only auth,firestore './gradlew check' --project demo-jdrnexus
+        run: firebase emulators:exec --only auth,firestore,functions './gradlew check' --project demo-jdrnexus
 
       # Instrumented tests (app/src/androidTest) need an Android emulator, which needs KVM.
       - name: Enable KVM
