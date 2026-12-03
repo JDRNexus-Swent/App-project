@@ -6,7 +6,7 @@ Sections marked **(proposed)** are defaults that still need a team decision. Sec
 
 **Out of scope for now:** moving a document between folders, splitting an operation over several batches.
 
-**Not described here:** the game session (`campaign_groups/{groupId}/gm_data`) and the lore (`campaign_groups/{groupId}/gm_lore`). They are mentioned in some sections (permissions, rules), but their data model and exact behaviour are not documented in this file yet.
+**Not described here:** the game session (`campaign_groups/{groupId}/gm_data`). It is mentioned in some sections (permissions, rules), but its data model and exact behaviour are not documented in this file yet.
  
 ---
 
@@ -55,7 +55,7 @@ The move from `parentFolderIds` to `placements` is a **breaking change**. Docume
 
 ### 1.6 Group membership list (`users/{userId}`)
 
-`users/{userId}` holds one field, `groupIds: List<String>`: the groups the user belongs to. It is a copy of `participantIds`, kept per user, because security rules cannot search: they read this document to know which groups the caller is in (reading shared documents, dice rolls, activities and shared lore, adding a document to a group, reading the profile of a user who shares a group with them).
+`users/{userId}` holds one field, `groupIds: List<String>`: the groups the user belongs to. It is a copy of `participantIds`, kept per user, because security rules cannot search: they read this document to know which groups the caller is in (reading shared documents, dice rolls and activities, adding a document to a group, reading the profile of a user who shares a group with them).
 
 - A user can only read their own document.
 - It must always agree with the `participantIds` of the groups, so it is written **in the same batch** as the group: `createGroup` (the GM), `addUserToGroup` and `removeUserFromGroup` (the user concerned), `deleteGroup` (every member), and `joinGroupWithCode` (the user who joins, see 1.7). The rules refuse the batch otherwise, and refuse any change that disagrees with the groups. One group is added or removed per write.
@@ -345,7 +345,7 @@ Concurrent writes (a player placing a document in a folder at the moment it leav
 | Write the planned session and its listing (`map_sessions/{groupId}`) | n/a | yes | no | no |
 | Read a listing (`map_sessions`) | n/a | yes | yes | yes (signed in) |
 
-A `get` of an id that does not exist (in `documents`, `campaign_groups` or `gm_lore`), and an `update` of a missing id in `documents`, are allowed to any signed-in user, so the app receives "not found" instead of a denial. It only tells that the id does not exist, and an update never creates a document.
+A `get` of an id that does not exist (in `documents` or `campaign_groups`), and an `update` of a missing id in `documents`, are allowed to any signed-in user, so the app receives "not found" instead of a denial. It only tells that the id does not exist, and an update never creates a document.
 
 The rules cannot tell who changes a placement entry (see 7.5): "who may hide or reveal" is enforced by the UI, not by the rules. Reattachments are a side effect of unsharing or deleting a container: they are performed on other users' documents by whoever triggers the cascade, through exception 2 of 7.5.
 
@@ -412,7 +412,7 @@ A user who left a group can join it again with the same code as long as the GM h
 | Image picture: owner creates (JPEG/PNG/WebP, at most 10 MiB, no overwrite) and deletes; members of a sharing group read | yes (Storage rules) | | | Storage emulator (instrumented) |
 | Picture shrunk to 256 px, replaced on upload, needs a saved profile | | yes | | Storage emulator (instrumented) |
 | Dice rolls and activities: added by a member under their own `userId`, server timestamp, never edited | yes | | | rules tests |
-| Game session (`gm_data`) and lore (`gm_lore`): members read (lore only if shared), the GM writes | yes | | | rules tests |
+| Game session (`gm_data`): members read, the GM writes | yes | | | rules tests |
 | Planned session: members read, only the GM writes it and its listing; any signed-in user reads listings | yes | | | rules tests, emulator |
 | One planned session and one listing per group | yes (fixed ids) | fixed ids | | emulator, rules tests |
 | Session and listing saved, unpublished and cancelled together | | same batch | | emulator |

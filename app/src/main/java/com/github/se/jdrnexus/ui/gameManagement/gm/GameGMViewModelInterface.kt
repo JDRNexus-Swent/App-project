@@ -100,16 +100,6 @@ data class ActivityItem(
     val timestamp: Long = System.currentTimeMillis(),
 )
 
-/** Represents a campaign lore document accessible to the GM and optionally shared with players. */
-data class LoreDocument(
-    val id: String,
-    val lore: LoreFile,
-    val isShared: Boolean = false,
-) {
-  val title: String
-    get() = lore.title
-}
-
 /**
  * UI state holding the live game master session data for GameScreenGM.
  *
@@ -140,9 +130,6 @@ data class GameViewModelGMUiState(
     val currentRound: Int = 1,
     val activityFeed: List<ActivityItem> = emptyList(),
     val npcs: List<Npc> = emptyList(),
-    val loreDocuments: List<LoreDocument> = emptyList(),
-    val selectedLoreDocument: LoreDocument? = null,
-    val hasUnsavedLoreChanges: Boolean = false,
     val isLoading: Boolean = false,
     val error: String = "",
     val isGameStarted: Boolean = false,
@@ -153,7 +140,7 @@ data class GameViewModelGMUiState(
 
 /**
  * UI-facing contract for managing the Game Master's session, including live combat, player
- * activity, NPCs, and campaign lore control.
+ * activity, NPCs, and the group's documents.
  */
 interface GameViewModelGM {
 
@@ -262,48 +249,6 @@ interface GameViewModelGM {
    * @param npcId The unique identifier of the NPC to remove.
    */
   fun removeNPC(npcId: String)
-
-  // ==================== 4. Campaign Lore ====================
-
-  /** Retrieves campaign lore documents. */
-  fun loadLoreDocuments()
-
-  /**
-   * Selects a lore document to be displayed in detail.
-   *
-   * @param documentId The unique identifier of the lore document to select.
-   */
-  fun selectLoreDocument(documentId: String)
-
-  /** Replaces the selected lore document's title in the local draft. */
-  fun updateLoreTitle(title: String)
-
-  /** Adds a section to the selected lore document using a generated stable ID. */
-  fun addLoreSection(title: String, description: String)
-
-  /** Updates the selected lore document section's title by its ID. */
-  fun updateLoreSectionTitle(sectionID: String, title: String)
-
-  /** Updates the selected lore document section's description by its ID. */
-  fun updateLoreSectionDescription(sectionID: String, description: String)
-
-  /** Removes the selected lore document section by its ID. */
-  fun removeLoreSection(sectionID: String)
-
-  /**
-   * Persists modifications to a lore document.
-   *
-   * @param document The lore document containing modifications.
-   */
-  fun saveLoreDocument(document: LoreDocument)
-
-  /**
-   * Controls whether a lore document is shared and accessible to players.
-   *
-   * @param documentId The unique identifier of the lore document.
-   * @param isShared True if accessible to players, false if restricted to GM.
-   */
-  fun setLoreVisibility(documentId: String, isShared: Boolean)
 
   // ==================== 5. Group Documents ====================
 
