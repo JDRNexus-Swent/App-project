@@ -16,6 +16,8 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -24,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModel
@@ -393,9 +396,10 @@ class GameScreenPlayerTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
 
     STAT_MODIFIERS.forEach { (stat, modifier) ->
+      val rollButton = hasTestTag(C.Tag.gamePlayerStatRoll(stat.statID))
+      composeTestRule.onNode(hasScrollAction()).performScrollToNode(rollButton)
       composeTestRule
-          .onNodeWithTag(C.Tag.gamePlayerStatRoll(stat.statID))
-          .performScrollTo()
+          .onNode(rollButton)
           .assertTextEquals(context.getString(R.string.game_player_roll, formatModifier(modifier)))
           .performClick()
       composeTestRule.waitForIdle()
