@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.gameManagement.GameActivityEntry
 import com.github.se.jdrnexus.model.gameManagement.GamePlayerCombatant
 import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
 import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -47,6 +49,10 @@ import kotlinx.coroutines.launch
  * to the signed-in player and the displayed character sheet. Combat data can be unavailable while
  * the character sheet is displayed and edited.
  *
+ * The group's activity feed ([GameSessionRepository.observeActivities]) is observed on its own, so
+ * it never delays the character sheet, and its failure is kept to
+ * [GamePlayerUiState.activityFeedFailed].
+ *
  * When a remote update arrives while the character has unsaved local edits, the local edits are
  * kept until [saveCharacter] succeeds; otherwise the character always shows the latest version.
  *
@@ -64,6 +70,8 @@ class GamePlayerViewModel(
 
   /** The one active session subscription; replaced by each [loadSession]. */
   private var sessionJob: Job? = null
+  /** The one active activity feed subscription; replaced by each [loadSession]. */
+  private var activityJob: Job? = null
   private var navigationSaveJob: Job? = null
 
   override fun loadSession(groupId: String) {
@@ -75,7 +83,21 @@ class GamePlayerViewModel(
     }
     navigationSaveJob?.cancel()
     sessionJob?.cancel()
+    activityJob?.cancel()
     _uiState.value = GamePlayerUiState(groupId = groupId, isLoading = true)
+    activityJob = viewModelScope.launch {
+      sessionRepository
+          .observeActivities(groupId)
+          .catch { _uiState.update { it.copy(activityFeedFailed = true) } }
+          .collect { entries ->
+            _uiState.update {
+              it.copy(
+                  activityFeed = entries.map(GameActivityEntry::toActivityItem),
+                  activityFeedFailed = false,
+              )
+            }
+          }
+    }
     sessionJob = viewModelScope.launch {
       try {
         combine(

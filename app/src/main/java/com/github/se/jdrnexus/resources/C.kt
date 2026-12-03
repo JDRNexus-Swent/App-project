@@ -36,6 +36,10 @@ object C {
     const val game_player_saving = "game_player_saving"
     const val game_player_workspace = "game_player_workspace"
     const val game_player_turn_banner = "game_player_turn_banner"
+    const val game_activity_feed = "game_activity_feed"
+    const val game_activity_loading = "game_activity_loading"
+    const val game_activity_empty = "game_activity_empty"
+    const val game_activity_error = "game_activity_error"
 
     fun gamePlayerStatRoll(statId: String) = "game_player_stat_roll_$statId"
 
@@ -304,7 +308,7 @@ object C {
     /** Tag of one of the GM's sheets, used as an enemy template, in the add-combatant dialog. */
     fun gameGmEnemySheet(sheetId: String) = "game_gm_enemy_sheet_$sheetId"
 
-    fun gameGmActivity(id: String) = "game_gm_activity_$id"
+    fun gameActivity(id: String) = "game_activity_$id"
 
     fun gameGmNpc(id: String) = "game_gm_npc_$id"
 

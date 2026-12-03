@@ -493,6 +493,35 @@ class GameScreenPlayerTest {
   }
 
   @Test
+  fun activitySectionShowsTheGroupFeedBelowTheCharacterSheet() {
+    val feed = listOf(ActivityItem("roll", "Mira", "Rolled D20 with modifier 3", "17"))
+    setContent(FakeGamePlayerViewModel(initialGameState().copy(activityFeed = feed)))
+
+    composeTestRule.onNodeWithText("Ilyra Vane").assertIsDisplayed()
+    composeTestRule
+        .onNode(hasScrollAction())
+        .performScrollToNode(hasTestTag(C.Tag.gameActivity("roll")))
+    composeTestRule.onNodeWithText("Mira · Rolled D20 with modifier 3 (17)").assertIsDisplayed()
+  }
+
+  @Test
+  fun activityFeedErrorKeepsTheCharacterSheetUsable() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val viewModel = FakeGamePlayerViewModel(initialGameState().copy(activityFeedFailed = true))
+    setContent(viewModel)
+
+    composeTestRule.onNodeWithTag(C.Tag.game_player_hp_decrease).performClick()
+    composeTestRule
+        .onNode(hasScrollAction())
+        .performScrollToNode(hasTestTag(C.Tag.game_activity_error))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.game_activity_error)
+        .assertTextEquals(context.getString(R.string.game_activity_error))
+    assertEquals(listOf(INITIAL_HP - 1), viewModel.hpUpdates)
+  }
+
+  @Test
   fun groupChangeReloadsSession() {
     val viewModel = FakeGamePlayerViewModel()
     val groupId = mutableStateOf("group-1")
@@ -645,6 +674,9 @@ class GameScreenPlayerTest {
     /** Modifier of the Agility stat of [initialGameState], worth 13.0. */
     private const val AGILITY_MODIFIER = 13
 
+    /** Current HP of the character of [initialGameState]. */
+    private const val INITIAL_HP = 18
+
     /**
      * Stats of the issue's examples (positive, negative, decimal, above the dice limit), plus a
      * negative decimal and one below the limit, each with the modifier its roll button must show
@@ -685,7 +717,7 @@ class GameScreenPlayerTest {
                                   "Move with sudden speed.",
                               )
                           ),
-                      hp = CharacterHealthPoints(current = 18, max = 24),
+                      hp = CharacterHealthPoints(current = INITIAL_HP, max = 24),
                   ),
           )
       return GamePlayerUiState(

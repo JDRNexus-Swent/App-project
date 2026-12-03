@@ -7,6 +7,7 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
+import com.github.se.jdrnexus.model.gameManagement.GameActivityEntry
 import com.github.se.jdrnexus.model.gameManagement.GameCombatNPC
 import com.github.se.jdrnexus.model.gameManagement.GameCombatant
 import com.github.se.jdrnexus.model.gameManagement.GamePlayerCombatant
@@ -29,6 +30,7 @@ import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.GROUP_NOT_FO
 import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.LOAD_ERROR
 import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.SAVE_ERROR
 import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.SIGNED_OUT_ERROR
+import com.github.se.jdrnexus.utils.FakeGameSessionRepository
 import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.NavigationGameSessionRepository
@@ -722,6 +724,68 @@ class GamePlayerViewModelTest {
     assertEquals("own", viewModel.uiState.value.character!!.file.id)
   }
 
+  @Test
+  fun activityFeedFollowsTheGroupsRollsLiveInTheirOrder() = runTest {
+    val session = FakeGameSessionRepository()
+    val (viewModel, _) = ownSheetSession(session)
+    viewModel.loadSession(group.id)
+    advanceUntilIdle()
+    assertEquals(emptyList<ActivityItem>(), viewModel.uiState.value.activityFeed)
+
+    session.activityEntries.value =
+        listOf(
+            GameActivityEntry("new", "other", "Tomas", "Rolled D20", "17", NEWER_ROLL_TIME),
+            GameActivityEntry("old", player.uid, "Mira", "Rolled D6", "4", OLDER_ROLL_TIME),
+        )
+    advanceUntilIdle()
+
+    assertEquals(
+        listOf(
+            ActivityItem("new", "Tomas", "Rolled D20", "17", NEWER_ROLL_TIME),
+            ActivityItem("old", "Mira", "Rolled D6", "4", OLDER_ROLL_TIME),
+        ),
+        viewModel.uiState.value.activityFeed,
+    )
+    assertFalse(viewModel.uiState.value.activityFeedFailed)
+  }
+
+  @Test
+  fun activityFeedStaysNotLoadedUntilItsFirstSnapshotWithoutDelayingTheCharacter() = runTest {
+    val session =
+        object : GameSessionRepository by NavigationGameSessionRepository() {
+          override fun observeActivities(groupId: String): Flow<List<GameActivityEntry>> = flow {
+            awaitCancellation()
+          }
+        }
+    val (viewModel, _) = ownSheetSession(session)
+
+    viewModel.loadSession(group.id)
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertNull(state.activityFeed)
+    assertFalse(state.isLoading)
+    assertEquals("own", state.character!!.file.id)
+  }
+
+  @Test
+  fun activityFeedFailureIsKeptToTheFeedAndTheCharacterStillLoads() = runTest {
+    val session =
+        FakeGameSessionRepository().apply {
+          activityObservationFailure = IllegalStateException("Offline")
+        }
+    val (viewModel, _) = ownSheetSession(session)
+
+    viewModel.loadSession(group.id)
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertTrue(state.activityFeedFailed)
+    assertNull(state.error)
+    assertFalse(state.isLoading)
+    assertEquals("own", state.character!!.file.id)
+  }
+
   private class FakeGroupRepository(vararg groups: CampaignGroup?) :
       GroupRepository by UnusedGroupRepository {
     private val groupsById = groups.filterNotNull().associateBy { it.id }
@@ -745,6 +809,10 @@ class GamePlayerViewModelTest {
   }
 
   private companion object {
+    /** Times of the two rolls of the feed tests: only their order matters. */
+    const val OLDER_ROLL_TIME = 1L
+    const val NEWER_ROLL_TIME = 2L
+
     val UnusedGroupRepository =
         object : GroupRepository {
           override fun getNewGroupId() = error("Not used")

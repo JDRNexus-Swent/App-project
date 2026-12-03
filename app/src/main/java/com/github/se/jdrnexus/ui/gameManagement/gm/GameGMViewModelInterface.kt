@@ -6,6 +6,7 @@ package com.github.se.jdrnexus.ui.gameManagement.gm
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
+import com.github.se.jdrnexus.ui.game.ActivityItem
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -89,15 +90,6 @@ data class Npc(
     val name: String,
     val portraitUrl: String?,
     val information: String,
-)
-
-/** Represents an activity entry in the session activity feed. */
-data class ActivityItem(
-    val id: String,
-    val playerName: String,
-    val action: String,
-    val diceResult: String?,
-    val timestamp: Long = System.currentTimeMillis(),
 )
 
 /**

@@ -31,6 +31,7 @@ import com.github.se.jdrnexus.model.personalSpace.GroupRepository
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
 import com.github.se.jdrnexus.model.personalSpace.observeGroupFiles
+import com.github.se.jdrnexus.ui.game.toActivityItem
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -429,16 +430,7 @@ class GameViewModelGMViewModel(
 
   /** Maps repository activity entries to UI items and updates the activity feed. */
   private fun setActivityFeed(entries: List<GameActivityEntry>) {
-    val activities = entries.map { entry ->
-      ActivityItem(
-          id = entry.id,
-          playerName = entry.playerName,
-          action = entry.action,
-          diceResult = entry.diceResult,
-          timestamp = entry.timestamp,
-      )
-    }
-    _uiState.update { it.copy(activityFeed = activities) }
+    _uiState.update { it.copy(activityFeed = entries.map(GameActivityEntry::toActivityItem)) }
   }
 
   /** Marks a session snapshot as available for mutations and finishes initial loading. */
