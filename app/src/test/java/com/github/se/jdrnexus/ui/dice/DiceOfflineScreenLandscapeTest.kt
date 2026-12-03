@@ -8,8 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -32,6 +30,9 @@ import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.resources.LocalIsOnline
 import com.github.se.jdrnexus.resources.MAX_LANDSCAPE_CONTENT_WIDTH
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.LandscapeTestSizes
+import com.github.se.jdrnexus.utils.anythingScrollsVertically
+import com.github.se.jdrnexus.utils.bounds
 import kotlin.math.abs
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -76,15 +77,7 @@ class DiceOfflineScreenLandscapeTest {
 
   private fun node(tag: String) = composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
 
-  private fun bounds(tag: String) =
-      composeTestRule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
-
-  /** Whether some part of the screen can scroll vertically, i.e. its content does not fit. */
-  private fun anythingScrollsVertically(): Boolean =
-      composeTestRule
-          .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
-          .fetchSemanticsNodes()
-          .any { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() > 0f }
+  private fun bounds(tag: String) = composeTestRule.bounds(tag)
 
   private fun assertLandscapeLayout(size: DpSize) {
     val die = bounds(C.Tag.dice_offline_die)
@@ -112,7 +105,7 @@ class DiceOfflineScreenLandscapeTest {
       screenSize = size
       composeTestRule.waitForIdle()
 
-      assertFalse("the dice screen scrolls at $size", anythingScrollsVertically())
+      assertFalse("the dice screen scrolls at $size", composeTestRule.anythingScrollsVertically())
       val screen = bounds(C.Tag.dice_offline_screen)
       CONTROLS.forEach { tag -> assertInside(tag, bounds(tag), screen) }
       assertLandscapeLayout(size)
@@ -220,7 +213,7 @@ class DiceOfflineScreenLandscapeTest {
    */
   @Test
   fun switchingLayoutKeepsDieModifierAndResult() {
-    screenSize = PORTRAIT_SIZE
+    screenSize = LandscapeTestSizes.PORTRAIT_PHONE
     val vm = setScreen()
     composeTestRule
         .onNodeWithTag(C.Tag.diceOfflineSelect("D8"), useUnmergedTree = true)
@@ -234,11 +227,11 @@ class DiceOfflineScreenLandscapeTest {
     vm.onRollAnimationFinished()
     val rolled = vm.uiState.value.currentResult!!
 
-    listOf(LANDSCAPE_SIZES.first(), PORTRAIT_SIZE).forEach { size ->
+    listOf(LANDSCAPE_SIZES.first(), LandscapeTestSizes.PORTRAIT_PHONE).forEach { size ->
       screenSize = size
       composeTestRule.waitForIdle()
 
-      if (size == PORTRAIT_SIZE) {
+      if (size == LandscapeTestSizes.PORTRAIT_PHONE) {
         assertPortraitLayout(size)
       } else {
         assertLandscapeLayout(size)
@@ -405,18 +398,14 @@ class DiceOfflineScreenLandscapeTest {
 
     /** A typical phone in landscape, a smaller one, and the smallest that gets two panes. */
     val LANDSCAPE_SIZES =
-        listOf(DpSize(844.dp, 390.dp), DpSize(720.dp, 360.dp), DpSize(640.dp, 360.dp))
+        listOf(LandscapeTestSizes.PHONE, DpSize(720.dp, 360.dp), LandscapeTestSizes.SMALL_PHONE)
 
-    val PORTRAIT_SIZE = DpSize(390.dp, 844.dp)
-
-    /** Half of a landscape phone in split screen: wider than tall, but too narrow for two panes. */
-    val SPLIT_SCREEN_SIZE = DpSize(420.dp, 390.dp)
+    val SPLIT_SCREEN_SIZE = LandscapeTestSizes.SPLIT_SCREEN
 
     /** A tablet in landscape, wider than [MAX_LANDSCAPE_CONTENT_WIDTH]. */
-    val TABLET_SIZE = DpSize(1280.dp, 800.dp)
+    val TABLET_SIZE = LandscapeTestSizes.TABLET
 
-    /** Window large enough to hold [TABLET_SIZE]. */
-    const val TABLET_WINDOW = "w1300dp-h900dp-xhdpi"
+    const val TABLET_WINDOW = LandscapeTestSizes.TABLET_WINDOW
 
     /**
      * The die fills a third of the card, which is a little narrower than the screen because of the
