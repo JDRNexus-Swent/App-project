@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.github.se.jdrnexus.ui.soundboard
 
 import android.app.Activity
@@ -123,7 +124,7 @@ class SoundboardEditScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
 
-    assertEquals(listOf("requestLeave"), vm.callsAfterLoad())
+    assertEquals(listOf("requestLeave(null)"), vm.callsAfterLoad())
     assertEquals(0, dones)
   }
 
@@ -134,7 +135,7 @@ class SoundboardEditScreenTest {
     Espresso.pressBack()
     composeTestRule.waitForIdle()
 
-    assertEquals(listOf("requestLeave"), vm.callsAfterLoad())
+    assertEquals(listOf("requestLeave(null)"), vm.callsAfterLoad())
   }
 
   @Test
@@ -177,19 +178,41 @@ class SoundboardEditScreenTest {
   }
 
   @Test
-  fun editorClosesOnceWhenDiscarded() {
-    setContent(ready.copy(status = SoundboardEditStatus.DISCARDED))
+  fun editorClosesWithoutReloadingWhenAlreadyDiscarded() {
+    val vm = setContent(ready.copy(status = SoundboardEditStatus.DISCARDED))
 
     assertEquals(1, dones)
+    assertEquals(emptyList<String>(), vm.calls)
   }
 
   @Test
-  fun bottomBarSendsTheSelectedTab() {
-    setContent(ready)
+  fun bottomTabNavigatesOnlyAfterDiscarding() {
+    val dirty = ready.copy(hasUnsavedChanges = true)
+    val vm = setContent(dirty)
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
 
+    assertEquals(listOf("requestLeave(Home)"), vm.callsAfterLoad())
+    assertEquals(emptyList<String>(), tabs)
+    assertEquals(0, dones)
+
+    vm.state.value = dirty.copy(isDiscardDialogVisible = true, leaveTab = "Home")
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_discard_confirm).performClick()
+    vm.state.value = dirty.copy(status = SoundboardEditStatus.DISCARDED, leaveTab = "Home")
+    composeTestRule.waitForIdle()
+
+    assertEquals(listOf("requestLeave(Home)", "discard"), vm.callsAfterLoad())
     assertEquals(listOf("Home"), tabs)
+    assertEquals(0, dones)
+  }
+
+  @Test
+  fun editorUsesTheDiscardedTabFromAnExistingViewModel() {
+    val vm = setContent(ready.copy(status = SoundboardEditStatus.DISCARDED, leaveTab = "Files"))
+
+    assertEquals(listOf("Files"), tabs)
+    assertEquals(0, dones)
+    assertEquals(emptyList<String>(), vm.calls)
   }
 
   // ============ Name ============
@@ -670,8 +693,8 @@ private class FakeSoundboardEditViewModel(initial: SoundboardEditUiState) :
     calls += "save"
   }
 
-  override fun requestLeave() {
-    calls += "requestLeave"
+  override fun requestLeave(tab: String?) {
+    calls += "requestLeave($tab)"
   }
 
   override fun dismissDiscardDialog() {

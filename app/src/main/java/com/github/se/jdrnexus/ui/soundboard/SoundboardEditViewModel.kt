@@ -244,22 +244,25 @@ class SoundboardEditViewModel(
     }
   }
 
-  override fun requestLeave() {
-    if (state.value.status != SoundboardEditStatus.IDLE) return
-    if (state.value.hasUnsavedChanges) {
-      publish(state.value.copy(isDiscardDialogVisible = true))
+  override fun requestLeave(tab: String?) {
+    val current = state.value
+    if (current.status != SoundboardEditStatus.IDLE || current.isDiscardDialogVisible) return
+    if (current.hasUnsavedChanges) {
+      publish(current.copy(leaveTab = tab, isDiscardDialogVisible = true))
     } else {
+      publish(current.copy(leaveTab = tab))
       discard()
     }
   }
 
   override fun dismissDiscardDialog() {
-    publish(state.value.copy(isDiscardDialogVisible = false))
+    publish(state.value.copy(isDiscardDialogVisible = false, leaveTab = null))
   }
 
   override fun discard() {
     if (state.value.status != SoundboardEditStatus.IDLE) return
     val accountId = userId
+    val leaveTab = state.value.leaveTab
     accountObservation?.cancel()
     publish(
         state.value.copy(
@@ -273,7 +276,8 @@ class SoundboardEditViewModel(
       currentCoroutineContext().ensureActive()
       original = null
       hasImports = false
-      state.value = SoundboardEditUiState(status = SoundboardEditStatus.DISCARDED)
+      state.value =
+          SoundboardEditUiState(status = SoundboardEditStatus.DISCARDED, leaveTab = leaveTab)
     }
   }
 

@@ -96,6 +96,9 @@ import com.github.se.jdrnexus.ui.search.DocumentSearchInterfaceVM
 import com.github.se.jdrnexus.ui.search.DocumentSearchScope
 import com.github.se.jdrnexus.ui.search.DocumentSearchScreen
 import com.github.se.jdrnexus.ui.search.DocumentSearchViewModel
+import com.github.se.jdrnexus.ui.soundboard.SoundboardEditScreen
+import com.github.se.jdrnexus.ui.soundboard.SoundboardEditViewModel
+import com.github.se.jdrnexus.ui.soundboard.SoundboardEditViewModelInterface
 import com.github.se.jdrnexus.ui.soundboard.SoundboardScreen
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModel
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModelInterface
@@ -192,6 +195,18 @@ object ManageGroupRoute {
   fun createRoute(groupId: String): String = "manage_group/${Uri.encode(groupId)}"
 }
 
+/** The soundboard editor, with an optional ID for an existing board. */
+private object SoundboardEditRoute {
+  private const val baseRoute = "soundboard_edit"
+  const val soundboardIdArgument = "soundboardId"
+  const val route = "$baseRoute?$soundboardIdArgument={$soundboardIdArgument}"
+
+  /** Opens the board with [soundboardId], or a new draft when it is null. */
+  fun createRoute(soundboardId: String?): String =
+      if (soundboardId == null) baseRoute
+      else "$baseRoute?$soundboardIdArgument=${Uri.encode(soundboardId)}"
+}
+
 /** The first screen for the session found at launch, or null while it is still being checked. */
 internal fun launchRouteFor(session: SessionState): AllRoutes? =
     when (session) {
@@ -224,6 +239,7 @@ fun JDRNexusApp(
     profileViewModel: ProfileViewModelInterface? = null,
     soundboardViewModelFactory: ViewModelProvider.Factory? = null,
     profileRepository: ProfileRepository? = null,
+    soundboardEditViewModelFactory: ViewModelProvider.Factory? = null,
 ) {
   val activeAuthViewModel = authViewModel ?: viewModel(factory = AuthViewModel.Factory)
   val activeAuthRepository = authRepository ?: AuthRepositoryFirebase()
@@ -778,15 +794,68 @@ fun JDRNexusApp(
               viewModel = soundboardViewModel,
               soundboardId = null,
               onBack = { navigation.popBackStack() },
-              // TODO(#301): open the editor route once a SoundboardEditViewModelInterface
-              //  implementation exists.
-              onEdit = {},
+              onEdit = { soundboardId ->
+                navigation.navigate(SoundboardEditRoute.createRoute(soundboardId))
+              },
               onTabSelected = { tab ->
                 when (tab) {
                   "Home" -> navigation.popBackStack(AllRoutes.Home.name, inclusive = false)
                   // Opened from Home, Campaigns is not on the stack, so popping would do nothing.
                   "Campaigns" -> navigation.navigate(AllRoutes.GroupManagement.name)
                   else -> onGameTabSelected(tab)
+                }
+              },
+          )
+        }
+
+        composable(
+            route = SoundboardEditRoute.route,
+            arguments =
+                listOf(
+                    navArgument(SoundboardEditRoute.soundboardIdArgument) {
+                      type = NavType.StringType
+                      nullable = true
+                      defaultValue = null
+                    }
+                ),
+        ) { backStackEntry ->
+          val editViewModel =
+              viewModel<ViewModel>(
+                  viewModelStoreOwner = backStackEntry,
+                  factory =
+                      soundboardEditViewModelFactory
+                          ?: viewModelFactory {
+                            initializer<ViewModel> {
+                              SoundboardEditViewModel(
+                                  SoundboardRepositoryProvider.repository(context),
+                                  activeAuthRepository,
+                              )
+                            }
+                          },
+              )
+                  as SoundboardEditViewModelInterface
+          SoundboardEditScreen(
+              viewModel = editViewModel,
+              soundboardId =
+                  backStackEntry.arguments?.getString(SoundboardEditRoute.soundboardIdArgument),
+              onDone = { navigation.popBackStack() },
+              onTabSelected = { tab ->
+                val route =
+                    when (tab) {
+                      "Home" -> AllRoutes.Home
+                      "Campaigns" -> AllRoutes.GroupManagement
+                      "Files" -> AllRoutes.PersoSpace
+                      "Map" -> AllRoutes.Map
+                      else -> null
+                    }
+                when (route) {
+                  AllRoutes.Home -> navigation.popBackStack(route.name)
+                  null -> Unit
+                  else -> {
+                    navigation.navigate(route.name) {
+                      popUpTo(backStackEntry.destination.id) { inclusive = true }
+                    }
+                  }
                 }
               },
           )

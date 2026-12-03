@@ -4,6 +4,7 @@
 package com.github.se.jdrnexus
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -58,6 +59,11 @@ import com.github.se.jdrnexus.model.repository.AuthError
 import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthResult
 import com.github.se.jdrnexus.model.repository.AuthUser
+import com.github.se.jdrnexus.model.soundboard.AudioFile
+import com.github.se.jdrnexus.model.soundboard.ImportedAudio
+import com.github.se.jdrnexus.model.soundboard.Soundboard
+import com.github.se.jdrnexus.model.soundboard.SoundboardPlayer
+import com.github.se.jdrnexus.model.soundboard.SoundboardRepository
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.authentication.AuthStatus
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
@@ -72,7 +78,9 @@ import com.github.se.jdrnexus.ui.search.DocumentSearchResult
 import com.github.se.jdrnexus.ui.search.DocumentSearchStatus
 import com.github.se.jdrnexus.ui.search.DocumentSearchUiState
 import com.github.se.jdrnexus.ui.search.DocumentSearchViewModel
+import com.github.se.jdrnexus.ui.soundboard.SoundboardEditViewModel
 import com.github.se.jdrnexus.ui.soundboard.SoundboardUiState
+import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModel
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModelInterface
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeNotificationViewModel
@@ -82,6 +90,7 @@ import com.github.se.jdrnexus.utils.NavigationGameSessionRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.RecordingProfileViewModel
+import com.github.se.jdrnexus.utils.effect
 import com.github.se.jdrnexus.utils.tapInOneFrame
 import com.github.se.jdrnexus.viewmodel.GameManagementViewModel
 import com.github.se.jdrnexus.viewmodel.PersonalSpaceViewModel
@@ -92,6 +101,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -1447,14 +1457,92 @@ class MainActivityNavigationTest {
   }
 
   @Test
-  fun newUserOpensTheirEmptySoundboard() {
-    // No fake: the app builds the real soundboard VM on the device's (empty) Room database.
+  fun editingEmptyPlaybackOpensANewDraftAndBackReturnsToPlayback() {
+    // Exercise both default ViewModel factories against the empty local database.
     showApp(soundboardViewModelFactory = null)
     signIn()
-
     composeTestRule.onNodeWithTag(TestTags.SOUNDBOARDBUTTON).performClick()
+    waitForTag(C.Tag.soundboard_empty)
+
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).assertIsDisplayed().performClick()
+    waitForTag(C.Tag.soundboard_edit_name)
+
+    assertSoundboardDraftName("")
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+    waitForTag(C.Tag.soundboard_empty)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertDoesNotExist()
+  }
+
+  @Test
+  fun editingFirstSavedSoundboardOpensItsExactDraft() {
+    val first =
+        Soundboard("board/first?slot=1#track%2F", "Tavern", effects = listOf(effect("bell")))
+    val second = Soundboard("board-second", "Dungeon", effects = listOf(effect("door")))
+    openPlaybackWithSoundboards(first, second)
+    waitForTag(C.Tag.soundboard_content)
+
+    scrollToTag(C.Tag.soundboard_content, C.Tag.soundboard_edit)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).assertIsDisplayed().performClick()
+    waitForTag(C.Tag.soundboard_edit_name)
+
+    assertSoundboardDraftName("Tavern")
+  }
+
+  @Test
+  fun editingSavedSoundboardWithoutSoundsOpensItsExistingDraft() {
+    openPlaybackWithSoundboards(Soundboard("saved-empty", "Quiet Camp"))
+    waitForTag(C.Tag.soundboard_empty)
+
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).assertIsDisplayed().performClick()
+    waitForTag(C.Tag.soundboard_edit_name)
+
+    assertSoundboardDraftName("Quiet Camp")
+  }
+
+  @Test
+  fun savingNewSoundboardReturnsToPlayback() {
+    val repository = openNewSoundboardDraft("Campfire")
+    scrollToTag(C.Tag.soundboard_edit_content, C.Tag.soundboard_edit_save)
+
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_save).assertIsEnabled().performClick()
 
     waitForTag(C.Tag.soundboard_empty)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertDoesNotExist()
+    assertEquals(listOf(Soundboard("new-board", "Campfire")), repository.boards.value)
+  }
+
+  @Test
+  fun editorHomeTabLeavesOnlyAfterDiscardConfirmation() {
+    val repository = openNewSoundboardDraft("Unsaved Campfire")
+    val homeTab = composeTestRule.onNodeWithTag(C.Tag.bottomTab("home"))
+
+    homeTab.performClick()
+    waitForTag(C.Tag.soundboard_edit_discard_cancel)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_discard_cancel).performClick()
+    assertSoundboardDraftName("Unsaved Campfire")
+
+    homeTab.performClick()
+    waitForTag(C.Tag.soundboard_edit_discard_confirm)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_discard_confirm).performClick()
+
+    waitForTag(TestTags.SOUNDBOARDBUTTON)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertDoesNotExist()
+    assertEquals(emptyList<Soundboard>(), repository.boards.value)
+  }
+
+  @Test
+  fun editorFilesTabReplacesTheCleanEditorOnTheBackStack() {
+    openPlaybackWithSoundboards()
+    waitForTag(C.Tag.soundboard_empty)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).performClick()
+    waitForTag(C.Tag.soundboard_edit_name)
+
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+    waitForText(PERSONAL_SPACE_TITLE)
+    Espresso.pressBack()
+
+    waitForTag(C.Tag.soundboard_empty)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertDoesNotExist()
   }
 
   @Test
@@ -1778,6 +1866,7 @@ class MainActivityNavigationTest {
       personalSpaceViewModel: PersonalSpaceViewModel? = null,
       personalSearchViewModel: DocumentSearchInterfaceVM? = null,
       profileRepository: FakeProfileRepository = FakeProfileRepository(),
+      soundboardEditViewModelFactory: ViewModelProvider.Factory? = null,
   ) {
     val context = ApplicationProvider.getApplicationContext<Context>()
     if (FirebaseApp.getApps(context).isEmpty()) {
@@ -1806,6 +1895,7 @@ class MainActivityNavigationTest {
             personalSpaceViewModel = personalSpaceViewModel,
             personalSearchViewModel = personalSearchViewModel,
             profileRepository = profileRepository,
+            soundboardEditViewModelFactory = soundboardEditViewModelFactory,
         )
       }
     }
@@ -1825,6 +1915,82 @@ class MainActivityNavigationTest {
     signIn()
     composeTestRule.onNodeWithTag(TestTags.SOUNDBOARDBUTTON).performClick()
     waitForTag(C.Tag.soundboard_loading)
+  }
+
+  /** Opens the playback screen over a test-owned copy of the account's saved boards. */
+  private fun openPlaybackWithSoundboards(
+      vararg boards: Soundboard
+  ): NavigationSoundboardRepository {
+    val auth = FakeAuthRepository()
+    val repository = NavigationSoundboardRepository(boards.toList())
+    val player =
+        object : SoundboardPlayer {
+          override fun create(
+              audio: AudioFile,
+              onEvent: (SoundboardPlayer.Event) -> Unit,
+          ): SoundboardPlayer.Playback = error("Navigation tests do not start audio")
+        }
+    showApp(
+        repository = auth,
+        soundboardViewModelFactory =
+            viewModelFactory {
+              initializer<ViewModel> { SoundboardViewModel(repository, player, auth) }
+            },
+        soundboardEditViewModelFactory =
+            viewModelFactory {
+              initializer<ViewModel> { SoundboardEditViewModel(repository, auth) }
+            },
+    )
+    signIn()
+    composeTestRule.onNodeWithTag(TestTags.SOUNDBOARDBUTTON).performClick()
+    return repository
+  }
+
+  private fun openNewSoundboardDraft(name: String): NavigationSoundboardRepository {
+    val repository = openPlaybackWithSoundboards()
+    waitForTag(C.Tag.soundboard_empty)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).performClick()
+    waitForTag(C.Tag.soundboard_edit_name)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).performTextReplacement(name)
+    return repository
+  }
+
+  private fun assertSoundboardDraftName(name: String) {
+    composeTestRule
+        .onNodeWithTag(C.Tag.soundboard_edit_name)
+        .assertIsDisplayed()
+        .assert(hasEditableText(name))
+  }
+
+  /** Keeps the account's saved boards in creation order and emits changes to both screens. */
+  private class NavigationSoundboardRepository(initialBoards: List<Soundboard>) :
+      SoundboardRepository {
+    val boards = MutableStateFlow(initialBoards)
+
+    override fun getNewSoundboardId(): String = "new-board"
+
+    override fun observeSoundboards(userId: String): Flow<List<Soundboard>> = boards
+
+    override fun observeSoundboard(userId: String, soundboardId: String): Flow<Soundboard?> =
+        boards.map { saved ->
+          saved.firstOrNull { it.id == soundboardId }
+        }
+
+    override suspend fun saveSoundboard(userId: String, soundboard: Soundboard): Result<Unit> {
+      val saved = boards.value
+      boards.value =
+          if (saved.none { it.id == soundboard.id }) saved + soundboard
+          else saved.map { if (it.id == soundboard.id) soundboard else it }
+      return Result.success(Unit)
+    }
+
+    override suspend fun importAudio(userId: String, source: Uri): Result<ImportedAudio> =
+        error("Navigation tests do not import audio")
+
+    override suspend fun deleteSoundboard(userId: String, soundboardId: String): Result<Unit> =
+        error("Navigation tests do not delete soundboards")
+
+    override suspend fun discardUnsavedImports(userId: String): Result<Unit> = Result.success(Unit)
   }
 
   private fun signInAndOpenCampaigns() {

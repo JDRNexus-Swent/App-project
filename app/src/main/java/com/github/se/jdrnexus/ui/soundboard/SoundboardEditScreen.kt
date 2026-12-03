@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.github.se.jdrnexus.ui.soundboard
 
 import androidx.activity.compose.BackHandler
@@ -68,16 +69,15 @@ private const val MP3_MIME_TYPE = "audio/mpeg"
  * The soundboard editor: the soundboard's name, its ambience playlists and tracks, and its sound
  * effects, saved together with Save soundboard.
  *
- * The screen holds no state: everything it shows comes from
- * [SoundboardEditViewModelInterface.uiState], and every control calls the ViewModel. Names are
- * edited in place, one ViewModel call per keystroke. Errors are shown inline, next to the control
- * that caused them. The top bar's back and the system back both call
- * [SoundboardEditViewModelInterface.requestLeave], which asks before discarding unsaved changes.
+ * The draft comes from [SoundboardEditViewModelInterface.uiState]. Names are edited in place, one
+ * ViewModel call per keystroke. Errors are shown inline, next to the control that caused them. Back
+ * and bottom navigation call [SoundboardEditViewModelInterface.requestLeave], which asks before
+ * discarding unsaved changes.
  *
  * @param viewModel Edits the draft and exposes its state.
  * @param soundboardId The soundboard to edit, or null to create a new one.
- * @param onDone Leaves the editor, once the draft is saved or discarded.
- * @param onTabSelected Receives the shared bottom bar's tab selections.
+ * @param onDone Returns to playback after saving or leaving via Back.
+ * @param onTabSelected Navigates to the selected tab after discarding the draft.
  */
 @Composable
 fun SoundboardEditScreen(
@@ -87,17 +87,21 @@ fun SoundboardEditScreen(
     onTabSelected: (String) -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsState()
-  LaunchedEffect(viewModel, soundboardId) { viewModel.loadSoundboard(soundboardId) }
-  // Saved and discarded are final: the editor closes once, when the ViewModel reaches them.
-  LaunchedEffect(uiState.status) {
-    if (
-        uiState.status == SoundboardEditStatus.SAVED ||
-            uiState.status == SoundboardEditStatus.DISCARDED
-    ) {
-      onDone()
+  LaunchedEffect(viewModel, soundboardId) {
+    when (viewModel.uiState.value.status) {
+      SoundboardEditStatus.SAVED,
+      SoundboardEditStatus.DISCARDED -> Unit
+      else -> viewModel.loadSoundboard(soundboardId)
     }
   }
-  BackHandler(onBack = viewModel::requestLeave)
+  LaunchedEffect(uiState.status) {
+    when (uiState.status) {
+      SoundboardEditStatus.SAVED -> onDone()
+      SoundboardEditStatus.DISCARDED -> uiState.leaveTab?.let(onTabSelected) ?: onDone()
+      else -> Unit
+    }
+  }
+  BackHandler { viewModel.requestLeave() }
 
   Scaffold(
       topBar = {
@@ -109,10 +113,17 @@ fun SoundboardEditScreen(
                   title = stringResource(R.string.soundboard_edit_title),
               )
             },
-            onBack = viewModel::requestLeave,
+            onBack = { viewModel.requestLeave() },
         )
       },
-      bottomBar = { ScreenBottomBar(selectedTab = "Campaigns", onTabSelected = onTabSelected) },
+      bottomBar = {
+        ScreenBottomBar(
+            selectedTab = "Campaigns",
+            onTabSelected = { viewModel.requestLeave(it) },
+            enabled =
+                uiState.status == SoundboardEditStatus.IDLE && !uiState.isDiscardDialogVisible,
+        )
+      },
       contentColor = MaterialTheme.colorScheme.onSurface,
   ) { padding ->
     val draft = uiState.draft

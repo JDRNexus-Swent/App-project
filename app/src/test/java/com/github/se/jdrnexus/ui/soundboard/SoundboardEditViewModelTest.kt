@@ -484,12 +484,13 @@ class SoundboardEditViewModelTest {
 
     vm.save()
     runCurrent()
-    vm.requestLeave()
+    vm.requestLeave("Home")
     vm.renameSoundboard("Ignored")
 
     assertEquals(SoundboardEditStatus.SAVING, state.status)
     assertEquals("The long road", state.draft?.name)
     assertFalse(state.isDiscardDialogVisible)
+    assertNull(state.leaveTab)
   }
 
   @Test
@@ -515,18 +516,56 @@ class SoundboardEditViewModelTest {
   }
 
   @Test
-  fun dirtyLeaveCanBeDismissedWithoutLosingDraft() = runTest {
+  fun dismissingTabLeavePreservesTheDraft() = runTest {
     openBoard()
     vm.renameSoundboard("The long road")
+    vm.requestLeave("Home")
 
-    vm.requestLeave()
-    assertTrue(state.isDiscardDialogVisible)
     vm.dismissDiscardDialog()
     runCurrent()
 
     assertFalse(state.isDiscardDialogVisible)
     assertEquals(board.copy(name = "The long road"), state.draft)
     assertEquals(emptyList<String>(), repository.discards)
+  }
+
+  @Test
+  fun discardAfterCancellingTabLeaveHasNoTabDestination() = runTest {
+    openBoard()
+    vm.renameSoundboard("The long road")
+    vm.requestLeave("Home")
+    assertEquals("Home", state.leaveTab)
+
+    vm.dismissDiscardDialog()
+    assertNull(state.leaveTab)
+    vm.requestLeave()
+    vm.discard()
+    runCurrent()
+
+    assertEquals(SoundboardEditStatus.DISCARDED, state.status)
+    assertNull(state.leaveTab)
+    assertEquals(listOf(USER_ID), repository.discards)
+  }
+
+  @Test
+  fun confirmedDiscardKeepsTheFirstRequestedTab() = runTest {
+    openBoard()
+    vm.renameSoundboard("The long road")
+    vm.requestLeave("Home")
+
+    vm.requestLeave("Files")
+    vm.requestLeave()
+
+    assertTrue(state.isDiscardDialogVisible)
+    assertEquals("Home", state.leaveTab)
+    assertEquals(emptyList<String>(), repository.discards)
+
+    vm.discard()
+    runCurrent()
+
+    assertEquals(SoundboardEditStatus.DISCARDED, state.status)
+    assertEquals("Home", state.leaveTab)
+    assertEquals(listOf(USER_ID), repository.discards)
   }
 
   @Test
