@@ -569,7 +569,7 @@ class SoundboardEditViewModelTest {
   }
 
   @Test
-  fun cleanLeaveDiscardsOnceEvenWhenCleanupFailsAndEditorCanReopen() = runTest {
+  fun cleanLeaveDiscardsOnceEvenWhenCleanupFails() = runTest {
     openBoard()
     val result = CompletableDeferred<Result<Unit>>()
     repository.discardAction = { result.await() }
@@ -583,13 +583,35 @@ class SoundboardEditViewModelTest {
     vm.discard()
     assertEquals(SoundboardEditStatus.DISCARDED, state.status)
     assertEquals(listOf(USER_ID), repository.discards)
-    vm.loadSoundboard(BOARD_ID)
+  }
+
+  @Test
+  fun loadingAgainPreservesTheSavedState() = runTest {
+    openBoard()
+    vm.renameSoundboard("The long road")
+    vm.save()
+    runCurrent()
+    val saved = state
+    assertEquals(SoundboardEditStatus.SAVED, saved.status)
+
+    vm.loadSoundboard(null)
     runCurrent()
 
-    assertEquals(board, state.draft)
-    assertEquals(SoundboardEditStatus.IDLE, state.status)
-    assertNull(state.error)
-    assertFalse(state.isDiscardDialogVisible)
+    assertEquals(saved, state)
+  }
+
+  @Test
+  fun loadingAnotherBoardPreservesTheDiscardedTab() = runTest {
+    openBoard()
+    vm.requestLeave("Files")
+    runCurrent()
+    assertEquals(SoundboardEditStatus.DISCARDED, state.status)
+
+    vm.loadSoundboard("another-board")
+    runCurrent()
+
+    assertEquals(SoundboardEditStatus.DISCARDED, state.status)
+    assertEquals("Files", state.leaveTab)
   }
 
   @Test

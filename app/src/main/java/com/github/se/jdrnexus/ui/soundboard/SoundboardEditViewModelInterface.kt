@@ -184,10 +184,9 @@ interface SoundboardEditViewModelInterface {
    * reported as [SoundboardError.SOUNDBOARD_NOT_FOUND].
    *
    * Calling it again with the same argument keeps the open draft and its unsaved changes, including
-   * null while a new draft is open, because the screen calls this again after a rotation.
-   * Otherwise, including once the draft has been saved or discarded, it starts from
-   * [SoundboardEditStatus.IDLE] with no error and the discard dialog hidden. After a failed load,
-   * the same call loads again, so the screen's Retry works.
+   * null while a new draft is open, because the screen calls this again after a rotation. After a
+   * failed load, the same call retries. Once the draft has been saved or discarded, this call
+   * preserves the completion state. A new editor visit uses a new ViewModel.
    */
   fun loadSoundboard(soundboardId: String?)
 }

@@ -181,11 +181,11 @@ class SoundboardEditScreenTest {
   }
 
   @Test
-  fun editorClosesWithoutReloadingWhenAlreadyDiscarded() {
+  fun editorClosesWhenAlreadyDiscarded() {
     val vm = setContent(ready.copy(status = SoundboardEditStatus.DISCARDED))
 
     assertEquals(1, dones)
-    assertEquals(emptyList<String>(), vm.calls)
+    assertEquals(listOf("loadSoundboard(board)"), vm.calls)
   }
 
   @Test
@@ -227,7 +227,7 @@ class SoundboardEditScreenTest {
 
     assertEquals(listOf("Files"), tabs)
     assertEquals(0, dones)
-    assertEquals(emptyList<String>(), vm.calls)
+    assertEquals(listOf("loadSoundboard(board)"), vm.calls)
   }
 
   // ============ Name ============

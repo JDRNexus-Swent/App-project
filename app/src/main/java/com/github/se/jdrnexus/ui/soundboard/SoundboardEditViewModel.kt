@@ -46,6 +46,7 @@ class SoundboardEditViewModel(
   private var hasImports = false
 
   override fun loadSoundboard(soundboardId: String?) {
+    if (state.value.status.isFinished()) return
     if (soundboardId == requestedBoardId && shouldKeepDraft()) return
 
     accountObservation?.cancel()
@@ -95,13 +96,11 @@ class SoundboardEditViewModel(
 
   /**
    * Keeps the draft on a same-ID [loadSoundboard] call after rotation, including during an active
-   * load or discard. A failed load can be retried, and a completed save or discard allows a fresh
-   * session. Check the operation status first because a terminal save can still have a ready draft.
+   * load or discard. A failed load can be retried.
    */
   private fun shouldKeepDraft(): Boolean {
     val current = state.value
     return when {
-      current.status.isFinished() -> false
       current.status == SoundboardEditStatus.DISCARDING -> true
       current.loadState == SoundboardEditLoadState.Ready -> true
       current.loadState == SoundboardEditLoadState.Loading -> accountObservation?.isActive == true

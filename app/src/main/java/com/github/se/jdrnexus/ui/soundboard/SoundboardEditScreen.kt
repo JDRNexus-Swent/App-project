@@ -90,13 +90,7 @@ fun SoundboardEditScreen(
 ) {
   val uiState by viewModel.uiState.collectAsState()
   val lifecycle = LocalLifecycleOwner.current.lifecycle
-  LaunchedEffect(viewModel, soundboardId) {
-    when (viewModel.uiState.value.status) {
-      SoundboardEditStatus.SAVED,
-      SoundboardEditStatus.DISCARDED -> Unit
-      else -> viewModel.loadSoundboard(soundboardId)
-    }
-  }
+  LaunchedEffect(viewModel, soundboardId) { viewModel.loadSoundboard(soundboardId) }
   LaunchedEffect(lifecycle, uiState.status) {
     val leave: () -> Unit =
         when (uiState.status) {
