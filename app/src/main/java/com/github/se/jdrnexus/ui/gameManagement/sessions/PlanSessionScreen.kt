@@ -147,7 +147,7 @@ private fun PlanSessionForm(
           label = stringResource(R.string.plan_session_time_label),
           value =
               state.time?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)).orEmpty(),
-          error = null,
+          error = PlanSessionFieldError.TIME_MISSING.takeIf { it in state.fieldErrors },
           enabled = enabled,
           onClick = { viewModel.openDialog(PlanSessionDialog.TIME) },
           modifier = Modifier.weight(1f).testTag(C.Tag.plan_session_time),
