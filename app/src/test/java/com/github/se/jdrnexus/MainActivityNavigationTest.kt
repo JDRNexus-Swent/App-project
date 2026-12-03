@@ -66,7 +66,6 @@ import com.github.se.jdrnexus.ui.dice.DiceRollResult
 import com.github.se.jdrnexus.ui.dice.FlatDieView
 import com.github.se.jdrnexus.ui.dice.LocalDieView
 import com.github.se.jdrnexus.ui.dice.formatModifier
-import com.github.se.jdrnexus.ui.edition.EditFileCharacterTestTags
 import com.github.se.jdrnexus.ui.edition.EditFileLoreTestTags
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementTestTags
 import com.github.se.jdrnexus.ui.home.TestTags
