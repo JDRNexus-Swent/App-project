@@ -132,6 +132,23 @@ Because the second part is a normal document, placements, hiding, sharing and un
 - **First deploy:** deploying these Storage rules asks once to let Storage read Firestore (cross-service rules).
 - **Emulator:** the Storage emulator reads Firestore under the project given to `firebase emulators:exec --project` (`demo-jdrnexus`), not the project of `google-services.json` that the app writes to. The instrumented Storage rules tests (`storageRules/`) therefore write the documents the rules read directly there, with `StorageEmulatorTestUtils`.
 
+### 1.10 Planned sessions (`campaign_groups/{groupId}/sessions/next` and `map_sessions/{groupId}`)
+
+A Game Master plans the group's next session (one evening of play). A group has at most one, stored in two documents:
+
+| Where | Content | Who reads it |
+|---|---|---|
+| `campaign_groups/{groupId}/sessions/next` | `dateTime` (Timestamp), `placeName`, `coordinates` (GeoPoint), `gameSystem`, `freeSeats`, `showOnMap`, `groupName`, `gameMasterName` | the group's members |
+| `map_sessions/{groupId}`, only while `showOnMap` is true | the fields `MapRepositoryFirestore` reads: `coordinates`, `geohash`, `dateTime`, `title` (the group name), `gameMasterName`, `gameSystem`, `availableSeats` (the free seats); plus `placeName` | every signed-in user |
+
+- **One document id each.** The session's id is always `next` and the listing's id is the group id, so a group can never have two sessions or two listings, and the Map tells a listing of one of the user's own groups by comparing its id with the group id.
+- **`PlannedSessionRepository` writes both in one `WriteBatch`.** `saveNextSession` validates the session (`PlannedSession.validate`), then sets the session and either sets the listing (`showOnMap`) or deletes it. `cancelNextSession` deletes both.
+- **Names are copies.** The repository fills `groupName` and `gameMasterName` when saving and stores them in both documents: the listing is public, and strangers cannot read the GM's profile (1.8); the session keeps the same copy so both documents match. Each copy is cut to 100 characters (`PlannedSession.MAX_TEXT_LENGTH`). The GM's name is their profile `username`, else their Firebase Auth display name, else `"Game Master"`: the Map drops a listing whose `gameMasterName` is blank. A later profile rename only shows at the next save.
+- **Dates** are `LocalDateTime` in the app and Timestamps in Firestore, converted with the phone's time zone, like the Map.
+- **A session whose start has passed counts as none:** `observeNextSession` and `observeNextSessions` leave it out, and the next save replaces it. Its documents stay until then; the Map hides past listings itself. The start is checked each time a snapshot arrives, so a session that starts while it is observed stays until the next change; a screen that needs it gone at the exact time filters by time itself.
+- **Flow errors:** `observeNextSession` ends with a `PlannedSessionException` when its read fails, for example after the user leaves the group or signs out. `observeNextSessions` counts a group whose read is refused (`PERMISSION_DENIED`) as having no session and keeps the others; that group is not watched again until the flow is collected again. Signed out, every group is refused, so it emits an empty list and ends. Other errors end the flow.
+- **Security rules:** members read the session; only the group's GM writes the session and the listing (`isGm`); any signed-in user reads listings; other ids under `sessions` are denied. The rules also check the listing's fields, because every signed-in user downloads it: exactly the fields in the table, `coordinates` a GeoPoint, `dateTime` a Timestamp, `availableSeats` a whole number at 0 or more, and at most 100 characters for `title`, `gameMasterName` and `gameSystem`, 200 for `placeName` and 12 for `geohash`; deleting it needs only the Game Master check. The app keeps to these limits: `PlannedSession.validate` rejects a game system above 100 or a place above 200 characters, `saveNextSession` cuts the copied names to 100, and GeoFire's geohash has 10 characters. The session's fields are not checked: only the GM writes it, for their own group's members, like `gm_data`.
+
 ---
 
 ## 2. Group root (pseudo-root)
@@ -322,6 +339,9 @@ Concurrent writes (a player placing a document in a folder at the moment it leav
 | Join the group with the current code (1.7) | n/a | n/a (already in) | n/a (already in) | yes (signed in), adds only their own uid |
 | Read the game session (`gm_data`) | n/a | yes | yes | no |
 | Write the game session (`gm_data`) | n/a | yes | no | no |
+| Read the planned session (`sessions/next`, 1.10) | n/a | yes | yes | no |
+| Write the planned session and its listing (`map_sessions/{groupId}`) | n/a | yes | no | no |
+| Read a listing (`map_sessions`) | n/a | yes | yes | yes (signed in) |
 
 A `get` of an id that does not exist (in `documents`, `campaign_groups` or `gm_lore`), and an `update` of a missing id in `documents`, are allowed to any signed-in user, so the app receives "not found" instead of a denial. It only tells that the id does not exist, and an update never creates a document.
 
@@ -387,7 +407,11 @@ A user who left a group can join it again with the same code as long as the GM h
 | Picture shrunk to 256 px, replaced on upload, needs a saved profile | | yes | | Storage emulator (instrumented) |
 | Dice rolls and activities: added by a member under their own `userId`, server timestamp, never edited | yes | | | rules tests |
 | Game session (`gm_data`) and lore (`gm_lore`): members read (lore only if shared), the GM writes | yes | | | rules tests |
-| `map_sessions` read-only; any other collection denied | yes | | | rules tests |
+| Planned session: members read, only the GM writes it and its listing; any signed-in user reads listings | yes | | | rules tests, emulator |
+| One planned session and one listing per group | yes (fixed ids) | fixed ids | | emulator, rules tests |
+| Session and listing saved, unpublished and cancelled together | | same batch | | emulator |
+| Listing has the fields the Map reads and a non-blank `gameMasterName` | exact fields, types and lengths | yes | | emulator (read back through `MapRepositoryFirestore`), rules tests |
+| Any other collection denied | yes | | | rules tests |
 
 Rules and batch behavior must be tested with the **Firebase emulator** (member / non-member / GM / owner), not only with mocks. "Rules tests" are the classes of `app/src/test/.../firestoreRules/`, one per collection or group of related rules: each sends requests as signed-in users and checks that the rules allow them, or deny them and write nothing.
  
@@ -396,6 +420,7 @@ Rules and batch behavior must be tested with the **Firebase emulator** (member /
 ## 12. Known gaps
 
 - `deleteGroup` and `removeUserFromGroup` do not apply the cascade rules (section 9).
+- Deleting a group does not remove its planned session (`campaign_groups/{groupId}/sessions/next`) or its Map listing (`map_sessions/{groupId}`), see 1.10. The listing then stays visible on the Map until its start time passes. The app cannot delete them afterwards: the rules' Game Master check (`isGm`) reads the group, which is gone. @Cledje's group cleanup (#388) deletes both on the server; whichever of the two PRs is merged second removes this line.
 - `updateGroup` writes `participantIds` from the group it is given: a member added at the same moment can be overwritten (same problem `updateFile` used to have).
 - Tolerant reads (7.7) are not implemented yet.
 - The client does not check who calls an operation: this is the job of the security rules.
@@ -415,4 +440,4 @@ Rules and batch behavior must be tested with the **Firebase emulator** (member /
 ---
 *Note: The structure and technical constraints detailed in this document were formulated with the help of Claude Sonnet 5.5.*
 
-*Section 1.9 (images) was written with the help of Claude Opus 5.5.*
+*Sections 1.9 (images) and 1.10 (planned sessions) were written with the help of Claude Opus 5.5.*
