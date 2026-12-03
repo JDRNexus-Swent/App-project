@@ -101,7 +101,7 @@ fun PlanSessionScreen(
             CircularProgressIndicator(
                 Modifier.align(Alignment.Center).testTag(C.Tag.plan_session_loading)
             )
-        state.requestError == PlanSessionError.LOAD_FAILED ->
+        state.requestError == PlanSessionRequestError.LOAD_FAILED ->
             LoadError(onRetry = viewModel::retryLoad, modifier = Modifier.align(Alignment.Center))
         else -> PlanSessionForm(state = state, isOnline = isOnline, viewModel = viewModel)
       }
@@ -131,7 +131,7 @@ private fun PlanSessionForm(
   ) {
     val dateError =
         state.fieldErrors.firstOrNull {
-          it == PlanSessionError.DATE_MISSING || it == PlanSessionError.DATE_IN_PAST
+          it == PlanSessionFieldError.DATE_MISSING || it == PlanSessionFieldError.DATE_IN_PAST
         }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
       PickerField(
@@ -147,7 +147,7 @@ private fun PlanSessionForm(
           label = stringResource(R.string.plan_session_time_label),
           value =
               state.time?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)).orEmpty(),
-          error = null,
+          error = PlanSessionFieldError.TIME_MISSING.takeIf { it in state.fieldErrors },
           enabled = enabled,
           onClick = { viewModel.openDialog(PlanSessionDialog.TIME) },
           modifier = Modifier.weight(1f).testTag(C.Tag.plan_session_time),
@@ -159,7 +159,7 @@ private fun PlanSessionForm(
         onValueChange = viewModel::onPlaceNameChange,
         error =
             state.fieldErrors.firstOrNull {
-              it == PlanSessionError.PLACE_BLANK || it == PlanSessionError.PLACE_NOT_FOUND
+              it == PlanSessionFieldError.PLACE_BLANK || it == PlanSessionFieldError.PLACE_NOT_FOUND
             },
         enabled = enabled,
         tag = C.Tag.plan_session_place,
@@ -168,7 +168,7 @@ private fun PlanSessionForm(
         label = stringResource(R.string.plan_session_game_system_label),
         value = state.gameSystem,
         onValueChange = viewModel::onGameSystemChange,
-        error = PlanSessionError.GAME_SYSTEM_BLANK.takeIf { it in state.fieldErrors },
+        error = PlanSessionFieldError.GAME_SYSTEM_BLANK.takeIf { it in state.fieldErrors },
         enabled = enabled,
         tag = C.Tag.plan_session_game_system,
     )
@@ -176,7 +176,7 @@ private fun PlanSessionForm(
         label = stringResource(R.string.plan_session_seats_label),
         value = state.freeSeats?.toString().orEmpty(),
         onValueChange = viewModel::onFreeSeatsChange,
-        error = PlanSessionError.SEATS_MISSING.takeIf { it in state.fieldErrors },
+        error = PlanSessionFieldError.SEATS_MISSING.takeIf { it in state.fieldErrors },
         enabled = enabled,
         tag = C.Tag.plan_session_seats,
         keyboardType = KeyboardType.Number,
@@ -242,7 +242,7 @@ private fun PlanSessionForm(
 private fun PickerField(
     label: String,
     value: String,
-    error: PlanSessionError?,
+    error: PlanSessionFieldError?,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -272,7 +272,7 @@ private fun FormTextField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
-    error: PlanSessionError?,
+    error: PlanSessionFieldError?,
     enabled: Boolean,
     tag: String,
     keyboardType: KeyboardType = KeyboardType.Text,
@@ -409,19 +409,25 @@ private fun PlanSessionDialogs(state: PlanSessionUiState, viewModel: PlanSession
 /** The time the time picker starts on when none is picked yet. */
 private val DEFAULT_TIME: LocalTime = LocalTime.of(20, 0)
 
-/** The text shown for this error. */
-private fun PlanSessionError.messageId(): Int =
+/** The text shown under the field with this error. */
+private fun PlanSessionFieldError.messageId(): Int =
     when (this) {
-      PlanSessionError.DATE_MISSING -> R.string.plan_session_error_date_missing
-      PlanSessionError.DATE_IN_PAST -> R.string.plan_session_error_date_in_past
-      PlanSessionError.PLACE_BLANK -> R.string.plan_session_error_place_blank
-      PlanSessionError.PLACE_NOT_FOUND -> R.string.plan_session_error_place_not_found
-      PlanSessionError.GAME_SYSTEM_BLANK -> R.string.plan_session_error_game_system_blank
-      PlanSessionError.SEATS_MISSING -> R.string.plan_session_error_seats_missing
-      PlanSessionError.LOAD_FAILED -> R.string.plan_session_error_load_failed
-      PlanSessionError.PLACE_SEARCH_FAILED -> R.string.plan_session_error_place_search_failed
-      PlanSessionError.PERMISSION_DENIED -> R.string.plan_session_error_permission_denied
-      PlanSessionError.NEEDS_CONNECTION -> R.string.plan_session_error_needs_connection
-      PlanSessionError.SAVE_FAILED -> R.string.plan_session_error_save_failed
-      PlanSessionError.CANCEL_FAILED -> R.string.plan_session_error_cancel_failed
+      PlanSessionFieldError.DATE_MISSING -> R.string.plan_session_error_date_missing
+      PlanSessionFieldError.TIME_MISSING -> R.string.plan_session_error_time_missing
+      PlanSessionFieldError.DATE_IN_PAST -> R.string.plan_session_error_date_in_past
+      PlanSessionFieldError.PLACE_BLANK -> R.string.plan_session_error_place_blank
+      PlanSessionFieldError.PLACE_NOT_FOUND -> R.string.plan_session_error_place_not_found
+      PlanSessionFieldError.GAME_SYSTEM_BLANK -> R.string.plan_session_error_game_system_blank
+      PlanSessionFieldError.SEATS_MISSING -> R.string.plan_session_error_seats_missing
+    }
+
+/** The text shown above Save for this error. */
+private fun PlanSessionRequestError.messageId(): Int =
+    when (this) {
+      PlanSessionRequestError.LOAD_FAILED -> R.string.plan_session_error_load_failed
+      PlanSessionRequestError.PLACE_SEARCH_FAILED -> R.string.plan_session_error_place_search_failed
+      PlanSessionRequestError.PERMISSION_DENIED -> R.string.plan_session_error_permission_denied
+      PlanSessionRequestError.NEEDS_CONNECTION -> R.string.plan_session_error_needs_connection
+      PlanSessionRequestError.SAVE_FAILED -> R.string.plan_session_error_save_failed
+      PlanSessionRequestError.CANCEL_FAILED -> R.string.plan_session_error_cancel_failed
     }

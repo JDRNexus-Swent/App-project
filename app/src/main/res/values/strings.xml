@@ -288,7 +288,8 @@
     <string name="plan_session_dialog_ok">OK</string>
     <string name="plan_session_dialog_dismiss">Cancel</string>
     <string name="plan_session_retry">Retry</string>
-    <string name="plan_session_error_date_missing">Choose a date and a time.</string>
+    <string name="plan_session_error_date_missing">Choose a date.</string>
+    <string name="plan_session_error_time_missing">Choose a time.</string>
     <string name="plan_session_error_date_in_past">The session must start in the future.</string>
     <string name="plan_session_error_place_blank">Enter a place.</string>
     <string name="plan_session_error_place_not_found">This place could not be found.</string>
