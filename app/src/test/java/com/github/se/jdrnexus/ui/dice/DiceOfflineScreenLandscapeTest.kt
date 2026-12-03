@@ -213,7 +213,7 @@ class DiceOfflineScreenLandscapeTest {
    */
   @Test
   fun switchingLayoutKeepsDieModifierAndResult() {
-    screenSize = PORTRAIT_SIZE
+    screenSize = LandscapeTestSizes.PORTRAIT_PHONE
     val vm = setScreen()
     composeTestRule
         .onNodeWithTag(C.Tag.diceOfflineSelect("D8"), useUnmergedTree = true)
@@ -227,11 +227,11 @@ class DiceOfflineScreenLandscapeTest {
     vm.onRollAnimationFinished()
     val rolled = vm.uiState.value.currentResult!!
 
-    listOf(LANDSCAPE_SIZES.first(), PORTRAIT_SIZE).forEach { size ->
+    listOf(LANDSCAPE_SIZES.first(), LandscapeTestSizes.PORTRAIT_PHONE).forEach { size ->
       screenSize = size
       composeTestRule.waitForIdle()
 
-      if (size == PORTRAIT_SIZE) {
+      if (size == LandscapeTestSizes.PORTRAIT_PHONE) {
         assertPortraitLayout(size)
       } else {
         assertLandscapeLayout(size)
@@ -399,8 +399,6 @@ class DiceOfflineScreenLandscapeTest {
     /** A typical phone in landscape, a smaller one, and the smallest that gets two panes. */
     val LANDSCAPE_SIZES =
         listOf(LandscapeTestSizes.PHONE, DpSize(720.dp, 360.dp), LandscapeTestSizes.SMALL_PHONE)
-
-    val PORTRAIT_SIZE = DpSize(390.dp, 844.dp)
 
     val SPLIT_SCREEN_SIZE = LandscapeTestSizes.SPLIT_SCREEN
 

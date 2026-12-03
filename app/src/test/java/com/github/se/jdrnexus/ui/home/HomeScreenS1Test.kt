@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onChild
@@ -36,6 +38,7 @@ import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthResult
 import com.github.se.jdrnexus.model.repository.AuthUser
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.resources.LocalIsOnline
 import com.github.se.jdrnexus.ui.authentication.AuthStatus
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
@@ -551,9 +554,13 @@ class HomeScreenS1Test {
   @Test
   @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
   fun portraitAndSplitScreenKeepTheTopBarItemsFourDpFromTheScreenEdges() {
-    setHomeInWindow(PORTRAIT_SIZE, onProfileClick = {}, onNotificationsClick = {})
+    setHomeInWindow(
+        LandscapeTestSizes.PORTRAIT_PHONE,
+        onProfileClick = {},
+        onNotificationsClick = {},
+    )
 
-    listOf(PORTRAIT_SIZE, LandscapeTestSizes.SPLIT_SCREEN).forEach { size ->
+    listOf(LandscapeTestSizes.PORTRAIT_PHONE, LandscapeTestSizes.SPLIT_SCREEN).forEach { size ->
       screenSize = size
       composeTestRule.waitForIdle()
 
@@ -635,15 +642,18 @@ class HomeScreenS1Test {
     )
   }
 
-  /** Signing out locks the navigation; the layout switching to landscape must not unlock it. */
+  /**
+   * Signing out locks the navigation; resizing the window to landscape, with Home staying composed,
+   * must not unlock it. A rotation, which rebuilds the screen, is covered by the next test.
+   */
   @Test
   @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
-  fun quickToolsStayDisabledAfterTheWindowBecomesLandscapeWhileSignOutIsPending() {
+  fun quickToolsStayDisabledAfterTheWindowIsResizedToLandscapeWhileSignOutIsPending() {
     val signOutResult = CompletableDeferred<AuthResult<Unit>>()
     val repository = FakeAuthRepository { signOutResult.await() }
     val viewModel = AuthViewModel(repository)
     var diceClicks = 0
-    screenSize = PORTRAIT_SIZE
+    screenSize = LandscapeTestSizes.PORTRAIT_PHONE
     composeTestRule.setContent {
       SampleAppTheme {
         Box(Modifier.size(screenSize)) { HomeScreen(viewModel, onDiceClick = { diceClicks++ }) }
@@ -662,11 +672,64 @@ class HomeScreenS1Test {
     signOutResult.complete(AuthResult.Success(Unit))
   }
 
+  /**
+   * A rotation rebuilds the screen and resets the sign-out flag Home remembers, but the ViewModel
+   * survives and stays loading until the sign-out ends, so the buttons stay locked.
+   */
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun quickToolsStayDisabledWhenTheScreenIsRecreatedWhileSignOutIsPending() {
+    val signOutResult = CompletableDeferred<AuthResult<Unit>>()
+    val repository = FakeAuthRepository { signOutResult.await() }
+    val viewModel = AuthViewModel(repository)
+    var diceClicks = 0
+    val restorationTester = StateRestorationTester(composeTestRule)
+    restorationTester.setContent {
+      SampleAppTheme {
+        Box(Modifier.size(LandscapeTestSizes.PHONE)) {
+          HomeScreen(viewModel, onDiceClick = { diceClicks++ })
+        }
+      }
+    }
+
+    composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
+    composeTestRule.waitUntil(SIGN_OUT_TIMEOUT_MS) { repository.signOutCalls == 1 }
+    restorationTester.emulateSavedInstanceStateRestore()
+
+    QUICKTOOL_BUTTONS.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
+    composeTestRule.onNodeWithTag(TestTags.DICEBUTTON).performClick()
+    assertEquals(0, diceClicks)
+    signOutResult.complete(AuthResult.Success(Unit))
+  }
+
+  /**
+   * Offline, the top bar adds its banner and the content gets shorter: on the smallest two-pane
+   * phone every Quicktools button can still be scrolled to and shown whole.
+   */
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun everyQuickToolStaysReachableOnTheSmallestPhoneWithTheOfflineBanner() {
+    setHomeInWindow(LandscapeTestSizes.SMALL_PHONE, online = false)
+
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
+    val bannerBottom = bounds(C.Tag.offline_banner).bottom
+    QUICKTOOL_BUTTONS.forEach { tag ->
+      composeTestRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+      val button = bounds(tag)
+      assertTrue("$tag is under the offline banner", button.top >= bannerBottom)
+      assertTrue(
+          "$tag is cut at the bottom",
+          button.bottom <= LandscapeTestSizes.SMALL_PHONE.height,
+      )
+    }
+  }
+
   private var screenSize by mutableStateOf(LANDSCAPE_SIZES.first())
 
   /**
    * Shows Home in a [size] box inside the large test window, so no device orientation is needed.
-   * Set [screenSize] afterwards to resize the box while Home stays composed.
+   * Set [screenSize] afterwards to resize the box while Home stays composed. [online] false shows
+   * the offline banner, as the app does without a connection.
    */
   private fun setHomeInWindow(
       size: DpSize,
@@ -675,19 +738,22 @@ class HomeScreenS1Test {
       onDiceClick: () -> Unit = {},
       onSoundboardClick: () -> Unit = {},
       onPersonalSpaceClick: () -> Unit = {},
+      online: Boolean = true,
   ) {
     screenSize = size
     composeTestRule.setContent {
       SampleAppTheme {
-        Box(Modifier.size(screenSize)) {
-          HomeScreen(
-              createViewModel(),
-              onProfileClick = onProfileClick,
-              onNotificationsClick = onNotificationsClick,
-              onDiceClick = onDiceClick,
-              onSoundboardClick = onSoundboardClick,
-              onPersonalSpaceClick = onPersonalSpaceClick,
-          )
+        CompositionLocalProvider(LocalIsOnline provides online) {
+          Box(Modifier.size(screenSize)) {
+            HomeScreen(
+                createViewModel(),
+                onProfileClick = onProfileClick,
+                onNotificationsClick = onNotificationsClick,
+                onDiceClick = onDiceClick,
+                onSoundboardClick = onSoundboardClick,
+                onPersonalSpaceClick = onPersonalSpaceClick,
+            )
+          }
         }
       }
     }
@@ -747,9 +813,6 @@ class HomeScreenS1Test {
             LandscapeTestSizes.SMALL_PHONE,
             LandscapeTestSizes.TABLET,
         )
-
-    /** A portrait phone. */
-    val PORTRAIT_SIZE = DpSize(390.dp, 844.dp)
 
     /** Landscape and tall enough for 120dp buttons, but narrow enough for the half-width cap. */
     val NARROW_LANDSCAPE_SIZE = DpSize(700.dp, 600.dp)

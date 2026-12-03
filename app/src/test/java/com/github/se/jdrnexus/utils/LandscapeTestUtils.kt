@@ -1,4 +1,4 @@
-// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.utils
 
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -26,6 +26,9 @@ object LandscapeTestSizes {
 
   /** Half of a landscape phone in split screen: wider than tall, but too narrow for two panes. */
   val SPLIT_SCREEN = DpSize(420.dp, 390.dp)
+
+  /** A typical phone in portrait, to check that a layout keeps its portrait form. */
+  val PORTRAIT_PHONE = DpSize(390.dp, 844.dp)
 
   /** A tablet in landscape. */
   val TABLET = DpSize(1280.dp, 800.dp)
