@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.resources
 
 import androidx.compose.foundation.Canvas
@@ -21,9 +22,8 @@ import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
 
 /**
- * * Reusable JDRNexus logo used on the authentication screens. * The logo is drawn using Compose
- *   Canvas so that its colors can be * changed dynamically according to the current Material
- *   theme. * *
+ * Reusable JDRNexus logo used on the authentication screens. It shows the light or the dark version
+ * of the logo image, following the current theme.
  *
  * @param modifier Controls the size and position of the logo.
  */
@@ -55,10 +55,11 @@ fun JdrNexusLogo(
  * screen so the divider follows the current Material theme.
  *
  * @param color Color used for the lines and diamond.
+ * @param modifier Modifier applied to the divider's row, for example its padding or width.
  */
 @Composable
-fun DivideWithDiamonds(color: Color) {
-  Row(verticalAlignment = Alignment.CenterVertically) {
+fun DivideWithDiamonds(color: Color, modifier: Modifier = Modifier) {
+  Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
     // Left side of the divider.
     HorizontalDivider(
         modifier = Modifier.weight(1f),
@@ -94,8 +95,7 @@ fun DivideWithDiamonds(color: Color) {
  * This keeps the styling of the Sign In and Sign Up input fields consistent and avoids duplicating
  * the same OutlinedTextFieldDefaults configuration in both screens.
  *
- * * @param container Background color of the text field.
- *
+ * @param container Background color of the text field.
  * @param border Border color of the text field.
  * @param textPrimary Color of the entered text.
  * @param primary Color used for the cursor.

@@ -109,7 +109,7 @@ fun SignUpScreen(
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .padding(24.dp)
-                .testTag("sign_up_scroll_container"),
+                .testTag(C.Tag.sign_up_scroll_container),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
       // Application logo.
