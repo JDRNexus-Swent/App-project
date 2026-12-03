@@ -1,0 +1,461 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+package com.github.se.jdrnexus.ui.gameManagement.sessions
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDialog
+import androidx.compose.material3.TimePickerDialogDefaults
+import androidx.compose.material3.TimePickerDisplayMode
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.github.se.jdrnexus.R
+import com.github.se.jdrnexus.resources.AppTopBar
+import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.resources.NeedsConnectionHint
+import com.github.se.jdrnexus.resources.ScreenBottomBar
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+// ============ Screen entry ============
+
+/**
+ * Screen where a group's Game Master plans, edits or cancels its next session.
+ *
+ * It renders [PlanSessionVM.uiState] and forwards every action to [viewModel]; the form, the open
+ * dialog and the errors all live in [viewModel], so they survive a rotation. While a save or a
+ * cancel runs, back does nothing, so the form is not lost mid-request. Once
+ * [PlanSessionUiState.isDone] is set, [onDone] closes the screen.
+ *
+ * @param onBack called by the top bar's back button when no request is running.
+ * @param onTabSelected receives the bottom bar's tab presses; the Campaigns tab is selected.
+ */
+@Composable
+fun PlanSessionScreen(
+    viewModel: PlanSessionVM,
+    onBack: () -> Unit,
+    onDone: () -> Unit,
+    onTabSelected: (String) -> Unit,
+) {
+  val state by viewModel.uiState.collectAsState()
+  val isOnline by viewModel.isOnline.collectAsState()
+  LaunchedEffect(state.isDone) { if (state.isDone) onDone() }
+  // Consumes system back while a request runs; otherwise the navigation handles it.
+  BackHandler(enabled = state.isSaving) {}
+
+  Scaffold(
+      topBar = {
+        val title =
+            if (state.hasExistingSession) R.string.plan_session_title_edit
+            else R.string.plan_session_title_plan
+        AppTopBar(stringResource(title), onBack = { if (!state.isSaving) onBack() })
+      },
+      bottomBar = {
+        // Like back, the tabs wait for the request: Home and Campaigns would pop this screen.
+        ScreenBottomBar(
+            selectedTab = "Campaigns",
+            onTabSelected = onTabSelected,
+            enabled = !state.isSaving,
+        )
+      },
+  ) { padding ->
+    Box(Modifier.fillMaxSize().padding(padding)) {
+      when {
+        state.isLoading ->
+            CircularProgressIndicator(
+                Modifier.align(Alignment.Center).testTag(C.Tag.plan_session_loading)
+            )
+        state.requestError == PlanSessionRequestError.LOAD_FAILED ->
+            LoadError(onRetry = viewModel::retryLoad, modifier = Modifier.align(Alignment.Center))
+        else -> PlanSessionForm(state = state, isOnline = isOnline, viewModel = viewModel)
+      }
+    }
+  }
+  PlanSessionDialogs(state = state, viewModel = viewModel)
+}
+
+// ============ Content ============
+
+/**
+ * The form: date and time, place, game system, free seats and the "Show on the map" switch, each
+ * with its field error, then the request error, Save and, for a planned session, "Cancel session".
+ * Every control is disabled while a request runs; Save and Cancel also need [isOnline].
+ */
+@Composable
+private fun PlanSessionForm(
+    state: PlanSessionUiState,
+    isOnline: Boolean,
+    viewModel: PlanSessionVM,
+) {
+  val enabled = !state.isSaving
+  val canSend = enabled && isOnline
+  Column(
+      modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    val dateError =
+        state.fieldErrors.firstOrNull {
+          it == PlanSessionFieldError.DATE_MISSING || it == PlanSessionFieldError.DATE_IN_PAST
+        }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      PickerField(
+          label = stringResource(R.string.plan_session_date_label),
+          value =
+              state.date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)).orEmpty(),
+          error = dateError,
+          enabled = enabled,
+          onClick = { viewModel.openDialog(PlanSessionDialog.DATE) },
+          modifier = Modifier.weight(1f).testTag(C.Tag.plan_session_date),
+      )
+      PickerField(
+          label = stringResource(R.string.plan_session_time_label),
+          value =
+              state.time?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)).orEmpty(),
+          error = PlanSessionFieldError.TIME_MISSING.takeIf { it in state.fieldErrors },
+          enabled = enabled,
+          onClick = { viewModel.openDialog(PlanSessionDialog.TIME) },
+          modifier = Modifier.weight(1f).testTag(C.Tag.plan_session_time),
+      )
+    }
+    FormTextField(
+        label = stringResource(R.string.plan_session_place_label),
+        value = state.placeName,
+        onValueChange = viewModel::onPlaceNameChange,
+        error =
+            state.fieldErrors.firstOrNull {
+              it == PlanSessionFieldError.PLACE_BLANK || it == PlanSessionFieldError.PLACE_NOT_FOUND
+            },
+        enabled = enabled,
+        tag = C.Tag.plan_session_place,
+    )
+    FormTextField(
+        label = stringResource(R.string.plan_session_game_system_label),
+        value = state.gameSystem,
+        onValueChange = viewModel::onGameSystemChange,
+        error = PlanSessionFieldError.GAME_SYSTEM_BLANK.takeIf { it in state.fieldErrors },
+        enabled = enabled,
+        tag = C.Tag.plan_session_game_system,
+    )
+    FormTextField(
+        label = stringResource(R.string.plan_session_seats_label),
+        value = state.freeSeats?.toString().orEmpty(),
+        onValueChange = viewModel::onFreeSeatsChange,
+        error = PlanSessionFieldError.SEATS_MISSING.takeIf { it in state.fieldErrors },
+        enabled = enabled,
+        tag = C.Tag.plan_session_seats,
+        keyboardType = KeyboardType.Number,
+    )
+    // The whole row is the switch, so TalkBack reads the label with it and the label reacts to a
+    // tap.
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier.toggleable(
+                    value = state.showOnMap,
+                    enabled = enabled,
+                    role = Role.Switch,
+                    onValueChange = viewModel::onShowOnMapChange,
+                )
+                .testTag(C.Tag.plan_session_show_on_map),
+    ) {
+      Column(Modifier.weight(1f)) {
+        Text(
+            stringResource(R.string.plan_session_show_on_map),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(
+            stringResource(R.string.plan_session_show_on_map_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      Switch(checked = state.showOnMap, onCheckedChange = null, enabled = enabled)
+    }
+    // Offline, the hint under the buttons already says the connection is missing.
+    state.requestError
+        ?.takeUnless { it == PlanSessionRequestError.NEEDS_CONNECTION && !isOnline }
+        ?.let { error ->
+          Text(
+              stringResource(error.messageId()),
+              color = MaterialTheme.colorScheme.error,
+              modifier = Modifier.testTag(C.Tag.plan_session_error),
+          )
+        }
+    Button(
+        onClick = viewModel::save,
+        enabled = canSend,
+        modifier = Modifier.fillMaxWidth().testTag(C.Tag.plan_session_save),
+    ) {
+      if (state.isSaving) {
+        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+      } else {
+        Text(stringResource(R.string.plan_session_save))
+      }
+    }
+    if (state.hasExistingSession) {
+      OutlinedButton(
+          onClick = { viewModel.openDialog(PlanSessionDialog.CANCEL_CONFIRMATION) },
+          enabled = canSend,
+          colors =
+              ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+          modifier = Modifier.fillMaxWidth().testTag(C.Tag.plan_session_cancel),
+      ) {
+        Text(stringResource(R.string.plan_session_cancel))
+      }
+    }
+    NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.plan_session_needs_connection)
+  }
+}
+
+/**
+ * A read-only field showing a picked [value], which opens its picker when tapped. A read-only text
+ * field keeps its text readable by accessibility services, but its own click action only takes
+ * focus: a touch is read from its [MutableInteractionSource], and TalkBack's click, which sends no
+ * touch, gets its own click action.
+ */
+@Composable
+private fun PickerField(
+    label: String,
+    value: String,
+    error: PlanSessionFieldError?,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+  val interactions = remember { MutableInteractionSource() }
+  val currentOnClick by rememberUpdatedState(onClick)
+  LaunchedEffect(interactions) {
+    interactions.interactions.collect { if (it is PressInteraction.Release) currentOnClick() }
+  }
+  OutlinedTextField(
+      value = value,
+      onValueChange = {},
+      readOnly = true,
+      enabled = enabled,
+      singleLine = true,
+      label = { Text(label) },
+      isError = error != null,
+      supportingText = error?.let { { Text(stringResource(it.messageId())) } },
+      interactionSource = interactions,
+      modifier =
+          modifier.semantics {
+            onClick {
+              if (enabled) currentOnClick()
+              enabled
+            }
+          },
+  )
+}
+
+/** A single-line text field of the form, with its field [error] shown under it. */
+@Composable
+private fun FormTextField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    error: PlanSessionFieldError?,
+    enabled: Boolean,
+    tag: String,
+    keyboardType: KeyboardType = KeyboardType.Text,
+) {
+  OutlinedTextField(
+      value = value,
+      onValueChange = onValueChange,
+      enabled = enabled,
+      singleLine = true,
+      label = { Text(label) },
+      isError = error != null,
+      supportingText = error?.let { { Text(stringResource(it.messageId())) } },
+      keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+      modifier = Modifier.fillMaxWidth().testTag(tag),
+  )
+}
+
+/** Shown instead of the form when the group's session could not be read. */
+@Composable
+private fun LoadError(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+  Column(
+      modifier = modifier.padding(16.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Text(
+        stringResource(R.string.plan_session_error_load_failed),
+        color = MaterialTheme.colorScheme.error,
+    )
+    Button(onClick = onRetry, modifier = Modifier.testTag(C.Tag.plan_session_retry)) {
+      Text(stringResource(R.string.plan_session_retry))
+    }
+  }
+}
+
+// ============ Dialogs ============
+
+/**
+ * The dialog named by [PlanSessionUiState.openDialog]: the date picker, the time picker or the
+ * cancel confirmation. Dismissing any of them calls [PlanSessionVM.closeDialog].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlanSessionDialogs(state: PlanSessionUiState, viewModel: PlanSessionVM) {
+  when (state.openDialog) {
+    PlanSessionDialog.DATE -> {
+      // The picker works in UTC milliseconds at midnight, whatever the phone's time zone.
+      val today = LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+      val pickerState =
+          rememberDatePickerState(
+              initialSelectedDateMillis =
+                  state.date?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
+              selectableDates =
+                  object : SelectableDates {
+                    override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= today
+                  },
+          )
+      DatePickerDialog(
+          onDismissRequest = viewModel::closeDialog,
+          confirmButton = {
+            TextButton(
+                onClick = {
+                  val millis = pickerState.selectedDateMillis
+                  if (millis == null) viewModel.closeDialog()
+                  else
+                      viewModel.onDateChange(
+                          Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                      )
+                }
+            ) {
+              Text(stringResource(R.string.plan_session_dialog_ok))
+            }
+          },
+          dismissButton = {
+            TextButton(onClick = viewModel::closeDialog) {
+              Text(stringResource(R.string.plan_session_dialog_dismiss))
+            }
+          },
+      ) {
+        DatePicker(state = pickerState)
+      }
+    }
+    PlanSessionDialog.TIME -> {
+      val initial = state.time ?: DEFAULT_TIME
+      val pickerState =
+          rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute)
+      TimePickerDialog(
+          onDismissRequest = viewModel::closeDialog,
+          title = { TimePickerDialogDefaults.Title(displayMode = TimePickerDisplayMode.Picker) },
+          confirmButton = {
+            TextButton(
+                onClick = {
+                  viewModel.onTimeChange(LocalTime.of(pickerState.hour, pickerState.minute))
+                }
+            ) {
+              Text(stringResource(R.string.plan_session_dialog_ok))
+            }
+          },
+          dismissButton = {
+            TextButton(onClick = viewModel::closeDialog) {
+              Text(stringResource(R.string.plan_session_dialog_dismiss))
+            }
+          },
+      ) {
+        TimePicker(state = pickerState)
+      }
+    }
+    PlanSessionDialog.CANCEL_CONFIRMATION ->
+        AlertDialog(
+            onDismissRequest = viewModel::closeDialog,
+            title = { Text(stringResource(R.string.plan_session_cancel_title)) },
+            text = { Text(stringResource(R.string.plan_session_cancel_body)) },
+            confirmButton = {
+              TextButton(
+                  onClick = viewModel::cancelSession,
+                  modifier = Modifier.testTag(C.Tag.plan_session_confirm_cancel),
+              ) {
+                Text(
+                    stringResource(R.string.plan_session_cancel_confirm),
+                    color = MaterialTheme.colorScheme.error,
+                )
+              }
+            },
+            dismissButton = {
+              TextButton(onClick = viewModel::closeDialog) {
+                Text(stringResource(R.string.plan_session_cancel_keep))
+              }
+            },
+        )
+    null -> Unit
+  }
+}
+
+/** The time the time picker starts on when none is picked yet. */
+private val DEFAULT_TIME: LocalTime = LocalTime.of(20, 0)
+
+/** The text shown under the field with this error. */
+private fun PlanSessionFieldError.messageId(): Int =
+    when (this) {
+      PlanSessionFieldError.DATE_MISSING -> R.string.plan_session_error_date_missing
+      PlanSessionFieldError.TIME_MISSING -> R.string.plan_session_error_time_missing
+      PlanSessionFieldError.DATE_IN_PAST -> R.string.plan_session_error_date_in_past
+      PlanSessionFieldError.PLACE_BLANK -> R.string.plan_session_error_place_blank
+      PlanSessionFieldError.PLACE_NOT_FOUND -> R.string.plan_session_error_place_not_found
+      PlanSessionFieldError.GAME_SYSTEM_BLANK -> R.string.plan_session_error_game_system_blank
+      PlanSessionFieldError.SEATS_MISSING -> R.string.plan_session_error_seats_missing
+    }
+
+/** The text shown above Save for this error. */
+private fun PlanSessionRequestError.messageId(): Int =
+    when (this) {
+      PlanSessionRequestError.LOAD_FAILED -> R.string.plan_session_error_load_failed
+      PlanSessionRequestError.PLACE_SEARCH_FAILED -> R.string.plan_session_error_place_search_failed
+      PlanSessionRequestError.PERMISSION_DENIED -> R.string.plan_session_error_permission_denied
+      PlanSessionRequestError.NEEDS_CONNECTION -> R.string.plan_session_error_needs_connection
+      PlanSessionRequestError.SAVE_FAILED -> R.string.plan_session_error_save_failed
+      PlanSessionRequestError.CANCEL_FAILED -> R.string.plan_session_error_cancel_failed
+    }
