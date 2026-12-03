@@ -35,8 +35,43 @@ object C {
     const val game_player_character_name = "game_player_character_name"
     const val game_player_saving = "game_player_saving"
     const val game_player_workspace = "game_player_workspace"
+    const val game_player_turn_banner = "game_player_turn_banner"
 
     fun gamePlayerStatRoll(statId: String) = "game_player_stat_roll_$statId"
+
+    const val edit_character_list = "edit_character_list"
+    const val edit_character_back = "edit_character_back"
+    const val edit_character_name = "edit_character_name"
+    const val edit_character_current_hp = "edit_character_current_hp"
+    const val edit_character_max_hp = "edit_character_max_hp"
+    const val edit_character_stats = "edit_character_stats"
+    const val edit_character_new_stat_name = "add_entry_name"
+    const val edit_character_new_stat_value = "add_entry_value"
+    const val edit_character_confirm_add_stat = "confirm_add_stat"
+    const val edit_character_actions = "edit_character_actions"
+    const val edit_character_new_action_name = "add_action_name"
+    const val edit_character_new_action_description = "add_action_description"
+    const val edit_character_confirm_add_action = "confirm_add_action"
+    const val edit_character_error = "edit_character_error"
+    const val edit_character_save = "edit_character_save"
+
+    /** Tag of the name field of the character stat with [statId]. */
+    fun editCharacterStatName(statId: String) = "stat_name_$statId"
+
+    /** Tag of the value field of the character stat with [statId]. */
+    fun editCharacterStatValue(statId: String) = "stat_value_$statId"
+
+    /** Tag of the remove button of the character stat with [statId]. */
+    fun editCharacterRemoveStat(statId: String) = "remove_stat_$statId"
+
+    /** Tag of the name field of the character action with [actionId]. */
+    fun editCharacterActionName(actionId: String) = "action_name_$actionId"
+
+    /** Tag of the description field of the character action with [actionId]. */
+    fun editCharacterActionDescription(actionId: String) = "action_description_$actionId"
+
+    /** Tag of the remove button of the character action with [actionId]. */
+    fun editCharacterRemoveAction(actionId: String) = "remove_action_$actionId"
 
     fun gamePlayerNavigationTab(name: String) = "game_player_navigation_$name"
 
@@ -55,6 +90,8 @@ object C {
     const val sign_out_unsynced_dialog = "sign_out_unsynced_dialog"
     const val sign_out_unsynced_cancel = "sign_out_unsynced_cancel"
     const val sign_out_unsynced_confirm = "sign_out_unsynced_confirm"
+    const val personal_space_new_character = "personal_space_new_character"
+    const val personal_space_new_lore = "personal_space_new_lore"
     const val search_open = "document_search_open"
     const val search_query = "document_search_query"
     const val search_clear = "document_search_clear"
@@ -210,7 +247,14 @@ object C {
     const val game_gm_error = "game_gm_error"
     const val game_gm_empty_combat = "game_gm_empty_combat"
     const val game_gm_empty_npcs = "game_gm_empty_npcs"
-    const val game_gm_empty_lore = "game_gm_empty_lore"
+    const val game_gm_empty_documents = "game_gm_empty_documents"
+    const val game_gm_documents_error = "game_gm_documents_error"
+    const val game_gm_documents_retry = "game_gm_documents_retry"
+    const val game_gm_document_reader = "game_gm_document_reader"
+    const val game_gm_document_close = "game_gm_document_close"
+    const val game_gm_document_unreadable = "game_gm_document_unreadable"
+    const val game_gm_document_gone = "game_gm_document_gone"
+    const val game_gm_document_loading = "game_gm_document_loading"
     const val game_gm_add_combatant = "game_gm_add_combatant"
     const val game_gm_add_combatant_dialog = "game_gm_add_combatant_dialog"
     const val game_gm_add_combatant_confirm = "game_gm_add_combatant_confirm"
@@ -250,9 +294,11 @@ object C {
 
     fun gameGmNpc(id: String) = "game_gm_npc_$id"
 
-    fun gameGmLore(id: String) = "game_gm_lore_$id"
+    /** Tag of the row of the group document [id] in the GM game screen. */
+    fun gameGmDocument(id: String) = "game_gm_document_$id"
 
-    fun gameGmLoreExpand(id: String) = "game_gm_lore_expand_$id"
+    /** Tag of the "Hidden" mark on the row of the group document [id]. */
+    fun gameGmDocumentHidden(id: String) = "game_gm_document_hidden_$id"
 
     /** Tag of the button hiding the GM dashboard section [key] (e.g. "combat"). */
     fun gameGmHide(key: String) = "game_gm_hide_$key"

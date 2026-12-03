@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.ViewModel
@@ -62,7 +63,6 @@ import com.github.se.jdrnexus.ui.authentication.AuthStatus
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
 import com.github.se.jdrnexus.ui.dice.FlatDieView
 import com.github.se.jdrnexus.ui.dice.LocalDieView
-import com.github.se.jdrnexus.ui.edition.EditFileCharacterTestTags
 import com.github.se.jdrnexus.ui.edition.EditFileLoreTestTags
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementTestTags
 import com.github.se.jdrnexus.ui.home.TestTags
@@ -728,15 +728,118 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_item).performClick()
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_character).performClick()
 
-    waitForTag(EditFileCharacterTestTags.LIST)
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.LIST).assertIsDisplayed()
+    waitForTag(C.Tag.edit_character_list)
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).assertIsDisplayed()
     val created = workspaceRepository.createdFiles.single()
     assertEquals(DocumentType.CHARACTER, created.type)
     assertEquals(Placement("group-1", false), created.placements["group-1"])
 
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.BACK).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_back).performClick()
     waitForTag(C.Tag.workspace_actions_fab)
     composeTestRule.onNodeWithTag(C.Tag.workspace_actions_fab).assertIsDisplayed()
+  }
+
+  // Creating a lore sheet in the group opens the lore editor, and back returns to the workspace.
+  @Test
+  fun groupWorkspaceCreateLoreOpensLoreEditorAndBackReturnsToWorkspace() {
+    val workspaceRepository = NavigationWorkspaceRepository()
+    showApp(groupRepository = groupRepository(), workspaceRepository = workspaceRepository)
+    signInAndOpenCampaigns()
+    waitForTag(C.Tag.enter_workspace_button)
+    composeTestRule.onNodeWithTag(C.Tag.enter_workspace_button).performClick()
+    waitForTag(C.Tag.workspace_actions_fab)
+
+    composeTestRule.onNodeWithTag(C.Tag.workspace_actions_fab).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_text).performClick()
+
+    waitForTag(EditFileLoreTestTags.LIST)
+    val created = workspaceRepository.createdFiles.single()
+    assertEquals(DocumentType.TEXT, created.type)
+    assertEquals("New lore", created.name)
+    assertEquals(Placement("group-1", false), created.placements["group-1"])
+
+    composeTestRule.onNodeWithTag(EditFileLoreTestTags.BACK).performClick()
+    waitForTag(C.Tag.workspace_actions_fab)
+    composeTestRule.onNodeWithTag(C.Tag.workspace_actions_fab).assertIsDisplayed()
+  }
+
+  // A lore sheet created in a personal folder opens the lore editor; back returns to that folder.
+  @Test
+  fun personalSpaceCreateLoreOpensLoreEditorAndBackReturnsToTheFolder() {
+    val authRepository = FakeAuthRepository()
+    val folder =
+        JDRFile(id = "atlas", name = "Atlas", ownerId = "user-1", type = DocumentType.FOLDER)
+    val workspaceRepository = NavigationWorkspaceRepository(listOf(folder))
+    showApp(
+        repository = authRepository,
+        workspaceRepository = workspaceRepository,
+        personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, authRepository),
+    )
+    signIn()
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+    waitForText(folder.name)
+    composeTestRule.onNodeWithText(folder.name).performClick()
+    // Inside the folder, its name is both the top bar title and the heading.
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithText(folder.name).fetchSemanticsNodes().size == 2
+    }
+
+    composeTestRule.onNodeWithContentDescription("Add item").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.personal_space_new_lore).performClick()
+
+    waitForTag(EditFileLoreTestTags.LIST)
+    val created = workspaceRepository.createdFiles.single()
+    assertEquals(DocumentType.TEXT, created.type)
+    assertEquals(folder.id, created.personalParentId)
+
+    composeTestRule.onNodeWithTag(EditFileLoreTestTags.BACK).performClick()
+    waitForText(folder.name)
+    composeTestRule.onAllNodesWithText(folder.name).assertCountEquals(2)
+  }
+
+  // Saving a lore names its file after its title, so the personal search finds it by that title.
+  @Test
+  fun savedLoreIsFoundByItsTitleInThePersonalSearch() {
+    val authRepository = FakeAuthRepository()
+    val workspaceRepository = NavigationWorkspaceRepository()
+    showApp(
+        repository = authRepository,
+        workspaceRepository = workspaceRepository,
+        personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, authRepository),
+        personalSearchViewModel =
+            DocumentSearchViewModel(
+                repository = workspaceRepository,
+                authRepository = authRepository,
+            ),
+    )
+    signIn()
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+    waitForText(PERSONAL_SPACE_TITLE)
+    composeTestRule.onNodeWithContentDescription("Add item").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.personal_space_new_lore).performClick()
+    waitForTag(EditFileLoreTestTags.LIST)
+
+    composeTestRule.onNodeWithTag("edit_lore_title").performTextReplacement("Dragon Atlas")
+    composeTestRule.onNodeWithTag("edit_lore_save").performClick()
+    waitForTag(C.Tag.search_open)
+    composeTestRule.onNodeWithTag(C.Tag.search_open).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.search_query).performTextInput("Atlas")
+
+    val createdId = workspaceRepository.createdFiles.single().id
+    waitForTag(C.Tag.searchResult(createdId))
+    composeTestRule.onNodeWithTag(C.Tag.searchResult(createdId)).assertTextContains("Dragon Atlas")
+  }
+
+  // A lore card in the personal space shows the lore's name, never its JSON content.
+  @Test
+  fun personalSpaceLoreCardNeverShowsItsJson() {
+    val loreFile = showAuthenticatedApp()
+
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+    waitForText(loreFile.name)
+
+    composeTestRule.onAllNodesWithText("\"type\":\"lore\"", substring = true).assertCountEquals(0)
   }
 
   @Test
@@ -1672,6 +1775,8 @@ class MainActivityNavigationTest {
       profileViewModel: RecordingProfileViewModel? = RecordingProfileViewModel(),
       authViewModel: AuthViewModel = AuthViewModel(repository),
       soundboardViewModelFactory: ViewModelProvider.Factory? = soundboardFactory,
+      personalSpaceViewModel: PersonalSpaceViewModel? = null,
+      personalSearchViewModel: DocumentSearchInterfaceVM? = null,
       profileRepository: FakeProfileRepository = FakeProfileRepository(),
   ) {
     val context = ApplicationProvider.getApplicationContext<Context>()
@@ -1698,6 +1803,8 @@ class MainActivityNavigationTest {
             connectivityRepository = connectivityRepository,
             profileViewModel = profileViewModel,
             soundboardViewModelFactory = soundboardViewModelFactory,
+            personalSpaceViewModel = personalSpaceViewModel,
+            personalSearchViewModel = personalSearchViewModel,
             profileRepository = profileRepository,
         )
       }

@@ -8,6 +8,8 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
+import com.github.se.jdrnexus.model.filerepresentation.LoreFile
+import com.github.se.jdrnexus.model.filerepresentation.LoreSection
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.FileEdit
@@ -71,7 +73,8 @@ class GroupWorkSpaceViewModelTest {
       groups: List<String> = listOf(GROUP_ID),
       type: DocumentType = DocumentType.TEXT,
       name: String = id,
-      content: String = "",
+      // A TEXT file is a lore sheet: by default it holds a readable one.
+      content: String = LORE_TEMPLATE,
   ) = groupItem(id, ownerId, type, parentId, hidden, groups, name, content)
 
   private fun groupItem(
@@ -943,7 +946,7 @@ class GroupWorkSpaceViewModelTest {
     player.loadWorkspace(parent.id)
     runCurrent()
 
-    player.createCharacter {}
+    player.createSheet(DocumentType.CHARACTER) {}
     runCurrent()
 
     assertEquals(
@@ -974,7 +977,7 @@ class GroupWorkSpaceViewModelTest {
     assertEquals("You cannot access this folder.", player.uiState.value.errorMessage)
 
     player.clearError()
-    player.createCharacter { createdIds += it }
+    player.createSheet(DocumentType.CHARACTER) { createdIds += it.id }
     runCurrent()
     assertEquals("You cannot access this folder.", player.uiState.value.errorMessage)
     assertEquals(emptyList<String>(), createdIds)
@@ -1344,7 +1347,7 @@ class GroupWorkSpaceViewModelTest {
   @Test
   fun playersMayEditAndRemoveOnlyTheirOwnGroupItems() = runTest {
     val folder = groupFolder("folder")
-    val owned = groupFile("owned", parentId = folder.id, ownerId = OWNER_ID, content = "old")
+    val owned = groupFile("owned", parentId = folder.id, ownerId = OWNER_ID)
     val foreign = groupFile("foreign", parentId = folder.id)
     val repository = FakeWorkspaceRepository(listOf(folder, owned, foreign))
     val player = viewModel(repository, GroupWorkspaceRole.PLAYER)
@@ -1367,10 +1370,13 @@ class GroupWorkSpaceViewModelTest {
     assertEquals(foreign, repository.files.getValue(foreign.id))
 
     player.clearError()
-    player.editItem(owned.copy(name = " edited ", content = "new"))
+    player.editItem(owned.copy(name = " edited ", content = LORE_SHEET_JSON))
     runCurrent()
     assertEquals("edited", repository.files.getValue(owned.id).name)
-    assertEquals("new", repository.files.getValue(owned.id).content)
+    assertEquals(
+        LoreFile("edited", listOf(LoreSection("castle", "Castle", "Stone walls"))),
+        JDRFileJsonCodec.deserializeLore(repository.files.getValue(owned.id).content),
+    )
 
     player.removeItem(owned)
     runCurrent()
@@ -1576,7 +1582,7 @@ class GroupWorkSpaceViewModelTest {
     val createdIds = mutableListOf<String>()
     runCurrent()
 
-    player.createCharacter { createdIds += it }
+    player.createSheet(DocumentType.CHARACTER) { createdIds += it.id }
     runCurrent()
 
     val created = repository.files.getValue("new-folder-1")
@@ -1600,7 +1606,7 @@ class GroupWorkSpaceViewModelTest {
     gm.loadWorkspace(hiddenParent.id)
     runCurrent()
 
-    gm.createCharacter {}
+    gm.createSheet(DocumentType.CHARACTER) {}
     runCurrent()
 
     assertEquals(
@@ -1617,12 +1623,86 @@ class GroupWorkSpaceViewModelTest {
     val createdIds = mutableListOf<String>()
     runCurrent()
 
-    gm.createCharacter { createdIds += it }
+    gm.createSheet(DocumentType.CHARACTER) { createdIds += it.id }
     runCurrent()
 
     assertEquals(emptyList<String>(), createdIds)
     assertEquals("Create denied", gm.uiState.value.errorMessage)
     assertFalse(gm.uiState.value.isOperationInProgress)
+    assertEquals(emptyMap<String, JDRFile>(), repository.files.toMap())
+  }
+
+  // Any member can create a lore sheet in the open folder; the callback receives the stored file.
+  @Test
+  fun playerCreatesLoreInCurrentFolderAndReceivesTheFile() = runTest {
+    val folder = groupFolder("folder")
+    val repository = FakeWorkspaceRepository(listOf(folder))
+    val player = viewModel(repository, GroupWorkspaceRole.PLAYER)
+    val created = mutableListOf<JDRFile>()
+    runCurrent()
+    player.loadWorkspace(folder.id)
+    runCurrent()
+
+    player.createSheet(DocumentType.TEXT) { created += it }
+    runCurrent()
+
+    val stored = repository.files.getValue("new-folder-1")
+    assertEquals(listOf(stored), created)
+    assertEquals("New lore", stored.name)
+    assertEquals(DocumentType.TEXT, stored.type)
+    assertEquals(OWNER_ID, stored.ownerId)
+    assertEquals(LORE_TEMPLATE, stored.content)
+    assertEquals(Placement(folder.id, false), stored.placements[GROUP_ID])
+    assertEquals(listOf(stored), player.uiState.value.items)
+  }
+
+  // A second tap while a sheet is being created is ignored: one sheet, one editor opened.
+  @Test
+  fun secondSheetCreationWhileOneRunsIsIgnored() = runTest {
+    val repository = FakeWorkspaceRepository().apply { createGate = CompletableDeferred() }
+    val gm = viewModel(repository, GroupWorkspaceRole.GAME_MASTER)
+    val created = mutableListOf<JDRFile>()
+    runCurrent()
+
+    gm.createSheet(DocumentType.TEXT) { created += it }
+    assertEquals(null, gm.createSheet(DocumentType.CHARACTER) { created += it })
+    runCurrent()
+    repository.createGate?.complete(Unit)
+    runCurrent()
+
+    assertEquals(listOf(DocumentType.TEXT), repository.files.values.map { it.type })
+    assertEquals(listOf("new-folder-1"), created.map { it.id })
+  }
+
+  // A failed creation does not block the next one: the user can try again.
+  @Test
+  fun sheetCanBeCreatedAgainAfterAFailedCreation() = runTest {
+    val repository = FakeWorkspaceRepository().apply { createFailure = Exception("Create denied") }
+    val gm = viewModel(repository, GroupWorkspaceRole.GAME_MASTER)
+    val created = mutableListOf<JDRFile>()
+    runCurrent()
+    gm.createSheet(DocumentType.TEXT) { created += it }
+    runCurrent()
+
+    repository.createFailure = null
+    gm.clearError()
+    gm.createSheet(DocumentType.TEXT) { created += it }
+    runCurrent()
+
+    assertEquals(listOf(DocumentType.TEXT), created.map { it.type })
+    assertEquals("", gm.uiState.value.errorMessage)
+  }
+
+  // Only sheets are created here: a folder has its own dialog and name.
+  @Test
+  fun createSheetRejectsTypesThatAreNotSheets() = runTest {
+    val repository = FakeWorkspaceRepository()
+    val gm = viewModel(repository, GroupWorkspaceRole.GAME_MASTER)
+    runCurrent()
+
+    assertThrows(IllegalArgumentException::class.java) { gm.createSheet(DocumentType.FOLDER) {} }
+    runCurrent()
+
     assertEquals(emptyMap<String, JDRFile>(), repository.files.toMap())
   }
 
@@ -1893,23 +1973,56 @@ class GroupWorkSpaceViewModelTest {
     assertEquals(character, repository.files.getValue(character.id))
   }
 
-  // Folders and text documents are renamed as before: their content is left untouched.
+  // A folder is renamed alone: its content is left untouched.
   @Test
-  fun renamingFolderOrTextDocumentKeepsItsContentAsIs() = runTest {
+  fun renamingFolderKeepsItsContentAsIs() = runTest {
     val folder = groupFolder("folder", ownerId = OWNER_ID)
-    val text = groupFile("text", ownerId = OWNER_ID, content = "Some notes")
-    val repository = FakeWorkspaceRepository(listOf(folder, text))
+    val repository = FakeWorkspaceRepository(listOf(folder))
     val player = viewModel(repository, GroupWorkspaceRole.PLAYER)
     runCurrent()
 
     player.editItem(folder.copy(name = "Maps"))
     runCurrent()
-    player.editItem(text.copy(name = "Journal"))
-    runCurrent()
 
     assertEquals("", player.uiState.value.errorMessage)
     assertEquals(folder.copy(name = "Maps"), repository.files.getValue(folder.id))
-    assertEquals(text.copy(name = "Journal"), repository.files.getValue(text.id))
+  }
+
+  // Renaming a lore from the workspace renames it in its content too, keeping its sections, so
+  // the lore editor shows the new title and saving it again keeps it.
+  @Test
+  fun renamingLoreUpdatesTheTitleInItsContent() = runTest {
+    val lore = groupFile("lore", ownerId = OWNER_ID, name = "Kingdom", content = LORE_SHEET_JSON)
+    val repository = FakeWorkspaceRepository(listOf(lore))
+    val player = viewModel(repository, GroupWorkspaceRole.PLAYER)
+    runCurrent()
+
+    player.editItem(lore.copy(name = "  Atlas  "))
+    runCurrent()
+
+    val stored = repository.files.getValue(lore.id)
+    assertEquals("", player.uiState.value.errorMessage)
+    assertEquals("Atlas", stored.name)
+    assertEquals(
+        LoreFile("Atlas", listOf(LoreSection("castle", "Castle", "Stone walls"))),
+        JDRFileJsonCodec.deserializeLore(stored.content),
+    )
+  }
+
+  // A lore whose content cannot be read is not renamed, so its name and title never disagree.
+  @Test
+  fun renamingLoreWithUnreadableContentFailsWithoutWriting() = runTest {
+    val lore = groupFile("lore", ownerId = OWNER_ID, name = "Kingdom", content = "Some notes")
+    val repository = FakeWorkspaceRepository(listOf(lore))
+    val player = viewModel(repository, GroupWorkspaceRole.PLAYER)
+    runCurrent()
+
+    player.editItem(lore.copy(name = "Atlas"))
+    runCurrent()
+
+    assertEquals(GroupWorkspaceViewModel.LORE_SHEET_UNREADABLE, player.uiState.value.errorMessage)
+    assertEquals(lore, repository.files.getValue(lore.id))
+    assertEquals(emptyList<Boolean>(), repository.updateWaits)
   }
 
   // The Group Workspace only works online: its saves wait for the server, so a refusal is shown.
@@ -2062,7 +2175,7 @@ class GroupWorkSpaceViewModelTest {
     val operations =
         listOf<() -> Unit>(
             { gm.createFolder("Maps") },
-            { gm.createCharacter {} },
+            { gm.createSheet(DocumentType.CHARACTER) {} },
             { gm.shareItem(personal.id) },
             { gm.setItemHidden(item, isHidden = true) },
             { gm.removeItem(item) },
@@ -2443,6 +2556,10 @@ class GroupWorkSpaceViewModelTest {
     const val OTHER_GROUP_ID = "group-8"
     const val OWNER_ID = "authenticated-user-42"
     const val OTHER_USER_ID = "another-user"
+    // The codec's empty lore: its key order depends on the JSON library, so it is not written out.
+    val LORE_TEMPLATE = JDRFileJsonCodec.serializeLore(null)
+    const val LORE_SHEET_JSON =
+        """{"version":1,"type":"lore","title":"Kingdom","sections":[{"sectionID":"castle","title":"Castle","content":"Stone walls"}]}"""
     const val CHARACTER_SHEET_JSON =
         """{"version":1,"type":"character","character":{"name":"Aria","stats":[{"statID":"strength","name":"Strength","value":16}],"actions":[{"actionID":"slash","name":"Slash","description":"Swing the sword"}],"hp":{"current":25,"max":40}}}"""
   }

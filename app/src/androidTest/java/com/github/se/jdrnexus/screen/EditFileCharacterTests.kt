@@ -21,8 +21,8 @@ import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.FileEdit
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
+import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.edition.EditFileCharacter
-import com.github.se.jdrnexus.ui.edition.EditFileCharacterTestTags
 import com.github.se.jdrnexus.ui.jdrfile.EditFileField
 import com.github.se.jdrnexus.ui.jdrfile.EditFileViewModel
 import kotlinx.coroutines.CompletableDeferred
@@ -59,7 +59,7 @@ class EditFileCharacterTests {
       EditFileCharacter(viewModel = viewModel, onBack = {}, onSaved = {})
     }
 
-    val valueField = composeTestRule.onNodeWithTag("stat_value_decimal-stat")
+    val valueField = composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue("decimal-stat"))
     valueField.performTextClearance()
     valueField.performTextInput("1.")
     valueField.assertTextEquals("Value", "1.")
@@ -90,8 +90,8 @@ class EditFileCharacterTests {
       EditFileCharacter(viewModel = viewModel, onBack = {}, onSaved = {})
     }
 
-    val currentHpField = composeTestRule.onNodeWithTag(EditFileCharacterTestTags.CURRENT_HP)
-    val maxHpField = composeTestRule.onNodeWithTag(EditFileCharacterTestTags.MAX_HP)
+    val currentHpField = composeTestRule.onNodeWithTag(C.Tag.edit_character_current_hp)
+    val maxHpField = composeTestRule.onNodeWithTag(C.Tag.edit_character_max_hp)
 
     currentHpField.assertIsDisplayed()
     maxHpField.assertIsDisplayed()
@@ -134,82 +134,100 @@ class EditFileCharacterTests {
           onSaved = { savedClicked = true },
       )
     }
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.STATS_LIST).assertIsDisplayed()
-    composeTestRule
-        .onNodeWithTag(EditFileCharacterTestTags.LIST)
-        .performScrollToKey("actions-heading")
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.ACTIONS_LIST).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_stats).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("actions-heading")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_actions).assertIsDisplayed()
 
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("character-name")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_name).performTextClearance()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_name).performTextInput("Elara Starwhisper")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_current_hp).performTextClearance()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_current_hp).performTextInput("20")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_max_hp).performTextClearance()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_max_hp).performTextInput("30")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("stat-strength")
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatName("strength")).performTextClearance()
     composeTestRule
-        .onNodeWithTag(EditFileCharacterTestTags.LIST)
-        .performScrollToKey("character-name")
-    composeTestRule.onNodeWithTag("edit_character_name").performTextClearance()
-    composeTestRule.onNodeWithTag("edit_character_name").performTextInput("Elara Starwhisper")
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.CURRENT_HP).performTextClearance()
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.CURRENT_HP).performTextInput("20")
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.MAX_HP).performTextClearance()
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.MAX_HP).performTextInput("30")
+        .onNodeWithTag(C.Tag.editCharacterStatName("strength"))
+        .performTextInput("Wisdom")
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue("strength")).performTextClearance()
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue("strength")).performTextInput("18")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("action-longbow")
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterActionName("longbow")).performTextClearance()
     composeTestRule
-        .onNodeWithTag(EditFileCharacterTestTags.LIST)
-        .performScrollToKey("stat-strength")
-    composeTestRule.onNodeWithTag("stat_name_strength").performTextClearance()
-    composeTestRule.onNodeWithTag("stat_name_strength").performTextInput("Wisdom")
-    composeTestRule.onNodeWithTag("stat_value_strength").performTextClearance()
-    composeTestRule.onNodeWithTag("stat_value_strength").performTextInput("18")
+        .onNodeWithTag(C.Tag.editCharacterActionName("longbow"))
+        .performTextInput("Arcane Longbow")
     composeTestRule
-        .onNodeWithTag(EditFileCharacterTestTags.LIST)
-        .performScrollToKey("action-longbow")
-    composeTestRule.onNodeWithTag("action_name_longbow").performTextClearance()
-    composeTestRule.onNodeWithTag("action_name_longbow").performTextInput("Arcane Longbow")
-    composeTestRule.onNodeWithTag("action_description_longbow").performTextClearance()
-    composeTestRule.onNodeWithTag("action_description_longbow").performTextInput("A magic shot")
+        .onNodeWithTag(C.Tag.editCharacterActionDescription("longbow"))
+        .performTextClearance()
+    composeTestRule
+        .onNodeWithTag(C.Tag.editCharacterActionDescription("longbow"))
+        .performTextInput("A magic shot")
 
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.LIST).performScrollToKey("add-stat")
-    composeTestRule.onNodeWithTag("add_entry_name").performTextInput("Perception")
-    composeTestRule.onNodeWithTag("add_entry_value").performTextInput("14")
-    composeTestRule.onNodeWithTag("confirm_add_stat").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-stat")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_name).performTextInput("Perception")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextInput("14")
     composeTestRule
-        .onNodeWithTag(EditFileCharacterTestTags.LIST)
+        .onNodeWithTag(C.Tag.edit_character_confirm_add_stat)
+        .performScrollTo()
+        .performClick()
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_list)
         .performScrollToKey("stat-${viewModel.uiState.value.character!!.stats.last().statID}")
     composeTestRule.onNodeWithText("Perception").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.LIST).performScrollToKey("add-stat")
-    composeTestRule.onNodeWithTag("add_entry_name").performTextInput("Intelligence")
-    composeTestRule.onNodeWithTag("add_entry_value").performTextInput("15")
-    composeTestRule.onNodeWithTag("confirm_add_stat").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-stat")
     composeTestRule
-        .onNodeWithTag(EditFileCharacterTestTags.LIST)
+        .onNodeWithTag(C.Tag.edit_character_new_stat_name)
+        .performTextInput("Intelligence")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextInput("15")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_confirm_add_stat)
+        .performScrollTo()
+        .performClick()
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_list)
         .performScrollToKey("stat-${viewModel.uiState.value.character!!.stats.last().statID}")
     composeTestRule.onNodeWithText("Intelligence").assertIsDisplayed()
 
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.LIST).performScrollToKey("add-action")
-    composeTestRule.onNodeWithTag("add_action_name").performTextInput("Hunter's Mark")
-    composeTestRule.onNodeWithTag("add_action_description").performTextInput("Mark a target")
-    composeTestRule.onNodeWithTag("confirm_add_action").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-action")
     composeTestRule
-        .onNodeWithTag(EditFileCharacterTestTags.LIST)
+        .onNodeWithTag(C.Tag.edit_character_new_action_name)
+        .performTextInput("Hunter's Mark")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_new_action_description)
+        .performTextInput("Mark a target")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_confirm_add_action)
+        .performScrollTo()
+        .performClick()
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_list)
         .performScrollToKey("action-${viewModel.uiState.value.character!!.actions.last().actionID}")
     composeTestRule.onNodeWithText("Hunter's Mark").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.LIST).performScrollToKey("add-action")
-    composeTestRule.onNodeWithTag("add_action_name").performTextInput("Healing Word")
-    composeTestRule.onNodeWithTag("add_action_description").performTextInput("Restore hit points")
-    composeTestRule.onNodeWithTag("confirm_add_action").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-action")
     composeTestRule
-        .onNodeWithTag(EditFileCharacterTestTags.LIST)
+        .onNodeWithTag(C.Tag.edit_character_new_action_name)
+        .performTextInput("Healing Word")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_new_action_description)
+        .performTextInput("Restore hit points")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_confirm_add_action)
+        .performScrollTo()
+        .performClick()
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_list)
         .performScrollToKey("action-${viewModel.uiState.value.character!!.actions.last().actionID}")
     composeTestRule.onNodeWithText("Healing Word").assertIsDisplayed()
-    composeTestRule
-        .onNodeWithTag(EditFileCharacterTestTags.LIST)
-        .performScrollToKey("stat-dexterity")
-    composeTestRule.onNodeWithTag("remove_stat_dexterity").performClick()
-    composeTestRule
-        .onNodeWithTag(EditFileCharacterTestTags.LIST)
-        .performScrollToKey("action-longbow")
-    composeTestRule.onNodeWithTag("remove_action_longbow").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("stat-dexterity")
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterRemoveStat("dexterity")).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("action-longbow")
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterRemoveAction("longbow")).performClick()
     composeTestRule.onNodeWithText("Dexterity").assertIsNotDisplayed()
     composeTestRule.onNodeWithText("Arcane Longbow").assertIsNotDisplayed()
 
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.LIST).performScrollToKey("save")
-    composeTestRule.onNodeWithTag("edit_character_save").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_save).performScrollTo().performClick()
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
       repository.updatedFiles.isNotEmpty()
     }
@@ -232,7 +250,7 @@ class EditFileCharacterTests {
     )
 
     composeTestRule.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.BACK).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_back).performClick()
     assertEquals(true, backClicked)
   }
 
@@ -261,7 +279,7 @@ class EditFileCharacterTests {
     }
 
     composeTestRule.onNodeWithText("File not found.").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.BACK).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_back).performClick()
     assertEquals(true, backClicked)
   }
 
@@ -315,14 +333,14 @@ class EditFileCharacterTests {
       EditFileCharacter(viewModel = viewModel, onBack = {}, onSaved = {})
     }
 
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.LIST).performScrollToKey("save")
-    composeTestRule.onNodeWithTag("edit_character_save").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_save).performClick()
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
       viewModel.uiState.value.error == errorMessage
     }
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.LIST).performScrollToKey("error")
-    composeTestRule.onNodeWithTag("edit_character_error").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("edit_character_error").assertTextEquals(errorMessage)
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("error")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_error).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_error).assertTextEquals(errorMessage)
   }
 
   @Test
@@ -345,38 +363,64 @@ class EditFileCharacterTests {
       EditFileCharacter(viewModel = viewModel, onBack = {}, onSaved = {})
     }
 
-    composeTestRule.onNodeWithTag("add_entry_value").performTextInput("14")
-    composeTestRule.onNodeWithTag("confirm_add_stat").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextInput("14")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_confirm_add_stat)
+        .performScrollTo()
+        .performClick()
     assertEquals(0, viewModel.uiState.value.character!!.stats.size)
     composeTestRule.onNodeWithText(EditFileViewModel.STAT_NAME_ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag("add_entry_name").performTextInput("Stealth")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_name).performTextInput("Stealth")
     composeTestRule.onNodeWithText(EditFileViewModel.STAT_NAME_ERROR).assertDoesNotExist()
-    composeTestRule.onNodeWithTag("add_entry_value").performTextClearance()
-    composeTestRule.onNodeWithTag("add_entry_value").performTextInput("invalid")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextClearance()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextInput("invalid")
     composeTestRule.onNodeWithText(EditFileViewModel.STAT_VALUE_ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag("confirm_add_stat").performScrollTo().performClick()
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_confirm_add_stat)
+        .performScrollTo()
+        .performClick()
     assertEquals(0, viewModel.uiState.value.character!!.stats.size)
-    composeTestRule.onNodeWithTag("add_entry_name").assertTextEquals("New stat name", "Stealth")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_new_stat_name)
+        .assertTextEquals("New stat name", "Stealth")
     composeTestRule.onNodeWithText(EditFileViewModel.STAT_VALUE_ERROR).assertIsDisplayed()
 
-    composeTestRule.onNodeWithTag("add_entry_value").performTextClearance()
-    composeTestRule.onNodeWithTag("add_entry_value").performTextInput("14")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextClearance()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextInput("14")
     composeTestRule.onNodeWithText(EditFileViewModel.STAT_VALUE_ERROR).assertDoesNotExist()
-    composeTestRule.onNodeWithTag("confirm_add_stat").performScrollTo().performClick()
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_confirm_add_stat)
+        .performScrollTo()
+        .performClick()
     assertEquals("Stealth", viewModel.uiState.value.character!!.stats.single().name)
     composeTestRule.onNodeWithText(EditFileViewModel.STAT_NAME_ERROR).assertDoesNotExist()
     composeTestRule.onNodeWithText(EditFileViewModel.STAT_VALUE_ERROR).assertDoesNotExist()
-    composeTestRule.onNodeWithTag("add_entry_name").assertTextEquals("New stat name", "")
-    composeTestRule.onNodeWithTag("add_entry_value").assertTextEquals("New stat value", "")
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.LIST).performScrollToKey("add-action")
-    composeTestRule.onNodeWithTag("add_action_name").performScrollTo().performClick()
-    composeTestRule.onNodeWithTag("confirm_add_action").performScrollTo().performClick()
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_new_stat_name)
+        .assertTextEquals("New stat name", "")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_new_stat_value)
+        .assertTextEquals("New stat value", "")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-action")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_new_action_name)
+        .performScrollTo()
+        .performClick()
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_confirm_add_action)
+        .performScrollTo()
+        .performClick()
     assertEquals(0, viewModel.uiState.value.character!!.actions.size)
     composeTestRule.onNodeWithText(EditFileViewModel.ACTION_NAME_ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithTag("add_action_name").performTextInput("Guard")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_action_name).performTextInput("Guard")
     composeTestRule.onNodeWithText(EditFileViewModel.ACTION_NAME_ERROR).assertDoesNotExist()
-    composeTestRule.onNodeWithTag("add_action_description").performTextInput("Protect an ally")
-    composeTestRule.onNodeWithTag("confirm_add_action").performScrollTo().performClick()
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_new_action_description)
+        .performTextInput("Protect an ally")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_confirm_add_action)
+        .performScrollTo()
+        .performClick()
     assertEquals("Guard", viewModel.uiState.value.character!!.actions.single().name)
     composeTestRule.onNodeWithText(EditFileViewModel.ACTION_NAME_ERROR).assertDoesNotExist()
   }
@@ -400,7 +444,10 @@ class EditFileCharacterTests {
     composeTestRule.setContent {
       EditFileCharacter(viewModel = viewModel, onBack = {}, onSaved = {})
     }
-    composeTestRule.onNodeWithTag("confirm_add_stat").performScrollTo().performClick()
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_confirm_add_stat)
+        .performScrollTo()
+        .performClick()
 
     composeTestRule.onNodeWithText(EditFileViewModel.STAT_NAME_ERROR).assertIsDisplayed()
     composeTestRule.onNodeWithText(EditFileViewModel.STAT_VALUE_ERROR).assertIsDisplayed()
@@ -438,8 +485,8 @@ class EditFileCharacterTests {
   @Test
   fun hpFieldsKeepTheirPositionWhenCurrentHpErrorAppears() {
     val viewModel = setUpCharacterWithEditableFields()
-    val currentHpField = composeTestRule.onNodeWithTag(EditFileCharacterTestTags.CURRENT_HP)
-    val maxHpField = composeTestRule.onNodeWithTag(EditFileCharacterTestTags.MAX_HP)
+    val currentHpField = composeTestRule.onNodeWithTag(C.Tag.edit_character_current_hp)
+    val maxHpField = composeTestRule.onNodeWithTag(C.Tag.edit_character_max_hp)
     val currentHpTop = currentHpField.fetchSemanticsNode().boundsInRoot.top
     val maxHpTop = maxHpField.fetchSemanticsNode().boundsInRoot.top
     viewModel.updateCharacterCurrentHp(-1)
@@ -454,11 +501,9 @@ class EditFileCharacterTests {
   @Test
   fun statFieldsKeepTheirPositionWhenNameErrorAppears() {
     val viewModel = setUpCharacterWithEditableFields()
-    composeTestRule
-        .onNodeWithTag(EditFileCharacterTestTags.LIST)
-        .performScrollToKey("stat-strength")
-    val nameField = composeTestRule.onNodeWithTag("stat_name_strength")
-    val valueField = composeTestRule.onNodeWithTag("stat_value_strength")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("stat-strength")
+    val nameField = composeTestRule.onNodeWithTag(C.Tag.editCharacterStatName("strength"))
+    val valueField = composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue("strength"))
     val nameTop = nameField.fetchSemanticsNode().boundsInRoot.top
     val valueTop = valueField.fetchSemanticsNode().boundsInRoot.top
 
@@ -474,11 +519,9 @@ class EditFileCharacterTests {
   @Test
   fun statFieldsKeepTheirPositionWhenValueErrorAppears() {
     val viewModel = setUpCharacterWithEditableFields()
-    composeTestRule
-        .onNodeWithTag(EditFileCharacterTestTags.LIST)
-        .performScrollToKey("stat-strength")
-    val nameField = composeTestRule.onNodeWithTag("stat_name_strength")
-    val valueField = composeTestRule.onNodeWithTag("stat_value_strength")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("stat-strength")
+    val nameField = composeTestRule.onNodeWithTag(C.Tag.editCharacterStatName("strength"))
+    val valueField = composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue("strength"))
     val nameTop = nameField.fetchSemanticsNode().boundsInRoot.top
     val valueTop = valueField.fetchSemanticsNode().boundsInRoot.top
 
@@ -494,11 +537,10 @@ class EditFileCharacterTests {
   @Test
   fun actionFieldsKeepTheirPositionWhenNameErrorAppears() {
     val viewModel = setUpCharacterWithEditableFields()
-    composeTestRule
-        .onNodeWithTag(EditFileCharacterTestTags.LIST)
-        .performScrollToKey("action-longbow")
-    val actionNameField = composeTestRule.onNodeWithTag("action_name_longbow")
-    val actionDescriptionField = composeTestRule.onNodeWithTag("action_description_longbow")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("action-longbow")
+    val actionNameField = composeTestRule.onNodeWithTag(C.Tag.editCharacterActionName("longbow"))
+    val actionDescriptionField =
+        composeTestRule.onNodeWithTag(C.Tag.editCharacterActionDescription("longbow"))
     val actionNameTop = actionNameField.fetchSemanticsNode().boundsInRoot.top
     val actionDescriptionTop = actionDescriptionField.fetchSemanticsNode().boundsInRoot.top
 
@@ -536,15 +578,15 @@ class EditFileCharacterTests {
       EditFileCharacter(viewModel = viewModel, onBack = {}, onSaved = {})
     }
 
-    composeTestRule.onNodeWithTag("stat_name_strength").performTextClearance()
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatName("strength")).performTextClearance()
 
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.LIST).performScrollToKey("save")
-    composeTestRule.onNodeWithTag("edit_character_save").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_save).performClick()
     assertEquals(0, repository.updatedFiles.size)
     assertEquals(false, viewModel.uiState.value.isSaved)
 
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.LIST).performScrollToKey("save")
-    composeTestRule.onNodeWithTag("edit_character_save").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_save).performClick()
     assertEquals(0, repository.updatedFiles.size)
     assertEquals(false, viewModel.uiState.value.isSaved)
   }

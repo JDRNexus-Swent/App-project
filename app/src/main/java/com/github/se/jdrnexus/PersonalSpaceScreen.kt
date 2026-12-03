@@ -72,7 +72,7 @@ fun PersonalSpaceScreen(
     onBackButton: () -> Unit,
     personalSpaceViewModel: PersonalSpaceViewModel = viewModel(),
     onDocumentClicked: (JDRFile) -> Unit,
-    onCreateFile: (String) -> Unit,
+    onCreateFile: (JDRFile) -> Unit,
     onTabSelected: (String) -> Unit,
     onSearchClicked: () -> Unit = {},
 ) {
@@ -140,8 +140,20 @@ fun PersonalSpaceScreen(
                   onClick = personalSpaceViewModel::onNewFolderSelected,
               )
               DropdownMenuItem(
-                  text = { Text("New file") },
-                  onClick = { personalSpaceViewModel.onNewFileSelected(onCreateFile) },
+                  text = { Text(stringResource(R.string.personal_space_new_character)) },
+                  onClick = {
+                    personalSpaceViewModel.onNewFileSelected(DocumentType.CHARACTER, onCreateFile)
+                  },
+                  enabled = !uiState.isCreatingFile,
+                  modifier = Modifier.testTag(C.Tag.personal_space_new_character),
+              )
+              DropdownMenuItem(
+                  text = { Text(stringResource(R.string.personal_space_new_lore)) },
+                  onClick = {
+                    personalSpaceViewModel.onNewFileSelected(DocumentType.TEXT, onCreateFile)
+                  },
+                  enabled = !uiState.isCreatingFile,
+                  modifier = Modifier.testTag(C.Tag.personal_space_new_lore),
               )
             }
           }
@@ -320,11 +332,19 @@ fun PersonalSpaceScreen(
   }
 }
 
+/**
+ * Card of one item in a file list: its type label, name and an optional one-line description.
+ *
+ * @param description The line under the name, hidden when blank. By default a folder's content, and
+ *   nothing for a file: a file's content is its saved JSON (character, lore) or a storage path
+ *   (image), never text to show.
+ */
 @Composable
 fun FolderItem(
     folder: JDRFile,
     onFolderClicked: () -> Unit,
     modifier: Modifier = Modifier,
+    description: String = if (folder.isContainer()) folder.content else "",
     cardColor: Color = MaterialTheme.colorScheme.surface,
     iconBackground: Color = MaterialTheme.colorScheme.surfaceVariant,
     primaryText: Color = MaterialTheme.colorScheme.onSurface,
@@ -332,8 +352,6 @@ fun FolderItem(
     borderColor: Color = MaterialTheme.colorScheme.outline,
     accentColor: Color = MaterialTheme.colorScheme.primary,
 ) {
-  // A character's content is its saved JSON: never show it.
-  val description = if (folder.type == DocumentType.CHARACTER) "" else folder.content
   Card(
       onClick = onFolderClicked,
       modifier = modifier.fillMaxWidth().height(96.dp),
