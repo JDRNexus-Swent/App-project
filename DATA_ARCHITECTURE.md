@@ -143,10 +143,11 @@ A Game Master plans the group's next session (one evening of play). A group has 
 
 - **One document id each.** The session's id is always `next` and the listing's id is the group id, so a group can never have two sessions or two listings, and the Map tells a listing of one of the user's own groups by comparing its id with the group id.
 - **`PlannedSessionRepository` writes both in one `WriteBatch`.** `saveNextSession` validates the session (`PlannedSession.validate`), then sets the session and either sets the listing (`showOnMap`) or deletes it. `cancelNextSession` deletes both.
-- **Names are copies.** The repository fills `groupName` and `gameMasterName` when saving and stores them in both documents, because players cannot read the GM's profile (1.8). The GM's name is their profile `username`, else their Firebase Auth display name, else `"Game Master"`: the Map drops a listing whose `gameMasterName` is blank. A later profile rename only shows at the next save.
+- **Names are copies.** The repository fills `groupName` and `gameMasterName` when saving and stores them in both documents: the listing is public, and strangers cannot read the GM's profile (1.8); the session keeps the same copy so both documents match. Each copy is cut to 100 characters (`PlannedSession.MAX_TEXT_LENGTH`). The GM's name is their profile `username`, else their Firebase Auth display name, else `"Game Master"`: the Map drops a listing whose `gameMasterName` is blank. A later profile rename only shows at the next save.
 - **Dates** are `LocalDateTime` in the app and Timestamps in Firestore, converted with the phone's time zone, like the Map.
 - **A session whose start has passed counts as none:** `observeNextSession` and `observeNextSessions` leave it out, and the next save replaces it. Its documents stay until then; the Map hides past listings itself. The start is checked each time a snapshot arrives, so a session that starts while it is observed stays until the next change; a screen that needs it gone at the exact time filters by time itself.
-- **Security rules:** members read the session; only the group's GM writes the session and the listing (`isGm`); any signed-in user reads listings; other ids under `sessions` are denied. The rules do not check the documents' fields.
+- **Flow errors:** `observeNextSession` ends with a `PlannedSessionException` when its read fails, for example after the user leaves the group or signs out. `observeNextSessions` counts a group whose read is refused (`PERMISSION_DENIED`) as having no session and keeps the others; that group is not watched again until the flow is collected again. Signed out, every group is refused, so it emits an empty list and ends. Other errors end the flow.
+- **Security rules:** members read the session; only the group's GM writes the session and the listing (`isGm`); any signed-in user reads listings; other ids under `sessions` are denied. The rules also check the listing's fields, because every signed-in user downloads it: exactly the fields in the table, `coordinates` a GeoPoint, `dateTime` a Timestamp, `availableSeats` a whole number at 0 or more, and at most 100 characters for `title`, `gameMasterName` and `gameSystem`, 200 for `placeName` and 12 for `geohash`; deleting it needs only the Game Master check. The app keeps to these limits: `PlannedSession.validate` rejects a game system above 100 or a place above 200 characters, `saveNextSession` cuts the copied names to 100, and GeoFire's geohash has 10 characters. The session's fields are not checked: only the GM writes it, for their own group's members, like `gm_data`.
 
 ---
 
@@ -352,12 +353,16 @@ A user who left a group can join it again with the same code as long as the GM h
  
 ---
 
-## 9. Group lifecycle (proposed, not implemented)
+## 9. Group lifecycle (partly implemented)
 
-- **Group deletion:** delete the group and its root. Unshare every document of the group (placements for that group removed). Personal documents are never deleted. Today `deleteGroup` deletes the group, its root, its id in the members' `groupIds` and its invitation, but not its sub-collections nor the placements of the group's documents.
+- **Group deletion:** delete the group and its root. Unshare every document of the group (placements for that group removed). Personal documents are never deleted. Today `deleteGroup` deletes the group, its root, its id in the members' `groupIds` and its invitation, but not the placements of the group's documents. Its sub-collections are deleted on the server (below).
 - **Member leaving or being removed:** their documents leave the group (rule 7.2 applies to their containers, so other members' documents are reattached). Their documents stay in their personal space. Today `removeUserFromGroup` only edits `participantIds`.
 - **Account deletion:** their documents are deleted (rule 7.4). Other members' documents under their folders are reattached.
 - **GM change:** authorization follows `gameMasterId`, so the `ownerId` of the root is irrelevant.
+- **Server cleanup (implemented, Cloud Functions in `functions/index.js`):** Firestore never deletes a document's sub-collections, and no client may delete them: dice rolls and activities are never deleted, and a deleted group has no member left. Two functions run on the server after a deletion, with the Admin SDK, which the rules do not apply to:
+  - `deleteGroupData`, after `campaign_groups/{groupId}` is deleted: deletes everything under the group (`dice_rolls`, `activities`, `gm_data`, `gm_lore`, `sessions`, and any later sub-collection) and the Map listing `map_sessions/{groupId}`.
+  - `deleteInvitationData`, after `invitations/{code}` is deleted (with its group, or when the code is regenerated): deletes its `redemptions`.
+  - They run a few seconds after the deletion. Meanwhile these documents are already unreadable, since `deleteGroup` removes the group from its members' `groupIds` in the same batch (a group deleted alone, see section 12, stays readable to its members), except the Map listing, which any signed-in user still reads; the function deletes it first. A failed run is not retried: what it did not delete stays, readable by every signed-in user only if the listing itself could not be deleted. A member removed from a group keeps their dice rolls and activities in it, as the group's history.
 ---
 
 ## 10. Limits
@@ -409,7 +414,8 @@ A user who left a group can join it again with the same code as long as the GM h
 | Planned session: members read, only the GM writes it and its listing; any signed-in user reads listings | yes | | | rules tests, emulator |
 | One planned session and one listing per group | yes (fixed ids) | fixed ids | | emulator, rules tests |
 | Session and listing saved, unpublished and cancelled together | | same batch | | emulator |
-| Listing has the fields the Map reads and a non-blank `gameMasterName` | | yes | | emulator (read back through `MapRepositoryFirestore`) |
+| Listing has the fields the Map reads and a non-blank `gameMasterName` | exact fields, types and lengths | yes | | emulator (read back through `MapRepositoryFirestore`), rules tests |
+| A deleted group's sub-collections and Map listing, and a deleted invitation's redemptions, are deleted | | Cloud Functions | | Functions emulator (`GroupCleanupFunctionsTest`) |
 | Any other collection denied | yes | | | rules tests |
 
 Rules and batch behavior must be tested with the **Firebase emulator** (member / non-member / GM / owner), not only with mocks. "Rules tests" are the classes of `app/src/test/.../firestoreRules/`, one per collection or group of related rules: each sends requests as signed-in users and checks that the rules allow them, or deny them and write nothing.
@@ -419,7 +425,6 @@ Rules and batch behavior must be tested with the **Firebase emulator** (member /
 ## 12. Known gaps
 
 - `deleteGroup` and `removeUserFromGroup` do not apply the cascade rules (section 9).
-- Deleting a group does not remove its planned session (`campaign_groups/{groupId}/sessions/next`) or its Map listing (`map_sessions/{groupId}`), see 1.10. The listing then stays visible on the Map until its start time passes. The rules already let the group's Game Master delete both.
 - `updateGroup` writes `participantIds` from the group it is given: a member added at the same moment can be overwritten (same problem `updateFile` used to have).
 - Tolerant reads (7.7) are not implemented yet.
 - The client does not check who calls an operation: this is the job of the security rules.
@@ -428,7 +433,7 @@ Rules and batch behavior must be tested with the **Firebase emulator** (member /
 - A placement entry change does not check the entry's shape (`isPlacement`), unlike creation and sharing. A member can write an entry such as `{ folderId: "x", isHidden: "yes" }`: the app then cannot read the document, which disappears from every list, its owner's included, and can no longer be opened. The rules cannot tell which entry changed (`affectedKeys()` is a set, and the language has no loops), so the fix checks each entry by position, up to a maximum number of groups per document to choose.
 - `users/{userId}` does not check who writes it: any signed-in user may write any users document, as long as `groupIds` follows `participantIds` (one group added if the user is a participant after the write, one removed if they no longer are). This is needed by the GM's operations on other members, which write those members' users documents: adding a player (`addUserToGroup`), banning one (`removeUserFromGroup`) and deleting the group (`deleteGroup`). These operations are planned but not wired to a screen yet. Meanwhile, a modified client could let a GM add a user to their group without an invitation code. Accepted, since it can only make `groupIds` consistent with the groups; `uid() == userId` would close it, but would also block these GM operations.
 - The join makes about 6 to 8 document-access calls in the rules (limit: 20 per batched write). The emulator does not apply the limit: to check once on a real Firestore project.
-- Deleting or regenerating an invitation does not delete its `redemptions` subcollection (Firestore never cascades): the documents stay as harmless orphans. To handle with the group lifecycle (9).
+- The server cleanup of section 9 only runs once the functions are deployed (`firebase deploy --only functions`, Blaze plan). Groups and invitations deleted before that keep their sub-collections, and those groups their Map listing; nothing deletes them afterwards.
 - The rules let the GM delete a group alone: the `campaign_groups` delete rule only checks the GM. The root can then no longer be deleted (its delete rule reads the group), and the members' `groupIds` keep the group until each member removes it. `deleteGroup` writes all of it in one batch, so the app is not affected. To enforce in the rules with the group lifecycle (9).
 - `regenerateInvitation` checks that the new code is free with a plain read, not atomically (the collision probability is negligible). Two simultaneous regenerations can leave one valid invitation that the group no longer knows.
 - A refused write (`PERMISSION_DENIED`) during an invitation operation is mapped to a generic error (`NETWORK` for a join, `NOT_GAME_MASTER` for create and regenerate), because the real cause is not known to the client.

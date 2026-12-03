@@ -40,8 +40,9 @@ import kotlinx.coroutines.tasks.await
  *
  * The signed-in user comes from [authRepository]. The Game Master's name is their profile name from
  * [profileRepository], else their sign-up name, else [DEFAULT_GAME_MASTER_NAME], so the Map never
- * drops the listing for a blank name. Dates are converted in [zoneId]; [now] decides which sessions
- * have already started.
+ * drops the listing for a blank name. The group name and the Game Master's name are cut to
+ * [PlannedSession.MAX_TEXT_LENGTH] characters before they are stored. Dates are converted in
+ * [zoneId]; [now] decides which sessions have already started.
  */
 class PlannedSessionRepositoryFirestore(
     private val firestore: FirebaseFirestore,
@@ -66,15 +67,34 @@ class PlannedSessionRepositoryFirestore(
   override fun observeNextSessions(groupIds: List<String>): Flow<List<PlannedSession>> =
       // combine never emits without flows, so no group gives an empty list directly.
       if (groupIds.isEmpty()) flowOf(emptyList())
-      else combine(groupIds.map(::observeNextSession)) { sessions -> sessions.filterNotNull() }
+      else
+          combine(
+              groupIds.map { id ->
+                // A group the user can no longer read counts as having no session.
+                observeNextSession(id).catch { e ->
+                  val error = (e as? PlannedSessionException)?.error
+                  if (error != PlannedSessionError.PERMISSION_DENIED) throw e
+                  emit(null)
+                }
+              }
+          ) { sessions ->
+            sessions.filterNotNull()
+          }
 
   override suspend fun saveNextSession(session: PlannedSession): Result<Unit> = sessionRequest {
     session.validate().getOrThrow()
     val user =
         authRepository.authState.firstOrNull()
             ?: throw PlannedSessionException(PlannedSessionError.PERMISSION_DENIED)
-    val groupName = groups.document(session.groupId).get().await().getString(NAME_FIELD).orEmpty()
-    val gameMasterName = gameMasterName(user)
+    val groupName =
+        groups
+            .document(session.groupId)
+            .get()
+            .await()
+            .getString(NAME_FIELD)
+            .orEmpty()
+            .take(PlannedSession.MAX_TEXT_LENGTH)
+    val gameMasterName = gameMasterName(user).take(PlannedSession.MAX_TEXT_LENGTH)
     val start = session.dateTime.atZone(zoneId).toInstant()
     val dateTime = Timestamp(start.epochSecond, start.nano)
     val coordinates = GeoPoint(session.latitude, session.longitude)

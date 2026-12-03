@@ -20,12 +20,15 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.tasks.await
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -125,6 +128,34 @@ class PlannedSessionRepositoryFirestoreTest {
 
   private fun Result<*>.sessionError() = (exceptionOrNull() as? PlannedSessionException)?.error
 
+  /**
+   * Collects [flow] in the background from [scope]. [awaitLast] waits until the latest value is the
+   * expected one, and fails with the flow's error if the flow ended with one. Cancel [job] at the
+   * end of the test.
+   */
+  private class Observed<T>(scope: CoroutineScope, flow: Flow<T>) {
+    private val seen = CopyOnWriteArrayList<T>()
+    private val failure = AtomicReference<Throwable?>(null)
+    val job =
+        scope.launch(Dispatchers.Default) {
+          try {
+            flow.collect { seen.add(it) }
+          } catch (e: CancellationException) {
+            throw e
+          } catch (e: Throwable) {
+            failure.set(e)
+          }
+        }
+
+    suspend fun awaitLast(expected: T) =
+        FirebaseEmulatorTestUtils.pumpMainLooperUntil(
+            timeoutMessage = { "Emitted: $seen, ended with: ${failure.get()}" }
+        ) {
+          failure.get()?.let { throw it }
+          seen.isNotEmpty() && seen.last() == expected
+        }
+  }
+
   @Test
   fun savingWithShowOnMapWritesTheSessionAndTheListingTheMapReads() = runBlocking {
     assertEquals(Result.success(Unit), repository.saveNextSession(session))
@@ -213,22 +244,16 @@ class PlannedSessionRepositoryFirestoreTest {
   @Test
   fun aMemberSeesTheSessionAppearChangeAndDisappear() = runBlocking {
     val player = repositoryAs(PLAYER_ID)
-    val seen = CopyOnWriteArrayList<PlannedSession?>()
-    val job =
-        launch(Dispatchers.Default) { player.observeNextSession(groupId).collect { seen.add(it) } }
-    suspend fun awaitLast(expected: PlannedSession?) =
-        FirebaseEmulatorTestUtils.pumpMainLooperUntil(timeoutMessage = { "Emitted: $seen" }) {
-          seen.isNotEmpty() && seen.last() == expected
-        }
+    val observed = Observed(this, player.observeNextSession(groupId))
 
-    awaitLast(null)
+    observed.awaitLast(null)
     repository.saveNextSession(session)
-    awaitLast(named)
+    observed.awaitLast(named)
     repository.saveNextSession(session.copy(freeSeats = 1))
-    awaitLast(named.copy(freeSeats = 1))
+    observed.awaitLast(named.copy(freeSeats = 1))
     repository.cancelNextSession(groupId)
-    awaitLast(null)
-    job.cancel()
+    observed.awaitLast(null)
+    observed.job.cancel()
   }
 
   @Test
@@ -243,8 +268,12 @@ class PlannedSessionRepositoryFirestoreTest {
 
   @Test
   fun aSessionWhoseStartHasPassedIsNotEmitted() = runBlocking {
-    repository.saveNextSession(session.copy(dateTime = LocalDateTime.of(2026, 10, 31, 23, 59)))
-    repository.saveNextSession(session.copy(groupId = groupIds[1]))
+    val past = session.copy(dateTime = LocalDateTime.of(2026, 10, 31, 23, 59))
+    assertEquals(Result.success(Unit), repository.saveNextSession(past))
+    assertEquals(
+        Result.success(Unit),
+        repository.saveNextSession(session.copy(groupId = groupIds[1])),
+    )
 
     val sessions = repository.observeNextSessions(groupIds).waitFor { it.isNotEmpty() }
 
@@ -252,13 +281,99 @@ class PlannedSessionRepositoryFirestoreTest {
   }
 
   @Test
-  fun aStoredSessionWithAWronglyTypedFieldCountsAsNone() = runBlocking {
-    val wronglyTyped = storedFields + ("freeSeats" to "two")
-    FirebaseEmulatorTestUtils.writeBypassingRules(gm, sessionPath, wronglyTyped)
-    // Fetched once, so the listener's first snapshot already holds the stored document.
-    gm.document(sessionPath).get().await()
+  fun aStoredSessionWithARequiredFieldMissingOrWronglyTypedCountsAsNone() = runBlocking {
+    val wrongValues =
+        mapOf(
+            "dateTime" to "tomorrow",
+            "coordinates" to "Lausanne",
+            "placeName" to 42L,
+            "gameSystem" to 42L,
+            "freeSeats" to "two",
+            "showOnMap" to "yes",
+        )
+    val brokenDocuments = wrongValues.flatMap { (field, wrong) ->
+      listOf(
+          "$field missing" to storedFields - field,
+          "$field wrong" to storedFields + (field to wrong),
+      )
+    }
+    val observed = Observed(this, repository.observeNextSession(groupId))
 
-    assertNull(repository.observeNextSession(groupId).waitFor { true })
+    brokenDocuments.forEach { (case, broken) ->
+      // The valid document is seen first, so null comes from the broken field and not from a
+      // listener that has not read the document yet.
+      FirebaseEmulatorTestUtils.writeBypassingRules(gm, sessionPath, storedFields)
+      observed.awaitLast(named)
+      FirebaseEmulatorTestUtils.writeBypassingRules(gm, sessionPath, broken)
+      runCatching { observed.awaitLast(null) }
+          .onFailure { throw AssertionError("$case: ${it.message}", it) }
+    }
+    observed.job.cancel()
+  }
+
+  @Test
+  fun aStoredSessionWithoutNamesReadsThemAsEmpty() = runBlocking {
+    val nameless = storedFields - "groupName" - "gameMasterName"
+
+    FirebaseEmulatorTestUtils.writeBypassingRules(gm, sessionPath, nameless)
+
+    assertEquals(
+        named.copy(groupName = "", gameMasterName = ""),
+        repository.observeNextSession(groupId).waitFor { it != null },
+    )
+  }
+
+  @Test
+  fun aGroupTheUserCannotReadCountsAsNoSessionAndTheOthersKeepGoing() = runBlocking {
+    assertEquals(Result.success(Unit), repository.saveNextSession(session))
+    // The GM is not a member of this group, so the rules refuse its read.
+    val unreadable = UUID.randomUUID().toString()
+    val observed = Observed(this, repository.observeNextSessions(listOf(groupId, unreadable)))
+
+    observed.awaitLast(listOf(named))
+    assertEquals(Result.success(Unit), repository.saveNextSession(session.copy(freeSeats = 1)))
+    observed.awaitLast(listOf(named.copy(freeSeats = 1)))
+    observed.job.cancel()
+  }
+
+  @Test
+  fun anErrorThatIsNotAPermissionRefusalStillEndsObserveNextSessions() = runBlocking {
+    repository.saveNextSession(session)
+
+    // A blank id is not a valid document path, so it is no refusal.
+    val failure = runCatching {
+      repository.observeNextSessions(listOf(groupId, "")).waitFor { false }
+    }
+
+    assertEquals(PlannedSessionError.UNKNOWN, failure.sessionError())
+  }
+
+  @Test
+  fun theCopiedGroupAndGameMasterNamesAreShortenedToTheMaximumLength() = runBlocking {
+    val longGroupName = "g".repeat(150)
+    val longGameMasterName = "m".repeat(150)
+    FirebaseEmulatorTestUtils.writeGroupBypassingRules(
+        gm,
+        groupId,
+        GM_ID,
+        listOf(GM_ID, PLAYER_ID),
+        longGroupName,
+    )
+    val longNamed =
+        repositoryAs(
+            GM_ID,
+            authUser = AuthUser(GM_ID, null, longGameMasterName),
+            profile = Result.success(UserProfile(GM_ID)),
+        )
+
+    assertEquals(Result.success(Unit), longNamed.saveNextSession(session))
+
+    val groupName = longGroupName.take(PlannedSession.MAX_TEXT_LENGTH)
+    val gameMasterName = longGameMasterName.take(PlannedSession.MAX_TEXT_LENGTH)
+    assertEquals(groupName, storedSession()?.get("groupName"))
+    assertEquals(gameMasterName, storedSession()?.get("gameMasterName"))
+    assertEquals(groupName, storedListing()?.get("title"))
+    assertEquals(gameMasterName, storedListing()?.get("gameMasterName"))
   }
 
   @Test
