@@ -266,9 +266,9 @@ internal fun GameScreenGMContent(
                 currentRound = uiState.currentRound,
                 isCombatActive = uiState.isCombatActive,
                 combatants = uiState.combatants,
-              currentCombatantId = uiState.currentCombatantId,
-              isAdvancingTurn = uiState.isAdvancingTurn,
-              // The sheets load with the rest of the screen: until then the group looks empty.
+                currentCombatantId = uiState.currentCombatantId,
+                isAdvancingTurn = uiState.isAdvancingTurn,
+                // The sheets load with the rest of the screen: until then the group looks empty.
                 canAddCombatant = !uiState.isLoading,
                 onDismiss = { hidden += GmSection.COMBAT },
                 onStartCombat = onStartCombat,
@@ -276,8 +276,8 @@ internal fun GameScreenGMContent(
                 onEndCombat = onEndCombat,
                 onOpenAddCombatant = { showAddCombatantDialog = true },
                 onEditInitiative = { initiativeCombatantId = it },
-              onUpdateEnemyHp = onUpdateEnemyHp,
-              onRemoveCombatant = onRemoveCombatant,
+                onUpdateEnemyHp = onUpdateEnemyHp,
+                onRemoveCombatant = onRemoveCombatant,
             )
           }
         }
