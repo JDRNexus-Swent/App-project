@@ -345,7 +345,7 @@ class PlanSessionScreenTest {
   // ==========================================
 
   @Test
-  fun typedValuesSurviveRecreationBecauseTheyLiveInTheViewModel() {
+  fun recreationShowsTheViewModelStateAgain() {
     val restoration = StateRestorationTester(composeTestRule)
     restoration.setContent { Screen() }
 
