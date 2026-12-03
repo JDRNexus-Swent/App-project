@@ -420,7 +420,7 @@ Rules and batch behavior must be tested with the **Firebase emulator** (member /
 ## 12. Known gaps
 
 - `deleteGroup` and `removeUserFromGroup` do not apply the cascade rules (section 9).
-- Deleting a group does not remove its planned session (`campaign_groups/{groupId}/sessions/next`) or its Map listing (`map_sessions/{groupId}`), see 1.10. The listing then stays visible on the Map until its start time passes. The rules already let the group's Game Master delete both.
+- Deleting a group does not remove its planned session (`campaign_groups/{groupId}/sessions/next`) or its Map listing (`map_sessions/{groupId}`), see 1.10. The listing then stays visible on the Map until its start time passes. The app cannot delete them afterwards: the rules' Game Master check (`isGm`) reads the group, which is gone. @Cledje's group cleanup (#388) deletes both on the server; whichever of the two PRs is merged second removes this line.
 - `updateGroup` writes `participantIds` from the group it is given: a member added at the same moment can be overwritten (same problem `updateFile` used to have).
 - Tolerant reads (7.7) are not implemented yet.
 - The client does not check who calls an operation: this is the job of the security rules.
