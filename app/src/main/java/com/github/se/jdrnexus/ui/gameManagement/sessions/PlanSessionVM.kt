@@ -70,7 +70,10 @@ data class PlanSessionUiState(
     val isDone: Boolean = false,
 )
 
-/** UI-facing contract of the session planning screen, so screen tests can pass a fake. */
+/**
+ * UI-facing contract of the session planning screen, so screen tests can pass a fake. Edits are
+ * ignored until the session has loaded and while a request runs.
+ */
 interface PlanSessionVM {
   /** The current state of the screen. */
   val uiState: StateFlow<PlanSessionUiState>
@@ -106,11 +109,14 @@ interface PlanSessionVM {
   fun closeDialog()
 
   /**
-   * Checks the form, looks up the place and saves the session. Ignored while a request runs and
-   * once the session was saved or cancelled.
+   * Checks the form, looks up the place and saves the session. Ignored until the session has
+   * loaded, while a request runs, and once the session was saved or cancelled.
    */
   fun save()
 
-  /** Cancels the planned session. Ignored while a request runs and once it is done. */
+  /**
+   * Cancels the planned session. Ignored until the session has loaded, while a request runs, and
+   * once it is done.
+   */
   fun cancelSession()
 }

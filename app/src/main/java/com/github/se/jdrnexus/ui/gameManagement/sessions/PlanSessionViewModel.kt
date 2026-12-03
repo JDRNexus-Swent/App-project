@@ -79,7 +79,7 @@ class PlanSessionViewModel(
   override fun save() {
     val state = _uiState.value
     // Once done, the screen is closing: a tap that still arrives must not send the request again.
-    if (state.isSaving || state.isDone) return
+    if (!state.isFormUsable || state.isDone) return
     val errors = state.fieldErrors()
     if (errors.isNotEmpty()) {
       _uiState.update { it.copy(fieldErrors = errors, requestError = null) }
@@ -113,7 +113,7 @@ class PlanSessionViewModel(
   }
 
   override fun cancelSession() {
-    if (_uiState.value.let { it.isSaving || it.isDone }) return
+    if (_uiState.value.let { !it.isFormUsable || it.isDone }) return
     runRequest(PlanSessionRequestError.CANCEL_FAILED) {
       plannedSessionRepository.cancelNextSession(groupId).getOrThrow()
       null
@@ -141,8 +141,18 @@ class PlanSessionViewModel(
    * Applies a form edit; the errors of the last attempt no longer describe the form, so clear them.
    */
   private fun edit(change: PlanSessionUiState.() -> PlanSessionUiState) {
-    _uiState.update { it.change().copy(fieldErrors = emptySet(), requestError = null) }
+    _uiState.update {
+      if (!it.isFormUsable) it else it.change().copy(fieldErrors = emptySet(), requestError = null)
+    }
   }
+
+  /**
+   * Whether the GM can change the form: its session has loaded and no request is in flight. Edits,
+   * save and cancel are ignored otherwise, so nothing replaces a session the GM never saw, and what
+   * is saved is what is shown.
+   */
+  private val PlanSessionUiState.isFormUsable: Boolean
+    get() = !isLoading && requestError != PlanSessionRequestError.LOAD_FAILED && !isSaving
 
   /**
    * Runs [request] while the device is online, with [PlanSessionUiState.isSaving] set. [request]

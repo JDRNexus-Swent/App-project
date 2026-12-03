@@ -449,6 +449,55 @@ class PlanSessionViewModelTest {
     assertEquals(0, sessions.cancelCalls)
   }
 
+  // ==========================================
+  // IGNORED INPUT
+  // ==========================================
+
+  @Test
+  fun inputIsIgnoredWhileLoading() = runTest {
+    val locations = FakeMapLocationRepository(city = LAUSANNE)
+    val viewModel = createViewModel(locations)
+    viewModel.fillValidForm()
+    viewModel.save()
+    viewModel.cancelSession()
+    runCurrent()
+
+    assertEquals(PlanSessionUiState(isLoading = false), viewModel.uiState.value)
+    assertEquals(emptyList<String>(), locations.searchQueries)
+    assertEquals(0, sessions.saveCalls)
+    assertEquals(0, sessions.cancelCalls)
+  }
+
+  @Test
+  fun inputIsIgnoredAfterALoadFailure() = runTest {
+    sessions.observeFailure = PlannedSessionError.UNKNOWN
+    val viewModel = loadedViewModel().fillValidForm()
+    viewModel.save()
+    viewModel.cancelSession()
+    runCurrent()
+
+    assertEquals(PlanSessionRequestError.LOAD_FAILED, viewModel.uiState.value.requestError)
+    assertEquals("", viewModel.uiState.value.placeName)
+    assertEquals(0, sessions.saveCalls)
+    assertEquals(0, sessions.cancelCalls)
+  }
+
+  @Test
+  fun editsAreIgnoredWhileSaving() = runTest {
+    val search = CompletableDeferred<MapLocation?>()
+    val viewModel =
+        loadedViewModel(FakeMapLocationRepository(cityResponse = search)).fillValidForm()
+    viewModel.save()
+    runCurrent()
+
+    viewModel.onPlaceNameChange("Genève")
+    search.complete(LAUSANNE)
+    runCurrent()
+
+    assertEquals("Lausanne gare", viewModel.uiState.value.placeName)
+    assertEquals("Lausanne gare", storedSession()?.placeName)
+  }
+
   private companion object {
     const val GROUP_ID = "group-1"
     val NOW: LocalDateTime = LocalDateTime.of(2026, 12, 1, 12, 0)
