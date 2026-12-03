@@ -25,6 +25,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -73,6 +74,17 @@ class MapViewModelTest {
       now: () -> LocalDateTime = { NOW },
   ) = createViewModel(repository, locations, sessions, groups, auth, now)
 
+  /** [memberViewModel] after the own sessions arrived and a first public load finished. */
+  private fun TestScope.loadedMemberViewModel(
+      repository: MapRepository = FakeMapRepository()
+  ): MapViewModel {
+    val viewModel = memberViewModel(repository)
+    runCurrent()
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+    return viewModel
+  }
+
   private fun ownSession(dateTime: LocalDateTime = OWN_START) =
       PlannedSession(
           groupId = OWN_ID,
@@ -111,11 +123,7 @@ class MapViewModelTest {
   fun aPublicListingOfAnOwnGroupAppearsOnceAsOwnWithItsDistance() = runTest {
     sessions.saveNextSession(ownSession())
     val listing = game(OWN_ID).copy(distanceKm = 3.0)
-    val viewModel = memberViewModel(FakeMapRepository(games = listOf(listing, game("other"))))
-    runCurrent()
-
-    viewModel.loadNearbyGames()
-    advanceUntilIdle()
+    val viewModel = loadedMemberViewModel(FakeMapRepository(games = listOf(listing, game("other"))))
 
     val games = viewModel.uiState.value.games
     assertEquals(listOf(OWN_ID, "other"), games.map(MapGameUiModel::id))
@@ -128,10 +136,9 @@ class MapViewModelTest {
   fun anOwnSessionIsShownWhateverTheFilters() = runTest {
     sessions.saveNextSession(ownSession())
     val viewModel =
-        memberViewModel(FakeMapRepository(games = listOf(game("public", "Pathfinder", seats = 1))))
-    runCurrent()
-    viewModel.loadNearbyGames()
-    advanceUntilIdle()
+        loadedMemberViewModel(
+            FakeMapRepository(games = listOf(game("public", "Pathfinder", seats = 1)))
+        )
 
     viewModel.onFiltersChange(
         MapFilters(gameSystem = "Cthulhu", onlyGamesWithAvailableSeats = true)
@@ -146,11 +153,7 @@ class MapViewModelTest {
   fun anOwnSessionFarAwayIsShownWithTheNoPublicGameMessage() = runTest {
     // The public listings are limited to the radius: here, none is near.
     sessions.saveNextSession(ownSession())
-    val viewModel = memberViewModel(FakeMapRepository())
-    runCurrent()
-
-    viewModel.loadNearbyGames()
-    advanceUntilIdle()
+    val viewModel = loadedMemberViewModel(FakeMapRepository())
 
     assertEquals(listOf(OWN_ID), viewModel.uiState.value.games.map(MapGameUiModel::id))
     assertEquals("No public games near here.", viewModel.uiState.value.status?.message)
@@ -179,11 +182,7 @@ class MapViewModelTest {
   fun aFailureOfTheOwnSessionsKeepsThePublicListings() = runTest {
     sessions.saveNextSession(ownSession())
     sessions.observeFailure = PlannedSessionError.PERMISSION_DENIED
-    val viewModel = memberViewModel(FakeMapRepository(games = listOf(game("public"))))
-    runCurrent()
-
-    viewModel.loadNearbyGames()
-    advanceUntilIdle()
+    val viewModel = loadedMemberViewModel(FakeMapRepository(games = listOf(game("public"))))
 
     assertEquals(listOf("public"), viewModel.uiState.value.games.map(MapGameUiModel::id))
     assertNull(viewModel.uiState.value.status)
@@ -193,11 +192,7 @@ class MapViewModelTest {
   fun aFailureOfTheGroupListKeepsThePublicListings() = runTest {
     sessions.saveNextSession(ownSession())
     groups.failure = IOException("groups offline")
-    val viewModel = memberViewModel(FakeMapRepository(games = listOf(game("public"))))
-    runCurrent()
-
-    viewModel.loadNearbyGames()
-    advanceUntilIdle()
+    val viewModel = loadedMemberViewModel(FakeMapRepository(games = listOf(game("public"))))
 
     assertEquals(listOf("public"), viewModel.uiState.value.games.map(MapGameUiModel::id))
   }
@@ -205,11 +200,7 @@ class MapViewModelTest {
   @Test
   fun aFailureOfThePublicListingsKeepsTheOwnSessions() = runTest {
     sessions.saveNextSession(ownSession())
-    val viewModel = memberViewModel(FakeMapRepository(failure = IOException("offline")))
-    runCurrent()
-
-    viewModel.loadNearbyGames()
-    advanceUntilIdle()
+    val viewModel = loadedMemberViewModel(FakeMapRepository(failure = IOException("offline")))
 
     assertEquals(MapStatusType.ERROR, viewModel.uiState.value.status?.type)
     assertEquals(listOf(OWN_ID), viewModel.uiState.value.games.map(MapGameUiModel::id))
@@ -220,10 +211,7 @@ class MapViewModelTest {
     // A first load found only the own session; a second load is running when the user signs out.
     sessions.saveNextSession(ownSession())
     val repository = FakeMapRepository()
-    val viewModel = memberViewModel(repository)
-    runCurrent()
-    viewModel.loadNearbyGames()
-    advanceUntilIdle()
+    val viewModel = loadedMemberViewModel(repository)
     val secondLoad = CompletableDeferred<List<MapGame>>()
     repository.response = secondLoad
     viewModel.loadNearbyGames()
