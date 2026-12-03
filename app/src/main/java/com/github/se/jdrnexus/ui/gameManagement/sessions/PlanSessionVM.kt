@@ -18,6 +18,7 @@ sealed interface PlanSessionError
 /** A form value to fix, shown under its field in [PlanSessionUiState.fieldErrors]. */
 enum class PlanSessionFieldError : PlanSessionError {
   DATE_MISSING,
+  TIME_MISSING,
   DATE_IN_PAST,
   PLACE_BLANK,
   PLACE_NOT_FOUND,

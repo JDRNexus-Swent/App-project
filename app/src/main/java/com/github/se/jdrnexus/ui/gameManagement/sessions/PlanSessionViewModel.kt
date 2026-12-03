@@ -186,9 +186,10 @@ class PlanSessionViewModel(
 
   /** The field errors of this form, all at once, checked against [now]. */
   private fun PlanSessionUiState.fieldErrors(): Set<PlanSessionFieldError> = buildSet {
-    when {
-      date == null || time == null -> add(PlanSessionFieldError.DATE_MISSING)
-      !LocalDateTime.of(date, time).isAfter(now()) -> add(PlanSessionFieldError.DATE_IN_PAST)
+    if (date == null) add(PlanSessionFieldError.DATE_MISSING)
+    if (time == null) add(PlanSessionFieldError.TIME_MISSING)
+    if (date != null && time != null && !LocalDateTime.of(date, time).isAfter(now())) {
+      add(PlanSessionFieldError.DATE_IN_PAST)
     }
     if (placeName.isBlank()) add(PlanSessionFieldError.PLACE_BLANK)
     if (gameSystem.isBlank()) add(PlanSessionFieldError.GAME_SYSTEM_BLANK)

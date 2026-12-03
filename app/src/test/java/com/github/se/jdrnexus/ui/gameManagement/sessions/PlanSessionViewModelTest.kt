@@ -228,6 +228,7 @@ class PlanSessionViewModelTest {
     assertEquals(
         setOf(
             PlanSessionFieldError.DATE_MISSING,
+            PlanSessionFieldError.TIME_MISSING,
             PlanSessionFieldError.PLACE_BLANK,
             PlanSessionFieldError.GAME_SYSTEM_BLANK,
             PlanSessionFieldError.SEATS_MISSING,
@@ -240,7 +241,7 @@ class PlanSessionViewModelTest {
   }
 
   @Test
-  fun aDateWithoutATimeIsMissing() = runTest {
+  fun aDateWithoutATimeReportsOnlyTheMissingTime() = runTest {
     val viewModel = loadedViewModel()
     viewModel.onDateChange(SESSION_DAY)
     viewModel.onPlaceNameChange("Lausanne gare")
@@ -250,7 +251,7 @@ class PlanSessionViewModelTest {
     viewModel.save()
     runCurrent()
 
-    assertEquals(setOf(PlanSessionFieldError.DATE_MISSING), viewModel.uiState.value.fieldErrors)
+    assertEquals(setOf(PlanSessionFieldError.TIME_MISSING), viewModel.uiState.value.fieldErrors)
     assertEquals(0, sessions.saveCalls)
   }
 
