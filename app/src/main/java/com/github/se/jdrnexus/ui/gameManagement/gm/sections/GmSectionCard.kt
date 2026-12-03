@@ -48,7 +48,7 @@ internal enum class GmSection(@StringRes val title: Int, val key: String) {
   COMBAT(R.string.game_gm_section_combat, "combat"),
   ACTIVITY(R.string.game_gm_section_activity, "activity"),
   NPCS(R.string.game_gm_section_npcs, "npcs"),
-  LORE(R.string.game_gm_section_lore, "lore"),
+  DOCUMENTS(R.string.game_gm_section_documents, "documents"),
 }
 
 /** Displays restore actions for dashboard [sections] hidden by the user. */

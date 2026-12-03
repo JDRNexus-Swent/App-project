@@ -3,7 +3,6 @@
 // Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.gameManagement.gm.sections
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,75 +19,77 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
-import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
-import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
-import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.gameManagement.gm.CombatNPC
+import com.github.se.jdrnexus.ui.gameManagement.gm.Combatant
+import com.github.se.jdrnexus.ui.gameManagement.gm.PlayerCombatant
 
 /**
- * Shows the current combat round and the enemies in the encounter. The available round controls
- * depend on whether combat is active. The GM can add, remove, or adjust enemies in either state.
+ * Shows the combat round and the combatants in turn order, with the current one highlighted. The
+ * available controls depend on whether combat is active. The GM can add, remove or change the
+ * initiative of combatants in either state.
  *
  * @param currentRound Round number displayed in the section header.
  * @param isCombatActive Whether to show the controls to advance or end combat.
- * @param enemies Enemies displayed with their current HP and individual controls.
+ * @param combatants Combatants in turn order.
+ * @param currentCombatantId The combatant whose turn it is, or null when nobody has the turn.
+ * @param isAdvancingTurn Whether the previous turn change is still being saved; Next turn is
+ *   disabled meanwhile.
+ * @param canAddCombatant Whether the group's character sheets are loaded; Add combatant is disabled
+ *   until then, so the dialog never shows an empty group while they load.
  * @param onDismiss Called when the GM hides the combat section.
  * @param onStartCombat Called when the GM starts combat from the inactive state.
- * @param onNextRound Called when the GM advances active combat by one round.
+ * @param onNextTurn Called when the GM passes the turn to the next combatant.
  * @param onEndCombat Called when the GM ends active combat.
- * @param onOpenAddEnemy Called when the GM opens the add-enemy dialog.
+ * @param onOpenAddCombatant Called when the GM opens the add-combatant dialog.
+ * @param onEditInitiative Receives the ID of the combatant whose initiative the GM changes.
  * @param onUpdateEnemyHp Receives the enemy ID and a signed HP change of +1 or -1.
- * @param onRemoveEnemy Receives the ID of the enemy the GM chooses to remove.
+ * @param onRemoveCombatant Receives the ID of the combatant the GM chooses to remove.
  */
 @Composable
 internal fun GmCombatSection(
     currentRound: Int,
     isCombatActive: Boolean,
-    enemies: List<CombatNPC>,
+    combatants: List<Combatant>,
+    currentCombatantId: String?,
+    isAdvancingTurn: Boolean,
+    canAddCombatant: Boolean,
     onDismiss: () -> Unit,
     onStartCombat: () -> Unit,
-    onNextRound: () -> Unit,
+    onNextTurn: () -> Unit,
     onEndCombat: () -> Unit,
-    onOpenAddEnemy: () -> Unit,
+    onOpenAddCombatant: () -> Unit,
+    onEditInitiative: (String) -> Unit,
     onUpdateEnemyHp: (String, Int) -> Unit,
-    onRemoveEnemy: (String) -> Unit,
+    onRemoveCombatant: (String) -> Unit,
 ) {
   SectionCard(
       GmSection.COMBAT,
@@ -114,147 +115,239 @@ internal fun GmCombatSection(
         ) {
           Icon(Icons.Filled.PlayArrow, contentDescription = null)
           Spacer(Modifier.width(4.dp))
-          Text(
-              stringResource(R.string.game_gm_start_combat),
-              color = MaterialTheme.colorScheme.background,
-          )
+          Text(stringResource(R.string.game_gm_start_combat))
         }
       } else {
-        CombatIconButton(Icons.Filled.SkipNext, C.Tag.game_gm_next_round, onNextRound)
-        CombatIconButton(Icons.Filled.Stop, C.Tag.game_gm_end_combat, onEndCombat)
+        Button(
+            onClick = onNextTurn,
+            enabled = !isAdvancingTurn && combatants.isNotEmpty(),
+            modifier = Modifier.testTag(C.Tag.game_gm_next_turn),
+        ) {
+          Icon(Icons.Filled.SkipNext, contentDescription = null)
+          Spacer(Modifier.width(4.dp))
+          Text(stringResource(R.string.game_gm_next_turn))
+        }
+        CombatIconButton(
+            Icons.Filled.Stop,
+            stringResource(R.string.game_gm_end_combat_cd),
+            C.Tag.game_gm_end_combat,
+            onEndCombat,
+        )
       }
-      CombatIconButton(Icons.Filled.Add, C.Tag.game_gm_add_enemy, onOpenAddEnemy)
+      CombatIconButton(
+          Icons.Filled.Add,
+          stringResource(R.string.game_gm_add_combatant),
+          C.Tag.game_gm_add_combatant,
+          onOpenAddCombatant,
+          enabled = canAddCombatant,
+      )
     }
-    if (enemies.isEmpty()) {
+    if (combatants.isEmpty()) {
       Text(
           stringResource(R.string.game_gm_empty_combat),
           modifier = Modifier.testTag(C.Tag.game_gm_empty_combat),
           color = MaterialTheme.colorScheme.tertiary,
       )
     } else {
-      enemies.forEach { enemy ->
-        EnemyRow(
-            enemy = enemy,
-            onIncrease = { onUpdateEnemyHp(enemy.id, 1) },
-            onDecrease = { onUpdateEnemyHp(enemy.id, -1) },
-            onRemove = { onRemoveEnemy(enemy.id) },
+      combatants.forEach { combatant ->
+        CombatantRow(
+            combatant = combatant,
+            isCurrent = combatant.id == currentCombatantId,
+            onEditInitiative = { onEditInitiative(combatant.id) },
+            onUpdateHp = { change -> onUpdateEnemyHp(combatant.id, change) },
+            onRemove = { onRemoveCombatant(combatant.id) },
         )
       }
     }
   }
 }
 
-/** Round outlined encounter control showing only [icon]. */
+/**
+ * Round outlined encounter control showing only [icon], announced as [label]; it ignores clicks
+ * when not [enabled].
+ */
 @Composable
-private fun CombatIconButton(icon: ImageVector, testTag: String, onClick: () -> Unit) {
+private fun CombatIconButton(
+    icon: ImageVector,
+    label: String,
+    testTag: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
   OutlinedButton(
       onClick = onClick,
+      enabled = enabled,
       modifier = Modifier.testTag(testTag),
       shape = CircleShape,
       contentPadding = PaddingValues(horizontal = 14.dp),
   ) {
-    Icon(icon, contentDescription = null)
-    Spacer(Modifier.width(4.dp))
+    Icon(icon, contentDescription = label)
   }
 }
 
 /**
- * Displays one enemy's combat statistics and controls for changing or removing it.
+ * One combatant of the turn order: its initiative, its name and the controls to change its
+ * initiative or remove it. Enemies also show their HP and the controls to change it; player
+ * characters show their name and initiative only.
  *
- * @param enemy Enemy whose current combat values are shown.
- * @param onIncrease Called when the enemy should gain one hit point.
- * @param onDecrease Called when the enemy should lose one hit point.
- * @param onRemove Called when the enemy is removed from the encounter.
+ * The current combatant is highlighted and marked as selected for accessibility services.
+ *
+ * @param combatant Combatant shown in this row.
+ * @param isCurrent Whether it is this combatant's turn.
+ * @param onEditInitiative Opens the dialog that changes this combatant's initiative.
+ * @param onUpdateHp Receives a signed HP change of +1 or -1 for an enemy.
+ * @param onRemove Removes this combatant from the combat.
  */
 @Composable
-private fun EnemyRow(
-    enemy: CombatNPC,
-    onIncrease: () -> Unit,
-    onDecrease: () -> Unit,
+private fun CombatantRow(
+    combatant: Combatant,
+    isCurrent: Boolean,
+    onEditInitiative: () -> Unit,
+    onUpdateHp: (Int) -> Unit,
     onRemove: () -> Unit,
 ) {
-  val hpRatio = (enemy.hp.toFloat() / enemy.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
-  val armorClass =
-      enemy.character.stats.firstOrNull { it.statID == "armorClass" }?.value?.toInt() ?: 0
-  val condition =
-      enemy.character.actions.firstOrNull { it.actionID.startsWith("condition_") }?.name
-          ?: stringResource(R.string.game_gm_condition_normal)
-  val hpColor =
-      when {
-        hpRatio >= 0.65f -> MaterialTheme.colorScheme.onSecondary
-        hpRatio >= 0.35f -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.error
-      }
-
+  val colors = MaterialTheme.colorScheme
+  val shape = RoundedCornerShape(10.dp)
   Column(
-      modifier = Modifier.fillMaxWidth().testTag(C.Tag.gameGmEnemy(enemy.id)),
+      modifier =
+          Modifier.fillMaxWidth()
+              .testTag(C.Tag.gameGmCombatant(combatant.id))
+              .semantics { selected = isCurrent }
+              .then(
+                  if (isCurrent)
+                      Modifier.clip(shape)
+                          .background(colors.primaryContainer)
+                          .border(1.5.dp, colors.primary, shape)
+                  else Modifier
+              )
+              .padding(horizontal = 8.dp, vertical = 6.dp),
       verticalArrangement = Arrangement.spacedBy(6.dp),
   ) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      InitiativeBadge(combatant, isCurrent)
       Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
-            text = enemy.name,
-            color = MaterialTheme.colorScheme.onSecondary,
+            text = combatant.name,
+            color = colors.onSecondary,
             fontWeight = FontWeight.SemiBold,
             style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            text = stringResource(R.string.game_gm_condition_ac, condition, armorClass),
-            color = MaterialTheme.colorScheme.tertiary,
+            text =
+                stringResource(
+                    when {
+                      isCurrent -> R.string.game_gm_current_turn
+                      combatant is PlayerCombatant -> R.string.game_gm_player_character
+                      else -> R.string.game_gm_enemy
+                    }
+                ),
+            color = if (isCurrent) colors.primary else colors.tertiary,
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
       }
-      Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(5.dp),
+      IconButton(
+          onClick = onEditInitiative,
+          modifier = Modifier.testTag(C.Tag.gameGmCombatantEditInitiative(combatant.id)),
       ) {
-        HpControlButton("−", enemy.hp > 0, onDecrease, C.Tag.gameGmEnemyDecrease(enemy.id))
-        Box(
-            modifier =
-                Modifier.width(42.dp)
-                    .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
-                    .padding(vertical = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-          Text(
-              text = enemy.hp.toString(),
-              color = MaterialTheme.colorScheme.onSecondary,
-              fontWeight = FontWeight.SemiBold,
-          )
-        }
-        Text(
-            text = stringResource(R.string.game_gm_max_hp, enemy.maxHp),
-            color = MaterialTheme.colorScheme.tertiary,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
+        Icon(
+            imageVector = Icons.Filled.Edit,
+            contentDescription =
+                stringResource(R.string.game_gm_change_initiative_cd, combatant.name),
+            tint = colors.onSecondary,
         )
-        HpControlButton(
-            "+",
-            enemy.hp < enemy.maxHp,
-            onIncrease,
-            C.Tag.gameGmEnemyIncrease(enemy.id),
+      }
+      IconButton(
+          onClick = onRemove,
+          modifier = Modifier.testTag(C.Tag.gameGmCombatantRemove(combatant.id)),
+      ) {
+        Icon(
+            imageVector = Icons.Filled.Delete,
+            contentDescription =
+                stringResource(R.string.game_gm_remove_combatant_cd, combatant.name),
+            tint = colors.error,
         )
-        IconButton(
-            onClick = onRemove,
-            modifier = Modifier.testTag(C.Tag.gameGmEnemyRemove(enemy.id)),
-        ) {
-          Icon(
-              imageVector = Icons.Filled.Delete,
-              contentDescription = stringResource(R.string.game_gm_remove_enemy_cd, enemy.name),
-              tint = MaterialTheme.colorScheme.error,
-          )
-        }
       }
     }
+    if (combatant is CombatNPC) EnemyHp(combatant, onUpdateHp)
+  }
+}
+
+/** The initiative of [combatant] in a small square, filled for the current combatant. */
+@Composable
+private fun InitiativeBadge(combatant: Combatant, isCurrent: Boolean) {
+  val colors = MaterialTheme.colorScheme
+  Box(
+      modifier =
+          Modifier.size(40.dp)
+              .clip(RoundedCornerShape(8.dp))
+              .background(if (isCurrent) colors.primary else colors.background),
+      contentAlignment = Alignment.Center,
+  ) {
+    Text(
+        text = combatant.initiative.toString(),
+        modifier = Modifier.testTag(C.Tag.gameGmCombatantInitiative(combatant.id)),
+        color = if (isCurrent) colors.onPrimary else colors.onSecondary,
+        fontWeight = FontWeight.Bold,
+    )
+  }
+}
+
+/**
+ * The HP of an enemy copy, with its controls and an HP bar. The controls that would go below zero
+ * or above the maximum are disabled.
+ */
+@Composable
+private fun EnemyHp(enemy: CombatNPC, onUpdateHp: (Int) -> Unit) {
+  val hpRatio = (enemy.hp.toFloat() / enemy.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+  val hpColor =
+      when {
+        hpRatio >= 0.65f -> MaterialTheme.colorScheme.onSecondary
+        hpRatio >= 0.35f -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.error
+      }
+  Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End),
+  ) {
     LinearProgressIndicator(
         progress = { hpRatio },
-        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+        modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(50)),
         color = hpColor,
         trackColor = MaterialTheme.colorScheme.background,
+    )
+    HpControlButton("−", enemy.hp > 0, { onUpdateHp(-1) }, C.Tag.gameGmEnemyDecrease(enemy.id))
+    Box(
+        modifier =
+            Modifier.width(42.dp)
+                .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
+                .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+      Text(
+          text = enemy.hp.toString(),
+          color = MaterialTheme.colorScheme.onSecondary,
+          fontWeight = FontWeight.SemiBold,
+      )
+    }
+    Text(
+        text = stringResource(R.string.game_gm_max_hp, enemy.maxHp),
+        color = MaterialTheme.colorScheme.tertiary,
+        style = MaterialTheme.typography.bodySmall,
+        maxLines = 1,
+    )
+    HpControlButton(
+        "+",
+        enemy.hp < enemy.maxHp,
+        { onUpdateHp(1) },
+        C.Tag.gameGmEnemyIncrease(enemy.id),
     )
   }
 }
@@ -291,139 +384,4 @@ private fun HpControlButton(
         fontSize = 20.sp,
     )
   }
-}
-
-/**
- * Collects enemy details and submits a valid [CombatNPC] to the caller.
- *
- * @param onDismiss Closes the dialog without adding an enemy.
- * @param onAdd Receives the constructed enemy after validation.
- * @param renderAsWindow Whether the content opens in a dialog window or renders inline.
- */
-@Composable
-internal fun AddEnemyDialog(
-    onDismiss: () -> Unit,
-    onAdd: (CombatNPC) -> Unit,
-    renderAsWindow: Boolean,
-) {
-  var name by rememberSaveable { mutableStateOf("") }
-  var hp by rememberSaveable { mutableStateOf("10") }
-  var maxHp by rememberSaveable { mutableStateOf("10") }
-  var armorClass by rememberSaveable { mutableStateOf("10") }
-  var condition by rememberSaveable { mutableStateOf("") }
-  val isValid =
-      isValidEnemyInput(name, hp.toIntOrNull(), maxHp.toIntOrNull(), armorClass.toIntOrNull())
-  val content: @Composable () -> Unit = {
-    Card(
-        modifier = Modifier.testTag(C.Tag.game_gm_add_enemy_dialog),
-        shape = RoundedCornerShape(20.dp),
-    ) {
-      Column(
-          modifier = Modifier.padding(20.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        Text(
-            stringResource(R.string.game_gm_add_enemy_title),
-            style = MaterialTheme.typography.titleLarge,
-        )
-        EnemyField(R.string.game_gm_enemy_name, name, C.Tag.game_gm_enemy_name) { name = it }
-        EnemyField(R.string.game_gm_enemy_hp, hp, C.Tag.game_gm_enemy_hp, numeric = true) {
-          hp = it
-        }
-        EnemyField(
-            R.string.game_gm_enemy_max_hp,
-            maxHp,
-            C.Tag.game_gm_enemy_max_hp,
-            numeric = true,
-        ) {
-          maxHp = it
-        }
-        EnemyField(R.string.game_gm_enemy_ac, armorClass, C.Tag.game_gm_enemy_ac, numeric = true) {
-          armorClass = it
-        }
-        EnemyField(R.string.game_gm_enemy_condition, condition, C.Tag.game_gm_enemy_condition) {
-          condition = it
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-          TextButton(onClick = onDismiss) { Text(stringResource(R.string.game_gm_cancel)) }
-          // isValid guarantees the three numbers parse, so toInt() cannot throw here.
-          Button(
-              onClick = {
-                if (isValid)
-                    onAdd(newEnemy(name, hp.toInt(), maxHp.toInt(), armorClass.toInt(), condition))
-              },
-              enabled = isValid,
-          ) {
-            Text(stringResource(R.string.game_gm_add))
-          }
-        }
-      }
-    }
-  }
-  // Text fields inside a Dialog window opened after the first frame never let Robolectric go idle.
-  if (renderAsWindow) Dialog(onDismissRequest = onDismiss) { content() } else content()
-}
-
-/** Builds the enemy for validated dialog input; a blank [condition] adds no condition action. */
-private fun newEnemy(
-    name: String,
-    hp: Int,
-    maxHp: Int,
-    armorClass: Int,
-    condition: String,
-): CombatNPC {
-  val trimmed = condition.trim()
-  return CombatNPC(
-      id = "enemy-${System.currentTimeMillis()}",
-      character =
-          CharacterFile(
-              name = name.trim(),
-              stats = listOf(CharacterStat("armorClass", "Armor Class", armorClass.toDouble())),
-              actions =
-                  if (trimmed.isEmpty()) emptyList()
-                  else listOf(CharacterAction("condition_${trimmed.lowercase()}", trimmed, "")),
-              hp = CharacterHealthPoints(hp, maxHp),
-          ),
-  )
-}
-
-/**
- * Checks that an enemy name and combat numbers satisfy the encounter constraints.
- *
- * @return `true` when the values can safely create a [CombatNPC].
- */
-internal fun isValidEnemyInput(
-    name: String,
-    currentHp: Int?,
-    maximumHp: Int?,
-    armorClass: Int?,
-): Boolean =
-    name.isNotBlank() &&
-        currentHp != null &&
-        currentHp >= 0 &&
-        maximumHp != null &&
-        maximumHp > 0 &&
-        currentHp <= maximumHp &&
-        armorClass != null &&
-        armorClass >= 0
-
-/** Single-line field of the enemy dialog; [numeric] fields open the number keyboard. */
-@Composable
-private fun EnemyField(
-    @StringRes label: Int,
-    value: String,
-    testTag: String,
-    numeric: Boolean = false,
-    onValueChange: (String) -> Unit,
-) {
-  OutlinedTextField(
-      value = value,
-      onValueChange = onValueChange,
-      label = { Text(stringResource(label)) },
-      singleLine = true,
-      keyboardOptions =
-          if (numeric) KeyboardOptions(keyboardType = KeyboardType.Number)
-          else KeyboardOptions.Default,
-      modifier = Modifier.fillMaxWidth().testTag(testTag),
-  )
 }

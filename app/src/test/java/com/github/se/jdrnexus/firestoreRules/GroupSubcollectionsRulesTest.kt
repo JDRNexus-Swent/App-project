@@ -19,9 +19,10 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * Security rules of the sub-collections of `campaign_groups/{groupId}` (`dice_rolls`, `activities`,
- * `gm_data`, `gm_lore`), on the Firestore emulator started with the project rules ("firebase
- * emulators:exec --only auth,firestore"). Each test makes requests as signed-in users (or signed
- * out) and checks that the rules allow them, or deny them and leave the stored data unchanged.
+ * `gm_data`, `gm_lore`, `sessions`), on the Firestore emulator started with the project rules
+ * ("firebase emulators:exec --only auth,firestore"). Each test makes requests as signed-in users
+ * (or signed out) and checks that the rules allow them, or deny them and leave the stored data
+ * unchanged.
  */
 @RunWith(RobolectricTestRunner::class)
 class GroupSubcollectionsRulesTest {
@@ -37,6 +38,7 @@ class GroupSubcollectionsRulesTest {
     private const val SECRET_LORE_ID = "secret-lore"
     private val SHARED_LORE = mapOf("title" to "The old map", "isShared" to true)
     private val SECRET_LORE = mapOf("title" to "The traitor", "isShared" to false)
+    private val PLANNED_SESSION = mapOf("placeName" to "Lausanne")
   }
 
   private val groupId = UUID.randomUUID().toString()
@@ -48,6 +50,8 @@ class GroupSubcollectionsRulesTest {
 
   private fun FirebaseFirestore.sub(name: String) =
       collection("campaign_groups").document(groupId).collection(name)
+
+  private fun FirebaseFirestore.nextSession() = sub("sessions").document("next")
 
   private fun validRoll(userId: String = PLAYER_ID): Map<String, Any> =
       mapOf(
@@ -94,6 +98,7 @@ class GroupSubcollectionsRulesTest {
         "campaign_groups/$groupId/activities",
         "campaign_groups/$groupId/gm_data",
         "campaign_groups/$groupId/gm_lore",
+        "campaign_groups/$groupId/sessions",
         "campaign_groups",
         "users",
     )
@@ -332,5 +337,54 @@ class GroupSubcollectionsRulesTest {
     gm.sub("gm_lore").document(SHARED_LORE_ID).set(SHARED_LORE).await()
 
     assertEquals(SHARED_LORE, stored(gm.sub("gm_lore").document(SHARED_LORE_ID)))
+  }
+
+  // ========================================== sessions (the planned next session)
+
+  @Test
+  fun onlyMembersCanReadThePlannedSession() = runBlocking {
+    FirebaseEmulatorTestUtils.writeBypassingRules(
+        gm,
+        "campaign_groups/$groupId/sessions/next",
+        PLANNED_SESSION,
+    )
+
+    assertEquals("Lausanne", player.nextSession().get().await()["placeName"])
+    FirebaseEmulatorTestUtils.assertPermissionDenied("outsider") {
+      outsider.nextSession().get().await()
+    }
+    val signedOut = FirebaseEmulatorTestUtils.signedOutFirestore()
+    FirebaseEmulatorTestUtils.assertPermissionDenied("signed out") {
+      signedOut.nextSession().get().await()
+    }
+  }
+
+  @Test
+  fun onlyTheGameMasterCanWriteThePlannedSession() = runBlocking {
+    val next = gm.nextSession()
+    val others = listOf("player" to player, "outsider" to outsider)
+    others.forEach { (case, client) ->
+      FirebaseEmulatorTestUtils.assertPermissionDenied("$case set") {
+        client.nextSession().set(PLANNED_SESSION).await()
+      }
+    }
+    // A group has one planned session: no other id, not even for the GM.
+    FirebaseEmulatorTestUtils.assertPermissionDenied("another id") {
+      gm.sub("sessions").document("second").set(PLANNED_SESSION).await()
+    }
+    assertEquals(emptyList<String>(), storedIds("sessions"))
+
+    next.set(PLANNED_SESSION).await()
+    assertEquals(PLANNED_SESSION, stored(next))
+
+    others.forEach { (case, client) ->
+      FirebaseEmulatorTestUtils.assertPermissionDenied("$case delete") {
+        client.nextSession().delete().await()
+      }
+    }
+    assertEquals(PLANNED_SESSION, stored(next))
+
+    next.delete().await()
+    assertEquals(null, stored(next))
   }
 }
