@@ -140,7 +140,7 @@ class PlanSessionViewModelTest {
   }
 
   @Test
-  fun editingAFieldClearsTheErrors() = runTest {
+  fun editingAFieldClearsTheFieldErrors() = runTest {
     val viewModel = loadedViewModel()
     viewModel.save()
     runCurrent()
@@ -149,6 +149,18 @@ class PlanSessionViewModelTest {
     viewModel.onPlaceNameChange("L")
 
     assertEquals(emptySet<PlanSessionError>(), viewModel.uiState.value.fieldErrors)
+  }
+
+  @Test
+  fun editingAFieldClearsTheRequestError() = runTest {
+    val locations = FakeMapLocationRepository(cityFailure = IOException("Geocoder unavailable"))
+    val viewModel = loadedViewModel(locations).fillValidForm()
+    viewModel.save()
+    runCurrent()
+    assertEquals(PlanSessionError.PLACE_SEARCH_FAILED, viewModel.uiState.value.requestError)
+
+    viewModel.onPlaceNameChange("Lausanne")
+
     assertNull(viewModel.uiState.value.requestError)
   }
 
