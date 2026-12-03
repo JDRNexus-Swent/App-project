@@ -59,7 +59,6 @@ import com.github.se.jdrnexus.model.repository.AuthError
 import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthResult
 import com.github.se.jdrnexus.model.repository.AuthUser
-import com.github.se.jdrnexus.model.session.PlannedSession
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.authentication.AuthStatus
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
@@ -85,6 +84,7 @@ import com.github.se.jdrnexus.utils.NavigationGameSessionRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.RecordingProfileViewModel
+import com.github.se.jdrnexus.utils.plannedSession
 import com.github.se.jdrnexus.utils.tapInOneFrame
 import com.github.se.jdrnexus.viewmodel.GameManagementViewModel
 import com.github.se.jdrnexus.viewmodel.PersonalSpaceViewModel
@@ -1632,16 +1632,7 @@ class MainActivityNavigationTest {
     val sessions = FakePlannedSessionRepository()
     runBlocking {
       sessions.saveNextSession(
-          PlannedSession(
-              groupId = "group-1",
-              dateTime = LocalDateTime.now().plusDays(7),
-              placeName = "Lausanne",
-              latitude = 46.52,
-              longitude = 6.63,
-              gameSystem = "D&D 5e",
-              freeSeats = 2,
-              showOnMap = false,
-          )
+          plannedSession("group-1", dateTime = LocalDateTime.now().plusDays(7))
       )
     }
     showApp(groupRepository = groupRepository("user-1"), plannedSessionRepository = sessions)

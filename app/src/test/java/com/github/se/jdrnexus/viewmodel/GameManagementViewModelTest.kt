@@ -16,6 +16,7 @@ import com.github.se.jdrnexus.model.session.PlannedSessionError
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
+import com.github.se.jdrnexus.utils.plannedSession
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -52,18 +53,6 @@ class GameManagementViewModelTest {
   // NEXT SESSIONS
   // ==========================================
 
-  private fun sessionOf(groupId: String) =
-      PlannedSession(
-          groupId = groupId,
-          dateTime = LocalDateTime.of(2026, 12, 5, 20, 0),
-          placeName = "Lausanne",
-          latitude = 46.52,
-          longitude = 6.63,
-          gameSystem = "D&D 5e",
-          freeSeats = 2,
-          showOnMap = false,
-      )
-
   private val sessionClock = { LocalDateTime.of(2026, 12, 1, 12, 0) }
 
   @Test
@@ -76,18 +65,18 @@ class GameManagementViewModelTest {
             )
         )
     val sessions = FakePlannedSessionRepository(now = sessionClock)
-    sessions.saveNextSession(sessionOf("a"))
+    sessions.saveNextSession(plannedSession("a"))
     val viewModel =
         createViewModel(FakeGroupRepository { groups }, FakeAuthRepository(GM), sessions = sessions)
     advanceUntilIdle()
 
-    assertEquals(mapOf("a" to sessionOf("a")), viewModel.uiState.value.nextSessions)
+    assertEquals(mapOf("a" to plannedSession("a")), viewModel.uiState.value.nextSessions)
 
-    sessions.saveNextSession(sessionOf("b"))
+    sessions.saveNextSession(plannedSession("b"))
     advanceUntilIdle()
 
     assertEquals(
-        mapOf("a" to sessionOf("a"), "b" to sessionOf("b")),
+        mapOf("a" to plannedSession("a"), "b" to plannedSession("b")),
         viewModel.uiState.value.nextSessions,
     )
   }
@@ -96,7 +85,7 @@ class GameManagementViewModelTest {
   fun sessionFailureKeepsTheGroupsAndClearsTheSessions() = runTest {
     val groups = listOf(CampaignGroup(id = "a", gameMasterId = GM.uid))
     val sessions = FakePlannedSessionRepository(now = sessionClock)
-    sessions.saveNextSession(sessionOf("a"))
+    sessions.saveNextSession(plannedSession("a"))
     val viewModel =
         createViewModel(
             FakeGroupRepository { flowOf(groups) },
@@ -107,7 +96,8 @@ class GameManagementViewModelTest {
     assertEquals(setOf("a"), viewModel.uiState.value.nextSessions.keys)
 
     sessions.observeFailure = PlannedSessionError.PERMISSION_DENIED
-    sessions.saveNextSession(sessionOf("a").copy(freeSeats = 1)) // makes the flow emit, and fail
+    // Makes the flow emit, and fail.
+    sessions.saveNextSession(plannedSession("a").copy(freeSeats = 1))
     advanceUntilIdle()
 
     assertEquals(emptyMap<String, PlannedSession>(), viewModel.uiState.value.nextSessions)
@@ -126,12 +116,12 @@ class GameManagementViewModelTest {
             )
         )
     val sessions = FakePlannedSessionRepository(now = sessionClock)
-    sessions.saveNextSession(sessionOf("a"))
+    sessions.saveNextSession(plannedSession("a"))
     val viewModel =
         createViewModel(FakeGroupRepository { groups }, FakeAuthRepository(GM), sessions = sessions)
     advanceUntilIdle()
     sessions.observeFailure = PlannedSessionError.PERMISSION_DENIED
-    sessions.saveNextSession(sessionOf("b"))
+    sessions.saveNextSession(plannedSession("b"))
     advanceUntilIdle()
     assertEquals(emptyMap<String, PlannedSession>(), viewModel.uiState.value.nextSessions)
 
@@ -139,14 +129,14 @@ class GameManagementViewModelTest {
     groups.value = listOf(CampaignGroup(id = "a", gameMasterId = GM.uid))
     advanceUntilIdle()
 
-    assertEquals(mapOf("a" to sessionOf("a")), viewModel.uiState.value.nextSessions)
+    assertEquals(mapOf("a" to plannedSession("a")), viewModel.uiState.value.nextSessions)
   }
 
   @Test
   fun signOutClearsTheSessions() = runTest {
     val auth = FakeAuthRepository(GM)
     val sessions = FakePlannedSessionRepository(now = sessionClock)
-    sessions.saveNextSession(sessionOf("a"))
+    sessions.saveNextSession(plannedSession("a"))
     val viewModel =
         createViewModel(
             FakeGroupRepository { flowOf(listOf(CampaignGroup(id = "a", gameMasterId = GM.uid))) },
@@ -161,7 +151,7 @@ class GameManagementViewModelTest {
 
     assertEquals(emptyMap<String, PlannedSession>(), viewModel.uiState.value.nextSessions)
     // The subscription stopped with the groups: a later change of the session is not shown.
-    sessions.saveNextSession(sessionOf("a").copy(freeSeats = 1))
+    sessions.saveNextSession(plannedSession("a").copy(freeSeats = 1))
     advanceUntilIdle()
     assertEquals(emptyMap<String, PlannedSession>(), viewModel.uiState.value.nextSessions)
   }

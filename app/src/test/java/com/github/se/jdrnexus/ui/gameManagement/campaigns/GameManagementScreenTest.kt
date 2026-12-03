@@ -28,10 +28,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
-import com.github.se.jdrnexus.model.session.PlannedSession
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.RecordingInvitationVM
+import com.github.se.jdrnexus.utils.plannedSession
 import com.github.se.jdrnexus.viewmodel.GameManagementUiState
 import com.github.se.jdrnexus.viewmodel.GroupActionState
 import com.github.se.jdrnexus.viewmodel.GroupLoadState
@@ -544,17 +544,9 @@ class GameManagementScreenTest {
     }
   }
 
+  /** A session of [groupId] at [SESSION_DATE_TIME], which [SESSION_WHEN] writes. */
   private fun sessionOf(groupId: String) =
-      PlannedSession(
-          groupId = groupId,
-          dateTime = SESSION_DATE_TIME,
-          placeName = "Le Barbare, Lausanne",
-          latitude = 46.52,
-          longitude = 6.63,
-          gameSystem = "D&D 5e",
-          freeSeats = 2,
-          showOnMap = false,
-      )
+      plannedSession(groupId, SESSION_DATE_TIME, placeName = "Le Barbare, Lausanne")
 
   private fun stateFor(vararg groups: CampaignGroup) =
       GameManagementUiState(
