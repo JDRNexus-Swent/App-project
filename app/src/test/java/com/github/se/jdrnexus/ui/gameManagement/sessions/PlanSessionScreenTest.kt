@@ -120,6 +120,7 @@ class PlanSessionScreenTest {
             fieldErrors =
                 setOf(
                     PlanSessionFieldError.DATE_MISSING,
+                    PlanSessionFieldError.TIME_MISSING,
                     PlanSessionFieldError.PLACE_BLANK,
                     PlanSessionFieldError.GAME_SYSTEM_BLANK,
                     PlanSessionFieldError.SEATS_MISSING,
@@ -127,7 +128,8 @@ class PlanSessionScreenTest {
         )
     setContent()
 
-    composeTestRule.onNodeWithText("Choose a date and a time.").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Choose a date.").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Choose a time.").assertIsDisplayed()
     composeTestRule.onNodeWithText("Enter a place.").assertIsDisplayed()
     composeTestRule.onNodeWithText("Enter a game system.").assertIsDisplayed()
     composeTestRule.onNodeWithText("Enter the number of free seats.").assertIsDisplayed()
