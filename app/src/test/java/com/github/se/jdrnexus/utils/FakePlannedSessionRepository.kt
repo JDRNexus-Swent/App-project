@@ -48,7 +48,9 @@ class FakePlannedSessionRepository(
   /**
    * Group ids the user cannot read, as after leaving them. [observeNextSession] of such an id ends
    * with [PlannedSessionError.PERMISSION_DENIED]; [observeNextSessions] leaves it out and still
-   * emits the other groups.
+   * emits the other groups. Read at each emission: an observer already collecting is not notified
+   * when it is set, and unlike the real repository, a group removed from it shows again at the next
+   * change.
    */
   var deniedGroups: Set<String> = emptySet()
   var saveCalls = 0
