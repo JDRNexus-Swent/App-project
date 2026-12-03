@@ -46,7 +46,7 @@ import com.github.se.jdrnexus.resources.C
  */
 internal enum class GmSection(@StringRes val title: Int, val key: String) {
   COMBAT(R.string.game_gm_section_combat, "combat"),
-  ACTIVITY(R.string.game_gm_section_activity, "activity"),
+  ACTIVITY(R.string.game_activity_title, "activity"),
   NPCS(R.string.game_gm_section_npcs, "npcs"),
   DOCUMENTS(R.string.game_gm_section_documents, "documents"),
 }

@@ -234,7 +234,7 @@ private fun GameScreenPlayerContent(
       // Outside the `when`: the feed shows whatever state the character sheet is in.
       item {
         Text(
-            stringResource(R.string.game_gm_section_activity),
+            stringResource(R.string.game_activity_title),
             style = MaterialTheme.typography.titleMedium,
         )
       }
