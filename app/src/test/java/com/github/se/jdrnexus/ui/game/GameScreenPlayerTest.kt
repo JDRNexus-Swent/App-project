@@ -41,8 +41,6 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.resources.LocalIsOnline
-import com.github.se.jdrnexus.ui.dice.MAX_DICE_MODIFIER
-import com.github.se.jdrnexus.ui.dice.MIN_DICE_MODIFIER
 import com.github.se.jdrnexus.ui.dice.formatModifier
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import kotlinx.coroutines.CompletableDeferred
@@ -636,8 +634,8 @@ class GameScreenPlayerTest {
             CharacterStat("stat-negative", "Charisma", -4.0) to -4,
             CharacterStat("stat-decimal", "Agility", 13.7) to 13,
             CharacterStat("stat-negative-decimal", "Wisdom", -4.5) to -5,
-            CharacterStat("stat-above-limit", "Luck", 25.0) to MAX_DICE_MODIFIER,
-            CharacterStat("stat-below-limit", "Charm", -25.0) to MIN_DICE_MODIFIER,
+            CharacterStat("stat-above-limit", "Luck", 25.0) to 20,
+            CharacterStat("stat-below-limit", "Charm", -25.0) to -20,
         )
 
     /** [initialGameState] whose character has [stats] instead of its own. */

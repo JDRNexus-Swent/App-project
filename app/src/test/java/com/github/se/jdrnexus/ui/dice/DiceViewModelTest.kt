@@ -38,11 +38,17 @@ private const val STAT_MODIFIER = 3
 /** Face the mocked die lands on. */
 private const val ROLLED_VALUE = 12
 
+/** Highest modifier the dice accept, as the issue specifies it (not read from production). */
+private const val SPECIFIED_MAX_MODIFIER = 20
+
+/** Lowest modifier the dice accept, as the issue specifies it (not read from production). */
+private const val SPECIFIED_MIN_MODIFIER = -20
+
 /** A modifier above the highest one the dice accept. */
-private const val ABOVE_MAX_MODIFIER = MAX_DICE_MODIFIER + 5
+private const val ABOVE_MAX_MODIFIER = SPECIFIED_MAX_MODIFIER + 5
 
 /** A modifier below the lowest one the dice accept. */
-private const val BELOW_MIN_MODIFIER = MIN_DICE_MODIFIER - 5
+private const val BELOW_MIN_MODIFIER = SPECIFIED_MIN_MODIFIER - 5
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiceViewModelTest {
@@ -117,8 +123,8 @@ class DiceViewModelTest {
     val tooHigh = DiceViewModel(diceLogic, diceRepository, initialModifier = ABOVE_MAX_MODIFIER)
     val tooLow = DiceViewModel(diceLogic, diceRepository, initialModifier = BELOW_MIN_MODIFIER)
 
-    assertEquals(MAX_DICE_MODIFIER, tooHigh.uiState.value.modifier)
-    assertEquals(MIN_DICE_MODIFIER, tooLow.uiState.value.modifier)
+    assertEquals(SPECIFIED_MAX_MODIFIER, tooHigh.uiState.value.modifier)
+    assertEquals(SPECIFIED_MIN_MODIFIER, tooLow.uiState.value.modifier)
   }
 
   @Test
