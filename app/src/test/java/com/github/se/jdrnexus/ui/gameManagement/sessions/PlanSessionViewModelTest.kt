@@ -15,6 +15,7 @@ import java.time.LocalTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -35,7 +36,13 @@ class PlanSessionViewModelTest {
       connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
   ) = PlanSessionViewModel(GROUP_ID, sessions, locations, connectivity, now = { NOW })
 
-  private fun PlanSessionViewModel.fillValidForm() {
+  /** A ViewModel whose first load has finished. */
+  private fun TestScope.loadedViewModel(
+      locations: FakeMapLocationRepository = FakeMapLocationRepository(city = LAUSANNE),
+      connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
+  ) = createViewModel(locations, connectivity).also { runCurrent() }
+
+  private fun PlanSessionViewModel.fillValidForm() = apply {
     onDateChange(SESSION_DAY)
     onTimeChange(SESSION_TIME)
     onPlaceNameChange("Lausanne gare")
@@ -65,8 +72,7 @@ class PlanSessionViewModelTest {
   fun prefillsTheFormFromTheExistingSession() = runTest {
     sessions.saveNextSession(EXISTING)
 
-    val viewModel = createViewModel()
-    runCurrent()
+    val viewModel = loadedViewModel()
 
     val state = viewModel.uiState.value
     assertFalse(state.isLoading)
@@ -83,8 +89,7 @@ class PlanSessionViewModelTest {
   fun loadFailureShowsAnErrorAndRetryLoadsAgain() = runTest {
     sessions.saveNextSession(EXISTING)
     sessions.observeFailure = PlannedSessionError.UNKNOWN
-    val viewModel = createViewModel()
-    runCurrent()
+    val viewModel = loadedViewModel()
     assertFalse(viewModel.uiState.value.isLoading)
     assertEquals(PlanSessionError.LOAD_FAILED, viewModel.uiState.value.requestError)
 
@@ -103,8 +108,7 @@ class PlanSessionViewModelTest {
 
   @Test
   fun seatsKeepOnlyDigits() = runTest {
-    val viewModel = createViewModel()
-    runCurrent()
+    val viewModel = loadedViewModel()
 
     viewModel.onFreeSeatsChange("1a2")
     assertEquals(12, viewModel.uiState.value.freeSeats)
@@ -118,8 +122,7 @@ class PlanSessionViewModelTest {
 
   @Test
   fun dialogsOpenAndClose() = runTest {
-    val viewModel = createViewModel()
-    runCurrent()
+    val viewModel = loadedViewModel()
 
     viewModel.openDialog(PlanSessionDialog.DATE)
     assertEquals(PlanSessionDialog.DATE, viewModel.uiState.value.openDialog)
@@ -138,8 +141,7 @@ class PlanSessionViewModelTest {
 
   @Test
   fun editingAFieldClearsTheErrors() = runTest {
-    val viewModel = createViewModel()
-    runCurrent()
+    val viewModel = loadedViewModel()
     viewModel.save()
     runCurrent()
     assertTrue(viewModel.uiState.value.fieldErrors.isNotEmpty())
@@ -157,9 +159,7 @@ class PlanSessionViewModelTest {
   @Test
   fun validSaveStoresTheSessionWithTheFoundCoordinatesAndCloses() = runTest {
     val locations = FakeMapLocationRepository(city = LAUSANNE)
-    val viewModel = createViewModel(locations)
-    runCurrent()
-    viewModel.fillValidForm()
+    val viewModel = loadedViewModel(locations).fillValidForm()
 
     viewModel.save()
     runCurrent()
@@ -185,8 +185,7 @@ class PlanSessionViewModelTest {
   @Test
   fun editingSavesOverTheExistingSession() = runTest {
     sessions.saveNextSession(EXISTING)
-    val viewModel = createViewModel()
-    runCurrent()
+    val viewModel = loadedViewModel()
 
     viewModel.onFreeSeatsChange("0")
     viewModel.onShowOnMapChange(false)
@@ -208,8 +207,7 @@ class PlanSessionViewModelTest {
   @Test
   fun allEmptyFieldsAreReportedAtOnce() = runTest {
     val locations = FakeMapLocationRepository(city = LAUSANNE)
-    val viewModel = createViewModel(locations)
-    runCurrent()
+    val viewModel = loadedViewModel(locations)
     viewModel.onPlaceNameChange("  ")
 
     viewModel.save()
@@ -231,8 +229,7 @@ class PlanSessionViewModelTest {
 
   @Test
   fun aDateWithoutATimeIsMissing() = runTest {
-    val viewModel = createViewModel()
-    runCurrent()
+    val viewModel = loadedViewModel()
     viewModel.onDateChange(SESSION_DAY)
     viewModel.onPlaceNameChange("Lausanne gare")
     viewModel.onGameSystemChange("D&D 5e")
@@ -248,9 +245,7 @@ class PlanSessionViewModelTest {
   @Test
   fun pastDateIsRefusedWithoutSearching() = runTest {
     val locations = FakeMapLocationRepository(city = LAUSANNE)
-    val viewModel = createViewModel(locations)
-    runCurrent()
-    viewModel.fillValidForm()
+    val viewModel = loadedViewModel(locations).fillValidForm()
     viewModel.onDateChange(NOW.toLocalDate())
     viewModel.onTimeChange(NOW.toLocalTime())
 
@@ -264,9 +259,7 @@ class PlanSessionViewModelTest {
 
   @Test
   fun placeNotFoundShowsAnErrorAndSavesNothing() = runTest {
-    val viewModel = createViewModel(FakeMapLocationRepository(city = null))
-    runCurrent()
-    viewModel.fillValidForm()
+    val viewModel = loadedViewModel(FakeMapLocationRepository(city = null)).fillValidForm()
 
     viewModel.save()
     runCurrent()
@@ -280,9 +273,7 @@ class PlanSessionViewModelTest {
   @Test
   fun placeSearchFailureShowsItsOwnError() = runTest {
     val locations = FakeMapLocationRepository(cityFailure = IOException("Geocoder unavailable"))
-    val viewModel = createViewModel(locations)
-    runCurrent()
-    viewModel.fillValidForm()
+    val viewModel = loadedViewModel(locations).fillValidForm()
 
     viewModel.save()
     runCurrent()
@@ -294,9 +285,7 @@ class PlanSessionViewModelTest {
 
   @Test
   fun saveFailureKeepsTheTypedValuesAndAllowsRetry() = runTest {
-    val viewModel = createViewModel()
-    runCurrent()
-    viewModel.fillValidForm()
+    val viewModel = loadedViewModel().fillValidForm()
     sessions.failWith = PlannedSessionError.UNKNOWN
 
     viewModel.save()
@@ -319,9 +308,7 @@ class PlanSessionViewModelTest {
 
   @Test
   fun permissionDeniedShowsItsOwnError() = runTest {
-    val viewModel = createViewModel()
-    runCurrent()
-    viewModel.fillValidForm()
+    val viewModel = loadedViewModel().fillValidForm()
     sessions.failWith = PlannedSessionError.PERMISSION_DENIED
 
     viewModel.save()
@@ -334,9 +321,7 @@ class PlanSessionViewModelTest {
   fun isSavingWhileTheRequestRunsAndASecondTapIsIgnored() = runTest {
     val search = CompletableDeferred<MapLocation?>()
     val locations = FakeMapLocationRepository(cityResponse = search)
-    val viewModel = createViewModel(locations)
-    runCurrent()
-    viewModel.fillValidForm()
+    val viewModel = loadedViewModel(locations).fillValidForm()
 
     viewModel.save()
     runCurrent()
@@ -356,9 +341,7 @@ class PlanSessionViewModelTest {
   @Test
   fun aTapAfterTheSessionIsSavedIsIgnored() = runTest {
     val locations = FakeMapLocationRepository(city = LAUSANNE)
-    val viewModel = createViewModel(locations)
-    runCurrent()
-    viewModel.fillValidForm()
+    val viewModel = loadedViewModel(locations).fillValidForm()
     viewModel.save()
     runCurrent()
     assertTrue(viewModel.uiState.value.isDone)
@@ -377,9 +360,8 @@ class PlanSessionViewModelTest {
   @Test
   fun offlineSaveMakesNoRequest() = runTest {
     val locations = FakeMapLocationRepository(city = LAUSANNE)
-    val viewModel = createViewModel(locations, FakeConnectivityRepository(isOnline = false))
-    runCurrent()
-    viewModel.fillValidForm()
+    val viewModel =
+        loadedViewModel(locations, FakeConnectivityRepository(isOnline = false)).fillValidForm()
 
     viewModel.save()
     runCurrent()
@@ -394,9 +376,9 @@ class PlanSessionViewModelTest {
   fun connectionLostDuringTheSearchEndsWithNeedsConnection() = runTest {
     val search = CompletableDeferred<MapLocation?>()
     val connectivity = FakeConnectivityRepository(isOnline = true)
-    val viewModel = createViewModel(FakeMapLocationRepository(cityResponse = search), connectivity)
-    runCurrent()
-    viewModel.fillValidForm()
+    val viewModel =
+        loadedViewModel(FakeMapLocationRepository(cityResponse = search), connectivity)
+            .fillValidForm()
     viewModel.save()
     runCurrent()
 
@@ -415,8 +397,7 @@ class PlanSessionViewModelTest {
   @Test
   fun cancelSessionCancelsAndCloses() = runTest {
     sessions.saveNextSession(EXISTING)
-    val viewModel = createViewModel()
-    runCurrent()
+    val viewModel = loadedViewModel()
     viewModel.openDialog(PlanSessionDialog.CANCEL_CONFIRMATION)
 
     viewModel.cancelSession()
@@ -431,8 +412,7 @@ class PlanSessionViewModelTest {
   @Test
   fun cancelFailureShowsAnErrorAndKeepsTheSession() = runTest {
     sessions.saveNextSession(EXISTING)
-    val viewModel = createViewModel()
-    runCurrent()
+    val viewModel = loadedViewModel()
     sessions.failWith = PlannedSessionError.UNKNOWN
 
     viewModel.cancelSession()
@@ -447,8 +427,7 @@ class PlanSessionViewModelTest {
   @Test
   fun offlineCancelMakesNoRequest() = runTest {
     sessions.saveNextSession(EXISTING)
-    val viewModel = createViewModel(connectivity = FakeConnectivityRepository(isOnline = false))
-    runCurrent()
+    val viewModel = loadedViewModel(connectivity = FakeConnectivityRepository(isOnline = false))
 
     viewModel.cancelSession()
     runCurrent()
