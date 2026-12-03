@@ -26,6 +26,7 @@ import com.github.se.jdrnexus.model.repository.AuthUser
 import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.CHARACTER_REQUIRED_ERROR
 import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.CURRENT_HP_ERROR
 import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.CURRENT_HP_EXCEEDS_MAX_ERROR
+import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.FIRST_RETRY_DELAY_MS
 import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.GROUP_NOT_FOUND_ERROR
 import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.LOAD_ERROR
 import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.SAVE_ERROR
@@ -769,10 +770,69 @@ class GamePlayerViewModelTest {
   }
 
   @Test
-  fun activityFeedFailureIsKeptToTheFeedAndTheCharacterStillLoads() = runTest {
+  fun activityFeedComesBackAfterAFailureWithoutReloadingTheSession() = runTest {
+    var calls = 0
+    val roll = GameActivityEntry("roll", "someone", "Tomas", "Rolled D20", "17", NEWER_ROLL_TIME)
     val session =
-        FakeGameSessionRepository().apply {
-          activityObservationFailure = IllegalStateException("Offline")
+        object : GameSessionRepository by NavigationGameSessionRepository() {
+          override fun observeActivities(groupId: String): Flow<List<GameActivityEntry>> =
+              if (calls++ == 0) flow { throw IllegalStateException("Offline") }
+              else MutableStateFlow(listOf(roll))
+        }
+    val (viewModel, _) = ownSheetSession(session)
+    viewModel.loadSession(group.id)
+    runCurrent()
+    assertTrue(viewModel.uiState.value.activityFeedFailed)
+
+    advanceTimeBy(FIRST_RETRY_DELAY_MS)
+    runCurrent()
+
+    assertFalse(viewModel.uiState.value.activityFeedFailed)
+    assertEquals(
+        listOf(ActivityItem("roll", "Tomas", "Rolled D20", "17", NEWER_ROLL_TIME)),
+        viewModel.uiState.value.activityFeed,
+    )
+  }
+
+  @Test
+  fun loadingAnotherGroupStopsThePreviousGroupsFeed() = runTest {
+    val other = CampaignGroup(id = "other", gameMasterId = "gm")
+    val groupFeed = MutableStateFlow(emptyList<GameActivityEntry>())
+    val feeds = mapOf(group.id to groupFeed, other.id to MutableStateFlow(emptyList()))
+    val session =
+        object : GameSessionRepository by NavigationGameSessionRepository() {
+          override fun observeActivities(groupId: String): Flow<List<GameActivityEntry>> =
+              feeds.getValue(groupId)
+        }
+    val viewModel =
+        createViewModel(
+            GroupFilesWorkspaceRepository(),
+            FakeGroupRepository(group, other),
+            session = session,
+        )
+    viewModel.loadSession(group.id)
+    runCurrent()
+
+    viewModel.loadSession(other.id)
+    runCurrent()
+    groupFeed.value =
+        listOf(GameActivityEntry("late", "someone", "Tomas", "Rolled D20", "17", NEWER_ROLL_TIME))
+    runCurrent()
+
+    assertEquals(emptyList<ActivityItem>(), viewModel.uiState.value.activityFeed)
+    assertEquals(0, groupFeed.subscriptionCount.value)
+  }
+
+  @Test
+  fun activityFeedFailureIsKeptToTheFeedAndTheCharacterStillLoads() = runTest {
+    var calls = 0
+    // Fails once, then the retry never answers: the feed is still down.
+    val session =
+        object : GameSessionRepository by NavigationGameSessionRepository() {
+          override fun observeActivities(groupId: String): Flow<List<GameActivityEntry>> = flow {
+            if (calls++ == 0) throw IllegalStateException("Offline")
+            awaitCancellation()
+          }
         }
     val (viewModel, _) = ownSheetSession(session)
 
