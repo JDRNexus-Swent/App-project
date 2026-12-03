@@ -29,9 +29,9 @@ import kotlinx.coroutines.launch
  * On creation it reads the group's current session once from [plannedSessionRepository] and fills
  * the form with it. [save] checks every field, turns the place into coordinates with
  * [MapLocationRepository.searchCity], then saves; [cancelSession] removes the session. Both need
- * the server: they fail with [PlanSessionError.NEEDS_CONNECTION] while [connectivityRepository]
- * reports the device offline. Once one succeeds, [PlanSessionUiState.isDone] is set and the screen
- * closes.
+ * the server: they fail with [PlanSessionRequestError.NEEDS_CONNECTION] while
+ * [connectivityRepository] reports the device offline. Once one succeeds,
+ * [PlanSessionUiState.isDone] is set and the screen closes.
  *
  * @param now the current time, which a session must start after.
  */
@@ -85,15 +85,15 @@ class PlanSessionViewModel(
       _uiState.update { it.copy(fieldErrors = errors, requestError = null) }
       return
     }
-    runRequest(PlanSessionError.SAVE_FAILED) {
+    runRequest(PlanSessionRequestError.SAVE_FAILED) {
       val location =
           try {
             locationRepository.searchCity(state.placeName.trim())
           } catch (cancellation: CancellationException) {
             throw cancellation
           } catch (failure: Exception) {
-            return@runRequest PlanSessionError.PLACE_SEARCH_FAILED
-          } ?: return@runRequest PlanSessionError.PLACE_NOT_FOUND
+            return@runRequest PlanSessionRequestError.PLACE_SEARCH_FAILED
+          } ?: return@runRequest PlanSessionFieldError.PLACE_NOT_FOUND
       plannedSessionRepository
           .saveNextSession(
               PlannedSession(
@@ -114,7 +114,7 @@ class PlanSessionViewModel(
 
   override fun cancelSession() {
     if (_uiState.value.let { it.isSaving || it.isDone }) return
-    runRequest(PlanSessionError.CANCEL_FAILED) {
+    runRequest(PlanSessionRequestError.CANCEL_FAILED) {
       plannedSessionRepository.cancelNextSession(groupId).getOrThrow()
       null
     }
@@ -130,7 +130,9 @@ class PlanSessionViewModel(
       } catch (cancellation: CancellationException) {
         throw cancellation
       } catch (failure: Exception) {
-        _uiState.update { it.copy(isLoading = false, requestError = PlanSessionError.LOAD_FAILED) }
+        _uiState.update {
+          it.copy(isLoading = false, requestError = PlanSessionRequestError.LOAD_FAILED)
+        }
       }
     }
   }
@@ -145,10 +147,13 @@ class PlanSessionViewModel(
   /**
    * Runs [request] while the device is online, with [PlanSessionUiState.isSaving] set. [request]
    * returns null on success, or the error to show. A repository failure becomes
-   * [PlanSessionError.PERMISSION_DENIED] or [failure], and losing the connection becomes
-   * [PlanSessionError.NEEDS_CONNECTION].
+   * [PlanSessionRequestError.PERMISSION_DENIED] or [failure], and losing the connection becomes
+   * [PlanSessionRequestError.NEEDS_CONNECTION].
    */
-  private fun runRequest(failure: PlanSessionError, request: suspend () -> PlanSessionError?) {
+  private fun runRequest(
+      failure: PlanSessionRequestError,
+      request: suspend () -> PlanSessionError?,
+  ) {
     _uiState.update {
       it.copy(isSaving = true, fieldErrors = emptySet(), requestError = null, openDialog = null)
     }
@@ -159,10 +164,10 @@ class PlanSessionViewModel(
           } catch (cancellation: CancellationException) {
             throw cancellation
           } catch (offline: OfflineException) {
-            PlanSessionError.NEEDS_CONNECTION
+            PlanSessionRequestError.NEEDS_CONNECTION
           } catch (refused: PlannedSessionException) {
             if (refused.error == PlannedSessionError.PERMISSION_DENIED) {
-              PlanSessionError.PERMISSION_DENIED
+              PlanSessionRequestError.PERMISSION_DENIED
             } else {
               failure
             }
@@ -172,23 +177,22 @@ class PlanSessionViewModel(
       _uiState.update { state ->
         when (error) {
           null -> state.copy(isSaving = false, isDone = true)
-          PlanSessionError.PLACE_NOT_FOUND ->
-              state.copy(isSaving = false, fieldErrors = setOf(error))
-          else -> state.copy(isSaving = false, requestError = error)
+          is PlanSessionFieldError -> state.copy(isSaving = false, fieldErrors = setOf(error))
+          is PlanSessionRequestError -> state.copy(isSaving = false, requestError = error)
         }
       }
     }
   }
 
   /** The field errors of this form, all at once, checked against [now]. */
-  private fun PlanSessionUiState.fieldErrors(): Set<PlanSessionError> = buildSet {
+  private fun PlanSessionUiState.fieldErrors(): Set<PlanSessionFieldError> = buildSet {
     when {
-      date == null || time == null -> add(PlanSessionError.DATE_MISSING)
-      !LocalDateTime.of(date, time).isAfter(now()) -> add(PlanSessionError.DATE_IN_PAST)
+      date == null || time == null -> add(PlanSessionFieldError.DATE_MISSING)
+      !LocalDateTime.of(date, time).isAfter(now()) -> add(PlanSessionFieldError.DATE_IN_PAST)
     }
-    if (placeName.isBlank()) add(PlanSessionError.PLACE_BLANK)
-    if (gameSystem.isBlank()) add(PlanSessionError.GAME_SYSTEM_BLANK)
-    if (freeSeats == null) add(PlanSessionError.SEATS_MISSING)
+    if (placeName.isBlank()) add(PlanSessionFieldError.PLACE_BLANK)
+    if (gameSystem.isBlank()) add(PlanSessionFieldError.GAME_SYSTEM_BLANK)
+    if (freeSeats == null) add(PlanSessionFieldError.SEATS_MISSING)
   }
 
   private fun PlanSessionUiState.filledWith(session: PlannedSession?): PlanSessionUiState =

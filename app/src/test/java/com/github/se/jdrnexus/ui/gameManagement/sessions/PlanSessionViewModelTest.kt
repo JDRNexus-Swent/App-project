@@ -91,7 +91,7 @@ class PlanSessionViewModelTest {
     sessions.observeFailure = PlannedSessionError.UNKNOWN
     val viewModel = loadedViewModel()
     assertFalse(viewModel.uiState.value.isLoading)
-    assertEquals(PlanSessionError.LOAD_FAILED, viewModel.uiState.value.requestError)
+    assertEquals(PlanSessionRequestError.LOAD_FAILED, viewModel.uiState.value.requestError)
 
     sessions.observeFailure = null
     viewModel.retryLoad()
@@ -148,7 +148,7 @@ class PlanSessionViewModelTest {
 
     viewModel.onPlaceNameChange("L")
 
-    assertEquals(emptySet<PlanSessionError>(), viewModel.uiState.value.fieldErrors)
+    assertEquals(emptySet<PlanSessionFieldError>(), viewModel.uiState.value.fieldErrors)
   }
 
   @Test
@@ -157,7 +157,7 @@ class PlanSessionViewModelTest {
     val viewModel = loadedViewModel(locations).fillValidForm()
     viewModel.save()
     runCurrent()
-    assertEquals(PlanSessionError.PLACE_SEARCH_FAILED, viewModel.uiState.value.requestError)
+    assertEquals(PlanSessionRequestError.PLACE_SEARCH_FAILED, viewModel.uiState.value.requestError)
 
     viewModel.onPlaceNameChange("Lausanne")
 
@@ -227,10 +227,10 @@ class PlanSessionViewModelTest {
 
     assertEquals(
         setOf(
-            PlanSessionError.DATE_MISSING,
-            PlanSessionError.PLACE_BLANK,
-            PlanSessionError.GAME_SYSTEM_BLANK,
-            PlanSessionError.SEATS_MISSING,
+            PlanSessionFieldError.DATE_MISSING,
+            PlanSessionFieldError.PLACE_BLANK,
+            PlanSessionFieldError.GAME_SYSTEM_BLANK,
+            PlanSessionFieldError.SEATS_MISSING,
         ),
         viewModel.uiState.value.fieldErrors,
     )
@@ -250,7 +250,7 @@ class PlanSessionViewModelTest {
     viewModel.save()
     runCurrent()
 
-    assertEquals(setOf(PlanSessionError.DATE_MISSING), viewModel.uiState.value.fieldErrors)
+    assertEquals(setOf(PlanSessionFieldError.DATE_MISSING), viewModel.uiState.value.fieldErrors)
     assertEquals(0, sessions.saveCalls)
   }
 
@@ -264,7 +264,7 @@ class PlanSessionViewModelTest {
     viewModel.save()
     runCurrent()
 
-    assertEquals(setOf(PlanSessionError.DATE_IN_PAST), viewModel.uiState.value.fieldErrors)
+    assertEquals(setOf(PlanSessionFieldError.DATE_IN_PAST), viewModel.uiState.value.fieldErrors)
     assertEquals(emptyList<String>(), locations.searchQueries)
     assertEquals(0, sessions.saveCalls)
   }
@@ -276,7 +276,7 @@ class PlanSessionViewModelTest {
     viewModel.save()
     runCurrent()
 
-    assertEquals(setOf(PlanSessionError.PLACE_NOT_FOUND), viewModel.uiState.value.fieldErrors)
+    assertEquals(setOf(PlanSessionFieldError.PLACE_NOT_FOUND), viewModel.uiState.value.fieldErrors)
     assertEquals(0, sessions.saveCalls)
     assertFalse(viewModel.uiState.value.isSaving)
     assertFalse(viewModel.uiState.value.isDone)
@@ -290,7 +290,7 @@ class PlanSessionViewModelTest {
     viewModel.save()
     runCurrent()
 
-    assertEquals(PlanSessionError.PLACE_SEARCH_FAILED, viewModel.uiState.value.requestError)
+    assertEquals(PlanSessionRequestError.PLACE_SEARCH_FAILED, viewModel.uiState.value.requestError)
     assertEquals(0, sessions.saveCalls)
     assertFalse(viewModel.uiState.value.isSaving)
   }
@@ -304,7 +304,7 @@ class PlanSessionViewModelTest {
     runCurrent()
 
     val failed = viewModel.uiState.value
-    assertEquals(PlanSessionError.SAVE_FAILED, failed.requestError)
+    assertEquals(PlanSessionRequestError.SAVE_FAILED, failed.requestError)
     assertFalse(failed.isSaving)
     assertFalse(failed.isDone)
     assertEquals("Lausanne gare", failed.placeName)
@@ -326,7 +326,7 @@ class PlanSessionViewModelTest {
     viewModel.save()
     runCurrent()
 
-    assertEquals(PlanSessionError.PERMISSION_DENIED, viewModel.uiState.value.requestError)
+    assertEquals(PlanSessionRequestError.PERMISSION_DENIED, viewModel.uiState.value.requestError)
   }
 
   @Test
@@ -378,7 +378,7 @@ class PlanSessionViewModelTest {
     viewModel.save()
     runCurrent()
 
-    assertEquals(PlanSessionError.NEEDS_CONNECTION, viewModel.uiState.value.requestError)
+    assertEquals(PlanSessionRequestError.NEEDS_CONNECTION, viewModel.uiState.value.requestError)
     assertEquals(emptyList<String>(), locations.searchQueries)
     assertEquals(0, sessions.saveCalls)
     assertFalse(viewModel.uiState.value.isSaving)
@@ -397,7 +397,7 @@ class PlanSessionViewModelTest {
     connectivity.online.value = false
     runCurrent()
 
-    assertEquals(PlanSessionError.NEEDS_CONNECTION, viewModel.uiState.value.requestError)
+    assertEquals(PlanSessionRequestError.NEEDS_CONNECTION, viewModel.uiState.value.requestError)
     assertFalse(viewModel.uiState.value.isSaving)
     assertEquals(0, sessions.saveCalls)
   }
@@ -430,7 +430,7 @@ class PlanSessionViewModelTest {
     viewModel.cancelSession()
     runCurrent()
 
-    assertEquals(PlanSessionError.CANCEL_FAILED, viewModel.uiState.value.requestError)
+    assertEquals(PlanSessionRequestError.CANCEL_FAILED, viewModel.uiState.value.requestError)
     assertFalse(viewModel.uiState.value.isSaving)
     assertFalse(viewModel.uiState.value.isDone)
     assertEquals(EXISTING, storedSession())
@@ -444,7 +444,7 @@ class PlanSessionViewModelTest {
     viewModel.cancelSession()
     runCurrent()
 
-    assertEquals(PlanSessionError.NEEDS_CONNECTION, viewModel.uiState.value.requestError)
+    assertEquals(PlanSessionRequestError.NEEDS_CONNECTION, viewModel.uiState.value.requestError)
     assertEquals(0, sessions.cancelCalls)
   }
 
