@@ -1474,6 +1474,28 @@ class MainActivityNavigationTest {
   }
 
   @Test
+  fun systemBackWhileEditorIsOpeningReturnsToPlayback() {
+    openPlaybackWithSoundboards()
+    waitForTag(C.Tag.soundboard_empty)
+
+    with(composeTestRule.mainClock) {
+      autoAdvance = false
+      try {
+        composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).performClick()
+        advanceTimeBy(64)
+        composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertExists()
+        Espresso.pressBack()
+      } finally {
+        autoAdvance = true
+      }
+    }
+
+    waitForTag(C.Tag.soundboard_empty)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_loading).assertDoesNotExist()
+  }
+
+  @Test
   fun editingFirstSavedSoundboardOpensItsExactDraft() {
     val first =
         Soundboard("board/first?slot=1#track%2F", "Tavern", effects = listOf(effect("bell")))

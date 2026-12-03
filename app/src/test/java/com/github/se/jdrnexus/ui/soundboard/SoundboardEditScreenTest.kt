@@ -20,6 +20,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.soundboard.AmbiencePlaylist
@@ -32,6 +34,7 @@ import com.github.se.jdrnexus.model.soundboard.SoundboardError
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.RecordingPickerOwner
+import com.github.se.jdrnexus.utils.TestScreenLifecycleOwner
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -183,6 +186,18 @@ class SoundboardEditScreenTest {
 
     assertEquals(1, dones)
     assertEquals(emptyList<String>(), vm.calls)
+  }
+
+  @Test
+  fun editorWaitsUntilResumedToLeaveAfterDiscarding() {
+    val owner = TestScreenLifecycleOwner().apply { moveTo(Lifecycle.State.STARTED) }
+    val vm = setContent(ready, lifecycleOwner = owner)
+
+    vm.state.value = ready.copy(status = SoundboardEditStatus.DISCARDED)
+    composeTestRule.runOnIdle { assertEquals(0, dones) }
+    composeTestRule.runOnIdle { owner.moveTo(Lifecycle.State.RESUMED) }
+
+    composeTestRule.runOnIdle { assertEquals(1, dones) }
   }
 
   @Test
@@ -547,10 +562,14 @@ class SoundboardEditScreenTest {
   private fun setContent(
       uiState: SoundboardEditUiState,
       soundboardId: String? = "board",
+      lifecycleOwner: TestScreenLifecycleOwner? = null,
   ): FakeSoundboardEditViewModel {
     val vm = FakeSoundboardEditViewModel(uiState)
     composeTestRule.setContent {
-      CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
+      CompositionLocalProvider(
+          LocalActivityResultRegistryOwner provides picker,
+          LocalLifecycleOwner provides (lifecycleOwner ?: LocalLifecycleOwner.current),
+      ) {
         SampleAppTheme(darkTheme = false) {
           SoundboardEditScreen(
               viewModel = vm,

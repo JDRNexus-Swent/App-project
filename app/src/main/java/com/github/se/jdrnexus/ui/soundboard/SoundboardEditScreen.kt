@@ -54,6 +54,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.soundboard.Soundboard
 import com.github.se.jdrnexus.resources.AppTopBar
@@ -72,7 +74,7 @@ private const val MP3_MIME_TYPE = "audio/mpeg"
  * The draft comes from [SoundboardEditViewModelInterface.uiState]. Names are edited in place, one
  * ViewModel call per keystroke. Errors are shown inline, next to the control that caused them. Back
  * and bottom navigation call [SoundboardEditViewModelInterface.requestLeave], which asks before
- * discarding unsaved changes.
+ * discarding unsaved changes. Completion is forwarded once the screen's lifecycle is resumed.
  *
  * @param viewModel Edits the draft and exposes its state.
  * @param soundboardId The soundboard to edit, or null to create a new one.
@@ -87,6 +89,7 @@ fun SoundboardEditScreen(
     onTabSelected: (String) -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsState()
+  val lifecycle = LocalLifecycleOwner.current.lifecycle
   LaunchedEffect(viewModel, soundboardId) {
     when (viewModel.uiState.value.status) {
       SoundboardEditStatus.SAVED,
@@ -94,12 +97,17 @@ fun SoundboardEditScreen(
       else -> viewModel.loadSoundboard(soundboardId)
     }
   }
-  LaunchedEffect(uiState.status) {
-    when (uiState.status) {
-      SoundboardEditStatus.SAVED -> onDone()
-      SoundboardEditStatus.DISCARDED -> uiState.leaveTab?.let(onTabSelected) ?: onDone()
-      else -> Unit
-    }
+  LaunchedEffect(lifecycle, uiState.status) {
+    val leave: () -> Unit =
+        when (uiState.status) {
+          SoundboardEditStatus.SAVED -> onDone
+          SoundboardEditStatus.DISCARDED -> {
+            val tab = uiState.leaveTab
+            if (tab == null) onDone else ({ onTabSelected(tab) })
+          }
+          else -> return@LaunchedEffect
+        }
+    lifecycle.withResumed(leave)
   }
   BackHandler { viewModel.requestLeave() }
 
