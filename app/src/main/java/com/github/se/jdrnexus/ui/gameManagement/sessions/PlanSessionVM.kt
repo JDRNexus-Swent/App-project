@@ -12,21 +12,22 @@ enum class PlanSessionDialog {
   CANCEL_CONFIRMATION,
 }
 
-/**
- * What went wrong on the session planning screen. The screen picks the text from `strings.xml`.
- *
- * Field errors are shown under their field, in [PlanSessionUiState.fieldErrors]; request errors are
- * shown above the Save button, in [PlanSessionUiState.requestError].
- */
-enum class PlanSessionError {
-  // Field errors.
+/** What went wrong on the session planning screen. The screen picks the text from `strings.xml`. */
+sealed interface PlanSessionError
+
+/** A form value to fix, shown under its field in [PlanSessionUiState.fieldErrors]. */
+enum class PlanSessionFieldError : PlanSessionError {
   DATE_MISSING,
+  TIME_MISSING,
   DATE_IN_PAST,
   PLACE_BLANK,
   PLACE_NOT_FOUND,
   GAME_SYSTEM_BLANK,
   SEATS_MISSING,
-  // Request errors.
+}
+
+/** A load, save or cancel that failed, shown above Save in [PlanSessionUiState.requestError]. */
+enum class PlanSessionRequestError : PlanSessionError {
   LOAD_FAILED,
   PLACE_SEARCH_FAILED,
   PERMISSION_DENIED,
@@ -64,12 +65,15 @@ data class PlanSessionUiState(
     val showOnMap: Boolean = false,
     val openDialog: PlanSessionDialog? = null,
     val isSaving: Boolean = false,
-    val fieldErrors: Set<PlanSessionError> = emptySet(),
-    val requestError: PlanSessionError? = null,
+    val fieldErrors: Set<PlanSessionFieldError> = emptySet(),
+    val requestError: PlanSessionRequestError? = null,
     val isDone: Boolean = false,
 )
 
-/** UI-facing contract of the session planning screen, so screen tests can pass a fake. */
+/**
+ * UI-facing contract of the session planning screen, so screen tests can pass a fake. Edits are
+ * ignored until the session has loaded and while a request runs.
+ */
 interface PlanSessionVM {
   /** The current state of the screen. */
   val uiState: StateFlow<PlanSessionUiState>
@@ -77,7 +81,7 @@ interface PlanSessionVM {
   /** Whether the device is online; saving and cancelling need the server. */
   val isOnline: StateFlow<Boolean>
 
-  /** Reads the group's current session again after [PlanSessionError.LOAD_FAILED]. */
+  /** Reads the group's current session again after [PlanSessionRequestError.LOAD_FAILED]. */
   fun retryLoad()
 
   /** Sets the day of the session and closes the date dialog. */
@@ -105,11 +109,14 @@ interface PlanSessionVM {
   fun closeDialog()
 
   /**
-   * Checks the form, looks up the place and saves the session. Ignored while a request runs and
-   * once the session was saved or cancelled.
+   * Checks the form, looks up the place and saves the session. Ignored until the session has
+   * loaded, while a request runs, and once the session was saved or cancelled.
    */
   fun save()
 
-  /** Cancels the planned session. Ignored while a request runs and once it is done. */
+  /**
+   * Cancels the planned session. Ignored until the session has loaded, while a request runs, and
+   * once it is done.
+   */
   fun cancelSession()
 }
