@@ -62,6 +62,8 @@ import com.github.se.jdrnexus.model.profile.ProfileRepository
 import com.github.se.jdrnexus.model.profile.ProfileRepositoryProvider
 import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthRepositoryFirebase
+import com.github.se.jdrnexus.model.repository.DiceLogic
+import com.github.se.jdrnexus.model.repository.DiceRepository
 import com.github.se.jdrnexus.model.repository.DiceRepositoryFirestore
 import com.github.se.jdrnexus.model.soundboard.Media3SoundboardPlayer
 import com.github.se.jdrnexus.model.soundboard.SoundboardRepositoryProvider
@@ -73,6 +75,8 @@ import com.github.se.jdrnexus.ui.authentication.SessionState
 import com.github.se.jdrnexus.ui.authentication.SignInScreen
 import com.github.se.jdrnexus.ui.authentication.SignUpScreen
 import com.github.se.jdrnexus.ui.dice.DiceOfflineScreen
+import com.github.se.jdrnexus.ui.dice.DiceViewModel
+import com.github.se.jdrnexus.ui.dice.DiceViewModelFactory
 import com.github.se.jdrnexus.ui.edition.EditFileCharacter
 import com.github.se.jdrnexus.ui.edition.EditFileLore
 import com.github.se.jdrnexus.ui.game.GamePlayerViewModel
@@ -180,6 +184,23 @@ object GamePlayerRoute {
 }
 
 /**
+ * Route of the dice of one group, opened from its game screens: every roll is saved in the group's
+ * history. The dice opened from Home are [AllRoutes.Dice], whose rolls are not saved.
+ */
+object GroupDiceRoute {
+  const val route = "group_dice/{groupId}?modifier={modifier}"
+  const val groupIdArgument = "groupId"
+  const val modifierArgument = "modifier"
+
+  /** Modifier the dice start with when the route gives none. */
+  const val NO_MODIFIER = 0
+
+  /** Builds the route opening the dice of [groupId], starting with [modifier]. */
+  fun createRoute(groupId: String, modifier: Int = NO_MODIFIER): String =
+      "group_dice/${Uri.encode(groupId)}?modifier=$modifier"
+}
+
+/**
  * Route of the screen listing the members of one group, where its Game Master can also remove a
  * player or delete the group. The list of the user's groups (Campaigns) is
  * [AllRoutes.GroupManagement].
@@ -220,6 +241,7 @@ fun JDRNexusApp(
     groupSearchViewModel: DocumentSearchInterfaceVM? = null,
     notificationViewModel: NotificationViewModelInterface? = null,
     gameSessionRepository: GameSessionRepository? = null,
+    diceRepository: DiceRepository? = null,
     connectivityRepository: ConnectivityRepository? = null,
     profileViewModel: ProfileViewModelInterface? = null,
     soundboardViewModelFactory: ViewModelProvider.Factory? = null,
@@ -495,6 +517,42 @@ fun JDRNexusApp(
           DiceOfflineScreen(onClose = { navigation.popBackStack() })
         }
 
+        composable(
+            route = GroupDiceRoute.route,
+            arguments =
+                listOf(
+                    navArgument(GroupDiceRoute.groupIdArgument) { type = NavType.StringType },
+                    navArgument(GroupDiceRoute.modifierArgument) {
+                      type = NavType.IntType
+                      defaultValue = GroupDiceRoute.NO_MODIFIER
+                    },
+                ),
+        ) { backStackEntry ->
+          val arguments = requireNotNull(backStackEntry.arguments)
+          val groupId = requireNotNull(arguments.getString(GroupDiceRoute.groupIdArgument))
+          val initialModifier = arguments.getInt(GroupDiceRoute.modifierArgument)
+          val diceViewModel: DiceViewModel =
+              viewModel(
+                  factory =
+                      DiceViewModelFactory(
+                          diceLogic = DiceLogic(),
+                          diceRepository =
+                              diceRepository
+                                  ?: DiceRepositoryFirestore(
+                                      FirebaseFirestore.getInstance(),
+                                      activeAuthRepository,
+                                  ),
+                          groupId = groupId,
+                          connectivityRepository = activeConnectivityRepository,
+                          initialModifier = initialModifier,
+                      )
+              )
+          DiceOfflineScreen(
+              diceViewModel = diceViewModel,
+              onClose = { navigation.popBackStack() },
+          )
+        }
+
         composable(route = AllRoutes.GroupManagement.name) {
           val activeGameManagementViewModel =
               gameManagementViewModel
@@ -600,7 +658,9 @@ fun JDRNexusApp(
               groupName = groupName,
               onBack = { navigation.popBackStack() },
               onTabSelected = onGameTabSelected,
-              onDiceClick = { navigation.navigate(AllRoutes.Dice.name) { launchSingleTop = true } },
+              onDiceClick = {
+                navigation.navigate(GroupDiceRoute.createRoute(groupId)) { launchSingleTop = true }
+              },
           )
         }
 
@@ -625,7 +685,11 @@ fun JDRNexusApp(
               groupId = groupId,
               viewModel = gameViewModel,
               onBack = { navigation.popBackStack() },
-              onOpenDice = { navigation.navigate(AllRoutes.Dice.name) { launchSingleTop = true } },
+              onOpenDice = { modifier ->
+                navigation.navigate(GroupDiceRoute.createRoute(groupId, modifier)) {
+                  launchSingleTop = true
+                }
+              },
               onOpenGroupWorkspace = { id ->
                 navigation.navigate(GroupWorkspaceRoute.createRoute(id)) { launchSingleTop = true }
               },

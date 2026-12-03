@@ -1,4 +1,5 @@
 // Co-authored-by: Codex <noreply@openai.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.game
 
 import androidx.compose.foundation.layout.Arrangement
@@ -32,9 +33,15 @@ import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.dice.formatModifier
+import com.github.se.jdrnexus.ui.dice.limitDiceModifier
+import kotlin.math.floor
 
-// Placeholder until roll modifiers can be derived from the character's stats.
-private const val PLACEHOLDER_DICE_MODIFIER = 0
+/**
+ * The modifier a roll of a stat worth [statValue] gets: the value rounded down (13.7 gives 13, -4.5
+ * gives -5), brought within the limits of the dice.
+ */
+internal fun diceModifierOf(statValue: Double): Int = limitDiceModifier(floor(statValue).toInt())
 
 /**
  * Adds the player's character sheet to this lazy list, including HP controls, stat rolls, action
@@ -46,7 +53,7 @@ private const val PLACEHOLDER_DICE_MODIFIER = 0
  * @param onHpChanged Called with the proposed current HP after a whole number is entered or a
  *   damage or heal button is pressed.
  * @param onSave Called when the player presses the save button.
- * @param onOpenDice Called with a placeholder modifier of zero when the player rolls a stat.
+ * @param onOpenDice Called with the stat's modifier ([diceModifierOf]) when the player rolls it.
  */
 internal fun LazyListScope.playerCharacterSection(
     sheet: CharacterFile,
@@ -100,6 +107,7 @@ internal fun LazyListScope.playerCharacterSection(
     )
   }
   items(sheet.stats, key = { it.statID }) { stat ->
+    val diceModifier = diceModifierOf(stat.value)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -110,10 +118,10 @@ internal fun LazyListScope.playerCharacterSection(
         Text(stringResource(R.string.game_player_stat_value, stat.value.toString()))
       }
       OutlinedButton(
-          onClick = { onOpenDice(PLACEHOLDER_DICE_MODIFIER) },
+          onClick = { onOpenDice(diceModifier) },
           modifier = Modifier.testTag(C.Tag.gamePlayerStatRoll(stat.statID)),
       ) {
-        Text(stringResource(R.string.game_player_roll))
+        Text(stringResource(R.string.game_player_roll, formatModifier(diceModifier)))
       }
     }
   }
