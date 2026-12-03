@@ -15,16 +15,22 @@ import com.github.se.jdrnexus.model.personalSpace.InvitationCodes
 import com.github.se.jdrnexus.model.personalSpace.InvitationError
 import com.github.se.jdrnexus.model.personalSpace.InvitationException
 import com.github.se.jdrnexus.model.repository.AuthRepository
+import com.github.se.jdrnexus.model.session.PlannedSession
+import com.github.se.jdrnexus.model.session.PlannedSessionRepository
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -116,6 +122,8 @@ data class GameManagementUiState(
     val joinState: JoinState = JoinState.Idle,
     val isCreateDialogOpen: Boolean = false,
     val groupName: String = "",
+    /** Each group's next session, by group id; a group without one is absent. */
+    val nextSessions: Map<String, PlannedSession> = emptyMap(),
 ) {
   /** Compatibility state consumed by the Game Management screen. */
   val isCreatingGroup: Boolean
@@ -146,11 +154,13 @@ data class GameManagementUiState(
  *   together with their root folder.
  * @param authRepository Provides the current signed-in user and account changes.
  * @param connectivityRepository Tells whether the device is online.
+ * @param plannedSessionRepository Provides the next session of each of the user's groups.
  */
 class GameManagementViewModel(
     private val groupRepository: GroupRepository,
     private val authRepository: AuthRepository,
     private val connectivityRepository: ConnectivityRepository,
+    private val plannedSessionRepository: PlannedSessionRepository,
 ) : ViewModel(), GroupInvitationVM {
 
   private val _uiState = MutableStateFlow(GameManagementUiState())
@@ -264,13 +274,20 @@ class GameManagementViewModel(
   /** Replaces the prior subscription and maps each repository emission into screen state. */
   private fun observeGroups(userId: String) {
     groupsJob?.cancel()
-    _uiState.update { it.copy(groups = emptyList(), loadState = GroupLoadState.Loading) }
+    _uiState.update {
+      it.copy(groups = emptyList(), nextSessions = emptyMap(), loadState = GroupLoadState.Loading)
+    }
     groupsJob = viewModelScope.launch {
+      // The ids of the listed groups, for the sessions child; null until the first emission.
+      val groupIds = MutableStateFlow<List<String>?>(null)
+      // A child of groupsJob, so sign-out, an account switch and a retry also stop it.
+      launch { observeNextSessions(groupIds) }
       try {
         groupRepository.getUserGroups(userId).collect { groups ->
           currentCoroutineContext().ensureActive()
           val groupState = groups.toUiState(userId)
           _uiState.update { it.copy(groups = groupState.groups, loadState = groupState.loadState) }
+          groupIds.value = groups.map { it.id }
         }
       } catch (cancellation: CancellationException) {
         throw cancellation
@@ -278,8 +295,28 @@ class GameManagementViewModel(
         currentCoroutineContext().ensureActive()
         val message = failure.message?.takeIf(String::isNotBlank) ?: "Unable to load groups."
         _uiState.update { it.copy(groups = emptyList(), loadState = GroupLoadState.Error(message)) }
+        groupIds.value = emptyList()
       }
     }
+  }
+
+  /**
+   * Keeps [GameManagementUiState.nextSessions] in step with the groups in [groupIds], through
+   * [PlannedSessionRepository.observeNextSessions]. When that flow fails, the sessions are cleared
+   * and the groups stay; the next change of the group ids (for example, the group the user was
+   * removed from leaving the list) subscribes again.
+   */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private suspend fun observeNextSessions(groupIds: Flow<List<String>?>) {
+    groupIds
+        .filterNotNull()
+        .distinctUntilChanged()
+        .flatMapLatest { ids ->
+          plannedSessionRepository.observeNextSessions(ids).catch { emit(emptyList()) }
+        }
+        .collect { sessions ->
+          _uiState.update { it.copy(nextSessions = sessions.associateBy { it.groupId }) }
+        }
   }
 
   /** Converts a repository emission into the screen's list and loading state. */

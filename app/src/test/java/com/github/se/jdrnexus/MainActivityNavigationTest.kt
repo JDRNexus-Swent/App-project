@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -80,22 +81,26 @@ import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModelInterface
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeDiceRepository
 import com.github.se.jdrnexus.utils.FakeNotificationViewModel
+import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeProfileRepository
 import com.github.se.jdrnexus.utils.LOADED_PROFILE_STATE
 import com.github.se.jdrnexus.utils.NavigationGameSessionRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.RecordingProfileViewModel
+import com.github.se.jdrnexus.utils.plannedSession
 import com.github.se.jdrnexus.utils.tapInOneFrame
 import com.github.se.jdrnexus.viewmodel.GameManagementViewModel
 import com.github.se.jdrnexus.viewmodel.PersonalSpaceViewModel
 import com.google.firebase.FirebaseApp
+import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -1127,7 +1132,12 @@ class MainActivityNavigationTest {
     val workspaceRepository = FakeWorkspaceRepository(listOf(folder))
     val authViewModel = AuthViewModel(repository)
     val gameManagementViewModel =
-        GameManagementViewModel(FakeGroupRepository(), repository, FakeConnectivityRepository())
+        GameManagementViewModel(
+            FakeGroupRepository(),
+            repository,
+            FakeConnectivityRepository(),
+            FakePlannedSessionRepository(),
+        )
     val personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, repository)
     val editFileViewModel = EditFileViewModel(workspaceRepository)
     val searchViewModel = FakeSearchViewModel(folder)
@@ -1647,6 +1657,42 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithText("Morgane").assertIsDisplayed()
   }
 
+  @Test
+  fun planSessionOpensThePlanningScreenOfTheGroupAndBackReturnsToCampaigns() {
+    showApp(groupRepository = groupRepository("user-1"))
+    signInAndOpenCampaigns()
+    waitForTag(C.Tag.plan_session_button)
+
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_button).performScrollTo().performClick()
+    waitForTag(C.Tag.plan_session_save)
+    composeTestRule.onNodeWithText("Plan session").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+
+    assertBackOnCampaigns(C.Tag.plan_session_save)
+  }
+
+  @Test
+  fun cancellingThePlannedSessionReturnsToCampaignsWithoutIt() {
+    val sessions = FakePlannedSessionRepository()
+    runBlocking {
+      sessions.saveNextSession(
+          plannedSession("group-1", dateTime = LocalDateTime.now().plusDays(7))
+      )
+    }
+    showApp(groupRepository = groupRepository("user-1"), plannedSessionRepository = sessions)
+    signInAndOpenCampaigns()
+    waitForTag(C.Tag.group_next_session)
+
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_button).performScrollTo().performClick()
+    waitForTag(C.Tag.plan_session_cancel)
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_cancel).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_confirm_cancel).performClick()
+
+    assertBackOnCampaigns(C.Tag.plan_session_cancel)
+    assertEquals(1, sessions.cancelCalls)
+    waitForTagToDisappear(C.Tag.group_next_session)
+  }
+
   /**
    * Signs in as `user-1`, opens Campaigns and taps the members button of the only group's card
    * ("Manage group" for its Game Master, "See group members" for a player).
@@ -1833,6 +1879,7 @@ class MainActivityNavigationTest {
       personalSpaceViewModel: PersonalSpaceViewModel? = null,
       personalSearchViewModel: DocumentSearchInterfaceVM? = null,
       profileRepository: FakeProfileRepository = FakeProfileRepository(),
+      plannedSessionRepository: FakePlannedSessionRepository = FakePlannedSessionRepository(),
   ) {
     val context = ApplicationProvider.getApplicationContext<Context>()
     if (FirebaseApp.getApps(context).isEmpty()) {
@@ -1862,6 +1909,7 @@ class MainActivityNavigationTest {
             personalSpaceViewModel = personalSpaceViewModel,
             personalSearchViewModel = personalSearchViewModel,
             profileRepository = profileRepository,
+            plannedSessionRepository = plannedSessionRepository,
         )
       }
     }
@@ -1930,7 +1978,12 @@ class MainActivityNavigationTest {
     val authViewModel = AuthViewModel(repository)
     val personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, repository)
     val gameManagementViewModel =
-        GameManagementViewModel(groupRepository, repository, FakeConnectivityRepository())
+        GameManagementViewModel(
+            groupRepository,
+            repository,
+            FakeConnectivityRepository(),
+            FakePlannedSessionRepository(),
+        )
     val editFileViewModel = EditFileViewModel(workspaceRepository)
     composeTestRule.setContent {
       JDRNexusApp(

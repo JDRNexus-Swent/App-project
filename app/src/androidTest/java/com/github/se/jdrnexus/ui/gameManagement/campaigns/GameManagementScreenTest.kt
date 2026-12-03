@@ -29,6 +29,8 @@ import com.github.se.jdrnexus.model.repository.AuthError
 import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthResult
 import com.github.se.jdrnexus.model.repository.AuthUser
+import com.github.se.jdrnexus.model.session.PlannedSession
+import com.github.se.jdrnexus.model.session.PlannedSessionRepository
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
@@ -374,6 +376,17 @@ class GameManagementScreenTest {
             object : ConnectivityRepository {
               override val isOnline = flowOf(true)
             },
+            // No group has a planned session in this test.
+            object : PlannedSessionRepository {
+              override fun observeNextSession(groupId: String) = flowOf<PlannedSession?>(null)
+
+              override fun observeNextSessions(groupIds: List<String>) =
+                  flowOf(emptyList<PlannedSession>())
+
+              override suspend fun saveNextSession(session: PlannedSession) = Result.success(Unit)
+
+              override suspend fun cancelNextSession(groupId: String) = Result.success(Unit)
+            },
         )
     // Already seen: the help would otherwise open by itself and cover the screen.
     val helpViewModel =
@@ -395,6 +408,7 @@ class GameManagementScreenTest {
             onEnterWorkspace = { enteredGroupId = it },
             onPlay = { _, _ -> },
             onManageGroup = { managedGroupId = it },
+            onPlanSession = {},
             onTabSelected = { selectedTab = it },
             gameManagementViewModel = viewModel,
             helpViewModel = helpViewModel,
@@ -459,6 +473,7 @@ class GameManagementScreenTest {
             onEnterWorkspace = onEnterWorkspace,
             onPlay = { _, _ -> },
             onManageGroup = onManageGroup,
+            onPlanSession = {},
             invitationVM = NoOpInvitationVM,
             onTabSelected = onTabSelected,
         )

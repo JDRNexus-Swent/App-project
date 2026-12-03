@@ -281,6 +281,10 @@
     <string name="group_members_title">Group members</string>
     <string name="manage_group_action">Manage group</string>
     <string name="see_group_members_action">See group members</string>
+    <string name="plan_session_action">Plan session</string>
+    <string name="edit_session_action">Edit session</string>
+    <!-- The group card's line: the date and time, then the place. -->
+    <string name="group_next_session">Next session: %1$s · %2$s</string>
 
     <string name="plan_session_title_plan">Plan session</string>
     <string name="plan_session_title_edit">Edit session</string>

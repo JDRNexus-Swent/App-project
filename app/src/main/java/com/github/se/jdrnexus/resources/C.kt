@@ -165,6 +165,8 @@ object C {
 
     const val invite_button = "game_management_invite"
     const val group_members_button = "game_management_group_members"
+    const val plan_session_button = "game_management_plan_session"
+    const val group_next_session = "game_management_next_session"
 
     const val plan_session_loading = "plan_session_loading"
     const val plan_session_date = "plan_session_date"
