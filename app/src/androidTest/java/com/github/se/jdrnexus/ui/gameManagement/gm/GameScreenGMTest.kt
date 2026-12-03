@@ -129,7 +129,7 @@ class GameScreenGMTest {
   // Verifies an empty session shows the activity, NPC, and group document empty-state messages.
   @Test
   fun emptySessionShowsSectionMessages() {
-    setContent { GameScreenGMContent(GameViewModelGMUiState()) }
+    setContent { GameScreenGMContent(GameViewModelGMUiState(activityFeed = emptyList())) }
     scrollToItem(ACTIVITY_ITEM)
     composeTestRule.onNodeWithText("No rolls yet.").assertIsDisplayed()
     scrollToItem(NPCS_ITEM)

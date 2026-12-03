@@ -10,10 +10,17 @@ import com.github.se.jdrnexus.ui.game.ActivityItem
 /**
  * Shows the campaign's recent actions in the shared [ActivityFeed], inside a card the GM can hide.
  *
- * @param activityFeed Campaign activity ordered from newest to oldest.
+ * @param activityFeed Campaign activity ordered from newest to oldest, or null while it loads.
+ * @param loadFailed Whether the feed could not be loaded.
  * @param onDismiss Called when the GM hides the activity section.
  */
 @Composable
-internal fun GmActivitySection(activityFeed: List<ActivityItem>, onDismiss: () -> Unit) {
-  SectionCard(GmSection.ACTIVITY, onDismiss = onDismiss) { ActivityFeed(activityFeed) }
+internal fun GmActivitySection(
+    activityFeed: List<ActivityItem>?,
+    loadFailed: Boolean,
+    onDismiss: () -> Unit,
+) {
+  SectionCard(GmSection.ACTIVITY, onDismiss = onDismiss) {
+    ActivityFeed(activityFeed, loadFailed = loadFailed)
+  }
 }

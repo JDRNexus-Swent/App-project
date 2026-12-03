@@ -120,7 +120,10 @@ data class GameViewModelGMUiState(
     val enemySheets: List<CombatSheet> = emptyList(),
     val isCombatActive: Boolean = false,
     val currentRound: Int = 1,
-    val activityFeed: List<ActivityItem> = emptyList(),
+    /** The group's activities, newest first; null until the feed's first snapshot arrives. */
+    val activityFeed: List<ActivityItem>? = null,
+    /** Whether the activity feed could not be loaded or synchronized. */
+    val activityFeedFailed: Boolean = false,
     val npcs: List<Npc> = emptyList(),
     val isLoading: Boolean = false,
     val error: String = "",
