@@ -36,7 +36,6 @@ class MainActivityFirebaseNavigationTest {
 
   private companion object {
     const val SIGN_IN_SCROLL_CONTAINER = "sign_in_scroll_container"
-    const val SIGN_UP_SCROLL_CONTAINER = "sign_up_scroll_container"
     const val SYNC_TIMEOUT_MS = 10_000L
   }
 
@@ -50,7 +49,7 @@ class MainActivityFirebaseNavigationTest {
 
     scrollToTag(SIGN_IN_SCROLL_CONTAINER, C.Tag.sign_in_sign_up)
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).assertIsDisplayed().performClick()
-    scrollToTag(SIGN_UP_SCROLL_CONTAINER, C.Tag.sign_up_sign_in)
+    scrollToTag(C.Tag.sign_up_scroll_container, C.Tag.sign_up_sign_in)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).performClick()
     scrollToTag(SIGN_IN_SCROLL_CONTAINER, C.Tag.sign_in_sign_up)
@@ -73,7 +72,7 @@ class MainActivityFirebaseNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_up_username).performTextInput("Ranger")
     composeTestRule.onNodeWithTag(C.Tag.sign_up_email).performTextInput(email)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_password).performTextInput("secret1")
-    scrollToTag(SIGN_UP_SCROLL_CONTAINER, C.Tag.sign_up_submit)
+    scrollToTag(C.Tag.sign_up_scroll_container, C.Tag.sign_up_submit)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
     waitForTag(TestTags.TITLE)
@@ -125,7 +124,7 @@ class MainActivityFirebaseNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_up_username).performTextInput("Ranger")
     composeTestRule.onNodeWithTag(C.Tag.sign_up_email).performTextInput(email)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_password).performTextInput("secret1")
-    scrollToTag(SIGN_UP_SCROLL_CONTAINER, C.Tag.sign_up_submit)
+    scrollToTag(C.Tag.sign_up_scroll_container, C.Tag.sign_up_submit)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
     waitForTag(TestTags.TITLE)
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()

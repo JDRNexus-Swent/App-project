@@ -115,7 +115,7 @@ class MainActivityNavigationTest {
 
     scrollToTag(SIGN_IN_SCROLL_CONTAINER, C.Tag.sign_in_sign_up)
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).assertIsDisplayed().performClick()
-    scrollToTag(SIGN_UP_SCROLL_CONTAINER, C.Tag.sign_up_sign_in)
+    scrollToTag(C.Tag.sign_up_scroll_container, C.Tag.sign_up_sign_in)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).performClick()
     scrollToTag(SIGN_IN_SCROLL_CONTAINER, C.Tag.sign_in_sign_up)
@@ -234,7 +234,7 @@ class MainActivityNavigationTest {
       repeat(10) { click() }
     }
     waitForTag(C.Tag.sign_up_sign_in)
-    scrollToTag(SIGN_UP_SCROLL_CONTAINER, C.Tag.sign_up_sign_in)
+    scrollToTag(C.Tag.sign_up_scroll_container, C.Tag.sign_up_sign_in)
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).assertIsDisplayed().performClick()
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).assertIsDisplayed()
@@ -244,7 +244,7 @@ class MainActivityNavigationTest {
       repeat(10) { click() }
     }
     waitForTag(C.Tag.sign_up_sign_in)
-    scrollToTag(SIGN_UP_SCROLL_CONTAINER, C.Tag.sign_up_sign_in)
+    scrollToTag(C.Tag.sign_up_scroll_container, C.Tag.sign_up_sign_in)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).performTouchInput {
       repeat(10) { click() }
     }
@@ -1928,7 +1928,6 @@ class MainActivityNavigationTest {
 
   private companion object {
     const val SIGN_IN_SCROLL_CONTAINER = "sign_in_scroll_container"
-    const val SIGN_UP_SCROLL_CONTAINER = "sign_up_scroll_container"
     const val PERSONAL_SPACE_TITLE = "My Space"
 
     val UnusedGroupRepository =

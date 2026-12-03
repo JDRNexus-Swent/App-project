@@ -245,7 +245,7 @@ class CampaignGroupWorkspaceE2ETest {
     composeRule.onNodeWithTag(C.Tag.sign_up_email).performTextInput(email)
     composeRule.onNodeWithTag(C.Tag.sign_up_password).performTextInput(PASSWORD)
     composeRule
-        .onNodeWithTag("sign_up_scroll_container")
+        .onNodeWithTag(C.Tag.sign_up_scroll_container)
         .performScrollToNode(hasTestTag(C.Tag.sign_up_submit))
     composeRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
   }
