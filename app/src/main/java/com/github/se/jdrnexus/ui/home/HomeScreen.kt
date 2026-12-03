@@ -4,14 +4,21 @@ package com.github.se.jdrnexus.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Edit
@@ -33,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -42,6 +50,7 @@ import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.AppTopBar
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.resources.ScreenBottomBar
+import com.github.se.jdrnexus.resources.useLandscapeLayout
 import com.github.se.jdrnexus.ui.authentication.AuthStatus
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
 import com.github.se.jdrnexus.ui.notification.NotificationBell
@@ -95,65 +104,95 @@ fun HomeScreen(
     if (uiState.status is AuthStatus.Error) logoutRequested.value = false
   }
 
-  Scaffold(
-      modifier = modifier.fillMaxSize(),
-      containerColor = colors.background,
-      topBar = {
-        AppTopBar(
-            title = "JDRNexus",
-            titleModifier = Modifier.testTag(TestTags.TITLE),
-            leadingContent = {
-              if (onProfileClick != null) {
-                ProfileButton(
-                    onClick = { if (canNavigate()) onProfileClick() },
-                    enabled = canNavigate(),
-                )
-              }
-            },
-            trailingContent = {
-              // Shown only when the caller can open the notifications, so the bell is never dead.
-              if (onNotificationsClick != null) {
-                NotificationBell(
-                    unreadCount = unreadNotificationCount,
-                    onClick = { if (canNavigate()) onNotificationsClick() },
-                    enabled = canNavigate(),
-                )
-              }
-              TextButton(
-                  onClick = {
-                    if (!logoutRequested.value) {
-                      logoutRequested.value = true
-                      viewModel.requestSignOut()
-                    }
-                  },
-                  enabled = !logoutRequested.value && uiState.status !is AuthStatus.Loading,
-                  modifier = Modifier.testTag(TestTags.LOGOUT),
-              ) {
-                Text("Log out")
-              }
-            },
-        )
-      },
-      bottomBar = {
-        ScreenBottomBar(
-            selectedTab = "Home",
+  BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    val isLandscape = useLandscapeLayout(maxWidth, maxHeight)
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = colors.background,
+        topBar = {
+          AppTopBar(
+              title = "JDRNexus",
+              titleModifier = Modifier.testTag(TestTags.TITLE),
+              leadingContent = {
+                if (onProfileClick != null) {
+                  ProfileButton(
+                      onClick = { if (canNavigate()) onProfileClick() },
+                      enabled = canNavigate(),
+                      // Landscape only: keeps the button off the screen edge.
+                      modifier =
+                          if (isLandscape) Modifier.padding(start = LANDSCAPE_EDGE_INSET)
+                          else Modifier,
+                  )
+                }
+              },
+              trailingContent = {
+                // Shown only when the caller can open the notifications, so the bell is never dead.
+                if (onNotificationsClick != null) {
+                  NotificationBell(
+                      unreadCount = unreadNotificationCount,
+                      onClick = { if (canNavigate()) onNotificationsClick() },
+                      enabled = canNavigate(),
+                  )
+                }
+                TextButton(
+                    onClick = {
+                      if (!logoutRequested.value) {
+                        logoutRequested.value = true
+                        viewModel.requestSignOut()
+                      }
+                    },
+                    enabled = !logoutRequested.value && uiState.status !is AuthStatus.Loading,
+                    modifier = Modifier.testTag(TestTags.LOGOUT),
+                ) {
+                  Text("Log out")
+                }
+                // Landscape only: keeps the group off the screen edge.
+                if (isLandscape) Spacer(Modifier.width(LANDSCAPE_EDGE_INSET))
+              },
+          )
+        },
+        bottomBar = {
+          ScreenBottomBar(
+              selectedTab = "Home",
+              enabled = canNavigate(),
+              onTabSelected = { tab ->
+                when (tab) {
+                  "Home" -> onHomeClick()
+                  "Campaigns" -> onGroupManagementClick()
+                  "Files" -> onPersonalSpaceClick()
+                  "Map" -> onMapClick()
+                }
+              },
+          )
+        },
+    ) { contentPadding ->
+      val quickTools: @Composable (Modifier) -> Unit = { buttonModifier ->
+        QuickToolButton(
+            icon = Icons.Filled.Casino,
+            tag = TestTags.DICEBUTTON,
+            iconTag = TestTags.DICE_ICON,
             enabled = canNavigate(),
-            onTabSelected = { tab ->
-              when (tab) {
-                "Home" -> onHomeClick()
-                "Campaigns" -> onGroupManagementClick()
-                "Files" -> onPersonalSpaceClick()
-                "Map" -> onMapClick()
-              }
-            },
+            onClick = { if (canNavigate()) onDiceClick() },
+            modifier = buttonModifier,
         )
-      },
-  ) { contentPadding ->
-    Column(modifier = Modifier.fillMaxSize().padding(contentPadding).padding(16.dp)) {
-      Box(
-          modifier = Modifier.weight(1f).fillMaxWidth(),
-          contentAlignment = Alignment.Center,
-      ) {
+        QuickToolButton(
+            icon = Icons.Filled.Mic,
+            tag = TestTags.SOUNDBOARDBUTTON,
+            iconTag = TestTags.SOUNDBOARD_ICON,
+            enabled = canNavigate(),
+            onClick = { if (canNavigate()) onSoundboardClick() },
+            modifier = buttonModifier,
+        )
+        QuickToolButton(
+            icon = Icons.Filled.Edit,
+            tag = TestTags.PSPACEBUTTON,
+            iconTag = TestTags.PSPACE_ICON,
+            enabled = canNavigate(),
+            onClick = { if (canNavigate()) onPersonalSpaceClick() },
+            modifier = buttonModifier,
+        )
+      }
+      val placeholder: @Composable () -> Unit = {
         // Placeholder until more Home screen features are available.
         Text(
             text = "More features coming soon",
@@ -161,66 +200,75 @@ fun HomeScreen(
             color = colors.onSurfaceVariant,
         )
       }
-      Text(
-          text = "Quicktools",
-          modifier = Modifier.testTag(TestTags.QUICKTOOLS),
-          style = MaterialTheme.typography.headlineSmall,
-          color = colors.onSurface,
-      )
-      Row(
-          modifier = Modifier.fillMaxWidth(2f / 3f).padding(top = 12.dp),
-          horizontalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        Button(
-            onClick = { if (canNavigate()) onDiceClick() },
-            enabled = canNavigate(),
-            modifier = Modifier.weight(1f).aspectRatio(1f).testTag(TestTags.DICEBUTTON),
-            shape = RoundedCornerShape(8.dp),
-            colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.primary,
-                ),
-        ) {
-          Icon(
-              imageVector = Icons.Filled.Casino,
-              contentDescription = null,
-              modifier = Modifier.size(32.dp).testTag(TestTags.DICE_ICON),
-          )
-        }
-        Button(
-            onClick = { if (canNavigate()) onSoundboardClick() },
-            enabled = canNavigate(),
-            modifier = Modifier.weight(1f).aspectRatio(1f).testTag(TestTags.SOUNDBOARDBUTTON),
-            shape = RoundedCornerShape(8.dp),
-            colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.primary,
-                ),
-        ) {
-          Icon(
-              imageVector = Icons.Filled.Mic,
-              contentDescription = null,
-              modifier = Modifier.size(32.dp).testTag(TestTags.SOUNDBOARD_ICON),
-          )
-        }
-        Button(
-            onClick = { if (canNavigate()) onPersonalSpaceClick() },
-            enabled = canNavigate(),
-            modifier = Modifier.weight(1f).aspectRatio(1f).testTag(TestTags.PSPACEBUTTON),
-            shape = RoundedCornerShape(8.dp),
-            colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.primary,
-                ),
-        ) {
-          Icon(
-              imageVector = Icons.Filled.Edit,
-              contentDescription = null,
-              modifier = Modifier.size(32.dp).testTag(TestTags.PSPACE_ICON),
-          )
+      val quickToolsLabel: @Composable () -> Unit = {
+        Text(
+            text = "Quicktools",
+            modifier = Modifier.testTag(TestTags.QUICKTOOLS),
+            style = MaterialTheme.typography.headlineSmall,
+            color = colors.onSurface,
+        )
+      }
+      BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(contentPadding)) {
+        val contentHeight = maxHeight
+        if (isLandscape) {
+          // Square buttons sized from the content height. The block (3 buttons + 2 gaps) takes at
+          // most half of the width left after the padding on both sides and the column gap.
+          val side =
+              minOf(
+                  (contentHeight * QUICKTOOL_HEIGHT_FRACTION).coerceIn(
+                      MIN_QUICKTOOL_SIDE,
+                      MAX_QUICKTOOL_SIDE,
+                  ),
+                  ((maxWidth - LANDSCAPE_EDGE_INSET * 3) / 2 - QUICKTOOL_GAP * 2) / 3,
+              )
+          // The Quicktools block is always in the bottom-right corner, on tablets too; the
+          // placeholder is centered in the space to its left.
+          Row(
+              modifier = Modifier.fillMaxSize().padding(LANDSCAPE_EDGE_INSET),
+              horizontalArrangement = Arrangement.spacedBy(LANDSCAPE_EDGE_INSET),
+          ) {
+            Box(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                contentAlignment = Alignment.Center,
+            ) {
+              placeholder()
+            }
+            BoxWithConstraints(
+                modifier = Modifier.width(side * 3 + QUICKTOOL_GAP * 2).fillMaxHeight()
+            ) {
+              // The column scrolls when the label grows (large font) or the window is very short;
+              // the minimum height keeps the block at the bottom otherwise.
+              Column(
+                  modifier =
+                      Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
+                  verticalArrangement = Arrangement.Bottom,
+              ) {
+                quickToolsLabel()
+                Row(
+                    modifier = Modifier.padding(top = QUICKTOOL_GAP),
+                    horizontalArrangement = Arrangement.spacedBy(QUICKTOOL_GAP),
+                ) {
+                  quickTools(Modifier.size(side))
+                }
+              }
+            }
+          }
+        } else {
+          Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+              placeholder()
+            }
+            quickToolsLabel()
+            Row(
+                modifier = Modifier.fillMaxWidth(2f / 3f).padding(top = QUICKTOOL_GAP),
+                horizontalArrangement = Arrangement.spacedBy(QUICKTOOL_GAP),
+            ) {
+              quickTools(Modifier.weight(1f).aspectRatio(1f))
+            }
+          }
         }
       }
     }
@@ -271,4 +319,58 @@ internal fun UnsyncedChangesSignOutDialog(onCancel: () -> Unit, onConfirm: () ->
         }
       },
   )
+}
+
+/**
+ * Share of the content height (the space between the top and bottom bars) that a landscape quick
+ * tool button's side starts from, before the 48-120dp clamp and the half-width limit.
+ */
+private const val QUICKTOOL_HEIGHT_FRACTION = 0.30f
+
+/**
+ * Space kept between the landscape top bar's first and last items and the screen edge; the
+ * landscape content uses it for its padding and the gap between its two columns.
+ */
+private val LANDSCAPE_EDGE_INSET = 16.dp
+
+/** Gap between the Quicktools label and buttons, and between the buttons (both orientations). */
+private val QUICKTOOL_GAP = 12.dp
+
+/** Largest side of a landscape quick tool button, so tablets do not get huge buttons. */
+private val MAX_QUICKTOOL_SIDE = 120.dp
+
+/** Smallest side of a landscape quick tool button, the minimum touch target. */
+private val MIN_QUICKTOOL_SIDE = 48.dp
+
+/**
+ * A quick tool button showing [icon]. It is not square by itself: the caller's [modifier] sets its
+ * size, so a square modifier makes a square button. [tag] and [iconTag] identify the button and its
+ * icon in tests. [onClick] runs when the button is tapped while [enabled].
+ */
+@Composable
+private fun QuickToolButton(
+    icon: ImageVector,
+    tag: String,
+    iconTag: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+  Button(
+      onClick = onClick,
+      enabled = enabled,
+      modifier = modifier.testTag(tag),
+      shape = RoundedCornerShape(8.dp),
+      colors =
+          ButtonDefaults.buttonColors(
+              containerColor = MaterialTheme.colorScheme.surface,
+              contentColor = MaterialTheme.colorScheme.primary,
+          ),
+  ) {
+    Icon(
+        imageVector = icon,
+        contentDescription = null,
+        modifier = Modifier.size(32.dp).testTag(iconTag),
+    )
+  }
 }

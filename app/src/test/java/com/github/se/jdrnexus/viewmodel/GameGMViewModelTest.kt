@@ -8,11 +8,8 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
-import com.github.se.jdrnexus.model.filerepresentation.LoreFile
-import com.github.se.jdrnexus.model.filerepresentation.LoreSection
 import com.github.se.jdrnexus.model.gameManagement.GameActivityEntry
 import com.github.se.jdrnexus.model.gameManagement.GameCombatNPC
-import com.github.se.jdrnexus.model.gameManagement.GameLoreEntry
 import com.github.se.jdrnexus.model.gameManagement.GameNpc
 import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
@@ -20,7 +17,6 @@ import com.github.se.jdrnexus.ui.gameManagement.gm.CombatNPC
 import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMUiState
 import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModel
 import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModelFactory
-import com.github.se.jdrnexus.ui.gameManagement.gm.LoreDocument
 import com.github.se.jdrnexus.ui.gameManagement.gm.Npc
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
 import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
@@ -189,7 +185,7 @@ class GameGMViewModelTest {
   }
 
   @Test
-  // Loads initial combat, NPC, and lore state from the repositories.
+  // Loads initial combat and NPC state from the repositories.
   fun initialStateLoadsFromRepositories() = runTest {
     repository.session.value =
         GameSessionSnapshot(
@@ -219,15 +215,6 @@ class GameGMViewModelTest {
             currentRound = 3,
             npcs = listOf(GameNpc("n1", "Innkeeper", null, "Friendly")),
         )
-    val loreFile =
-        LoreFile(
-            "The Crypt",
-            listOf(
-                LoreSection("overview", "Overview", "Darkness"),
-                LoreSection("history", "History", "An ancient place"),
-            ),
-        )
-    repository.lore.value = listOf(GameLoreEntry("l1", loreFile, true))
 
     val viewModel = createViewModel()
     advanceUntilIdle()
@@ -244,7 +231,6 @@ class GameGMViewModelTest {
     assertTrue(state.isCombatActive)
     assertEquals(3, state.currentRound)
     assertEquals(Npc("n1", "Innkeeper", null, "Friendly"), state.npcs.single())
-    assertEquals(LoreDocument("l1", loreFile, true), state.loreDocuments.single())
     assertFalse(state.isLoading)
     assertEquals("", state.error)
   }
@@ -544,214 +530,6 @@ class GameGMViewModelTest {
   }
 
   @Test
-  // Persists lore documents and synchronizes their visibility and selection.
-  fun loreSavesVisibilityAndSelectionAfterPersistence() = runTest {
-    val viewModel = createViewModel()
-    advanceUntilIdle()
-    val lore =
-        LoreDocument(
-            "l1",
-            LoreFile(
-                "The Crypt",
-                listOf(
-                    LoreSection("overview", "Overview", "Darkness"),
-                    LoreSection("history", "History", "An ancient place"),
-                ),
-            ),
-            false,
-        )
-
-    viewModel.saveLoreDocument(lore)
-    advanceUntilIdle()
-    assertEquals(lore, viewModel.uiState.value.loreDocuments.single())
-    assertEquals(lore.toRepositoryLore(), repository.lore.value.single())
-    assertEquals(lore.lore.sections, repository.lore.value.single().lore.sections)
-
-    viewModel.selectLoreDocument("l1")
-    viewModel.updateLoreTitle("The Forgotten Crypt")
-    viewModel.addLoreSection("Geography", "Beneath the old city")
-    viewModel.updateLoreSectionTitle("overview", "First Impressions")
-    viewModel.updateLoreSectionDescription("overview", "A sealed entrance")
-    viewModel.removeLoreSection("history")
-
-    val editedLore = viewModel.uiState.value.selectedLoreDocument!!
-    assertTrue(viewModel.uiState.value.hasUnsavedLoreChanges)
-    assertEquals("The Crypt", repository.lore.value.single().lore.title)
-    assertEquals("The Forgotten Crypt", editedLore.title)
-    val overview = editedLore.lore.sections.first { it.sectionID == "overview" }
-    assertEquals("First Impressions", overview.title)
-    assertEquals("A sealed entrance", overview.description)
-    assertEquals("Geography", editedLore.lore.sections.last().title)
-    assertTrue(editedLore.lore.sections.last().sectionID.isNotBlank())
-
-    viewModel.saveLoreDocument(editedLore)
-    advanceUntilIdle()
-
-    assertFalse(viewModel.uiState.value.hasUnsavedLoreChanges)
-    assertEquals(editedLore, viewModel.uiState.value.loreDocuments.single())
-    assertEquals(editedLore.toRepositoryLore(), repository.lore.value.single())
-
-    viewModel.setLoreVisibility("l1", true)
-    advanceUntilIdle()
-    assertTrue(viewModel.uiState.value.selectedLoreDocument?.isShared == true)
-    assertTrue(repository.lore.value.single().isShared)
-  }
-
-  @Test
-  // Rejects lore edits without a selection and edits for unknown sections.
-  fun loreEditsRequireASelectionAndKnownSection() = runTest {
-    val viewModel = createViewModel()
-    advanceUntilIdle()
-
-    viewModel.updateLoreTitle("No selection")
-    advanceUntilIdle()
-    assertEquals("Select a lore document before editing.", viewModel.uiState.value.error)
-
-    val lore = LoreDocument("l1", LoreFile("The Crypt", emptyList()))
-    viewModel.saveLoreDocument(lore)
-    advanceUntilIdle()
-    viewModel.selectLoreDocument("l1")
-    viewModel.addLoreSection(" ", "Description")
-    assertEquals("Lore section title cannot be empty.", viewModel.uiState.value.error)
-
-    viewModel.updateLoreSectionTitle("missing", "Title")
-    assertEquals("Lore section was not found.", viewModel.uiState.value.error)
-    assertFalse(viewModel.uiState.value.hasUnsavedLoreChanges)
-  }
-
-  @Test
-  // Retries lore observation and loads documents after the repository recovers.
-  fun loadLoreDocumentsRetriesObservationAndLoadsDocuments() = runTest {
-    repository.loreObservationFailure = IllegalStateException("Lore unavailable")
-    val viewModel = createViewModel()
-    advanceUntilIdle()
-    assertEquals("Lore unavailable", viewModel.uiState.value.error)
-
-    repository.loreObservationFailure = null
-    val lore = GameLoreEntry("l1", LoreFile("The Crypt", emptyList()), true)
-    repository.lore.value = listOf(lore)
-    viewModel.loadLoreDocuments()
-    advanceUntilIdle()
-
-    assertEquals(listOf(LoreDocument("l1", lore.lore, true)), viewModel.uiState.value.loreDocuments)
-    assertFalse(viewModel.uiState.value.isLoading)
-  }
-
-  @Test
-  // Rejects lore documents with a blank ID or title before calling the repository.
-  fun loreSaveRejectsBlankIdAndTitle() = runTest {
-    val viewModel = createViewModel()
-    advanceUntilIdle()
-    val sections = listOf(LoreSection("overview", "Overview", "Darkness"))
-
-    viewModel.saveLoreDocument(LoreDocument("", LoreFile("The Crypt", sections)))
-    advanceUntilIdle()
-    assertEquals("Lore ID and title are required.", viewModel.uiState.value.error)
-
-    viewModel.saveLoreDocument(LoreDocument("l1", LoreFile(" ", sections)))
-    advanceUntilIdle()
-    assertEquals("Lore ID and title are required.", viewModel.uiState.value.error)
-    assertTrue(repository.lore.value.isEmpty())
-  }
-
-  @Test
-  // Preserves lore state and exposes the error when a lore write fails.
-  fun loreWriteFailurePreservesStateAndExposesError() = runTest {
-    val viewModel = createViewModel()
-    advanceUntilIdle()
-    repository.loreWriteFailure = IllegalStateException("Lore write rejected")
-
-    viewModel.saveLoreDocument(
-        LoreDocument(
-            "l1",
-            LoreFile("The Crypt", listOf(LoreSection("overview", "Overview", "Darkness"))),
-            false,
-        )
-    )
-    advanceUntilIdle()
-
-    assertTrue(viewModel.uiState.value.loreDocuments.isEmpty())
-    assertEquals("Lore write rejected", viewModel.uiState.value.error)
-  }
-
-  @Test
-  // Catches and exposes exceptions thrown while saving lore.
-  fun loreSaveExceptionIsCaughtAndExposed() = runTest {
-    val viewModel = createViewModel()
-    advanceUntilIdle()
-    repository.loreWriteException = IllegalStateException("Lore save crashed")
-
-    viewModel.saveLoreDocument(
-        LoreDocument(
-            "l1",
-            LoreFile("The Crypt", listOf(LoreSection("overview", "Overview", "Darkness"))),
-            false,
-        )
-    )
-    advanceUntilIdle()
-
-    assertTrue(viewModel.uiState.value.loreDocuments.isEmpty())
-    assertEquals("Lore save crashed", viewModel.uiState.value.error)
-  }
-
-  @Test
-  // Preserves sharing state and exposes the error when visibility updates fail.
-  fun loreVisibilityFailurePreservesSharingState() = runTest {
-    repository.lore.value =
-        listOf(
-            GameLoreEntry(
-                "l1",
-                LoreFile("The Crypt", listOf(LoreSection("overview", "Overview", "Darkness"))),
-                false,
-            )
-        )
-    val viewModel = createViewModel()
-    advanceUntilIdle()
-    repository.loreWriteFailure = IllegalStateException("Visibility update rejected")
-
-    viewModel.setLoreVisibility("l1", true)
-    advanceUntilIdle()
-
-    assertFalse(viewModel.uiState.value.loreDocuments.single().isShared)
-    assertEquals("Visibility update rejected", viewModel.uiState.value.error)
-  }
-
-  @Test
-  // Reports an error when visibility is requested for a missing lore document.
-  fun loreVisibilityRejectsMissingDocument() = runTest {
-    val viewModel = createViewModel()
-    advanceUntilIdle()
-
-    viewModel.setLoreVisibility("missing", true)
-    advanceUntilIdle()
-
-    assertTrue(viewModel.uiState.value.loreDocuments.isEmpty())
-    assertEquals("Lore document was not found.", viewModel.uiState.value.error)
-  }
-
-  @Test
-  // Catches and exposes exceptions thrown while updating lore visibility.
-  fun loreVisibilityExceptionIsCaughtAndExposed() = runTest {
-    repository.lore.value =
-        listOf(
-            GameLoreEntry(
-                "l1",
-                LoreFile("The Crypt", listOf(LoreSection("overview", "Overview", "Darkness"))),
-                false,
-            )
-        )
-    val viewModel = createViewModel()
-    advanceUntilIdle()
-    repository.visibilityWriteException = IllegalStateException("Visibility update crashed")
-
-    viewModel.setLoreVisibility("l1", true)
-    advanceUntilIdle()
-
-    assertFalse(viewModel.uiState.value.loreDocuments.single().isShared)
-    assertEquals("Visibility update crashed", viewModel.uiState.value.error)
-  }
-
-  @Test
   // Loads dice rolls and observes new player actions in the activity feed.
   fun activityFeedLoadsDiceRollsAndObservesPlayerActions() = runTest {
     val viewModel = createViewModel()
@@ -905,84 +683,11 @@ class GameGMViewModelTest {
     assertEquals(List(3) { "Failed to save the campaign session." }, errors)
   }
 
-  @Test
-  fun remoteLoreUpdateKeepsUnsavedEdits() = runTest {
-    repository.lore.value = listOf(crypt)
-    val viewModel = createViewModel()
-    advanceUntilIdle()
-    viewModel.selectLoreDocument(crypt.id)
-    viewModel.updateLoreTitle("Draft Crypt")
-
-    repository.lore.value = listOf(crypt.copy(lore = crypt.lore.copy(title = "Remote Crypt")))
-    advanceUntilIdle()
-
-    assertEquals("Draft Crypt", viewModel.uiState.value.selectedLoreDocument?.title)
-    assertTrue(viewModel.uiState.value.hasUnsavedLoreChanges)
-    assertEquals("Remote Crypt", viewModel.uiState.value.loreDocuments.single().title)
-  }
-
-  @Test
-  fun remoteLoreUpdateRefreshesUneditedSelection() = runTest {
-    repository.lore.value = listOf(crypt)
-    val viewModel = createViewModel()
-    advanceUntilIdle()
-    viewModel.selectLoreDocument(crypt.id)
-
-    repository.lore.value = listOf(crypt.copy(lore = crypt.lore.copy(title = "Remote Crypt")))
-    advanceUntilIdle()
-
-    assertEquals("Remote Crypt", viewModel.uiState.value.selectedLoreDocument?.title)
-    assertFalse(viewModel.uiState.value.hasUnsavedLoreChanges)
-  }
-
-  @Test
-  fun visibilityChangeOnlyAffectsThatDocument() = runTest {
-    val tower = GameLoreEntry("l2", LoreFile("The Tower", emptyList()), false)
-    repository.lore.value = listOf(crypt, tower)
-    val viewModel = createViewModel()
-    advanceUntilIdle()
-    viewModel.selectLoreDocument(tower.id)
-    viewModel.updateLoreTitle("Draft Tower")
-
-    viewModel.setLoreVisibility(crypt.id, true)
-    advanceUntilIdle()
-
-    assertEquals(
-        listOf(crypt.id to true, tower.id to false),
-        viewModel.uiState.value.loreDocuments.map { it.id to it.isShared },
-    )
-    assertEquals(
-        LoreDocument(tower.id, tower.lore.copy(title = "Draft Tower"), false),
-        viewModel.uiState.value.selectedLoreDocument,
-    )
-  }
-
-  @Test
-  fun removingUnknownLoreSectionIsRejected() = runTest {
-    repository.lore.value = listOf(crypt)
-    val viewModel = createViewModel()
-    advanceUntilIdle()
-    viewModel.selectLoreDocument(crypt.id)
-
-    viewModel.removeLoreSection("missing")
-
-    assertEquals("Lore section was not found.", viewModel.uiState.value.error)
-    assertFalse(viewModel.uiState.value.hasUnsavedLoreChanges)
-    assertEquals(crypt.lore.sections, viewModel.uiState.value.selectedLoreDocument?.lore?.sections)
-  }
-
   private val goblin =
       CombatNPC(
           id = "e1",
           character =
               CharacterFile("Goblin", emptyList(), emptyList(), CharacterHealthPoints(10, 10)),
-      )
-
-  private val crypt =
-      GameLoreEntry(
-          "l1",
-          LoreFile("The Crypt", listOf(LoreSection("overview", "Overview", "Darkness"))),
-          false,
       )
 
   private fun createViewModel() = GameViewModelGMViewModel(repository, workspace, groups, groupId)
@@ -1002,8 +707,6 @@ class GameGMViewModelTest {
 private fun CombatNPC.toSnapshotEnemy() = GameCombatNPC(id, character, initiative)
 
 private fun Npc.toSnapshotNpc() = GameNpc(id, name, portraitUrl, information)
-
-private fun LoreDocument.toRepositoryLore() = GameLoreEntry(id, lore, isShared)
 
 /** The enemies of the combat, for the tests written when the combat only had enemies. */
 private val GameViewModelGMUiState.enemies: List<CombatNPC>

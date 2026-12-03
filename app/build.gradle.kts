@@ -28,6 +28,17 @@ android {
     vectorDrawables { useSupportLibrary = true }
   }
 
+  // One debug key for every machine and CI run: Google sign-in only accepts APKs signed with a
+  // key whose SHA-1 is registered in the Firebase project.
+  signingConfigs {
+    getByName("debug") {
+      storeFile = file("debug.keystore")
+      storePassword = "android"
+      keyAlias = "androiddebugkey"
+      keyPassword = "android"
+    }
+  }
+
   buildTypes {
     release {
       isMinifyEnabled = true

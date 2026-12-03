@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.filerepresentation.DEFAULT_CHARACTER_NAME
+import com.github.se.jdrnexus.model.filerepresentation.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.model.personalSpace.PERSONAL_ROOT_ID
@@ -49,6 +50,8 @@ sealed interface LoadState {
  * - canNavigateUp is true when there is a previous folder to go back to (Back goes up a folder);
  *   false means Back should leave the screen.
  * - renamingItemId is the folder whose rename dialog is open, or null when it is closed.
+ * - isCreatingFile is true while a character or lore sheet is being created; the add menu's sheet
+ *   entries are disabled meanwhile.
  */
 data class PersonalSpaceUiState(
     val items: List<JDRFile> = emptyList(),
@@ -65,6 +68,7 @@ data class PersonalSpaceUiState(
     val renameName: String = "",
     val renameError: String = "",
     val isRenaming: Boolean = false,
+    val isCreatingFile: Boolean = false,
 )
 
 // ============ Definition of the ViewModel ============
@@ -384,40 +388,56 @@ class PersonalSpaceViewModel(
   }
 
   /**
-   * Creates an empty character file in the current folder, then passes its ID to the UI for
-   * navigation to the editor.
+   * Creates an empty sheet in the current folder, then passes it to the UI to open its editor:
+   * [DocumentType.CHARACTER] creates a character sheet, [DocumentType.TEXT] a lore sheet, each with
+   * its default name and the codec's empty template.
+   *
+   * A call while [PersonalSpaceUiState.isCreatingFile] is true is ignored, so a double tap creates
+   * one sheet. On failure the error is exposed in [PersonalSpaceUiState.loadState] and nothing
+   * opens.
+   *
+   * @throws IllegalArgumentException if [type] is not a sheet type.
    */
-  fun onNewFileSelected(navigateToEditFile: (fileId: String) -> Unit) {
-    _uiState.update { it.copy(isAddMenuExpanded = false) }
-    val parentFolderId = _uiState.value.currentFolderId
+  fun onNewFileSelected(type: DocumentType, navigateToEditFile: (file: JDRFile) -> Unit) {
+    require(type == DocumentType.CHARACTER || type == DocumentType.TEXT) { NOT_A_SHEET_ERROR }
+    val state = _uiState.value
+    if (state.isCreatingFile) return
+    _uiState.update { it.copy(isAddMenuExpanded = false, isCreatingFile = true) }
     launchAction {
       val file =
           try {
             JDRFile(
                     id = repository.getNewUid(),
-                    name = DEFAULT_CHARACTER_NAME,
+                    name =
+                        if (type == DocumentType.TEXT) DEFAULT_LORE_NAME
+                        else DEFAULT_CHARACTER_NAME,
                     ownerId = requireUid(),
-                    personalParentId = parentFolderId,
-                    type = DocumentType.CHARACTER,
-                    content = JDRFileJsonCodec.serializeCharacter(null),
+                    personalParentId = state.currentFolderId,
+                    type = type,
+                    content =
+                        if (type == DocumentType.TEXT) JDRFileJsonCodec.serializeLore(null)
+                        else JDRFileJsonCodec.serializeCharacter(null),
                 )
                 .also { repository.createFile(it).getOrThrow() }
           } catch (e: CancellationException) {
             throw e
           } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            val message =
-                e.message?.takeIf(String::isNotBlank) ?: "Unable to create the character file."
+            val message = e.message?.takeIf(String::isNotBlank) ?: CREATE_FILE_ERROR
             _uiState.update { it.copy(loadState = LoadState.Error(message)) }
             return@launchAction
+          } finally {
+            _uiState.update { it.copy(isCreatingFile = false) }
           }
       currentCoroutineContext().ensureActive()
-      navigateToEditFile(file.id)
+      navigateToEditFile(file)
     }
   }
 
   internal companion object {
     const val NOT_A_FOLDER_ERROR = "Only folders can be renamed here."
     const val RENAME_ERROR = "Unable to rename the folder."
+    const val CREATE_FILE_ERROR = "Unable to create the file."
+    const val NOT_A_SHEET_ERROR = "Only character and lore sheets can be created here."
   }
 }

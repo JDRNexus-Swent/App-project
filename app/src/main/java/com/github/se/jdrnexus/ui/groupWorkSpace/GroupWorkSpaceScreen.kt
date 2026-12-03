@@ -93,7 +93,7 @@ import kotlinx.coroutines.launch
  * @param onItemClicked Called when the user opens an item; the Boolean indicates whether the user
  *   can edit the clicked item.
  * @param personalItems Personal files available to add to the group.
- * @param onCharacterCreated Called with the file ID of a character created in this workspace.
+ * @param onFileCreated Called with a character or lore sheet created in this workspace, to open it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,7 +106,7 @@ fun GroupWorkSpaceScreen(
     onItemClicked: ((JDRFile, Boolean) -> Unit)? = null,
     personalItems: List<JDRFile> = emptyList(),
     onSearchClicked: () -> Unit = {},
-    onCharacterCreated: (String) -> Unit = {},
+    onFileCreated: (JDRFile) -> Unit = {},
 ) {
   val uiState by gwViewModel.uiState.collectAsState()
   // Every action of the group workspace needs the server: offline they are disabled, and the
@@ -264,7 +264,11 @@ fun GroupWorkSpaceScreen(
         },
         onCharacterSelected = {
           showCreateItemDialog = false
-          gwViewModel.createCharacter(onCharacterCreated)
+          gwViewModel.createSheet(DocumentType.CHARACTER, onFileCreated)
+        },
+        onLoreSelected = {
+          showCreateItemDialog = false
+          gwViewModel.createSheet(DocumentType.TEXT, onFileCreated)
         },
         onDismiss = { showCreateItemDialog = false },
     )
@@ -652,12 +656,10 @@ fun WorkspaceCard(
       title =
           if (character == null) file.name
           else character.name ?: stringResource(R.string.workspace_new_character),
+      // Only a character's HP is shown: a lore's content is JSON and an image's a storage path.
       description =
-          if (character == null) file.content
-          else
-              character.hp?.let {
-                stringResource(R.string.workspace_character_hp, it.current, it.max)
-              } ?: "",
+          character?.hp?.let { stringResource(R.string.workspace_character_hp, it.current, it.max) }
+              ?: "",
       emptyDescription = stringResource(R.string.workspace_no_description),
       showOpenArrow = false,
       onOpen = onOpen,
@@ -913,6 +915,7 @@ fun EmptyWorkspace() {
  *   operation is running.
  * @param onFolderSelected Called when the folder option is selected.
  * @param onCharacterSelected Called when the character option is selected.
+ * @param onLoreSelected Called when the lore option is selected.
  * @param onDismiss Called when the dialog is closed without a selection.
  */
 @Composable
@@ -921,6 +924,7 @@ private fun CreateItemDialog(
     optionsEnabled: Boolean,
     onFolderSelected: () -> Unit,
     onCharacterSelected: () -> Unit,
+    onLoreSelected: () -> Unit,
     onDismiss: () -> Unit,
 ) {
   AlertDialog(
@@ -955,12 +959,11 @@ private fun CreateItemDialog(
               modifier = Modifier.testTag(C.Tag.workspace_create_item_character),
           )
           CreateItemOption(
-              label = stringResource(R.string.workspace_text_action),
+              label = stringResource(R.string.workspace_lore_action),
               icon = Icons.Default.Description,
-              enabled = false,
-              onClick = {},
+              enabled = optionsEnabled,
+              onClick = onLoreSelected,
               modifier = Modifier.testTag(C.Tag.workspace_create_item_text),
-              supportingText = stringResource(R.string.workspace_coming_soon),
           )
         }
       },
@@ -982,7 +985,6 @@ private fun CreateItemOption(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    supportingText: String? = null,
 ) {
   val contentAlpha = if (enabled) 1f else DISABLED_CONTENT_ALPHA
 
@@ -1014,13 +1016,6 @@ private fun CreateItemOption(
           style = MaterialTheme.typography.titleMedium,
           color = color().onSecondary.copy(alpha = contentAlpha),
       )
-      supportingText?.let {
-        Text(
-            text = it,
-            style = MaterialTheme.typography.labelSmall,
-            color = color().tertiary,
-        )
-      }
     }
   }
 }

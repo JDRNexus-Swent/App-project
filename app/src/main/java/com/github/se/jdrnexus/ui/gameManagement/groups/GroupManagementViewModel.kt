@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.model.personalSpace.GroupRepository
+import com.github.se.jdrnexus.model.personalSpace.TooManyDocumentsException
 import com.github.se.jdrnexus.model.profile.ProfileRepository
 import com.github.se.jdrnexus.model.profile.UserProfile
 import com.github.se.jdrnexus.model.repository.AuthRepository
@@ -156,16 +157,22 @@ class GroupManagementViewModel(
 
   /**
    * Runs [action] when the user manages the group and no other action runs, and reports [failure]
-   * if it fails. The check and the flag are set on the main thread before launching, so two taps in
-   * the same frame start one action only.
+   * if it fails, or [GroupManagementError.TOO_MANY_DOCUMENTS] if the repository refused it with a
+   * [TooManyDocumentsException]. The check and the flag are set on the main thread before
+   * launching, so two taps in the same frame start one action only.
    */
   private fun runAction(failure: GroupManagementError, action: suspend () -> Result<Unit>) {
     val state = _uiState.value
     if (!state.canManage || state.isWorking) return
     _uiState.update { it.copy(isWorking = true, error = null) }
     viewModelScope.launch {
-      val failed = action().isFailure
-      _uiState.update { it.copy(isWorking = false, error = if (failed) failure else it.error) }
+      val error =
+          when (action().exceptionOrNull()) {
+            null -> null
+            is TooManyDocumentsException -> GroupManagementError.TOO_MANY_DOCUMENTS
+            else -> failure
+          }
+      _uiState.update { it.copy(isWorking = false, error = error ?: it.error) }
     }
   }
 }

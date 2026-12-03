@@ -6,7 +6,6 @@ import android.util.Log
 import com.google.android.gms.tasks.Task
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
@@ -22,10 +21,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : WorkspaceRepository {
   companion object {
-    private const val MAX_BATCH_WRITES = 500
     internal const val COLLECTION_PATH = "documents"
-    private const val FIELD_PLACEMENTS = "placements"
-    private const val FIELD_SHARED_GROUPS_IDS = "sharedGroupsIds"
     private const val MAX_LATE_PASSES = 3
     private const val TAG = "WorkspaceRepository"
 
@@ -354,28 +350,6 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
         Log.w(TAG, "Could not check the pending writes", e)
         true
       }
-
-  /**
-   * Targeted write that unshares a file from [groupId]: it deletes that group's placement and
-   * removes the group from `sharedGroupsIds` in the same update, and leaves every other field
-   * (including the placements of other groups) untouched.
-   */
-  private fun removePlacementUpdate(groupId: String): Map<String, Any> =
-      mapOf(
-          "$FIELD_PLACEMENTS.$groupId" to FieldValue.delete(),
-          FIELD_SHARED_GROUPS_IDS to FieldValue.arrayRemove(groupId),
-      )
-
-  /** Targeted write that adds a file to [groupId]: its placement and the group in the list. */
-  private fun addPlacementUpdate(
-      groupId: String,
-      folderId: String,
-      isHidden: Boolean,
-  ): Map<String, Any> =
-      mapOf(
-          "$FIELD_PLACEMENTS.$groupId" to mapOf("folderId" to folderId, "isHidden" to isHidden),
-          FIELD_SHARED_GROUPS_IDS to FieldValue.arrayUnion(groupId),
-      )
 
   /** Targeted write that changes only the visibility of a file in [groupId]. */
   private fun hiddenUpdate(groupId: String, isHidden: Boolean): Map<String, Any> =

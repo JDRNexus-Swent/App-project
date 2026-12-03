@@ -6,6 +6,7 @@ import android.os.Looper
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils.DEFAULT_TIMEOUT_MS
 import com.github.se.jdrnexus.utils.waitFor
+import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.CollectionReference
@@ -98,6 +99,23 @@ class WorkspaceRepositoryFirestoreTest {
           "documents/$fileId",
           JDRFile::class.java,
       )
+
+  /** A mocked database and its mocked `documents/<itemId>` document. */
+  private class MockedDatabase(val firestore: FirebaseFirestore, val document: DocumentReference)
+
+  /**
+   * Mocks a database whose `documents/<itemId>` read returns [read], for the failures the emulator
+   * cannot produce on demand.
+   */
+  private fun mockedDatabaseReading(itemId: String, read: Task<DocumentSnapshot>): MockedDatabase {
+    val firestore = mockk<FirebaseFirestore>()
+    val collection = mockk<CollectionReference>()
+    val document = mockk<DocumentReference>()
+    every { firestore.collection("documents") } returns collection
+    every { collection.document(itemId) } returns document
+    every { document.get() } returns read
+    return MockedDatabase(firestore, document)
+  }
 
   private suspend fun removeItemFromGroupAndPumpMainLooper(
       itemId: String,
@@ -243,14 +261,11 @@ class WorkspaceRepositoryFirestoreTest {
   fun removeItemFromGroup_failsWhenFetchingItemFails() = runBlocking {
     val itemId = "item-${UUID.randomUUID()}"
     val groupId = "group-${UUID.randomUUID()}"
-    val firestoreMock = mockk<FirebaseFirestore>()
-    val collectionMock = mockk<CollectionReference>()
-    val documentMock = mockk<DocumentReference>()
-    every { firestoreMock.collection("documents") } returns collectionMock
-    every { collectionMock.document(itemId) } returns documentMock
-    every { documentMock.get() } returns Tasks.forException(IllegalStateException("read failed"))
+    val database =
+        mockedDatabaseReading(itemId, Tasks.forException(IllegalStateException("read failed")))
 
-    val result = WorkspaceRepositoryFirestore(firestoreMock).removeItemFromGroup(itemId, groupId)
+    val result =
+        WorkspaceRepositoryFirestore(database.firestore).removeItemFromGroup(itemId, groupId)
 
     assertTrue(result.isFailure)
     assertEquals(IllegalStateException::class.java, result.exceptionOrNull()?.javaClass)
@@ -260,24 +275,22 @@ class WorkspaceRepositoryFirestoreTest {
   @Test
   fun removeItemFromGroup_propagatesCoroutineCancellation() = runBlocking {
     val itemId = "item-${UUID.randomUUID()}"
-    val firestoreMock = mockk<FirebaseFirestore>()
-    val collectionMock = mockk<CollectionReference>()
-    val documentMock = mockk<DocumentReference>()
-    val pendingRead = TaskCompletionSource<DocumentSnapshot>()
-    every { firestoreMock.collection("documents") } returns collectionMock
-    every { collectionMock.document(itemId) } returns documentMock
-    every { documentMock.get() } returns pendingRead.task
-    val mockRepository = WorkspaceRepositoryFirestore(firestoreMock)
-
+    val groupId = "group-${UUID.randomUUID()}"
+    val neverAnsweredRead = TaskCompletionSource<DocumentSnapshot>().task
+    val database = mockedDatabaseReading(itemId, neverAnsweredRead)
+    var returnedResult: Result<Unit>? = null
     val job = launch {
-      val groupId = "group-${UUID.randomUUID()}"
-      mockRepository.removeItemFromGroup(itemId, groupId)
+      returnedResult =
+          WorkspaceRepositoryFirestore(database.firestore).removeItemFromGroup(itemId, groupId)
     }
     yield()
+
     job.cancel()
     job.join()
 
-    assertTrue(job.isCancelled)
+    // The job counts as cancelled whatever the repository does, so only this proves the
+    // cancellation was rethrown instead of being returned as a failure.
+    assertNull(returnedResult)
   }
 
   @Test
@@ -320,27 +333,23 @@ class WorkspaceRepositoryFirestoreTest {
             sharedGroupsIds = listOf(groupId),
             placements = mapOf(groupId to Placement(folderId = groupId)),
         )
-    val firestoreMock = mockk<FirebaseFirestore>()
-    val collectionMock = mockk<CollectionReference>()
-    val documentMock = mockk<DocumentReference>()
     val snapshotMock = mockk<DocumentSnapshot>()
     val batchMock = mockk<WriteBatch>()
-    every { firestoreMock.collection("documents") } returns collectionMock
-    every { collectionMock.document(itemId) } returns documentMock
-    every { documentMock.get() } returns Tasks.forResult(snapshotMock)
+    val database = mockedDatabaseReading(itemId, Tasks.forResult(snapshotMock))
     every { snapshotMock.exists() } returns true
     every { snapshotMock.toObject(JDRFile::class.java) } returns file
-    every { firestoreMock.batch() } returns batchMock
+    every { database.firestore.batch() } returns batchMock
     every { batchMock.update(any(), any()) } returns batchMock
     every { batchMock.commit() } returns
         Tasks.forException(IllegalStateException("batch commit failed"))
 
-    val result = WorkspaceRepositoryFirestore(firestoreMock).removeItemFromGroup(itemId, groupId)
+    val result =
+        WorkspaceRepositoryFirestore(database.firestore).removeItemFromGroup(itemId, groupId)
 
     assertTrue(result.isFailure)
     assertEquals(IllegalStateException::class.java, result.exceptionOrNull()?.javaClass)
     assertEquals("batch commit failed", result.exceptionOrNull()?.message)
-    verify(exactly = 1) { batchMock.update(documentMock, any()) }
+    verify(exactly = 1) { batchMock.update(database.document, any()) }
     verify(exactly = 1) { batchMock.commit() }
     confirmVerified(batchMock)
   }

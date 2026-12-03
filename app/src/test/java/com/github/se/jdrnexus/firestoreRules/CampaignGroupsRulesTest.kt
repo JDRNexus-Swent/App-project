@@ -1,6 +1,8 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.firestoreRules
 
+import com.github.se.jdrnexus.model.personalSpace.addPlacementUpdate
+import com.github.se.jdrnexus.model.personalSpace.removePlacementUpdate
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -22,7 +24,8 @@ import org.robolectric.RobolectricTestRunner
  * is the batch the app sends (GroupRepositoryFirestore): creation with the root and the creator's
  * users document, metadata with the root, the invite code with its invitation, a participant added
  * or removed with their users document, a join with the redemption. Its sub-collections have their
- * own class (GroupSubcollectionsRulesTest).
+ * own class (GroupSubcollectionsRulesTest). The removal of a participant and the deletion of the
+ * group also unshare the group's documents in the same batch (DATA_ARCHITECTURE.md §9).
  */
 @RunWith(RobolectricTestRunner::class)
 class CampaignGroupsRulesTest {
@@ -56,7 +59,8 @@ class CampaignGroupsRulesTest {
   private fun FirebaseFirestore.group(id: String = groupId) =
       collection("campaign_groups").document(id)
 
-  private fun FirebaseFirestore.root(id: String = groupId) = collection("documents").document(id)
+  // A document of the documents collection: the group's root (id = groupId) or another one.
+  private fun FirebaseFirestore.doc(id: String) = collection("documents").document(id)
 
   private fun FirebaseFirestore.user(userId: String) = collection("users").document(userId)
 
@@ -190,7 +194,7 @@ class CampaignGroupsRulesTest {
     batch.set(client.group(newGroupId), group)
     if (withRoot) {
       batch.set(
-          client.root(newGroupId),
+          client.doc(newGroupId),
           FirebaseEmulatorTestUtils.groupRootOf(newGroupId, OUTSIDER_ID, group["name"] as String),
       )
     }
@@ -253,7 +257,7 @@ class CampaignGroupsRulesTest {
   private suspend fun rename(client: FirebaseFirestore, name: String) {
     val batch = client.batch()
     batch.update(client.group(), mapOf("name" to name, "description" to "A drowned city."))
-    batch.update(client.root(), "name", name)
+    batch.update(client.doc(groupId), "name", name)
     batch.commit().await()
   }
 
@@ -263,7 +267,7 @@ class CampaignGroupsRulesTest {
 
     assertEquals("The Risen Crown", stored("name"))
     assertEquals("A drowned city.", stored("description"))
-    assertEquals("The Risen Crown", gm.root().get().await().getString("name"))
+    assertEquals("The Risen Crown", gm.doc(groupId).get().await().getString("name"))
   }
 
   @Test
@@ -283,7 +287,7 @@ class CampaignGroupsRulesTest {
     assertEquals(NAME, stored("name"))
     assertEquals("", stored("description"))
     assertEquals(GM_ID, stored("gameMasterId"))
-    assertEquals(NAME, gm.root().get().await().getString("name"))
+    assertEquals(NAME, gm.doc(groupId).get().await().getString("name"))
   }
 
   // ========================================== invite code
@@ -507,7 +511,7 @@ class CampaignGroupsRulesTest {
     // members' groupIds.
     val batch = gm.batch()
     batch.delete(gm.group())
-    batch.delete(gm.root())
+    batch.delete(gm.doc(groupId))
     batch.delete(gm.invitation(CODE))
     listOf(GM_ID, PLAYER_ID, COMPANION_ID).forEach {
       batch.update(gm.user(it), "groupIds", FieldValue.arrayRemove(groupId))
@@ -541,5 +545,107 @@ class CampaignGroupsRulesTest {
         FirebaseEmulatorTestUtils.documentIdsBypassingRules(gm, "documents"),
     )
     assertEquals(listOf(groupId), FirebaseEmulatorTestUtils.userGroupIds(GM_ID))
+  }
+
+  // ========================================== cascades on the group's documents
+
+  // Documents placed in the group, as GroupRepositoryFirestore finds them before a removal or a
+  // deletion. A folder of the player at the group root, holding a file of the player and a file of
+  // the companion, and a file of the GM at the group root.
+  private val playerFolder = "$run-player-folder"
+  private val playerFile = "$run-player-file"
+  private val companionFile = "$run-companion-file"
+  private val gmFile = "$run-gm-file"
+
+  private suspend fun seedGroupDocuments() {
+    fun document(id: String, ownerId: String, folderId: String, type: String = "TEXT") =
+        mapOf(
+            "id" to id,
+            "name" to "Notes",
+            "ownerId" to ownerId,
+            "sharedGroupsIds" to listOf(groupId),
+            "placements" to mapOf(groupId to mapOf("folderId" to folderId, "isHidden" to false)),
+            "personalParentId" to "",
+            "type" to type,
+            "content" to "",
+        )
+    FirebaseEmulatorTestUtils.writeAllBypassingRules(
+        gm,
+        mapOf(
+            "documents/$playerFolder" to document(playerFolder, PLAYER_ID, groupId, "FOLDER"),
+            "documents/$playerFile" to document(playerFile, PLAYER_ID, playerFolder),
+            "documents/$companionFile" to document(companionFile, COMPANION_ID, playerFolder),
+            "documents/$gmFile" to document(gmFile, GM_ID, groupId),
+        ),
+    )
+  }
+
+  // Read bypassing the rules: the groups of the stored document [id].
+  @Suppress("UNCHECKED_CAST")
+  private suspend fun placementsOf(id: String) =
+      FirebaseEmulatorTestUtils.readBypassingRules(gm, "documents/$id", Map::class.java)!!.get(
+          "placements"
+      ) as Map<String, Any>
+
+  @Test
+  fun theGameMasterCanRemoveAPlayerWithTheirDocumentsInOneBatch() = runBlocking {
+    seedGroupDocuments()
+
+    val batch = gm.batch()
+    batch.update(gm.group(), "participantIds", FieldValue.arrayRemove(PLAYER_ID))
+    batch.set(gm.user(PLAYER_ID), removed(groupId), SetOptions.merge())
+    // The placement writes GroupRepositoryFirestore sends, built by PlacementUpdates.kt.
+    batch.update(gm.doc(playerFolder), removePlacementUpdate(groupId))
+    batch.update(gm.doc(playerFile), removePlacementUpdate(groupId))
+    batch.update(
+        gm.doc(companionFile),
+        addPlacementUpdate(groupId, folderId = groupId, isHidden = false),
+    )
+    batch.commit().await()
+
+    assertEquals(listOf(GM_ID, COMPANION_ID), stored("participantIds"))
+    assertEquals(emptyMap<String, Any>(), placementsOf(playerFolder))
+    assertEquals(emptyMap<String, Any>(), placementsOf(playerFile))
+    assertEquals(
+        mapOf(groupId to mapOf("folderId" to groupId, "isHidden" to false)),
+        placementsOf(companionFile),
+    )
+  }
+
+  @Test
+  fun theGameMasterCanDeleteTheGroupWithItsDocumentsUnsharedInOneBatch() = runBlocking {
+    seedGroupDocuments()
+
+    val batch = gm.batch()
+    batch.delete(gm.group())
+    batch.delete(gm.doc(groupId))
+    batch.delete(gm.invitation(CODE))
+    listOf(GM_ID, PLAYER_ID, COMPANION_ID).forEach {
+      batch.update(gm.user(it), "groupIds", FieldValue.arrayRemove(groupId))
+    }
+    listOf(playerFolder, playerFile, companionFile, gmFile).forEach {
+      batch.update(gm.doc(it), removePlacementUpdate(groupId))
+    }
+    batch.commit().await()
+
+    assertEquals(emptyList<String>(), storedGroupIds())
+    listOf(playerFolder, playerFile, companionFile, gmFile).forEach {
+      assertEquals(emptyMap<String, Any>(), placementsOf(it))
+    }
+  }
+
+  @Test
+  fun aPlayerCannotUnshareTheDocumentsOfAnother() = runBlocking {
+    seedGroupDocuments()
+
+    FirebaseEmulatorTestUtils.assertPermissionDenied("the companion's file") {
+      player.doc(companionFile).update(removePlacementUpdate(groupId)).await()
+    }
+    FirebaseEmulatorTestUtils.assertPermissionDenied("the GM's file") {
+      player.doc(gmFile).update(removePlacementUpdate(groupId)).await()
+    }
+
+    assertEquals(setOf(groupId), placementsOf(companionFile).keys)
+    assertEquals(setOf(groupId), placementsOf(gmFile).keys)
   }
 }

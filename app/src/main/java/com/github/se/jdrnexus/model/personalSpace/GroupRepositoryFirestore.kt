@@ -8,6 +8,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.Transaction
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.channels.awaitClose
@@ -71,11 +72,19 @@ class GroupRepositoryFirestore(private val firestore: FirebaseFirestore) : Group
   override suspend fun deleteGroup(groupId: String): Result<Unit> = safeFirestoreRequest {
     val snapshot = groupsCollection.document(groupId).get().await()
     val group = snapshot.toObject(CampaignGroup::class.java) ?: return@safeFirestoreRequest
+    val inviteCode = snapshot.getString(INVITE_CODE_FIELD)
+    // Every document of the group leaves it in the same batch, so none keeps a placement in a group
+    // that no longer exists (DATA_ARCHITECTURE.md §9).
+    val leaving = planGroupDeletion(groupFiles(groupId), groupId)
+    val inviteWrites = if (inviteCode.isNullOrBlank()) 0 else 1
+    // One write each: the group, its root, its invitation (if any), the groupIds of each
+    // participant, and each document that leaves.
+    checkBatchSize(2 + inviteWrites + group.participantIds.size + leaving.size)
+
     val batch = firestore.batch()
     batch.delete(groupsCollection.document(groupId))
     batch.delete(documentsCollection.document(groupId)) // the group's root folder
     // The invitation goes with the group, so its code is then unknown instead of leading nowhere.
-    val inviteCode = snapshot.getString(INVITE_CODE_FIELD)
     if (!inviteCode.isNullOrBlank()) batch.delete(invitationRef(inviteCode))
 
     group.participantIds.forEach { userId ->
@@ -84,6 +93,9 @@ class GroupRepositoryFirestore(private val firestore: FirebaseFirestore) : Group
           "groupIds",
           com.google.firebase.firestore.FieldValue.arrayRemove(groupId),
       )
+    }
+    leaving.forEach {
+      batch.update(documentsCollection.document(it.id), removePlacementUpdate(groupId))
     }
     batch.commit().await()
   }
@@ -119,11 +131,20 @@ class GroupRepositoryFirestore(private val firestore: FirebaseFirestore) : Group
 
   override suspend fun removeUserFromGroup(groupId: String, userId: String): Result<Unit> =
       safeFirestoreRequest {
+        // Built first, so an invalid id fails here (IllegalArgumentException) before any read.
+        val groupRef = groupsCollection.document(groupId)
+        // The user's documents leave the group in the same batch, and the documents of others
+        // inside their folders are reattached (DATA_ARCHITECTURE.md §9).
+        val removal = planMemberRemoval(groupFiles(groupId), groupId, userId)
+        // One write each: the group's participantIds, the user's groupIds, each document that
+        // leaves and each document reattached.
+        checkBatchSize(2 + removal.leaving.size + removal.reattached.size)
+
         // The group and the user's own list of groups change together (see the security rules).
         val batch = firestore.batch()
         // Use FieldValue.arrayRemove to safely remove an item from an array
         batch.update(
-            groupsCollection.document(groupId),
+            groupRef,
             "participantIds",
             com.google.firebase.firestore.FieldValue.arrayRemove(userId),
         )
@@ -132,8 +153,38 @@ class GroupRepositoryFirestore(private val firestore: FirebaseFirestore) : Group
             mapOf("groupIds" to com.google.firebase.firestore.FieldValue.arrayRemove(groupId)),
             com.google.firebase.firestore.SetOptions.merge(),
         )
+        removal.leaving.forEach {
+          batch.update(documentsCollection.document(it.id), removePlacementUpdate(groupId))
+        }
+        removal.reattached.forEach {
+          batch.update(
+              documentsCollection.document(it.id),
+              addPlacementUpdate(groupId, it.folderId, it.isHidden),
+          )
+        }
         batch.commit().await()
       }
+
+  /**
+   * Every document placed in [groupId], read from the server. The local cache only holds the
+   * documents this device has already read, so a cascade planned on it could miss some: offline,
+   * the read fails and nothing is written.
+   */
+  private suspend fun groupFiles(groupId: String): List<JDRFile> =
+      documentsCollection.filesPlacedIn(groupId, Source.SERVER)
+
+  /**
+   * Throws [TooManyDocumentsException] when a batch of [writes] writes is above [MAX_BATCH_WRITES].
+   *
+   * A batch holds at most [MAX_BATCH_WRITES] writes (DATA_ARCHITECTURE.md §10). Checking the count
+   * before the batch is built means nothing is written, and the dedicated exception lets the screen
+   * say why instead of showing a generic failure. The writes are never split into several batches:
+   * the first ones could succeed and the others fail, and the group would be left half updated (for
+   * example a removed player whose documents are still in the group).
+   */
+  private fun checkBatchSize(writes: Int) {
+    if (writes > MAX_BATCH_WRITES) throw TooManyDocumentsException()
+  }
 
   /** Create the hidden root folder of [group]: same id, same name, shared with the group itself. */
   private fun rootFileOf(group: CampaignGroup): JDRFile =

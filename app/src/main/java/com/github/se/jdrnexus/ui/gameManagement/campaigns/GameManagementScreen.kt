@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
@@ -72,6 +74,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
+import com.github.se.jdrnexus.model.session.PlannedSession
 import com.github.se.jdrnexus.resources.AppTopBar
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.resources.JdrNexusLogo
@@ -94,6 +97,8 @@ import com.github.se.jdrnexus.viewmodel.GroupRole
 import com.github.se.jdrnexus.viewmodel.InvitationState
 import com.github.se.jdrnexus.viewmodel.JoinState
 import com.github.se.jdrnexus.viewmodel.UserGroup
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 /** The theme colours used by the game-management screen and its dialogs. */
 internal data class GameManagementColors(
@@ -150,6 +155,7 @@ fun GameManagementScreen(
     onEnterWorkspace: (String) -> Unit,
     onPlay: (String, GroupRole) -> Unit,
     onManageGroup: (String) -> Unit,
+    onPlanSession: (String) -> Unit,
     onTabSelected: (String) -> Unit,
     gameManagementViewModel: GameManagementViewModel,
     helpViewModel: HelpViewModel =
@@ -178,6 +184,7 @@ fun GameManagementScreen(
       onEnterWorkspace = onEnterWorkspace,
       onPlay = onPlay,
       onManageGroup = onManageGroup,
+      onPlanSession = onPlanSession,
       invitationVM = gameManagementViewModel,
       onTabSelected = onTabSelected,
       isOnline = isOnline,
@@ -215,6 +222,7 @@ internal fun GameManagementScreenContent(
     onEnterWorkspace: (String) -> Unit,
     onPlay: (String, GroupRole) -> Unit,
     onManageGroup: (String) -> Unit,
+    onPlanSession: (String) -> Unit,
     invitationVM: GroupInvitationVM,
     onTabSelected: (String) -> Unit,
     isOnline: Boolean = true,
@@ -325,10 +333,12 @@ internal fun GameManagementScreenContent(
                 CampaignGroupCard(
                     group = userGroup.group,
                     isGameMaster = userGroup.role == GroupRole.GAME_MASTER,
+                    nextSession = uiState.nextSessions[userGroup.group.id],
                     colors = colors,
                     onEnterWorkspace = { onEnterWorkspace(userGroup.group.id) },
                     onPlay = { onPlay(userGroup.group.id, userGroup.role) },
                     onManageGroup = { onManageGroup(userGroup.group.id) },
+                    onPlanSession = { onPlanSession(userGroup.group.id) },
                     onInvite = {
                       invitationVM.loadInvitation(userGroup.group.id)
                       inviteGroupId = userGroup.group.id
@@ -678,6 +688,9 @@ internal fun JoinGroupButton(
  *
  * @param onManageGroup opens the group's members: "Manage group" for the Game Master, "See group
  *   members" for a player.
+ * @param nextSession the group's next session, shown to every member under the details, or null.
+ * @param onPlanSession opens the group's session planning screen; only the Game Master sees its
+ *   button, "Plan session", or "Edit session" while [nextSession] is set.
  * @param highlighted the parts the Campaigns help points at: they are outlined and the rest of the
  *   card is faded. Empty on the Campaigns screen, where the card is drawn as is.
  */
@@ -685,10 +698,12 @@ internal fun JoinGroupButton(
 internal fun CampaignGroupCard(
     group: CampaignGroup,
     isGameMaster: Boolean,
+    nextSession: PlannedSession?,
     colors: GameManagementColors,
     onEnterWorkspace: () -> Unit,
     onPlay: () -> Unit,
     onManageGroup: () -> Unit,
+    onPlanSession: () -> Unit,
     onInvite: () -> Unit,
     inviteEnabled: Boolean,
     highlighted: Set<CampaignCardElement> = emptySet(),
@@ -739,9 +754,27 @@ internal fun CampaignGroupCard(
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
           modifier =
-              Modifier.padding(top = 4.dp, bottom = 10.dp)
+              Modifier.padding(top = 4.dp, bottom = if (nextSession == null) 10.dp else 4.dp)
                   .campaignCardHighlight(null, highlighted, colors),
       )
+      if (nextSession != null) {
+        // The phone's language decides how the date and the time are joined.
+        val startText =
+            nextSession.dateTime.format(
+                DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+            )
+        Text(
+            text = stringResource(R.string.group_next_session, startText, nextSession.placeName),
+            color = colors.text,
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier =
+                Modifier.padding(bottom = 10.dp)
+                    .campaignCardHighlight(null, highlighted, colors)
+                    .testTag(C.Tag.group_next_session),
+        )
+      }
       Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -765,10 +798,12 @@ internal fun CampaignGroupCard(
                     .testTag(C.Tag.enter_workspace_button),
         )
       }
-      Row(
+      // Wraps, so on a narrow screen or with a large font a button moves to a second line instead
+      // of being squeezed.
+      FlowRow(
           modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalAlignment = Alignment.CenterVertically,
+          itemVerticalAlignment = Alignment.CenterVertically,
       ) {
         TextButton(
             onClick = onManageGroup,
@@ -790,6 +825,7 @@ internal fun CampaignGroupCard(
               ),
               color = colors.text,
               fontSize = 10.sp,
+              maxLines = 1,
               modifier = Modifier.padding(start = 4.dp),
           )
         }
@@ -817,6 +853,36 @@ internal fun CampaignGroupCard(
                 stringResource(R.string.invite_action),
                 color = if (inviteEnabled) colors.text else colors.secondaryText,
                 fontSize = 10.sp,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+          }
+          Text(
+              "·",
+              color = colors.outline,
+              modifier = Modifier.campaignCardHighlight(null, highlighted, colors),
+          )
+          TextButton(
+              onClick = onPlanSession,
+              contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+              modifier =
+                  Modifier.campaignCardHighlight(null, highlighted, colors)
+                      .testTag(C.Tag.plan_session_button),
+          ) {
+            Icon(
+                Icons.Filled.Event,
+                null,
+                tint = colors.accent,
+                modifier = Modifier.size(13.dp),
+            )
+            Text(
+                stringResource(
+                    if (nextSession == null) R.string.plan_session_action
+                    else R.string.edit_session_action
+                ),
+                color = colors.text,
+                fontSize = 10.sp,
+                maxLines = 1,
                 modifier = Modifier.padding(start = 4.dp),
             )
           }
@@ -1184,6 +1250,7 @@ private fun GameManagementScreenPreview() {
         onEnterWorkspace = {},
         onPlay = { _, _ -> },
         onManageGroup = {},
+        onPlanSession = {},
         invitationVM = NoOpInvitationVM,
         onTabSelected = {},
     )

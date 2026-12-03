@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.personalSpace
 
 /**
@@ -168,6 +169,49 @@ internal suspend fun planDeletion(
     GroupRemoval(leaving, reattached)
   }
 }
+
+/**
+ * Decides what to write in the group [groupId] when the member [memberId] leaves it.
+ *
+ * [groupFiles] is every document placed in the group. Each document of [memberId] whose folder in
+ * the group is not theirs is unshared with [planRemoval]: it leaves with the documents of
+ * [memberId] below it, and the documents of other owners found below it are reattached to its
+ * folder. Every document of [memberId] is reached this way, so all of them leave, unless their
+ * placements form a loop, which the app never writes. The folders the documents are reattached to
+ * are never theirs, so they all stay and the results can be written together in one batch.
+ */
+internal suspend fun planMemberRemoval(
+    groupFiles: List<JDRFile>,
+    groupId: String,
+    memberId: String,
+): GroupRemoval {
+  val placed = groupFiles.filter { groupId in it.placements }
+  val placedById = placed.associateBy { it.id }
+  fun folderOf(file: JDRFile) = placedById[file.placements.getValue(groupId).folderId]
+
+  // The member's documents whose folder is someone else's, or the group root.
+  val starts = placed.filter { it.ownerId == memberId && folderOf(it)?.ownerId != memberId }
+  val removals = starts.map { start ->
+    planRemoval(
+        start,
+        groupId,
+        parentHidden = folderOf(start)?.placements?.get(groupId)?.isHidden == true,
+    ) { folder ->
+      placed.filter { it.placements.getValue(groupId).folderId == folder.id }
+    }
+  }
+  return GroupRemoval(removals.flatMap { it.leaving }, removals.flatMap { it.reattached })
+}
+
+/**
+ * Decides which documents leave the group [groupId] when the group is deleted: every document of
+ * [groupFiles] placed in it. The group root has no placement, so it is not in the result; it is
+ * deleted with the group.
+ */
+internal fun planGroupDeletion(groupFiles: List<JDRFile>, groupId: String): List<JDRFile> =
+    groupFiles.filter {
+      groupId in it.placements
+    }
 
 /**
  * The folder that holds [file] in the group [groupId], or the nearest ancestor above it that is not

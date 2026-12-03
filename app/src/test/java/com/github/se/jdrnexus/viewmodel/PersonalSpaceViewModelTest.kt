@@ -3,6 +3,7 @@
 package com.github.se.jdrnexus.viewmodel
 
 import android.os.Looper
+import com.github.se.jdrnexus.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.FileEdit
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
@@ -399,7 +400,7 @@ class PersonalSpaceViewModelTest {
     viewModel.onNewFolderNameChanged("Pending folder")
     viewModel.createFolder()
     var navigatedToFile = false
-    viewModel.onNewFileSelected { navigatedToFile = true }
+    viewModel.onNewFileSelected(DocumentType.CHARACTER) { navigatedToFile = true }
     idleMainLooper()
     assertEquals(2, repository.createdFiles.size)
 
@@ -540,13 +541,102 @@ class PersonalSpaceViewModelTest {
 
     var navigatedFileId = ""
     viewModel.onAddClicked()
-    viewModel.onNewFileSelected { navigatedFileId = it }
+    viewModel.onNewFileSelected(DocumentType.CHARACTER) { navigatedFileId = it.id }
     idleMainLooper()
 
     assertEquals(1, repository.createdFiles.size)
     assertEquals(rootFolder.id, repository.createdFiles.single().personalParentId)
     assertEquals(repository.createdFiles.single().id, navigatedFileId)
     assertFalse(viewModel.uiState.value.isAddMenuExpanded)
+  }
+
+  /** A new lore sheet starts from the empty lore template, in the open folder, and opens. */
+  @Test
+  fun newLoreSheetIsCreatedInCurrentFolderAndOpens() {
+    val repository =
+        FakePersonalSpaceRepository(
+            rootItems = listOf(rootFolder),
+            itemsByFolder = mapOf(rootFolder.id to emptyList()),
+        )
+    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    idleMainLooper()
+    viewModel.onItemClicked(rootFolder) {}
+    idleMainLooper()
+
+    val opened = mutableListOf<JDRFile>()
+    viewModel.onAddClicked()
+    viewModel.onNewFileSelected(DocumentType.TEXT) { opened += it }
+    idleMainLooper()
+
+    val expected =
+        JDRFile(
+            id = "created-folder-id",
+            name = "New lore",
+            ownerId = ownerId,
+            personalParentId = rootFolder.id,
+            type = DocumentType.TEXT,
+            content = JDRFileJsonCodec.serializeLore(null),
+        )
+    assertEquals(listOf(expected), repository.createdFiles)
+    assertEquals(listOf(expected), opened)
+    assertFalse(viewModel.uiState.value.isAddMenuExpanded)
+    assertFalse(viewModel.uiState.value.isCreatingFile)
+  }
+
+  /** A second tap while a sheet is being created is ignored, so only one sheet exists. */
+  @Test
+  fun doubleTapOnNewSheetCreatesOnlyOne() {
+    val createGate = CompletableDeferred<Unit>()
+    val repository = FakePersonalSpaceRepository(createGate = createGate)
+    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    idleMainLooper()
+    val opened = mutableListOf<JDRFile>()
+
+    viewModel.onNewFileSelected(DocumentType.TEXT) { opened += it }
+    viewModel.onNewFileSelected(DocumentType.CHARACTER) { opened += it }
+    idleMainLooper()
+
+    assertTrue(viewModel.uiState.value.isCreatingFile)
+    assertEquals(listOf(DocumentType.TEXT), repository.createdFiles.map { it.type })
+
+    createGate.complete(Unit)
+    idleMainLooper()
+
+    assertEquals(listOf(DocumentType.TEXT), opened.map { it.type })
+    assertFalse(viewModel.uiState.value.isCreatingFile)
+  }
+
+  /** A refused creation shows its error and opens nothing; the user can try again. */
+  @Test
+  fun failedLoreCreationShowsTheErrorWithoutOpening() {
+    val repository =
+        FakePersonalSpaceRepository(createFailure = IllegalStateException("Permission denied"))
+    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    idleMainLooper()
+    val opened = mutableListOf<JDRFile>()
+
+    viewModel.onNewFileSelected(DocumentType.TEXT) { opened += it }
+    idleMainLooper()
+
+    assertEquals(LoadState.Error("Permission denied"), viewModel.uiState.value.loadState)
+    assertEquals(emptyList<JDRFile>(), opened)
+    assertFalse(viewModel.uiState.value.isCreatingFile)
+  }
+
+  /** Only sheets can be created from "New …": a folder has its own dialog. */
+  @Test
+  fun newFileRejectsTypesThatAreNotSheets() {
+    val repository = FakePersonalSpaceRepository()
+    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    idleMainLooper()
+
+    assertThrows(IllegalArgumentException::class.java) {
+      viewModel.onNewFileSelected(DocumentType.FOLDER) {}
+    }
+    idleMainLooper()
+
+    assertEquals(emptyList<JDRFile>(), repository.createdFiles)
+    assertFalse(viewModel.uiState.value.isCreatingFile)
   }
 
   /** Verifies add-menu, new-folder dialog, draft-name, and dismissal state transitions. */
@@ -703,7 +793,7 @@ class PersonalSpaceViewModelTest {
     idleMainLooper()
     var navigatedFileId: String? = null
 
-    viewModel.onNewFileSelected { navigatedFileId = it }
+    viewModel.onNewFileSelected(DocumentType.CHARACTER) { navigatedFileId = it.id }
 
     auth.currentUser.value = null
     idleMainLooper()

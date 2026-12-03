@@ -5,7 +5,28 @@ package com.github.se.jdrnexus.ui.gameManagement.gm
 
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
+import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * A lore or character sheet placed in the group, as the Game Master reads it on the game screen.
+ *
+ * @property id The id of the sheet's file.
+ * @property name The file's name.
+ * @property type [DocumentType.TEXT] for a lore sheet, [DocumentType.CHARACTER] for a character
+ *   sheet.
+ * @property isHidden Whether players cannot see it: the sheet or a group folder above it is hidden.
+ * @property lore The decoded lore of a readable lore sheet, otherwise null.
+ * @property character The decoded character of a readable character sheet, otherwise null.
+ */
+data class GroupDocument(
+    val id: String,
+    val name: String,
+    val type: DocumentType,
+    val isHidden: Boolean,
+    val lore: LoreFile? = null,
+    val character: CharacterFile? = null,
+)
 
 /** A participant of the live combat, shown in turn order. */
 sealed interface Combatant {
@@ -79,16 +100,6 @@ data class ActivityItem(
     val timestamp: Long = System.currentTimeMillis(),
 )
 
-/** Represents a campaign lore document accessible to the GM and optionally shared with players. */
-data class LoreDocument(
-    val id: String,
-    val lore: LoreFile,
-    val isShared: Boolean = false,
-) {
-  val title: String
-    get() = lore.title
-}
-
 /**
  * UI state holding the live game master session data for GameScreenGM.
  *
@@ -104,6 +115,10 @@ data class LoreDocument(
  *   included, sorted by name: each one can be copied as an enemy any number of times.
  * @property isGameStarted Whether the campaign's game session has been started.
  * @property isStartingGame Whether a [GameViewModelGM.startGame] request is still being saved.
+ * @property groupDocuments The group's lore and character sheets, hidden ones included, sorted by
+ *   name.
+ * @property groupDocumentsLoadFailed Whether the last load of the group's sheets failed; cleared
+ *   once a later [GameViewModelGM.loadGroupDocuments] call loads them.
  */
 data class GameViewModelGMUiState(
     val combatants: List<Combatant> = emptyList(),
@@ -115,18 +130,17 @@ data class GameViewModelGMUiState(
     val currentRound: Int = 1,
     val activityFeed: List<ActivityItem> = emptyList(),
     val npcs: List<Npc> = emptyList(),
-    val loreDocuments: List<LoreDocument> = emptyList(),
-    val selectedLoreDocument: LoreDocument? = null,
-    val hasUnsavedLoreChanges: Boolean = false,
     val isLoading: Boolean = false,
     val error: String = "",
     val isGameStarted: Boolean = false,
     val isStartingGame: Boolean = false,
+    val groupDocuments: List<GroupDocument> = emptyList(),
+    val groupDocumentsLoadFailed: Boolean = false,
 )
 
 /**
  * UI-facing contract for managing the Game Master's session, including live combat, player
- * activity, NPCs, and campaign lore control.
+ * activity, NPCs, and the group's documents.
  */
 interface GameViewModelGM {
 
@@ -236,45 +250,11 @@ interface GameViewModelGM {
    */
   fun removeNPC(npcId: String)
 
-  // ==================== 4. Campaign Lore ====================
-
-  /** Retrieves campaign lore documents. */
-  fun loadLoreDocuments()
+  // ==================== 5. Group Documents ====================
 
   /**
-   * Selects a lore document to be displayed in detail.
-   *
-   * @param documentId The unique identifier of the lore document to select.
+   * Observes the group's lore and character sheets into [GameViewModelGMUiState.groupDocuments],
+   * again after a failure. Does nothing while they are already observed.
    */
-  fun selectLoreDocument(documentId: String)
-
-  /** Replaces the selected lore document's title in the local draft. */
-  fun updateLoreTitle(title: String)
-
-  /** Adds a section to the selected lore document using a generated stable ID. */
-  fun addLoreSection(title: String, description: String)
-
-  /** Updates the selected lore document section's title by its ID. */
-  fun updateLoreSectionTitle(sectionID: String, title: String)
-
-  /** Updates the selected lore document section's description by its ID. */
-  fun updateLoreSectionDescription(sectionID: String, description: String)
-
-  /** Removes the selected lore document section by its ID. */
-  fun removeLoreSection(sectionID: String)
-
-  /**
-   * Persists modifications to a lore document.
-   *
-   * @param document The lore document containing modifications.
-   */
-  fun saveLoreDocument(document: LoreDocument)
-
-  /**
-   * Controls whether a lore document is shared and accessible to players.
-   *
-   * @param documentId The unique identifier of the lore document.
-   * @param isShared True if accessible to players, false if restricted to GM.
-   */
-  fun setLoreVisibility(documentId: String, isShared: Boolean)
+  fun loadGroupDocuments()
 }

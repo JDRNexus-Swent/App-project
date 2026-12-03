@@ -1,0 +1,54 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+package com.github.se.jdrnexus.utils
+
+import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
+import com.github.se.jdrnexus.model.personalSpace.GroupRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+
+/**
+ * [GroupRepository] that only lists each user's groups, for screens that need to know which groups
+ * the user belongs to. Set [groupsOf] (user id → groups) to change the lists; like the Firestore
+ * listener, [getUserGroups] emits the current list first and again after each change. Set [failure]
+ * to make the next emission fail. The other operations are not used and throw.
+ */
+class FakeUserGroupsRepository(groups: Map<String, List<CampaignGroup>> = emptyMap()) :
+    GroupRepository {
+  val groupsOf = MutableStateFlow(groups)
+
+  /** When set, [getUserGroups] fails with it on its next emission. */
+  var failure: Exception? = null
+
+  override fun getUserGroups(userId: String): Flow<List<CampaignGroup>> = groupsOf.map { all ->
+    failure?.let { throw it }
+    all[userId].orEmpty()
+  }
+
+  override fun getNewGroupId(): String = error("Not used")
+
+  override suspend fun createGroup(group: CampaignGroup): Result<Unit> = error("Not used")
+
+  override suspend fun updateGroup(group: CampaignGroup): Result<Unit> = error("Not used")
+
+  override suspend fun deleteGroup(groupId: String): Result<Unit> = error("Not used")
+
+  override suspend fun getGroup(groupId: String): Result<CampaignGroup> = error("Not used")
+
+  override suspend fun addUserToGroup(groupId: String, userId: String): Result<Unit> =
+      error("Not used")
+
+  override suspend fun removeUserFromGroup(groupId: String, userId: String): Result<Unit> =
+      error("Not used")
+
+  override fun getGroupFlow(groupId: String): Flow<CampaignGroup?> = error("Not used")
+
+  override suspend fun createInvitation(groupId: String, gameMasterId: String): Result<String> =
+      error("Not used")
+
+  override suspend fun regenerateInvitation(groupId: String, gameMasterId: String): Result<String> =
+      error("Not used")
+
+  override suspend fun joinGroupWithCode(code: String, userId: String): Result<CampaignGroup> =
+      error("Not used")
+}

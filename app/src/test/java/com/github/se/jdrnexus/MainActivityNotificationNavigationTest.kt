@@ -29,6 +29,7 @@ import com.github.se.jdrnexus.ui.gameManagement.campaigns.CAMPAIGNS_HELP_TOPIC
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementTestTags
 import com.github.se.jdrnexus.ui.home.TestTags
 import com.github.se.jdrnexus.utils.FakeNotificationViewModel
+import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.loadedNotifications
@@ -213,6 +214,7 @@ class MainActivityNotificationNavigationTest {
           groupRepository = NavigationGroupRepository(group),
           workspaceRepository = NavigationWorkspaceRepository(),
           notificationViewModel = notificationViewModel,
+          plannedSessionRepository = FakePlannedSessionRepository(),
       )
     }
     waitForTag(TestTags.TITLE)

@@ -3,6 +3,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.game
 
+import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -15,6 +16,8 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -23,11 +26,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
@@ -35,6 +41,7 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.resources.LocalIsOnline
+import com.github.se.jdrnexus.ui.dice.formatModifier
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,6 +54,28 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class GameScreenPlayerTest {
   @get:Rule val composeTestRule = createComposeRule()
+
+  @Test
+  fun turnBannerAppearsWithTheRoundAndDisappearsWhenTheTurnClears() {
+    val initial = initialGameState()
+    val viewModel = FakeGamePlayerViewModel(initial)
+    setContent(viewModel)
+    val banner = composeTestRule.onNodeWithTag(C.Tag.game_player_turn_banner)
+    banner.assertDoesNotExist()
+
+    composeTestRule.runOnIdle { viewModel.setState(initial.copy(yourTurnRound = 3)) }
+
+    banner.assertIsDisplayed()
+    composeTestRule.onNodeWithText("It's your turn").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Round 3").assertIsDisplayed()
+
+    composeTestRule.runOnIdle { viewModel.setState(initial) }
+
+    banner.assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.game_player_character_name).assertTextEquals("Ilyra Vane")
+    composeTestRule.onNodeWithTag(C.Tag.game_player_hp_decrease).performClick()
+    assertEquals(listOf(17), viewModel.hpUpdates)
+  }
 
   @Test
   fun rendersDynamicCharacterDataAndRoutesDiceWorkspaceAndTabs() {
@@ -77,7 +106,7 @@ class GameScreenPlayerTest {
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
 
     composeTestRule.waitForIdle()
-    assertEquals(0, diceModifier)
+    assertEquals(AGILITY_MODIFIER, diceModifier)
     assertEquals("group-1", workspaceGroup)
     assertEquals("Files", selectedTab)
     assertEquals(listOf("group-1"), viewModel.loadedGroups)
@@ -376,7 +405,27 @@ class GameScreenPlayerTest {
 
     pendingSave.complete(Result.success(Unit))
     composeTestRule.waitForIdle()
-    assertEquals(listOf(1 to 0), openedDice)
+    assertEquals(listOf(1 to AGILITY_MODIFIER), openedDice)
+  }
+
+  @Test
+  fun eachStatRollsWithItsValueRoundedDownWithinTheDiceLimits() {
+    val viewModel = FakeGamePlayerViewModel(stateWithStats(STAT_MODIFIERS.map { it.first }))
+    val openedModifiers = mutableListOf<Int>()
+    setContent(viewModel, onOpenDice = { openedModifiers += it })
+    val context = ApplicationProvider.getApplicationContext<Context>()
+
+    STAT_MODIFIERS.forEach { (stat, modifier) ->
+      val rollButton = hasTestTag(C.Tag.gamePlayerStatRoll(stat.statID))
+      composeTestRule.onNode(hasScrollAction()).performScrollToNode(rollButton)
+      composeTestRule
+          .onNode(rollButton)
+          .assertTextEquals(context.getString(R.string.game_player_roll, formatModifier(modifier)))
+          .performClick()
+      composeTestRule.waitForIdle()
+    }
+
+    assertEquals(STAT_MODIFIERS.map { it.second }, openedModifiers)
   }
 
   @Test
@@ -593,6 +642,33 @@ class GameScreenPlayerTest {
   }
 
   companion object {
+    /** Modifier of the Agility stat of [initialGameState], worth 13.0. */
+    private const val AGILITY_MODIFIER = 13
+
+    /**
+     * Stats of the issue's examples (positive, negative, decimal, above the dice limit), plus a
+     * negative decimal and one below the limit, each with the modifier its roll button must show
+     * and open the dice with.
+     */
+    private val STAT_MODIFIERS =
+        listOf(
+            CharacterStat("stat-positive", "Strength", 3.0) to 3,
+            CharacterStat("stat-negative", "Charisma", -4.0) to -4,
+            CharacterStat("stat-decimal", "Agility", 13.7) to 13,
+            CharacterStat("stat-negative-decimal", "Wisdom", -4.5) to -5,
+            CharacterStat("stat-above-limit", "Luck", 25.0) to 20,
+            CharacterStat("stat-below-limit", "Charm", -25.0) to -20,
+        )
+
+    /** [initialGameState] whose character has [stats] instead of its own. */
+    private fun stateWithStats(stats: List<CharacterStat>): GamePlayerUiState {
+      val state = initialGameState()
+      val character = requireNotNull(state.character)
+      return state.copy(
+          character = character.copy(character = character.character.copy(stats = stats))
+      )
+    }
+
     private fun initialGameState(): GamePlayerUiState {
       val character =
           SessionCharacter(

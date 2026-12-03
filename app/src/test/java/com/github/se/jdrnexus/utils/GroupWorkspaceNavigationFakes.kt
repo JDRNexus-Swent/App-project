@@ -3,7 +3,6 @@
 package com.github.se.jdrnexus.utils
 
 import com.github.se.jdrnexus.model.gameManagement.GameActivityEntry
-import com.github.se.jdrnexus.model.gameManagement.GameLoreEntry
 import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
 import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
@@ -16,7 +15,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 
-/** Holds one game session in memory, with no lore or activity, for navigation tests. */
+/** Holds one game session in memory, with no activity, for navigation tests. */
 class NavigationGameSessionRepository : GameSessionRepository {
   val session = MutableStateFlow(GameSessionSnapshot())
   var lastSavedGroupId: String? = null
@@ -29,19 +28,6 @@ class NavigationGameSessionRepository : GameSessionRepository {
         lastSavedGroupId = groupId
         this.session.value = session
       }
-
-  override fun observeLore(groupId: String): Flow<List<GameLoreEntry>> = flowOf(emptyList())
-
-  override fun observeSharedLore(groupId: String): Flow<List<GameLoreEntry>> = flowOf(emptyList())
-
-  override suspend fun saveLore(groupId: String, lore: GameLoreEntry): Result<Unit> =
-      error("Not used")
-
-  override suspend fun setLoreVisibility(
-      groupId: String,
-      documentId: String,
-      isShared: Boolean,
-  ): Result<Unit> = error("Not used")
 
   override suspend fun loadActivities(groupId: String): Result<List<GameActivityEntry>> =
       Result.success(emptyList())
@@ -117,8 +103,16 @@ class NavigationWorkspaceRepository(
     return Result.success(Unit)
   }
 
-  override suspend fun updateFile(edit: FileEdit, waitForServer: Boolean): Result<Unit> =
-      error("Not used")
+  /** Applies [edit] like the real repository, so a saved file is found by its new name. */
+  override suspend fun updateFile(edit: FileEdit, waitForServer: Boolean): Result<Unit> {
+    if (files.none { it.id == edit.id }) {
+      return Result.failure(IllegalStateException("Document not found"))
+    }
+    files = files.map {
+      if (it.id == edit.id) it.copy(name = edit.name, content = edit.content) else it
+    }
+    return Result.success(Unit)
+  }
 
   override suspend fun deleteFile(fileId: String): Result<Unit> = error("Not used")
 

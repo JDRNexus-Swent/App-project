@@ -8,10 +8,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -28,6 +32,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.resources.LocalIsOnline
+import com.github.se.jdrnexus.ui.theme.LightColorScheme
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +42,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class MapScreenTest {
@@ -272,8 +278,70 @@ class MapScreenTest {
     composeTestRule.onNodeWithText("1 seat open").assertIsDisplayed()
   }
 
+  @Test
+  fun aSessionOfTheUsersGroupSaysSo() {
+    val own = SUNKEN_CROWN.copy(isOwnGroup = true)
+    val mapVM = FakeMapVM(MapUiState(games = listOf(own), selectedGame = own))
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.map_selected_game_own)
+        .assertTextEquals(context.getString(R.string.map_your_group))
+    composeTestRule
+        .onAllNodesWithText(context.getString(R.string.map_nearby_adventure))
+        .assertCountEquals(0)
+  }
+
+  @Test
+  fun aPublicSessionIsANearbyAdventure() {
+    val mapVM = FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGame = SUNKEN_CROWN))
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.map_nearby_adventure))
+        .assertIsDisplayed()
+    composeTestRule.onAllNodesWithTag(C.Tag.map_selected_game_own).assertCountEquals(0)
+  }
+
   // ============ Pins ============
   // Robolectric never draws inside the Google map, so the pins are rendered on their own.
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun aPinOfTheUsersGroupIsFilledWithTheSecondaryColor() {
+    assertEquals(themeColors().secondary.toArgb(), selectedPinFill(isOwnGroup = true))
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun aPublicPinIsFilledWithThePrimaryColor() {
+    assertEquals(themeColors().primary.toArgb(), selectedPinFill(isOwnGroup = false))
+  }
+
+  /** The light theme's colors, read outside a composition. */
+  private fun themeColors() = LightColorScheme
+
+  /**
+   * The color of a selected pin's filled circle: a pixel 15 dp above its center, inside the 40 dp
+   * circle and clear of the 22 dp icon.
+   */
+  private fun selectedPinFill(isOwnGroup: Boolean): Int {
+    composeTestRule.setContent {
+      SampleAppTheme(darkTheme = false) { GamePin(selected = true, isOwnGroup = isOwnGroup) }
+    }
+    val tag = if (isOwnGroup) C.Tag.map_own_game_pin else C.Tag.map_game_pin
+    val pixels = composeTestRule.onNodeWithTag(tag).captureToImage().toPixelMap()
+    val offset = (15 * context.resources.displayMetrics.density).toInt()
+    return pixels[pixels.width / 2, pixels.height / 2 - offset].toArgb()
+  }
+
+  @Test
+  fun aPinOfTheUsersGroupIsMarkedAsOwn() {
+    composeTestRule.setContent { SampleAppTheme { GamePin(selected = false, isOwnGroup = true) } }
+
+    composeTestRule.onNodeWithTag(C.Tag.map_own_game_pin).assertWidthIsEqualTo(36.dp)
+    composeTestRule.onAllNodesWithTag(C.Tag.map_game_pin).assertCountEquals(0)
+  }
 
   @Test
   fun gamePinGrowsWhenSelected() {

@@ -1,0 +1,13 @@
+{
+  "name": "jdrnexus-functions",
+  "description": "Cloud Functions of JDRNexus: server-side cleanup of deleted groups and invitations.",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0"
+  }
+}

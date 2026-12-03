@@ -88,10 +88,12 @@ private fun ExampleCampaignCard(highlighted: Set<CampaignCardElement>) {
   CampaignGroupCard(
       group = group,
       isGameMaster = true,
+      nextSession = null,
       colors = gameManagementColors(),
       onEnterWorkspace = {},
       onPlay = {},
       onManageGroup = {},
+      onPlanSession = {},
       onInvite = {},
       inviteEnabled = true,
       highlighted = highlighted,

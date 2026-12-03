@@ -8,6 +8,13 @@
   "storage": {
     "rules": "firebase/storage/storage.rules"
   },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": ["node_modules", ".git", "firebase-debug.log", "firebase-debug.*.log", "*.local"]
+    }
+  ],
   "emulators": {
 
     "auth": {
@@ -15,6 +22,9 @@
     },
     "firestore": {
       "port": 8080
+    },
+    "functions": {
+      "port": 5001
     },
     "database": {
       "port": 9000

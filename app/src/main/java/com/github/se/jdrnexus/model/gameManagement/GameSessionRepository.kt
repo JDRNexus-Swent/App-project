@@ -3,7 +3,6 @@
 package com.github.se.jdrnexus.model.gameManagement
 
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
-import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -124,13 +123,6 @@ data class GameSessionSnapshot(
   }
 }
 
-/** A lore document with visibility scoped to its campaign. */
-data class GameLoreEntry(
-    val id: String,
-    val lore: LoreFile,
-    val isShared: Boolean,
-)
-
 /** A player action or dice roll shown in the campaign's shared activity feed. */
 data class GameActivityEntry(
     val id: String,
@@ -162,22 +154,6 @@ interface GameSessionRepository {
    *   rejects it.
    */
   suspend fun saveSession(groupId: String, session: GameSessionSnapshot): Result<Unit>
-
-  /** Observes lore documents available in a campaign. */
-  fun observeLore(groupId: String): Flow<List<GameLoreEntry>>
-
-  /** Observes only lore documents shared with participants. */
-  fun observeSharedLore(groupId: String): Flow<List<GameLoreEntry>>
-
-  /** Saves a lore document; an existing document with the same ID is replaced. */
-  suspend fun saveLore(groupId: String, lore: GameLoreEntry): Result<Unit>
-
-  /** Changes whether a lore document is available to campaign participants. */
-  suspend fun setLoreVisibility(
-      groupId: String,
-      documentId: String,
-      isShared: Boolean,
-  ): Result<Unit>
 
   /** Retrieves recent player actions and dice rolls for the activity feed. */
   suspend fun loadActivities(groupId: String): Result<List<GameActivityEntry>>
