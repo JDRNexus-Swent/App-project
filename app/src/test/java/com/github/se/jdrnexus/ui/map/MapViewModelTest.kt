@@ -69,8 +69,9 @@ class MapViewModelTest {
   /** The ViewModel as seen by [MEMBER], member of the group [OWN_ID]. */
   private fun memberViewModel(
       repository: MapRepository = FakeMapRepository(),
+      locations: MapLocationRepository = FakeMapLocationRepository(),
       now: () -> LocalDateTime = { NOW },
-  ) = createViewModel(repository, sessions = sessions, groups = groups, auth = auth, now = now)
+  ) = createViewModel(repository, locations, sessions, groups, auth, now)
 
   private fun ownSession(dateTime: LocalDateTime = OWN_START) =
       PlannedSession(
@@ -138,11 +139,11 @@ class MapViewModelTest {
     viewModel.applyFilters()
 
     assertEquals(listOf(OWN_ID), viewModel.uiState.value.games.map(MapGameUiModel::id))
-    assertNull(viewModel.uiState.value.status)
+    assertEquals("No games match your filters.", viewModel.uiState.value.status?.message)
   }
 
   @Test
-  fun anOwnSessionFarAwayIsShownWithoutTheEmptyMessage() = runTest {
+  fun anOwnSessionFarAwayIsShownWithTheNoPublicGameMessage() = runTest {
     // The public listings are limited to the radius: here, none is near.
     sessions.saveNextSession(ownSession())
     val viewModel = memberViewModel(FakeMapRepository())
@@ -152,7 +153,26 @@ class MapViewModelTest {
     advanceUntilIdle()
 
     assertEquals(listOf(OWN_ID), viewModel.uiState.value.games.map(MapGameUiModel::id))
-    assertNull(viewModel.uiState.value.status)
+    assertEquals("No public games near here.", viewModel.uiState.value.status?.message)
+  }
+
+  @Test
+  fun aCitySearchWithNoPublicGameSaysSoEvenWithAnOwnSession() = runTest {
+    // The own session is at (46.0, 6.0); the search moves the camera to Zurich.
+    sessions.saveNextSession(ownSession())
+    val zurich = MapLocation(47.37, 8.54, "Zurich")
+    val viewModel = memberViewModel(locations = FakeMapLocationRepository(city = zurich))
+    runCurrent()
+
+    viewModel.onCityQueryChange("Zurich")
+    viewModel.searchCity()
+    advanceUntilIdle()
+
+    assertEquals(listOf(OWN_ID), viewModel.uiState.value.games.map(MapGameUiModel::id))
+    assertEquals(
+        MapStatus(MapOperation.GAMES, MapStatusType.EMPTY, "No public games near here."),
+        viewModel.uiState.value.status,
+    )
   }
 
   @Test
@@ -218,7 +238,7 @@ class MapViewModelTest {
     secondLoad.complete(emptyList())
     advanceUntilIdle()
 
-    assertEquals("No games found.", viewModel.uiState.value.status?.message)
+    assertEquals("No public games near here.", viewModel.uiState.value.status?.message)
   }
 
   @Test
@@ -336,7 +356,7 @@ class MapViewModelTest {
     advanceUntilIdle()
 
     assertEquals(
-        MapStatus(MapOperation.GAMES, MapStatusType.EMPTY, "No games found."),
+        MapStatus(MapOperation.GAMES, MapStatusType.EMPTY, "No public games near here."),
         viewModel.uiState.value.status,
     )
     assertTrue(viewModel.uiState.value.games.isEmpty())

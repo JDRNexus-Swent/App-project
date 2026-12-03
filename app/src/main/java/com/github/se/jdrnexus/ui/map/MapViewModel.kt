@@ -318,7 +318,7 @@ class MapViewModel(
         ownSessions.filter { it.dateTime.isAfter(start) }.map { it.toUi(distances[it.groupId]) }
     val ownIds = own.map { it.id }.toSet()
     val public = allGames.filter { it.id !in ownIds }
-    return withVisibleGames(own, public).withEmptyStatus(own + public, hasLoadedGames)
+    return withVisibleGames(own, public).withEmptyStatus(public, hasLoadedGames)
   }
 
   private fun MapUiState.withVisibleGames(
@@ -353,8 +353,8 @@ class MapViewModel(
         return this
     val emptyMessage =
         when {
-          loadedGames.isEmpty() -> "No games found."
-          games.isEmpty() -> "No games match your filters."
+          loadedGames.isEmpty() -> "No public games near here."
+          games.none { !it.isOwnGroup } -> "No games match your filters."
           else -> null
         }
     return copy(
