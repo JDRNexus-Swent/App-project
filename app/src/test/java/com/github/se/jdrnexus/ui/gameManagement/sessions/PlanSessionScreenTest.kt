@@ -119,10 +119,10 @@ class PlanSessionScreenTest {
             isLoading = false,
             fieldErrors =
                 setOf(
-                    PlanSessionError.DATE_MISSING,
-                    PlanSessionError.PLACE_BLANK,
-                    PlanSessionError.GAME_SYSTEM_BLANK,
-                    PlanSessionError.SEATS_MISSING,
+                    PlanSessionFieldError.DATE_MISSING,
+                    PlanSessionFieldError.PLACE_BLANK,
+                    PlanSessionFieldError.GAME_SYSTEM_BLANK,
+                    PlanSessionFieldError.SEATS_MISSING,
                 ),
         )
     setContent()
@@ -137,7 +137,8 @@ class PlanSessionScreenTest {
   fun placeNotFoundAndPastDateAreShownUnderTheirFields() {
     viewModel.uiState.value =
         filled.copy(
-            fieldErrors = setOf(PlanSessionError.PLACE_NOT_FOUND, PlanSessionError.DATE_IN_PAST)
+            fieldErrors =
+                setOf(PlanSessionFieldError.PLACE_NOT_FOUND, PlanSessionFieldError.DATE_IN_PAST)
         )
     setContent()
 
@@ -147,7 +148,7 @@ class PlanSessionScreenTest {
 
   @Test
   fun aRequestErrorIsShownAboveSave() {
-    viewModel.uiState.value = filled.copy(requestError = PlanSessionError.SAVE_FAILED)
+    viewModel.uiState.value = filled.copy(requestError = PlanSessionRequestError.SAVE_FAILED)
     setContent()
 
     composeTestRule
@@ -243,7 +244,7 @@ class PlanSessionScreenTest {
   @Test
   fun aLoadFailureOffersRetry() {
     viewModel.uiState.value =
-        PlanSessionUiState(isLoading = false, requestError = PlanSessionError.LOAD_FAILED)
+        PlanSessionUiState(isLoading = false, requestError = PlanSessionRequestError.LOAD_FAILED)
     setContent()
 
     composeTestRule.onNodeWithText("Couldn't load the session.").assertIsDisplayed()
