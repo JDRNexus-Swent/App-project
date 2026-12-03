@@ -606,22 +606,16 @@ private fun SelectedGameCard(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.SpaceBetween,
       ) {
-        if (game.isOwnGroup) {
-          Text(
-              stringResource(R.string.map_your_group),
-              color = colors.secondary,
-              style = MaterialTheme.typography.labelSmall,
-              fontWeight = FontWeight.SemiBold,
-              modifier = Modifier.testTag(C.Tag.map_selected_game_own),
-          )
-        } else {
-          Text(
-              stringResource(R.string.map_nearby_adventure),
-              color = colors.primary,
-              style = MaterialTheme.typography.labelSmall,
-              fontWeight = FontWeight.SemiBold,
-          )
-        }
+        Text(
+            stringResource(
+                if (game.isOwnGroup) R.string.map_your_group else R.string.map_nearby_adventure
+            ),
+            color = if (game.isOwnGroup) colors.secondary else colors.primary,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            modifier =
+                if (game.isOwnGroup) Modifier.testTag(C.Tag.map_selected_game_own) else Modifier,
+        )
         Text(
             pluralStringResource(
                 R.plurals.map_seats_open,
