@@ -281,19 +281,46 @@ class PlannedSessionRepositoryFirestoreTest {
   }
 
   @Test
-  fun aStoredSessionWithAWronglyTypedFieldCountsAsNone() = runBlocking {
-    FirebaseEmulatorTestUtils.writeBypassingRules(gm, sessionPath, storedFields)
-    // The valid document is read first, so null below comes from the wrong type and not from a
-    // listener that has not seen the document yet.
-    assertEquals(named, repository.observeNextSession(groupId).waitFor { it != null })
+  fun aStoredSessionWithARequiredFieldMissingOrWronglyTypedCountsAsNone() = runBlocking {
+    val wrongValues =
+        mapOf(
+            "dateTime" to "tomorrow",
+            "coordinates" to "Lausanne",
+            "placeName" to 42L,
+            "gameSystem" to 42L,
+            "freeSeats" to "two",
+            "showOnMap" to "yes",
+        )
+    val brokenDocuments = wrongValues.flatMap { (field, wrong) ->
+      listOf(
+          "$field missing" to storedFields - field,
+          "$field wrong" to storedFields + (field to wrong),
+      )
+    }
+    val observed = Observed(this, repository.observeNextSession(groupId))
 
-    FirebaseEmulatorTestUtils.writeBypassingRules(
-        gm,
-        sessionPath,
-        storedFields + ("freeSeats" to "two"),
+    brokenDocuments.forEach { (case, broken) ->
+      // The valid document is seen first, so null comes from the broken field and not from a
+      // listener that has not read the document yet.
+      FirebaseEmulatorTestUtils.writeBypassingRules(gm, sessionPath, storedFields)
+      observed.awaitLast(named)
+      FirebaseEmulatorTestUtils.writeBypassingRules(gm, sessionPath, broken)
+      runCatching { observed.awaitLast(null) }
+          .onFailure { throw AssertionError("$case: ${it.message}", it) }
+    }
+    observed.job.cancel()
+  }
+
+  @Test
+  fun aStoredSessionWithoutNamesReadsThemAsEmpty() = runBlocking {
+    val nameless = storedFields - "groupName" - "gameMasterName"
+
+    FirebaseEmulatorTestUtils.writeBypassingRules(gm, sessionPath, nameless)
+
+    assertEquals(
+        named.copy(groupName = "", gameMasterName = ""),
+        repository.observeNextSession(groupId).waitFor { it != null },
     )
-
-    assertNull(repository.observeNextSession(groupId).waitFor { it == null })
   }
 
   @Test
