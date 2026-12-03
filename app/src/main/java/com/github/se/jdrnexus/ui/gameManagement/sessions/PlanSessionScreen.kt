@@ -95,7 +95,14 @@ fun PlanSessionScreen(
             else R.string.plan_session_title_plan
         AppTopBar(stringResource(title), onBack = { if (!state.isSaving) onBack() })
       },
-      bottomBar = { ScreenBottomBar(selectedTab = "Campaigns", onTabSelected = onTabSelected) },
+      bottomBar = {
+        // Like back, the tabs wait for the request: Home and Campaigns would pop this screen.
+        ScreenBottomBar(
+            selectedTab = "Campaigns",
+            onTabSelected = onTabSelected,
+            enabled = !state.isSaving,
+        )
+      },
   ) { padding ->
     Box(Modifier.fillMaxSize().padding(padding)) {
       when {

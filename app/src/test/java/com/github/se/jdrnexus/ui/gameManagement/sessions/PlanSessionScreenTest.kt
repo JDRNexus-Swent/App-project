@@ -198,6 +198,8 @@ class PlanSessionScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.plan_session_place).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.plan_session_date).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.plan_session_show_on_map).assertIsNotEnabled()
+    // Home and Campaigns pop this screen, which would drop the request.
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).assertIsNotEnabled()
   }
 
   @Test
