@@ -46,6 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
@@ -235,8 +237,9 @@ private fun PlanSessionForm(
 
 /**
  * A read-only field showing a picked [value], which opens its picker when tapped. A read-only text
- * field keeps its text readable by accessibility services but has no click action, so the tap is
- * read from its [MutableInteractionSource].
+ * field keeps its text readable by accessibility services, but its own click action only takes
+ * focus: a touch is read from its [MutableInteractionSource], and TalkBack's click, which sends no
+ * touch, gets its own click action.
  */
 @Composable
 private fun PickerField(
@@ -262,7 +265,13 @@ private fun PickerField(
       isError = error != null,
       supportingText = error?.let { { Text(stringResource(it.messageId())) } },
       interactionSource = interactions,
-      modifier = modifier,
+      modifier =
+          modifier.semantics {
+            onClick {
+              if (enabled) currentOnClick()
+              enabled
+            }
+          },
   )
 }
 

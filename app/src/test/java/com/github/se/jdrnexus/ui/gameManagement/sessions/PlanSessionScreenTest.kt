@@ -3,6 +3,7 @@ package com.github.se.jdrnexus.ui.gameManagement.sessions
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -110,6 +112,21 @@ class PlanSessionScreenTest {
         ),
         viewModel.calls,
     )
+  }
+
+  @Test
+  fun aTalkBackClickOpensThePickers() {
+    setContent()
+
+    // TalkBack runs the click action instead of sending a touch.
+    composeTestRule
+        .onNodeWithTag(C.Tag.plan_session_date)
+        .performSemanticsAction(SemanticsActions.OnClick)
+    composeTestRule
+        .onNodeWithTag(C.Tag.plan_session_time)
+        .performSemanticsAction(SemanticsActions.OnClick)
+
+    assertEquals(listOf("openDialog(DATE)", "openDialog(TIME)"), viewModel.calls)
   }
 
   @Test
