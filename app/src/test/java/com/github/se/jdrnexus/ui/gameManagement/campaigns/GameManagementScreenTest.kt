@@ -576,10 +576,10 @@ class GameManagementScreenTest {
   private companion object {
     val SESSION_DATE_TIME: LocalDateTime = LocalDateTime.of(2026, 12, 5, 20, 0)
 
-    /** How the card writes [SESSION_DATE_TIME]: the localized date, then the time. */
+    /** How the card writes [SESSION_DATE_TIME]: the localized date and time. */
     val SESSION_WHEN: String =
-        SESSION_DATE_TIME.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) +
-            ", " +
-            SESSION_DATE_TIME.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+        SESSION_DATE_TIME.format(
+            DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+        )
   }
 }

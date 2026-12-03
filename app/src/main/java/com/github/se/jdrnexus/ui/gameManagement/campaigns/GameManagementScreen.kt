@@ -758,13 +758,13 @@ internal fun CampaignGroupCard(
                   .campaignCardHighlight(null, highlighted, colors),
       )
       if (nextSession != null) {
-        val start = nextSession.dateTime
-        val time =
-            start.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) +
-                ", " +
-                start.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+        // The phone's language decides how the date and the time are joined.
+        val startText =
+            nextSession.dateTime.format(
+                DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+            )
         Text(
-            text = stringResource(R.string.group_next_session, time, nextSession.placeName),
+            text = stringResource(R.string.group_next_session, startText, nextSession.placeName),
             color = colors.text,
             fontSize = 10.sp,
             maxLines = 1,
