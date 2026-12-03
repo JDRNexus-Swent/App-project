@@ -6,7 +6,6 @@ package com.github.se.jdrnexus.ui.gameManagement.gm
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -16,23 +15,19 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
-import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.ui.gameManagement.gm.sections.isValidEnemyInput
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,97 +69,40 @@ class GameScreenGMTest {
       GameScreenGMContent(
           GameViewModelGMUiState(combatants = listOf(enemy, healthy, dying)),
           onUpdateEnemyHp = { id, change -> hpChanges += id to change },
-          onRemoveEnemy = { removed = it },
+          onRemoveCombatant = { removed = it },
       )
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.gameGmEnemy(enemy.id)).performScrollTo()
+    composeTestRule.onNodeWithTag(C.Tag.gameGmCombatant(enemy.id)).performScrollTo()
     composeTestRule.onNodeWithText("Goblin").assertIsDisplayed()
     composeTestRule.onNodeWithText("7").assertIsDisplayed()
     composeTestRule.onNodeWithText("/ 12 HP").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Poisoned · AC 14").assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.gameGmEnemyIncrease(enemy.id)).performClick()
     composeTestRule.onNodeWithTag(C.Tag.gameGmEnemyDecrease(enemy.id)).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.gameGmEnemyRemove(enemy.id)).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.gameGmCombatantRemove(enemy.id)).performClick()
     assertEquals(listOf(enemy.id to 1, enemy.id to -1), hpChanges)
     assertEquals(enemy.id, removed)
     // Full and empty HP disable the control that would overshoot.
     composeTestRule.onNodeWithTag(C.Tag.gameGmEnemyIncrease(healthy.id)).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.gameGmEnemyDecrease(dying.id)).assertIsNotEnabled()
-    composeTestRule.onAllNodesWithText("Normal · AC 14").assertCountEquals(2)
   }
 
-  // Verifies active combat exposes and dispatches next-round and end-combat actions.
+  // Verifies active combat exposes and dispatches next-turn and end-combat actions.
   @Test
-  fun activeCombatShowsRoundControls() {
-    var nextRound = 0
+  fun activeCombatShowsTurnControls() {
+    var nextTurn = 0
     var ended = 0
     setContent {
       GameScreenGMContent(
-          GameViewModelGMUiState(isCombatActive = true),
-          onNextRound = { nextRound++ },
+          GameViewModelGMUiState(isCombatActive = true, combatants = listOf(testEnemy())),
+          onNextTurn = { nextTurn++ },
           onEndCombat = { ended++ },
       )
     }
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_next_round).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_next_turn).performClick()
     composeTestRule.onNodeWithTag(C.Tag.game_gm_end_combat).performClick()
-    assertEquals(1, nextRound)
+    assertEquals(1, nextTurn)
     assertEquals(1, ended)
-  }
-
-  // Verifies that the add-enemy dialog can be cancelled and submits valid values.
-  @Test
-  fun addEnemyDialogOpensClosesAndSubmitsValidEnemy() {
-    var added: CombatNPC? = null
-    setContent {
-      GameScreenGMContent(
-          GameViewModelGMUiState(),
-          onAddEnemy = { added = it },
-          renderAddEnemyDialogAsWindow = false,
-      )
-    }
-
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_add_enemy).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_add_enemy_dialog).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_name).performTextInput("Orc")
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_condition).performTextInput("Stunned")
-    composeTestRule.onNodeWithText("Add").assertIsEnabled().performClick()
-    assertEquals("Orc", added?.name)
-    assertEquals(10, added?.hp)
-    assertEquals(10, added?.maxHp)
-    assertEquals("condition_stunned", added?.character?.actions?.single()?.actionID)
-    composeTestRule.onAllNodesWithTag(C.Tag.game_gm_add_enemy_dialog).assertCountEquals(0)
-
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_add_enemy).performClick()
-    composeTestRule.onNodeWithText("Cancel").performClick()
-    composeTestRule.onAllNodesWithTag(C.Tag.game_gm_add_enemy_dialog).assertCountEquals(0)
-  }
-
-  // Verifies invalid enemy input disables submission.
-  @Test
-  fun invalidEnemyInputDisablesAddButton() {
-    setContent {
-      GameScreenGMContent(GameViewModelGMUiState(), renderAddEnemyDialogAsWindow = false)
-    }
-
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_add_enemy).performClick()
-    composeTestRule.onNodeWithText("Add").assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_name).performTextInput("Orc")
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_max_hp).performTextClearance()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_max_hp).performTextInput("0")
-    composeTestRule.onNodeWithText("Add").assertIsNotEnabled()
-    // Current HP above max HP, then a negative AC, are rejected as well.
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_max_hp).performTextClearance()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_max_hp).performTextInput("10")
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_hp).performTextClearance()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_hp).performTextInput("11")
-    composeTestRule.onNodeWithText("Add").assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_hp).performTextClearance()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_hp).performTextInput("5")
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_ac).performTextClearance()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_enemy_ac).performTextInput("-1")
-    composeTestRule.onNodeWithText("Add").assertIsNotEnabled()
-    assertFalse(isValidEnemyInput("Orc", 10, 0, 10))
   }
 
   // Verifies the loading state displays its progress indicator.
@@ -301,11 +239,15 @@ class GameScreenGMTest {
   // Verifies hiding active combat preserves the current combat state and callbacks.
   @Test
   fun hidingCombatDoesNotStopCombat() {
-    var nextRound = 0
+    var nextTurn = 0
     setContent {
       GameScreenGMContent(
-          GameViewModelGMUiState(isCombatActive = true, currentRound = 3),
-          onNextRound = { nextRound++ },
+          GameViewModelGMUiState(
+              isCombatActive = true,
+              currentRound = 3,
+              combatants = listOf(testEnemy()),
+          ),
+          onNextTurn = { nextTurn++ },
       )
     }
 
@@ -313,8 +255,8 @@ class GameScreenGMTest {
     composeTestRule.onNodeWithTag(C.Tag.gameGmRestore("combat")).performClick()
     composeTestRule.onNodeWithText("ACTIVE").assertIsDisplayed()
     composeTestRule.onNodeWithText("Round 3").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_next_round).performClick()
-    assertEquals(1, nextRound)
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_next_turn).performClick()
+    assertEquals(1, nextTurn)
   }
 
   // Verifies the ViewModel-connected screen renders the state and forwards every action.
@@ -338,10 +280,10 @@ class GameScreenGMTest {
     composeTestRule.onNodeWithText("Sunken Crown").assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.game_gm_start_combat).performClick()
     composeTestRule.onNodeWithTag(C.Tag.gameGmEnemyIncrease("enemy-1")).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.gameGmEnemyRemove("enemy-1")).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.gameGmCombatantRemove("enemy-1")).performClick()
     viewModel.state.value = viewModel.state.value.copy(isCombatActive = true)
     scrollToItem(COMBAT_ITEM)
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_next_round).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_next_turn).performClick()
     composeTestRule.onNodeWithTag(C.Tag.game_gm_end_combat).performClick()
     scrollToItem(ACTIVITY_ITEM) // the error item takes the slot before the activity card
     composeTestRule.onNodeWithText("Retry").performClick()
@@ -362,6 +304,33 @@ class GameScreenGMTest {
     )
     assertEquals("Map", selectedTab)
     assertEquals(1, diceClicks)
+  }
+
+  // Verifies the combat dialogs, opened in their own window, reach the ViewModel.
+  @Test
+  fun combatDialogsForwardTheirActionsToViewModel() {
+    val viewModel =
+        FakeGameViewModelGM(
+            GameViewModelGMUiState(
+                combatants = listOf(testEnemy()),
+                playerSheets = listOf(CombatSheet("aria-sheet", "aria-player", "Aria", null)),
+            )
+        )
+    setContent { GameScreenGM(viewModel = viewModel) }
+
+    scrollToItem(COMBAT_ITEM)
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_add_combatant).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.gameGmPlayerSheet("aria-sheet")).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_initiative_field).performTextInput("17")
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_add_combatant_confirm).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.gameGmCombatantEditInitiative("enemy-1")).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_initiative_field).performTextReplacement("9")
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_initiative_save).performClick()
+
+    assertEquals(
+        listOf("addPlayerCombatant(aria-sheet, 17)", "updateInitiative(enemy-1, 9)"),
+        viewModel.calls,
+    )
   }
 
   private fun setContent(content: @Composable () -> Unit) {
@@ -388,13 +357,8 @@ class GameScreenGMTest {
           character =
               CharacterFile(
                   name = name,
-                  stats = listOf(CharacterStat("armorClass", "Armor Class", 14.0)),
-                  // Only the default enemy carries a condition, so the "Normal" fallback is shown
-                  // too.
-                  actions =
-                      if (id == "enemy-1")
-                          listOf(CharacterAction("condition_poisoned", "Poisoned", ""))
-                      else emptyList(),
+                  stats = emptyList(),
+                  actions = emptyList(),
                   hp = CharacterHealthPoints(hp, maxHp),
               ),
       )
