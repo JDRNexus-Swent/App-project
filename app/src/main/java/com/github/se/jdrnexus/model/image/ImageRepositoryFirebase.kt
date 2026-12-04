@@ -4,10 +4,10 @@ package com.github.se.jdrnexus.model.image
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
-import com.github.se.jdrnexus.model.personalSpace.DocumentType
-import com.github.se.jdrnexus.model.personalSpace.JDRFile
-import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
-import com.github.se.jdrnexus.model.personalSpace.safeFirestoreRequest
+import com.github.se.jdrnexus.model.firestore.safeFirestoreRequest
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageException

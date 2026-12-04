@@ -25,8 +25,6 @@ import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.FakeNotificationViewModel
 import com.github.se.jdrnexus.utils.loadedNotifications
 import com.github.se.jdrnexus.utils.testNotification
-import com.github.se.jdrnexus.viewmodel.NotificationLoadState
-import com.github.se.jdrnexus.viewmodel.NotificationUiState
 import kotlinx.coroutines.flow.update
 import org.junit.Assert.assertEquals
 import org.junit.Rule

@@ -8,10 +8,10 @@ import com.github.se.jdrnexus.model.connectivity.OfflineException
 import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.map.MapLocationRepository
-import com.github.se.jdrnexus.model.session.PlannedSession
-import com.github.se.jdrnexus.model.session.PlannedSessionError
-import com.github.se.jdrnexus.model.session.PlannedSessionException
-import com.github.se.jdrnexus.model.session.PlannedSessionRepository
+import com.github.se.jdrnexus.model.plannedSession.PlannedSession
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionError
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionException
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
