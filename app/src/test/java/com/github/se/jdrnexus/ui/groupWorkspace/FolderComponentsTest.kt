@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.ui.groupWorkSpace
+package com.github.se.jdrnexus.ui.groupWorkspace
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable

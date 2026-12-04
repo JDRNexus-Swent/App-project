@@ -94,8 +94,8 @@ import com.github.se.jdrnexus.ui.gameManagement.groups.GroupManagementScreen
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupManagementViewModel
 import com.github.se.jdrnexus.ui.gameManagement.sessions.PlanSessionScreen
 import com.github.se.jdrnexus.ui.gameManagement.sessions.PlanSessionViewModel
-import com.github.se.jdrnexus.ui.groupWorkSpace.GroupWorkSpaceScreen
-import com.github.se.jdrnexus.ui.groupWorkSpace.GroupWorkspaceViewModel
+import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceScreen
+import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceViewModel
 import com.github.se.jdrnexus.ui.home.HomeScreen
 import com.github.se.jdrnexus.ui.map.MapScreen
 import com.github.se.jdrnexus.ui.map.MapViewModel
@@ -771,7 +771,7 @@ fun JDRNexusApp(
           val groupWorkspaceViewModel: GroupWorkspaceViewModel =
               viewModel(factory = groupWorkspaceViewModelFactory(groupId))
           val uiState by groupWorkspaceViewModel.uiState.collectAsState()
-          GroupWorkSpaceScreen(
+          GroupWorkspaceScreen(
               gwViewModel = groupWorkspaceViewModel,
               groupId = groupId,
               groupName = uiState.groupName,

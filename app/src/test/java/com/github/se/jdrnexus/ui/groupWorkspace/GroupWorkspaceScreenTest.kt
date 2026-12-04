@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.ui.groupWorkSpace
+package com.github.se.jdrnexus.ui.groupWorkspace
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.graphics.toPixelMap
@@ -42,10 +42,10 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Tests of the item-sharing picker filter, of the [WorkspaceFab] actions menu and of the
- * [WorkspaceCard] of [GroupWorkSpaceScreen].
+ * [WorkspaceCard] of [GroupWorkspaceScreen].
  */
 @RunWith(AndroidJUnit4::class)
-class GroupWorkSpaceScreenTest {
+class GroupWorkspaceScreenTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private companion object {
@@ -225,7 +225,7 @@ class GroupWorkSpaceScreenTest {
     val created = mutableListOf<JDRFile>()
     composeTestRule.setContent {
       SampleAppTheme {
-        GroupWorkSpaceScreen(
+        GroupWorkspaceScreen(
             gwViewModel = viewModel,
             groupId = GROUP_ID,
             groupName = "Crown",
@@ -320,7 +320,7 @@ class GroupWorkSpaceScreenTest {
         )
     composeTestRule.setContent {
       SampleAppTheme {
-        GroupWorkSpaceScreen(gwViewModel = viewModel, groupId = GROUP_ID, groupName = "Crown")
+        GroupWorkspaceScreen(gwViewModel = viewModel, groupId = GROUP_ID, groupName = "Crown")
       }
     }
     composeTestRule.waitUntil(5_000) {

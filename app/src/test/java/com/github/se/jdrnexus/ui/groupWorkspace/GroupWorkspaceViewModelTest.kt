@@ -1,6 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.ui.groupWorkSpace
+package com.github.se.jdrnexus.ui.groupWorkspace
 
 import com.github.se.jdrnexus.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
@@ -54,7 +54,7 @@ import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class GroupWorkSpaceViewModelTest {
+class GroupWorkspaceViewModelTest {
   @get:Rule val mainDispatcherRule = GroupWorkspaceMainDispatcherRule()
 
   private fun groupFolder(

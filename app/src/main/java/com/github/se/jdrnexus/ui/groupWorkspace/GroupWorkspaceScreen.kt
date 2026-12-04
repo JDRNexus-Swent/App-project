@@ -1,6 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.ui.groupWorkSpace
+package com.github.se.jdrnexus.ui.groupWorkspace
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -97,7 +97,7 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GroupWorkSpaceScreen(
+fun GroupWorkspaceScreen(
     gwViewModel: GroupWorkspaceViewModel,
     groupId: String,
     groupName: String,

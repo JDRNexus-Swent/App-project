@@ -51,8 +51,8 @@ import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthResult
 import com.github.se.jdrnexus.model.repository.AuthUser
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.ui.groupWorkSpace.FolderCardAction
-import com.github.se.jdrnexus.ui.groupWorkSpace.assertSharedFolderCard
+import com.github.se.jdrnexus.ui.groupWorkspace.FolderCardAction
+import com.github.se.jdrnexus.ui.groupWorkspace.assertSharedFolderCard
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.viewmodel.PersonalSpaceViewModel
 import kotlinx.coroutines.awaitCancellation

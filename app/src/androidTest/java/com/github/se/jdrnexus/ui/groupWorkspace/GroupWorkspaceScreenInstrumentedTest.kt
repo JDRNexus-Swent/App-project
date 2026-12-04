@@ -1,6 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.ui.groupWorkSpace
+package com.github.se.jdrnexus.ui.groupWorkspace
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
@@ -59,7 +59,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class GroupWorkSpaceScreenInstrumentedTest {
+class GroupWorkspaceScreenInstrumentedTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private var viewModelStore: ViewModelStore? = null
@@ -220,7 +220,7 @@ class GroupWorkSpaceScreenInstrumentedTest {
 
     restorationTester.setContent {
       SampleAppTheme {
-        GroupWorkSpaceScreen(
+        GroupWorkspaceScreen(
             gwViewModel = viewModel,
             groupId = GROUP,
             groupName = "Ashen Realms",
@@ -902,7 +902,7 @@ class GroupWorkSpaceScreenInstrumentedTest {
 
     restorationTester.setContent {
       SampleAppTheme {
-        GroupWorkSpaceScreen(
+        GroupWorkspaceScreen(
             gwViewModel = viewModel,
             groupId = GROUP,
             groupName = "Ashen Realms",
@@ -1137,7 +1137,7 @@ class GroupWorkSpaceScreenInstrumentedTest {
       composeTestRule.setContent {
         SampleAppTheme {
           CompositionLocalProvider(LocalIsOnline provides isOnline.value) {
-            GroupWorkSpaceScreen(
+            GroupWorkspaceScreen(
                 gwViewModel = viewModel,
                 groupId = GROUP,
                 groupName = "Ashen Realms",
