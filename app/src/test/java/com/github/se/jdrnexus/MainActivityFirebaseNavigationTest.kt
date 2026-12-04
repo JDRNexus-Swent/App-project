@@ -15,7 +15,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.authentication.AuthRepositoryFirebase
-import com.github.se.jdrnexus.model.personalSpace.GroupRepositoryFirestore
+import com.github.se.jdrnexus.model.group.GroupRepositoryFirestore
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementTestTags

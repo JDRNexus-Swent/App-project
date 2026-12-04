@@ -66,8 +66,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.personalSpace.InvitationCodes
-import com.github.se.jdrnexus.model.personalSpace.InvitationError
+import com.github.se.jdrnexus.model.group.InvitationCodes
+import com.github.se.jdrnexus.model.group.InvitationError
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementColors

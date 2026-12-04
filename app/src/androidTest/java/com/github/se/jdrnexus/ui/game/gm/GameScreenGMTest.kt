@@ -22,7 +22,7 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
-import com.github.se.jdrnexus.model.personalSpace.DocumentType
+import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.game.ActivityItem
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme

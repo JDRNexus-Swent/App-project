@@ -6,9 +6,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthUser
-import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
-import com.github.se.jdrnexus.model.personalSpace.GroupRepository
-import com.github.se.jdrnexus.model.personalSpace.TooManyDocumentsException
+import com.github.se.jdrnexus.model.group.CampaignGroup
+import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.group.TooManyDocumentsException
 import com.github.se.jdrnexus.model.profile.ProfileRepository
 import com.github.se.jdrnexus.model.profile.UserProfile
 import kotlinx.coroutines.Job

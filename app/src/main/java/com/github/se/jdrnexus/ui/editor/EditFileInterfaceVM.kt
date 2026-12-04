@@ -5,7 +5,7 @@ package com.github.se.jdrnexus.ui.editor
 
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
-import com.github.se.jdrnexus.model.personalSpace.JDRFile
+import com.github.se.jdrnexus.model.workspace.JDRFile
 import kotlinx.coroutines.flow.StateFlow
 
 /** Field identity for errors that belong beside an editable value in the screen. */

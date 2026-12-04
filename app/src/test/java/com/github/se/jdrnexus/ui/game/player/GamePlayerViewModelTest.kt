@@ -18,11 +18,11 @@ import com.github.se.jdrnexus.model.gameManagement.GamePlayerCombatant
 import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
 import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
 import com.github.se.jdrnexus.model.gameManagement.withCombatEnded
-import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
-import com.github.se.jdrnexus.model.personalSpace.DocumentType
-import com.github.se.jdrnexus.model.personalSpace.GroupRepository
-import com.github.se.jdrnexus.model.personalSpace.JDRFile
-import com.github.se.jdrnexus.model.personalSpace.Placement
+import com.github.se.jdrnexus.model.group.CampaignGroup
+import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.ui.game.ActivityItem
 import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel.Companion.CHARACTER_REQUIRED_ERROR
 import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel.Companion.CURRENT_HP_ERROR

@@ -45,11 +45,11 @@ import com.github.se.jdrnexus.PersonalSpaceScreen
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
-import com.github.se.jdrnexus.model.personalSpace.DocumentType
-import com.github.se.jdrnexus.model.personalSpace.FileEdit
-import com.github.se.jdrnexus.model.personalSpace.JDRFile
-import com.github.se.jdrnexus.model.personalSpace.PERSONAL_ROOT_ID
-import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.FileEdit
+import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.groupWorkspace.FolderCardAction
 import com.github.se.jdrnexus.ui.groupWorkspace.assertSharedFolderCard

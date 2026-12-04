@@ -72,8 +72,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
+import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
-import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.model.session.PlannedSession
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar

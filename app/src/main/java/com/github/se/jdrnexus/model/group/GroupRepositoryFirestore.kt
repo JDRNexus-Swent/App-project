@@ -1,8 +1,18 @@
 /** Co-authored-by: Claude Sonnet 5.5 */
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.model.personalSpace
+package com.github.se.jdrnexus.model.group
 
 import android.util.Log
+import com.github.se.jdrnexus.model.firestore.safeFirestoreRequest
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.MAX_BATCH_WRITES
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryFirestore
+import com.github.se.jdrnexus.model.workspace.addPlacementUpdate
+import com.github.se.jdrnexus.model.workspace.filesPlacedIn
+import com.github.se.jdrnexus.model.workspace.planGroupDeletion
+import com.github.se.jdrnexus.model.workspace.planMemberRemoval
+import com.github.se.jdrnexus.model.workspace.removePlacementUpdate
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore

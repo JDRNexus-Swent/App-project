@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5
-package com.github.se.jdrnexus.model.personalSpace
+package com.github.se.jdrnexus.model.workspace
 
 /**
  * Keeps the files that [userId] may see in the group [groupId].

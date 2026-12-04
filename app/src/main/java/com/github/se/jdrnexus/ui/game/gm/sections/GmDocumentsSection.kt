@@ -27,7 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.personalSpace.DocumentType
+import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.game.gm.GroupDocument
 

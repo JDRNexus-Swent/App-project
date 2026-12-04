@@ -5,9 +5,9 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.gameManagement.GameCombatNPC
 import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
-import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
-import com.github.se.jdrnexus.model.personalSpace.DocumentType
-import com.github.se.jdrnexus.model.personalSpace.Placement
+import com.github.se.jdrnexus.model.group.CampaignGroup
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel.Companion.ENEMY_SHEET_NOT_FOUND_ERROR
 import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel.Companion.GROUP_NOT_FOUND_ERROR
 import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel.Companion.PLAYER_ALREADY_IN_COMBAT_ERROR

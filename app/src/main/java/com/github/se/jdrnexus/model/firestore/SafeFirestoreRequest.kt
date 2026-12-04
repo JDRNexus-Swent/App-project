@@ -1,4 +1,4 @@
-package com.github.se.jdrnexus.model.personalSpace
+package com.github.se.jdrnexus.model.firestore
 
 import kotlin.coroutines.cancellation.CancellationException
 

@@ -26,9 +26,9 @@ import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
+import com.github.se.jdrnexus.model.group.CampaignGroup
+import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.help.HelpSeenRepository
-import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
-import com.github.se.jdrnexus.model.personalSpace.GroupRepository
 import com.github.se.jdrnexus.model.session.PlannedSession
 import com.github.se.jdrnexus.model.session.PlannedSessionRepository
 import com.github.se.jdrnexus.resources.C

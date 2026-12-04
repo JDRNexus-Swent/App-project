@@ -1,8 +1,9 @@
 // Co-authored-by: Claude Sonnet 5.5
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.model.personalSpace
+package com.github.se.jdrnexus.model.workspace
 
 import android.util.Log
+import com.github.se.jdrnexus.model.firestore.safeFirestoreRequest
 import com.google.android.gms.tasks.Task
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot

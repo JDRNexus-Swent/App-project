@@ -4,9 +4,9 @@ package com.github.se.jdrnexus.ui.gameManagement.groups
 
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthUser
-import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
-import com.github.se.jdrnexus.model.personalSpace.GroupRepository
-import com.github.se.jdrnexus.model.personalSpace.TooManyDocumentsException
+import com.github.se.jdrnexus.model.group.CampaignGroup
+import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.group.TooManyDocumentsException
 import com.github.se.jdrnexus.model.profile.UserProfile
 import com.github.se.jdrnexus.utils.FakeProfileRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule

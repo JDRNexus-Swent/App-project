@@ -1,7 +1,9 @@
 // Co-authored-by: Claude Sonnet 5.5
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.model.personalSpace
+package com.github.se.jdrnexus.model.group
 
+import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.MAX_BATCH_WRITES
 import kotlinx.coroutines.flow.Flow
 
 interface GroupRepository {

@@ -1,4 +1,4 @@
-package com.github.se.jdrnexus.model.personalSpace
+package com.github.se.jdrnexus.model.workspace
 
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore

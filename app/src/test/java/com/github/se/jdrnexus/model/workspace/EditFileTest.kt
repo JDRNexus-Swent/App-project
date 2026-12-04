@@ -1,9 +1,9 @@
-package com.github.se.jdrnexus.model.personalSpace
+package com.github.se.jdrnexus.model.workspace
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class FileEditTest {
+class EditFileTest {
 
   @Test
   fun toMap_containsOnlyNameAndContent() {

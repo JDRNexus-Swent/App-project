@@ -3,7 +3,7 @@
 package com.github.se.jdrnexus.ui.game.player
 
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
-import com.github.se.jdrnexus.model.personalSpace.JDRFile
+import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.ui.game.ActivityItem
 import kotlinx.coroutines.flow.StateFlow
 

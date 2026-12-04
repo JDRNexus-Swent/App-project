@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5
-package com.github.se.jdrnexus.model.personalSpace
+package com.github.se.jdrnexus.model.group
 
 /**
  * Represents a shared campaign group in JDRNexus.
