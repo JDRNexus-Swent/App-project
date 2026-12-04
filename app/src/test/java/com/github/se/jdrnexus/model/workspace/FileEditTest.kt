@@ -3,7 +3,7 @@ package com.github.se.jdrnexus.model.workspace
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class EditFileTest {
+class FileEditTest {
 
   @Test
   fun toMap_containsOnlyNameAndContent() {
