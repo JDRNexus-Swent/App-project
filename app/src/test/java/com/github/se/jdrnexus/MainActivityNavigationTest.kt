@@ -609,6 +609,49 @@ class MainActivityNavigationTest {
         .assertCountEquals(0)
   }
 
+  // A tab reopens its screen on top of Home, so switching tabs never piles screens up.
+  @Test
+  fun switchingTabsNeverStacksScreensAndBackReturnsHome() {
+    showAuthenticatedApp()
+
+    repeat(2) {
+      composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
+      waitForTag(GameManagementTestTags.CREATE_GROUP_BUTTON)
+      composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+      waitForText(PERSONAL_SPACE_TITLE)
+    }
+    // Ends on Files: on Campaigns, back would first close the help sheet it opens by itself.
+    Espresso.pressBack()
+
+    waitForTag(TestTags.TITLE)
+    composeTestRule
+        .onAllNodesWithTag(GameManagementTestTags.CREATE_GROUP_BUTTON)
+        .assertCountEquals(0)
+    composeTestRule.onAllNodesWithText(PERSONAL_SPACE_TITLE).assertCountEquals(0)
+  }
+
+  // #211: the Files tab inside a personal folder shows the personal space root again.
+  @Test
+  fun filesTabInsideAFolderShowsThePersonalSpaceRoot() {
+    val folder =
+        JDRFile(id = "atlas", name = "Atlas", ownerId = "user-1", type = DocumentType.FOLDER)
+    // No injected ViewModel: JDRNexusApp creates one for each Files entry.
+    showApp(workspaceRepository = NavigationWorkspaceRepository(listOf(folder)))
+    signIn()
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+    waitForText(folder.name)
+    composeTestRule.onNodeWithText(folder.name).performClick()
+    // Inside the folder, its name is both the top bar title and the heading.
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithText(folder.name).fetchSemanticsNodes().size == 2
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+
+    waitForText(PERSONAL_SPACE_TITLE)
+    composeTestRule.onAllNodesWithText(folder.name).assertCountEquals(1)
+  }
+
   @Test
   fun groupWorkspaceSearchOpensEditorAndReturnsToWorkspace() {
     val loreFile = loreFile()
@@ -1595,7 +1638,7 @@ class MainActivityNavigationTest {
   }
 
   @Test
-  fun editorFilesTabReplacesTheCleanEditorOnTheBackStack() {
+  fun editorFilesTabClosesTheCleanEditorAndBackReturnsHome() {
     openPlaybackWithSoundboards()
     waitForTag(C.Tag.soundboard_empty)
     composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).performClick()
@@ -1605,7 +1648,7 @@ class MainActivityNavigationTest {
     waitForText(PERSONAL_SPACE_TITLE)
     Espresso.pressBack()
 
-    waitForTag(C.Tag.soundboard_empty)
+    waitForTag(TestTags.TITLE)
     composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertDoesNotExist()
   }
 
