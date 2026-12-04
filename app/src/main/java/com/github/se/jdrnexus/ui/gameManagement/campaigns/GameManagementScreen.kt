@@ -87,6 +87,7 @@ import com.github.se.jdrnexus.ui.gameManagement.groups.InviteDialog
 import com.github.se.jdrnexus.ui.gameManagement.groups.JoinGroupDialog
 import com.github.se.jdrnexus.ui.help.HelpSheet
 import com.github.se.jdrnexus.ui.help.HelpViewModel
+import com.github.se.jdrnexus.ui.profile.PROFILE_BUTTON_EDGE_INSET
 import com.github.se.jdrnexus.ui.profile.ProfileButton
 import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
@@ -148,7 +149,8 @@ internal object GameManagementTestTags {
  * role in it, so the destination can open the matching game screen. [gameManagementViewModel]
  * provides the loading and creation state. [helpViewModel] decides when the help sheet is shown: by
  * itself on the first visit on this device, then when the top bar's help button is tapped. The top
- * bar's profile button, shown only when [onProfileClick] is given, invokes it.
+ * bar's profile button, shown only when [onProfileClick] is given, invokes it and shows
+ * [profilePictureUrl], the signed-in user's picture (empty for none).
  */
 @Composable
 fun GameManagementScreen(
@@ -167,6 +169,7 @@ fun GameManagementScreen(
                 )
         ),
     onProfileClick: (() -> Unit)? = null,
+    profilePictureUrl: String = "",
 ) {
   val uiState by gameManagementViewModel.uiState.collectAsState()
   val isOnline by gameManagementViewModel.isOnline.collectAsState()
@@ -192,6 +195,7 @@ fun GameManagementScreen(
       onHelpClick = helpViewModel::onHelpClicked,
       onHelpDismiss = helpViewModel::onHelpDismissed,
       onProfileClick = onProfileClick,
+      profilePictureUrl = profilePictureUrl,
   )
 }
 
@@ -208,6 +212,8 @@ fun GameManagementScreen(
  * @param onHelpClick called by the top bar's help button.
  * @param onHelpDismiss called once the help sheet has been closed.
  * @param onProfileClick called by the top bar's profile button, which is hidden when null.
+ * @param profilePictureUrl the signed-in user's picture shown by the profile button; empty for
+ *   none.
  * @param renderDialogsAsWindow whether dialogs open in their own window; tests render them inline.
  */
 @Composable
@@ -230,6 +236,7 @@ internal fun GameManagementScreenContent(
     onHelpClick: () -> Unit = {},
     onHelpDismiss: () -> Unit = {},
     onProfileClick: (() -> Unit)? = null,
+    profilePictureUrl: String = "",
     renderDialogsAsWindow: Boolean = true,
 ) {
   val colors = gameManagementColors()
@@ -246,6 +253,7 @@ internal fun GameManagementScreenContent(
             colors = colors,
             onHelpClick = onHelpClick,
             onProfileClick = onProfileClick,
+            profilePictureUrl = profilePictureUrl,
         )
       },
       bottomBar = {
@@ -413,13 +421,14 @@ internal fun GameManagementScreenContent(
 /**
  * Shows the profile, app identity, help button and notification affordance at the top of the
  * screen. The help button calls [onHelpClick] and the profile button, shown when [onProfileClick]
- * is not null, calls it.
+ * is not null, calls it and shows [profilePictureUrl].
  */
 @Composable
 private fun GameManagementHeader(
     colors: GameManagementColors,
     onHelpClick: () -> Unit,
     onProfileClick: (() -> Unit)?,
+    profilePictureUrl: String,
 ) {
   val context = LocalContext.current
   AppTopBar(
@@ -436,7 +445,15 @@ private fun GameManagementHeader(
           )
         }
       },
-      leadingContent = { if (onProfileClick != null) ProfileButton(onClick = onProfileClick) },
+      leadingContent = {
+        if (onProfileClick != null) {
+          ProfileButton(
+              onClick = onProfileClick,
+              pictureUrl = profilePictureUrl,
+              modifier = Modifier.padding(start = PROFILE_BUTTON_EDGE_INSET),
+          )
+        }
+      },
       trailingContent = {
         IconButton(
             onClick = onHelpClick,

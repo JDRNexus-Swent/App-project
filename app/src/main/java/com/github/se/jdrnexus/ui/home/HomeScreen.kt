@@ -54,6 +54,7 @@ import com.github.se.jdrnexus.resources.useLandscapeLayout
 import com.github.se.jdrnexus.ui.authentication.AuthStatus
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
 import com.github.se.jdrnexus.ui.notification.NotificationBell
+import com.github.se.jdrnexus.ui.profile.PROFILE_BUTTON_EDGE_INSET
 import com.github.se.jdrnexus.ui.profile.ProfileButton
 
 object TestTags {
@@ -84,6 +85,8 @@ fun HomeScreen(
     onNotificationsClick: (() -> Unit)? = null,
     // Opens the profile screen; the top bar shows the profile button only when it is given.
     onProfileClick: (() -> Unit)? = null,
+    // URL of the signed-in user's profile picture, shown by the profile button; empty for none.
+    profilePictureUrl: String = "",
 ) {
 
   val uiState by viewModel.uiState.collectAsState()
@@ -117,11 +120,15 @@ fun HomeScreen(
                 if (onProfileClick != null) {
                   ProfileButton(
                       onClick = { if (canNavigate()) onProfileClick() },
+                      pictureUrl = profilePictureUrl,
                       enabled = canNavigate(),
-                      // Landscape only: keeps the button off the screen edge.
+                      // Keeps the circle off the screen edge, with the larger inset in landscape.
                       modifier =
-                          if (isLandscape) Modifier.padding(start = LANDSCAPE_EDGE_INSET)
-                          else Modifier,
+                          Modifier.padding(
+                              start =
+                                  if (isLandscape) LANDSCAPE_EDGE_INSET
+                                  else PROFILE_BUTTON_EDGE_INSET
+                          ),
                   )
                 }
               },

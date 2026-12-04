@@ -91,6 +91,7 @@ import com.github.se.jdrnexus.utils.FakeDiceRepository
 import com.github.se.jdrnexus.utils.FakeNotificationViewModel
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeProfileRepository
+import com.github.se.jdrnexus.utils.LOADED_PROFILE
 import com.github.se.jdrnexus.utils.LOADED_PROFILE_STATE
 import com.github.se.jdrnexus.utils.NavigationGameSessionRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
@@ -509,6 +510,45 @@ class MainActivityNavigationTest {
 
     waitForTag(C.Tag.play_button)
     composeTestRule.onAllNodesWithTag(C.Tag.profile_username).assertCountEquals(0)
+  }
+
+  @Test
+  fun homeAndCampaignsReadTheProfilePictureAgainOnEachVisit() {
+    val profiles = FakeProfileRepository()
+    showApp(
+        groupRepository = groupRepository(),
+        profileViewModel = RecordingProfileViewModel(LOADED_PROFILE_STATE),
+        profileRepository = profiles,
+    )
+    signIn()
+    waitForTag(TestTags.TITLE)
+    composeTestRule.waitForIdle()
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.open_profile_picture, useUnmergedTree = true)
+        .assertCountEquals(0)
+
+    // A picture chosen on the profile screen shows once the user is back on Home.
+    profiles.profileResult = Result.success(LOADED_PROFILE.copy(pictureUrl = PICTURE_URL))
+    composeTestRule.onNodeWithTag(C.Tag.open_profile).performClick()
+    waitForTag(C.Tag.profile_username)
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+    waitForTag(TestTags.TITLE)
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule
+          .onAllNodesWithTag(C.Tag.open_profile_picture, useUnmergedTree = true)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    val readsBeforeCampaigns = profiles.profileRequests.size
+
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
+    waitForTag(C.Tag.play_button)
+    composeTestRule.waitForIdle()
+
+    assertTrue(profiles.profileRequests.size > readsBeforeCampaigns)
+    composeTestRule
+        .onNodeWithTag(C.Tag.open_profile_picture, useUnmergedTree = true)
+        .assertIsDisplayed()
   }
 
   @Test
@@ -2332,6 +2372,7 @@ class MainActivityNavigationTest {
 
   private companion object {
     const val SIGN_IN_SCROLL_CONTAINER = "sign_in_scroll_container"
+    const val PICTURE_URL = "https://example.com/alice.png"
     const val PERSONAL_SPACE_TITLE = "My Space"
 
     /**

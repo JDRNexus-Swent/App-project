@@ -424,6 +424,19 @@ class HomeScreenS1Test {
   }
 
   @Test
+  fun profileButtonShowsTheProfilePicture() {
+    composeTestRule.setContent {
+      SampleAppTheme {
+        HomeScreen(createViewModel(), onProfileClick = {}, profilePictureUrl = PICTURE_URL)
+      }
+    }
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.open_profile_picture, useUnmergedTree = true)
+        .assertIsDisplayed()
+  }
+
+  @Test
   fun profileButtonCannotOpenProfileWhileSignOutIsPending() {
     val signOutResult = CompletableDeferred<AuthResult<Unit>>()
     val repository = FakeAuthRepository { signOutResult.await() }
@@ -553,7 +566,7 @@ class HomeScreenS1Test {
 
   @Test
   @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
-  fun portraitAndSplitScreenKeepTheTopBarItemsFourDpFromTheScreenEdges() {
+  fun portraitAndSplitScreenKeepTheProfileEightDpAndLogOutFourDpFromTheEdges() {
     setHomeInWindow(
         LandscapeTestSizes.PORTRAIT_PHONE,
         onProfileClick = {},
@@ -564,10 +577,11 @@ class HomeScreenS1Test {
       screenSize = size
       composeTestRule.waitForIdle()
 
-      // The 4dp the top bar keeps around its items, with no extra landscape inset.
+      // The 4dp the top bar keeps around its items, plus PROFILE_BUTTON_EDGE_INSET before the
+      // profile button only; no landscape inset.
       assertEquals(
-          "profile is not 4dp from the left edge at $size",
-          4f,
+          "profile is not 8dp from the left edge at $size",
+          8f,
           bounds(C.Tag.open_profile).left.value,
           0.5f,
       )
@@ -819,5 +833,6 @@ class HomeScreenS1Test {
 
     /** A landscape window so short that 30% of the content height is below 48dp. */
     val VERY_SHORT_SIZE = DpSize(700.dp, 200.dp)
+    const val PICTURE_URL = "https://example.com/alice.png"
   }
 }

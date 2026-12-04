@@ -3,6 +3,7 @@ package com.github.se.jdrnexus.ui.profile
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -13,9 +14,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
 
@@ -23,14 +26,31 @@ import com.github.se.jdrnexus.resources.C
 private val PROFILE_BUTTON_SIZE = 38.dp
 
 /**
+ * Space the screens put before the profile button, on top of the 4 dp the top bar keeps by itself,
+ * so the circle does not look stuck to the screen edge. Home uses its larger landscape inset
+ * instead when it is in landscape.
+ */
+val PROFILE_BUTTON_EDGE_INSET = 4.dp
+
+/**
  * Round avatar button opening the profile screen, meant for a top bar's leading slot. Home and
  * Campaigns both show it.
  *
+ * It shows a person icon and, when [pictureUrl] is not empty, the user's picture cropped to the
+ * circle over it. While the picture loads, or when it cannot be loaded, the image stays
+ * transparent, so the icon remains visible.
+ *
  * @param onClick Called when the user opens the profile screen.
+ * @param pictureUrl URL of the signed-in user's profile picture; empty when there is none.
  * @param enabled Whether the button reacts to taps; Home disables it while the user signs out.
  */
 @Composable
-fun ProfileButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun ProfileButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    pictureUrl: String = "",
+    enabled: Boolean = true,
+) {
   val colors = MaterialTheme.colorScheme
   IconButton(
       onClick = onClick,
@@ -48,5 +68,13 @@ fun ProfileButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: B
         contentDescription = stringResource(R.string.profile_open),
         tint = colors.onSurfaceVariant,
     )
+    if (pictureUrl.isNotEmpty()) {
+      AsyncImage(
+          model = pictureUrl,
+          contentDescription = null,
+          contentScale = ContentScale.Crop,
+          modifier = Modifier.fillMaxSize().testTag(C.Tag.open_profile_picture),
+      )
+    }
   }
 }
