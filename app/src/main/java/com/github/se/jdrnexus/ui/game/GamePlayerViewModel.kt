@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.gameManagement.GameActivityEntry
 import com.github.se.jdrnexus.model.gameManagement.GamePlayerCombatant
 import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
 import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
@@ -47,6 +48,10 @@ import kotlinx.coroutines.launch
  * to the signed-in player and the displayed character sheet. Combat data can be unavailable while
  * the character sheet is displayed and edited.
  *
+ * The group's activity feed ([GameSessionRepository.observeActivities]) is observed on its own, so
+ * it never delays the character sheet. A failure is logged and shown with
+ * [GamePlayerUiState.activityFeedFailed], and the feed retries on its own until it is back.
+ *
  * When a remote update arrives while the character has unsaved local edits, the local edits are
  * kept until [saveCharacter] succeeds; otherwise the character always shows the latest version.
  *
@@ -64,6 +69,8 @@ class GamePlayerViewModel(
 
   /** The one active session subscription; replaced by each [loadSession]. */
   private var sessionJob: Job? = null
+  /** The one active activity feed subscription; replaced by each [loadSession]. */
+  private var activityJob: Job? = null
   private var navigationSaveJob: Job? = null
 
   override fun loadSession(groupId: String) {
@@ -76,6 +83,7 @@ class GamePlayerViewModel(
     navigationSaveJob?.cancel()
     sessionJob?.cancel()
     _uiState.value = GamePlayerUiState(groupId = groupId, isLoading = true)
+    observeActivityFeed(groupId)
     sessionJob = viewModelScope.launch {
       try {
         combine(
@@ -244,6 +252,34 @@ class GamePlayerViewModel(
 
   private data class CombatTurn(val ownerId: String, val sheetId: String, val round: Int)
 
+  /**
+   * Replaces the feed subscription with one for [groupId]. After a failure it keeps the entries
+   * already shown, sets [GamePlayerUiState.activityFeedFailed] and tries again after
+   * [retryDelayMillis].
+   */
+  private fun observeActivityFeed(groupId: String) {
+    activityJob?.cancel()
+    activityJob = viewModelScope.launch {
+      // Inside flow {} so a call that throws is retried like a failing listener.
+      flow { emitAll(sessionRepository.observeActivities(groupId)) }
+          .retryWhen { failure, attempt ->
+            if (failure is CancellationException || failure !is Exception) throw failure
+            Log.w(TAG, "Unable to observe the group's activity feed", failure)
+            _uiState.update { it.copy(activityFeedFailed = true) }
+            delay(retryDelayMillis(attempt))
+            true
+          }
+          .collect { entries ->
+            _uiState.update {
+              it.copy(
+                  activityFeed = entries.map(GameActivityEntry::toActivityItem),
+                  activityFeedFailed = false,
+              )
+            }
+          }
+    }
+  }
+
   /** Emits only player turn changes and clears a stale turn while reconnecting after a failure. */
   private fun observeCombatTurn(groupId: String): Flow<CombatTurn?> = flow {
     emitAll(sessionRepository.observeSession(groupId))
@@ -253,7 +289,7 @@ class GamePlayerViewModel(
         if (failure is CancellationException || failure !is Exception) throw failure
         Log.w(TAG, "Unable to observe the campaign's combat turn", failure)
         emit(null)
-        delay(1_000L shl attempt.coerceAtMost(5).toInt())
+        delay(retryDelayMillis(attempt))
         true
       }
       .onStart { emit(null) }
@@ -316,6 +352,15 @@ class GamePlayerViewModel(
 
   internal companion object {
     private const val TAG = "GamePlayerViewModel"
+
+    /** Wait before the first retry of a failed listener; it doubles after each further failure. */
+    internal const val FIRST_RETRY_DELAY_MS = 1_000L
+    /** Most doublings of [FIRST_RETRY_DELAY_MS]: retries never wait more than 32 s. */
+    private const val MAX_RETRY_DOUBLINGS = 5
+
+    /** Delay before retry number [attempt] (from 0) of a failed listener. */
+    private fun retryDelayMillis(attempt: Long): Long =
+        FIRST_RETRY_DELAY_MS shl attempt.coerceAtMost(MAX_RETRY_DOUBLINGS.toLong()).toInt()
 
     const val CHARACTER_REQUIRED_ERROR = "You have no character in this session."
     const val CURRENT_HP_ERROR = "Current HP must be a non-negative number."

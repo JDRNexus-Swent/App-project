@@ -54,6 +54,13 @@ data class GamePlayerUiState(
     val navigation: GamePlayerNavigation? = null,
     /** The active round when it is the displayed character's turn, or null otherwise. */
     val yourTurnRound: Int? = null,
+    /**
+     * The group's activities, newest first, updated live while the session is loaded; null until
+     * the feed's first snapshot arrives.
+     */
+    val activityFeed: List<ActivityItem>? = null,
+    /** Whether the activity feed could not be loaded; the character sheet is not affected. */
+    val activityFeedFailed: Boolean = false,
 )
 
 /**
@@ -68,9 +75,10 @@ interface GamePlayerInterfaceVM {
   val uiState: StateFlow<GamePlayerUiState>
 
   /**
-   * Starts observing the files and combat of [groupId], replacing any previous session. Calling it
-   * again for the same group while that session is live, or while [requestNavigation] is saving,
-   * does nothing, so unsaved edits survive; after a failed load, it starts again.
+   * Starts observing the files, combat and activity feed of [groupId], replacing any previous
+   * session. Calling it again for the same group while that session is live, or while
+   * [requestNavigation] is saving, does nothing, so unsaved edits survive; after a failed load, it
+   * starts again.
    */
   fun loadSession(groupId: String)
 

@@ -75,7 +75,6 @@
     <string name="game_gm_start_game">Start game</string>
     <string name="game_gm_game_in_progress">Game in progress</string>
     <string name="game_gm_section_combat">Combat Live</string>
-    <string name="game_gm_section_activity">Activity Feed</string>
     <string name="game_gm_section_npcs">NPCs</string>
     <string name="game_gm_section_documents">Group documents</string>
     <string name="game_gm_round">Round %1$d</string>
@@ -92,9 +91,11 @@
     <string name="game_gm_remove_combatant_cd">Remove %1$s</string>
     <string name="game_gm_loading">Loading campaign data…</string>
     <string name="game_gm_retry">Retry</string>
-    <string name="game_gm_empty_activity">No recent player activity.</string>
-    <string name="game_gm_activity">%1$s · %2$s</string>
-    <string name="game_gm_dice_result">" (%1$s)"</string>
+    <string name="game_activity_title">Activity Feed</string>
+    <string name="game_activity_empty">No rolls yet.</string>
+    <string name="game_activity_error">Could not load the group\'s rolls.</string>
+    <string name="game_activity_entry">%1$s · %2$s</string>
+    <string name="game_activity_dice_result">" (%1$s)"</string>
     <string name="game_gm_empty_npcs">No NPCs available.</string>
     <string name="game_gm_empty_documents">No lore or character sheets in this group.</string>
     <string name="game_gm_documents_error">Unable to load the group\'s documents.</string>

@@ -306,6 +306,7 @@ internal fun GameScreenGMContent(
           item {
             GmActivitySection(
                 activityFeed = uiState.activityFeed,
+                loadFailed = uiState.activityFeedFailed,
                 onDismiss = { hidden += GmSection.ACTIVITY },
             )
           }

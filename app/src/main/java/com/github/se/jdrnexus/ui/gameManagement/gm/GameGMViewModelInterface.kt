@@ -6,6 +6,7 @@ package com.github.se.jdrnexus.ui.gameManagement.gm
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
+import com.github.se.jdrnexus.ui.game.ActivityItem
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -91,15 +92,6 @@ data class Npc(
     val information: String,
 )
 
-/** Represents an activity entry in the session activity feed. */
-data class ActivityItem(
-    val id: String,
-    val playerName: String,
-    val action: String,
-    val diceResult: String?,
-    val timestamp: Long = System.currentTimeMillis(),
-)
-
 /**
  * UI state holding the live game master session data for GameScreenGM.
  *
@@ -128,7 +120,10 @@ data class GameViewModelGMUiState(
     val enemySheets: List<CombatSheet> = emptyList(),
     val isCombatActive: Boolean = false,
     val currentRound: Int = 1,
-    val activityFeed: List<ActivityItem> = emptyList(),
+    /** The group's activities, newest first; null until the feed's first snapshot arrives. */
+    val activityFeed: List<ActivityItem>? = null,
+    /** Whether the activity feed could not be loaded or synchronized. */
+    val activityFeedFailed: Boolean = false,
     val npcs: List<Npc> = emptyList(),
     val isLoading: Boolean = false,
     val error: String = "",

@@ -24,6 +24,7 @@ import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.game.ActivityItem
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -128,9 +129,9 @@ class GameScreenGMTest {
   // Verifies an empty session shows the activity, NPC, and group document empty-state messages.
   @Test
   fun emptySessionShowsSectionMessages() {
-    setContent { GameScreenGMContent(GameViewModelGMUiState()) }
+    setContent { GameScreenGMContent(GameViewModelGMUiState(activityFeed = emptyList())) }
     scrollToItem(ACTIVITY_ITEM)
-    composeTestRule.onNodeWithText("No recent player activity.").assertIsDisplayed()
+    composeTestRule.onNodeWithText("No rolls yet.").assertIsDisplayed()
     scrollToItem(NPCS_ITEM)
     composeTestRule.onNodeWithTag(C.Tag.game_gm_empty_npcs).assertIsDisplayed()
     scrollToItem(DOCUMENTS_ITEM)
@@ -143,9 +144,9 @@ class GameScreenGMTest {
     val feed = (9 downTo 1).map { ActivityItem("a$it", "Mira", "rolled $it", null) }
     setContent { GameScreenGMContent(GameViewModelGMUiState(activityFeed = feed)) }
     scrollToItem(ACTIVITY_ITEM)
-    composeTestRule.onNodeWithTag(C.Tag.gameGmActivity("a9")).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.gameGmActivity("a2")).performScrollTo().assertIsDisplayed()
-    composeTestRule.onAllNodesWithTag(C.Tag.gameGmActivity("a1")).assertCountEquals(0)
+    composeTestRule.onNodeWithTag(C.Tag.gameActivity("a9")).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.gameActivity("a2")).performScrollTo().assertIsDisplayed()
+    composeTestRule.onAllNodesWithTag(C.Tag.gameActivity("a1")).assertCountEquals(0)
   }
 
   // Verifies activity rendering, dice results, and dismiss behavior.

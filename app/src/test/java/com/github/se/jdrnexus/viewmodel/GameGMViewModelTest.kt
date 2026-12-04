@@ -11,8 +11,10 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
 import com.github.se.jdrnexus.model.gameManagement.GameActivityEntry
 import com.github.se.jdrnexus.model.gameManagement.GameCombatNPC
 import com.github.se.jdrnexus.model.gameManagement.GameNpc
+import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
 import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
+import com.github.se.jdrnexus.ui.game.ActivityItem
 import com.github.se.jdrnexus.ui.gameManagement.gm.CombatNPC
 import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMUiState
 import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModel
@@ -24,6 +26,9 @@ import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -549,8 +554,8 @@ class GameGMViewModelTest {
 
     viewModel.loadActivityFeed()
     advanceUntilIdle()
-    assertEquals("Player", viewModel.uiState.value.activityFeed.single().playerName)
-    assertEquals("17", viewModel.uiState.value.activityFeed.single().diceResult)
+    assertEquals("Player", viewModel.uiState.value.activityFeed!!.single().playerName)
+    assertEquals("17", viewModel.uiState.value.activityFeed!!.single().diceResult)
 
     repository.recordActivity(
         groupId = groupId,
@@ -559,9 +564,9 @@ class GameGMViewModelTest {
         action = "Opened the ancient door",
     )
     advanceUntilIdle()
-    assertEquals(2, viewModel.uiState.value.activityFeed.size)
+    assertEquals(2, viewModel.uiState.value.activityFeed!!.size)
     val playerAction =
-        viewModel.uiState.value.activityFeed.single { it.action == "Opened the ancient door" }
+        viewModel.uiState.value.activityFeed!!.single { it.action == "Opened the ancient door" }
     Assert.assertNull(playerAction.diceResult)
   }
 
@@ -576,6 +581,7 @@ class GameGMViewModelTest {
     advanceUntilIdle()
 
     assertEquals("Dice history unavailable", viewModel.uiState.value.error)
+    assertTrue(viewModel.uiState.value.activityFeedFailed)
   }
 
   @Test
@@ -650,7 +656,36 @@ class GameGMViewModelTest {
     advanceUntilIdle()
 
     assertEquals("Feed unavailable", viewModel.uiState.value.error)
+    assertTrue(viewModel.uiState.value.activityFeedFailed)
     assertFalse(viewModel.uiState.value.isLoading)
+  }
+
+  @Test
+  fun activityFeedIsNotLoadedUntilItsFirstSnapshot() = runTest {
+    val neverEmits =
+        object : GameSessionRepository by repository {
+          override fun observeActivities(groupId: String): Flow<List<GameActivityEntry>> = flow {
+            awaitCancellation()
+          }
+        }
+    val viewModel = GameViewModelGMViewModel(neverEmits, workspace, groups, groupId)
+    advanceUntilIdle()
+
+    Assert.assertNull(viewModel.uiState.value.activityFeed)
+  }
+
+  @Test
+  fun aFeedThatLoadsAfterAFailureIsNoLongerMarkedFailed() = runTest {
+    repository.activityObservationFailure = IllegalStateException("Feed unavailable")
+    val viewModel = createViewModel()
+    advanceUntilIdle()
+    assertTrue(viewModel.uiState.value.activityFeedFailed)
+
+    viewModel.loadActivityFeed()
+    advanceUntilIdle()
+
+    assertFalse(viewModel.uiState.value.activityFeedFailed)
+    assertEquals(emptyList<ActivityItem>(), viewModel.uiState.value.activityFeed)
   }
 
   @Test
@@ -664,6 +699,7 @@ class GameGMViewModelTest {
     advanceUntilIdle()
 
     assertEquals("Feed crashed", viewModel.uiState.value.error)
+    assertTrue(viewModel.uiState.value.activityFeedFailed)
     assertFalse(viewModel.uiState.value.isLoading)
   }
 

@@ -31,6 +31,7 @@ import com.github.se.jdrnexus.model.personalSpace.GroupRepository
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
 import com.github.se.jdrnexus.model.personalSpace.observeGroupFiles
+import com.github.se.jdrnexus.ui.game.toActivityItem
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -226,12 +227,12 @@ class GameViewModelGMViewModel(
             .loadActivities(groupId)
             .fold(
                 onSuccess = { rolls -> setActivityFeed(rolls) },
-                onFailure = { failure -> reportError(failure, ACTIVITY_LOAD_ERROR) },
+                onFailure = { failure -> reportActivityFeedError(failure, ACTIVITY_LOAD_ERROR) },
             )
       } catch (cancellation: CancellationException) {
         throw cancellation
       } catch (failure: Exception) {
-        reportError(failure, ACTIVITY_LOAD_ERROR)
+        reportActivityFeedError(failure, ACTIVITY_LOAD_ERROR)
       } finally {
         markActivityLoaded()
       }
@@ -246,7 +247,7 @@ class GameViewModelGMViewModel(
       sessionRepository
           .observeActivities(groupId)
           .catch { failure ->
-            reportError(failure, ACTIVITY_SYNC_ERROR)
+            reportActivityFeedError(failure, ACTIVITY_SYNC_ERROR)
             markActivityLoaded()
           }
           .collect { rolls ->
@@ -429,16 +430,18 @@ class GameViewModelGMViewModel(
 
   /** Maps repository activity entries to UI items and updates the activity feed. */
   private fun setActivityFeed(entries: List<GameActivityEntry>) {
-    val activities = entries.map { entry ->
-      ActivityItem(
-          id = entry.id,
-          playerName = entry.playerName,
-          action = entry.action,
-          diceResult = entry.diceResult,
-          timestamp = entry.timestamp,
+    _uiState.update {
+      it.copy(
+          activityFeed = entries.map(GameActivityEntry::toActivityItem),
+          activityFeedFailed = false,
       )
     }
-    _uiState.update { it.copy(activityFeed = activities) }
+  }
+
+  /** Shows the feed's [failure] in its section and in the screen's error, with its retry. */
+  private fun reportActivityFeedError(failure: Throwable, fallback: String) {
+    reportError(failure, fallback)
+    _uiState.update { it.copy(activityFeedFailed = true) }
   }
 
   /** Marks a session snapshot as available for mutations and finishes initial loading. */
