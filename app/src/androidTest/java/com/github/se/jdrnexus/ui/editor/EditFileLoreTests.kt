@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec.deserializeLore
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileEdit
 import com.github.se.jdrnexus.model.workspace.JDRFile
@@ -96,12 +97,7 @@ class EditFileLoreTests {
     )
     assertEquals(
         "The Lost Kingdom",
-        repository.updatedFiles.single().let {
-          com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec.deserializeLore(
-                  it.content
-              )
-              .title
-        },
+        repository.updatedFiles.single().let { deserializeLore(it.content).title },
     )
 
     composeTestRule.onNodeWithTag(EditFileLoreTestTags.BACK).performClick()
