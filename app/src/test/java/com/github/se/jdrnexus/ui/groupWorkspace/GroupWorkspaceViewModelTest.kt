@@ -21,8 +21,8 @@ import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
+import com.github.se.jdrnexus.ui.personalSpace.LoadState
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
-import com.github.se.jdrnexus.viewmodel.LoadState
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers

@@ -78,7 +78,7 @@ import com.github.se.jdrnexus.ui.components.JdrNexusLogo
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.OfflineBanner
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
-import com.github.se.jdrnexus.viewmodel.LoadState
+import com.github.se.jdrnexus.ui.personalSpace.LoadState
 import kotlin.collections.emptyList
 import kotlinx.coroutines.launch
 

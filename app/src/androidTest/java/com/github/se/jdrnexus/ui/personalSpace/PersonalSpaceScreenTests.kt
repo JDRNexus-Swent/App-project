@@ -1,6 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.screen
+package com.github.se.jdrnexus.ui.personalSpace
 
 import android.content.res.Configuration
 import androidx.activity.ComponentActivity
@@ -40,8 +40,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.jdrnexus.FolderItem
-import com.github.se.jdrnexus.PersonalSpaceScreen
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
@@ -54,7 +52,6 @@ import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.groupWorkspace.FolderCardAction
 import com.github.se.jdrnexus.ui.groupWorkspace.assertSharedFolderCard
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
-import com.github.se.jdrnexus.viewmodel.PersonalSpaceViewModel
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

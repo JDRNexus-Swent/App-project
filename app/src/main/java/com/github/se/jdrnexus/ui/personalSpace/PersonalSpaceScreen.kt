@@ -1,6 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus
+package com.github.se.jdrnexus.ui.personalSpace
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.isContainer
@@ -64,8 +65,6 @@ import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.groupWorkspace.EditItemDialog
 import com.github.se.jdrnexus.ui.groupWorkspace.FolderCard
-import com.github.se.jdrnexus.viewmodel.LoadState
-import com.github.se.jdrnexus.viewmodel.PersonalSpaceViewModel
 
 @Composable
 fun PersonalSpaceScreen(

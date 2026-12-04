@@ -104,6 +104,8 @@ import com.github.se.jdrnexus.ui.notification.NotificationScreen
 import com.github.se.jdrnexus.ui.notification.NotificationViewModel
 import com.github.se.jdrnexus.ui.notification.NotificationViewModelInterface
 import com.github.se.jdrnexus.ui.notification.destination
+import com.github.se.jdrnexus.ui.personalSpace.PersonalSpaceScreen
+import com.github.se.jdrnexus.ui.personalSpace.PersonalSpaceViewModel
 import com.github.se.jdrnexus.ui.profile.ProfileScreen
 import com.github.se.jdrnexus.ui.profile.ProfileViewModel
 import com.github.se.jdrnexus.ui.profile.ProfileViewModelInterface
@@ -118,7 +120,6 @@ import com.github.se.jdrnexus.ui.soundboard.SoundboardScreen
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModel
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModelInterface
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
-import com.github.se.jdrnexus.viewmodel.PersonalSpaceViewModel
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map

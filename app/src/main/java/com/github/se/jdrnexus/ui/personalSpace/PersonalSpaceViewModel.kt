@@ -1,6 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.viewmodel
+package com.github.se.jdrnexus.ui.personalSpace
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
