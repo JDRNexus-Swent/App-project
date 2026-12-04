@@ -31,7 +31,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.resources.LocalIsOnline
+import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.theme.LightColorScheme
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import java.time.LocalDateTime

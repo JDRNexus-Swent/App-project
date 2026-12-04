@@ -38,9 +38,9 @@ import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthResult
 import com.github.se.jdrnexus.model.repository.AuthUser
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.resources.LocalIsOnline
 import com.github.se.jdrnexus.ui.authentication.AuthStatus
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
+import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.LandscapeTestSizes
 import com.github.se.jdrnexus.utils.PendingWritesWorkspaceRepository

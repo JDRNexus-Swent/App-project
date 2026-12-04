@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.LoreFile
-import com.github.se.jdrnexus.resources.AppTopBar
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.edition.EditFileSectionHeading
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GroupDocumentsLoadError
 

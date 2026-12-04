@@ -53,10 +53,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.resources.AppTopBar
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.resources.NeedsConnectionHint
-import com.github.se.jdrnexus.resources.ScreenBottomBar
+import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
+import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime

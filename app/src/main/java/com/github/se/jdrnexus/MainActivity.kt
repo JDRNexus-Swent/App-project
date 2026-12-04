@@ -71,12 +71,12 @@ import com.github.se.jdrnexus.model.session.PlannedSessionRepositoryProvider
 import com.github.se.jdrnexus.model.soundboard.Media3SoundboardPlayer
 import com.github.se.jdrnexus.model.soundboard.SoundboardRepositoryProvider
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.resources.LocalIsOnline
-import com.github.se.jdrnexus.resources.showComingSoon
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
 import com.github.se.jdrnexus.ui.authentication.SessionState
 import com.github.se.jdrnexus.ui.authentication.SignInScreen
 import com.github.se.jdrnexus.ui.authentication.SignUpScreen
+import com.github.se.jdrnexus.ui.components.LocalIsOnline
+import com.github.se.jdrnexus.ui.components.showComingSoon
 import com.github.se.jdrnexus.ui.dice.DiceOfflineScreen
 import com.github.se.jdrnexus.ui.dice.DiceViewModel
 import com.github.se.jdrnexus.ui.dice.DiceViewModelFactory

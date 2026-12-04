@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.resources
+package com.github.se.jdrnexus.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
+import com.github.se.jdrnexus.resources.C
 
 /**
  * Whether the device is online, as seen by every screen. `JDRNexusApp` provides it once from the

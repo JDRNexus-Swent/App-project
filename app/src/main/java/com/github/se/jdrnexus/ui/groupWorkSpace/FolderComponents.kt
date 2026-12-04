@@ -41,8 +41,8 @@ import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.resources.NeedsConnectionHint
-import com.github.se.jdrnexus.resources.darkFieldColors
+import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
+import com.github.se.jdrnexus.ui.components.darkFieldColors
 
 /**
  * The folder card shared by the Group Workspace and the Personal Space, so folders look and behave

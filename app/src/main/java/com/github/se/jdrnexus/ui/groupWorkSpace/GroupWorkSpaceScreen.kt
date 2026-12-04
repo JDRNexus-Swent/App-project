@@ -74,10 +74,10 @@ import com.github.se.jdrnexus.model.filerepresentation.characterSheetSummary
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.resources.JdrNexusLogo
-import com.github.se.jdrnexus.resources.NeedsConnectionHint
-import com.github.se.jdrnexus.resources.OfflineBanner
-import com.github.se.jdrnexus.resources.ScreenBottomBar
+import com.github.se.jdrnexus.ui.components.JdrNexusLogo
+import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
+import com.github.se.jdrnexus.ui.components.OfflineBanner
+import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.viewmodel.LoadState
 import kotlin.collections.emptyList
 import kotlinx.coroutines.launch

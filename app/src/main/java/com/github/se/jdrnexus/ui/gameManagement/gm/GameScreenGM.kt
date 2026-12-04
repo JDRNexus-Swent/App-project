@@ -47,9 +47,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.resources.AppTopBar
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.resources.ScreenBottomBar
+import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.AddCombatantDialog
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmActivitySection
 import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmCombatSection

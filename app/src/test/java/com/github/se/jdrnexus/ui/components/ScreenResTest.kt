@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.resources
+package com.github.se.jdrnexus.ui.components
 
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier

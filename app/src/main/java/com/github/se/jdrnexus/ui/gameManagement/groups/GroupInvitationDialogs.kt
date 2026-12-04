@@ -69,7 +69,7 @@ import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.personalSpace.InvitationCodes
 import com.github.se.jdrnexus.model.personalSpace.InvitationError
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.resources.NeedsConnectionHint
+import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementColors
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
 import com.github.se.jdrnexus.viewmodel.InvitationState

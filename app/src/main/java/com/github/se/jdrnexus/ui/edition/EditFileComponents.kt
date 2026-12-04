@@ -21,7 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.github.se.jdrnexus.resources.AppTopBar
+import com.github.se.jdrnexus.ui.components.AppTopBar
 
 /**
  * Provides the shared header and the loading, empty/error, and content states for an edit screen.
