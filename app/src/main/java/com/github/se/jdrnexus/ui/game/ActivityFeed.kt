@@ -56,14 +56,14 @@ private val LOADING_INDICATOR_SIZE = 24.dp
  *
  * @param entries The group's activities, newest first (the repository's order), or null while the
  *   feed is loading.
- * @param loadFailed Whether the feed could not be loaded; shows a message instead of the empty one.
  * @param modifier Modifier applied to the feed.
+ * @param loadFailed Whether the feed could not be loaded; shows a message instead of the empty one.
  */
 @Composable
 fun ActivityFeed(
     entries: List<ActivityItem>?,
-    loadFailed: Boolean = false,
     modifier: Modifier = Modifier,
+    loadFailed: Boolean = false,
 ) {
   Column(
       modifier = modifier.testTag(C.Tag.game_activity_feed),
