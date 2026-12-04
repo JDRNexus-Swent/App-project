@@ -46,6 +46,7 @@ class SoundboardEditViewModel(
   private var hasImports = false
 
   override fun loadSoundboard(soundboardId: String?) {
+    if (state.value.status.isFinished()) return
     if (soundboardId == requestedBoardId && shouldKeepDraft()) return
 
     accountObservation?.cancel()
@@ -95,13 +96,11 @@ class SoundboardEditViewModel(
 
   /**
    * Keeps the draft on a same-ID [loadSoundboard] call after rotation, including during an active
-   * load or discard. A failed load can be retried, and a completed save or discard allows a fresh
-   * session. Check the operation status first because a terminal save can still have a ready draft.
+   * load or discard. A failed load can be retried.
    */
   private fun shouldKeepDraft(): Boolean {
     val current = state.value
     return when {
-      current.status.isFinished() -> false
       current.status == SoundboardEditStatus.DISCARDING -> true
       current.loadState == SoundboardEditLoadState.Ready -> true
       current.loadState == SoundboardEditLoadState.Loading -> accountObservation?.isActive == true
@@ -244,22 +243,25 @@ class SoundboardEditViewModel(
     }
   }
 
-  override fun requestLeave() {
-    if (state.value.status != SoundboardEditStatus.IDLE) return
-    if (state.value.hasUnsavedChanges) {
-      publish(state.value.copy(isDiscardDialogVisible = true))
+  override fun requestLeave(tab: String?) {
+    val current = state.value
+    if (current.status != SoundboardEditStatus.IDLE || current.isDiscardDialogVisible) return
+    if (current.hasUnsavedChanges) {
+      publish(current.copy(leaveTab = tab, isDiscardDialogVisible = true))
     } else {
+      publish(current.copy(leaveTab = tab))
       discard()
     }
   }
 
   override fun dismissDiscardDialog() {
-    publish(state.value.copy(isDiscardDialogVisible = false))
+    publish(state.value.copy(isDiscardDialogVisible = false, leaveTab = null))
   }
 
   override fun discard() {
     if (state.value.status != SoundboardEditStatus.IDLE) return
     val accountId = userId
+    val leaveTab = state.value.leaveTab
     accountObservation?.cancel()
     publish(
         state.value.copy(
@@ -273,7 +275,8 @@ class SoundboardEditViewModel(
       currentCoroutineContext().ensureActive()
       original = null
       hasImports = false
-      state.value = SoundboardEditUiState(status = SoundboardEditStatus.DISCARDED)
+      state.value =
+          SoundboardEditUiState(status = SoundboardEditStatus.DISCARDED, leaveTab = leaveTab)
     }
   }
 
