@@ -252,7 +252,6 @@ class GamePlayerViewModel(
 
   private data class CombatTurn(val ownerId: String, val sheetId: String, val round: Int)
 
-  /** Emits only player turn changes and clears a stale turn while reconnecting after a failure. */
   /**
    * Replaces the feed subscription with one for [groupId]. After a failure it keeps the entries
    * already shown, sets [GamePlayerUiState.activityFeedFailed] and tries again after
@@ -281,6 +280,7 @@ class GamePlayerViewModel(
     }
   }
 
+  /** Emits only player turn changes and clears a stale turn while reconnecting after a failure. */
   private fun observeCombatTurn(groupId: String): Flow<CombatTurn?> = flow {
     emitAll(sessionRepository.observeSession(groupId))
   }
