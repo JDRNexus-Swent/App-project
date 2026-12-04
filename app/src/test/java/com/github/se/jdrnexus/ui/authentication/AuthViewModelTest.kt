@@ -2,10 +2,10 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.authentication
 
-import com.github.se.jdrnexus.model.repository.AuthError
-import com.github.se.jdrnexus.model.repository.AuthRepository
-import com.github.se.jdrnexus.model.repository.AuthResult
-import com.github.se.jdrnexus.model.repository.AuthUser
+import com.github.se.jdrnexus.model.authentication.AuthError
+import com.github.se.jdrnexus.model.authentication.AuthRepository
+import com.github.se.jdrnexus.model.authentication.AuthResult
+import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.PendingWritesWorkspaceRepository
 import kotlinx.coroutines.CancellationException

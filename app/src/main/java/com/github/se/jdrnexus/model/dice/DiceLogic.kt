@@ -1,4 +1,4 @@
-package com.github.se.jdrnexus.model.repository
+package com.github.se.jdrnexus.model.dice
 
 import com.github.se.jdrnexus.ui.dice.*
 import kotlin.random.Random

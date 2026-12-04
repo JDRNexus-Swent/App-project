@@ -3,6 +3,8 @@ package com.github.se.jdrnexus.model.session
 
 import com.firebase.geofire.GeoFireUtils
 import com.firebase.geofire.GeoLocation
+import com.github.se.jdrnexus.model.authentication.AuthRepository
+import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.AVAILABLE_SEATS_FIELD
 import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.COORDINATES_FIELD
 import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.DATE_FIELD
@@ -13,8 +15,6 @@ import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.MAP_SES
 import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.TITLE_FIELD
 import com.github.se.jdrnexus.model.personalSpace.safeFirestoreRequest
 import com.github.se.jdrnexus.model.profile.ProfileRepository
-import com.github.se.jdrnexus.model.repository.AuthRepository
-import com.github.se.jdrnexus.model.repository.AuthUser
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore

@@ -4,6 +4,9 @@
 package com.github.se.jdrnexus.ui.editor
 
 import com.github.se.jdrnexus.codec.JDRFileCodecException
+import com.github.se.jdrnexus.model.authentication.AuthRepository
+import com.github.se.jdrnexus.model.authentication.AuthResult
+import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
@@ -18,9 +21,6 @@ import com.github.se.jdrnexus.model.personalSpace.GroupRepository
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.model.personalSpace.Placement
 import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
-import com.github.se.jdrnexus.model.repository.AuthRepository
-import com.github.se.jdrnexus.model.repository.AuthResult
-import com.github.se.jdrnexus.model.repository.AuthUser
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import kotlinx.coroutines.CancellationException
@@ -1382,13 +1382,13 @@ class EditFileViewModelTest {
     override val authState = MutableStateFlow<AuthUser?>(AuthUser(uid, null, null))
 
     override suspend fun signUpWithEmail(email: String, password: String, username: String) =
-        AuthResult.Failure(com.github.se.jdrnexus.model.repository.AuthError.UNKNOWN)
+        AuthResult.Failure(com.github.se.jdrnexus.model.authentication.AuthError.UNKNOWN)
 
     override suspend fun signInWithEmail(email: String, password: String) =
-        AuthResult.Failure(com.github.se.jdrnexus.model.repository.AuthError.UNKNOWN)
+        AuthResult.Failure(com.github.se.jdrnexus.model.authentication.AuthError.UNKNOWN)
 
     override suspend fun signInWithGoogle(idToken: String) =
-        AuthResult.Failure(com.github.se.jdrnexus.model.repository.AuthError.UNKNOWN)
+        AuthResult.Failure(com.github.se.jdrnexus.model.authentication.AuthError.UNKNOWN)
 
     override suspend fun signOut() = AuthResult.Success(Unit)
   }

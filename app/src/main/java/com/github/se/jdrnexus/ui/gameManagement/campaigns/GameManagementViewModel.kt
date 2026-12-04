@@ -5,6 +5,7 @@ package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.OfflineException
 import com.github.se.jdrnexus.model.connectivity.failWhenOffline
@@ -14,7 +15,6 @@ import com.github.se.jdrnexus.model.personalSpace.GroupRepository
 import com.github.se.jdrnexus.model.personalSpace.InvitationCodes
 import com.github.se.jdrnexus.model.personalSpace.InvitationError
 import com.github.se.jdrnexus.model.personalSpace.InvitationException
-import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.session.PlannedSession
 import com.github.se.jdrnexus.model.session.PlannedSessionRepository
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM

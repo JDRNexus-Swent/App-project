@@ -46,8 +46,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.github.se.jdrnexus.model.authentication.AuthRepository
+import com.github.se.jdrnexus.model.authentication.AuthRepositoryFirebase
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepositoryProvider
+import com.github.se.jdrnexus.model.dice.DiceLogic
+import com.github.se.jdrnexus.model.dice.DiceRepository
+import com.github.se.jdrnexus.model.dice.DiceRepositoryFirestore
 import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
 import com.github.se.jdrnexus.model.gameManagement.GameSessionRepositoryFirestore
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
@@ -61,11 +66,6 @@ import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
 import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.model.profile.ProfileRepository
 import com.github.se.jdrnexus.model.profile.ProfileRepositoryProvider
-import com.github.se.jdrnexus.model.repository.AuthRepository
-import com.github.se.jdrnexus.model.repository.AuthRepositoryFirebase
-import com.github.se.jdrnexus.model.repository.DiceLogic
-import com.github.se.jdrnexus.model.repository.DiceRepository
-import com.github.se.jdrnexus.model.repository.DiceRepositoryFirestore
 import com.github.se.jdrnexus.model.session.PlannedSessionRepository
 import com.github.se.jdrnexus.model.session.PlannedSessionRepositoryProvider
 import com.github.se.jdrnexus.model.soundboard.Media3SoundboardPlayer

@@ -1,8 +1,8 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.session
 
+import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 import com.github.se.jdrnexus.model.profile.ProfileRepositoryProvider
-import com.github.se.jdrnexus.model.repository.AuthRepositoryProvider
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore
 

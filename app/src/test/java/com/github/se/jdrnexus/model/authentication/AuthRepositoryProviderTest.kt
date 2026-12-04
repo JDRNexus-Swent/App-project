@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.model.repository
+package com.github.se.jdrnexus.model.authentication
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider

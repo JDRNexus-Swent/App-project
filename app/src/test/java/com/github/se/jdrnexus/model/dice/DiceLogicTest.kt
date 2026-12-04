@@ -1,5 +1,5 @@
 // Co-authored-by: AI Agent
-package com.github.se.jdrnexus.model.repository
+package com.github.se.jdrnexus.model.dice
 
 import com.github.se.jdrnexus.ui.dice.DiceType
 import org.junit.Assert.assertEquals

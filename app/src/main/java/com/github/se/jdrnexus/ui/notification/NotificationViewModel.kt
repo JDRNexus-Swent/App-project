@@ -3,8 +3,8 @@ package com.github.se.jdrnexus.ui.notification
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.notification.NotificationRepository
-import com.github.se.jdrnexus.model.repository.AuthRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow

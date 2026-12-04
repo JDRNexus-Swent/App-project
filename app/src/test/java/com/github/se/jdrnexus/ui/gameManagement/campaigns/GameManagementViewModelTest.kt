@@ -3,14 +3,14 @@
 package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
 import androidx.lifecycle.ViewModelStore
+import com.github.se.jdrnexus.model.authentication.AuthRepository
+import com.github.se.jdrnexus.model.authentication.AuthResult
+import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.model.personalSpace.GroupRepository
 import com.github.se.jdrnexus.model.personalSpace.InvitationError
 import com.github.se.jdrnexus.model.personalSpace.InvitationException
-import com.github.se.jdrnexus.model.repository.AuthRepository
-import com.github.se.jdrnexus.model.repository.AuthResult
-import com.github.se.jdrnexus.model.repository.AuthUser
 import com.github.se.jdrnexus.model.session.PlannedSession
 import com.github.se.jdrnexus.model.session.PlannedSessionError
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
@@ -1076,13 +1076,13 @@ class GameManagementViewModelTest {
     override val authState: Flow<AuthUser?> = authState ?: currentUser
 
     override suspend fun signUpWithEmail(email: String, password: String, username: String) =
-        AuthResult.Failure(com.github.se.jdrnexus.model.repository.AuthError.UNKNOWN)
+        AuthResult.Failure(com.github.se.jdrnexus.model.authentication.AuthError.UNKNOWN)
 
     override suspend fun signInWithEmail(email: String, password: String) =
-        AuthResult.Failure(com.github.se.jdrnexus.model.repository.AuthError.UNKNOWN)
+        AuthResult.Failure(com.github.se.jdrnexus.model.authentication.AuthError.UNKNOWN)
 
     override suspend fun signInWithGoogle(idToken: String) =
-        AuthResult.Failure(com.github.se.jdrnexus.model.repository.AuthError.UNKNOWN)
+        AuthResult.Failure(com.github.se.jdrnexus.model.authentication.AuthError.UNKNOWN)
 
     override suspend fun signOut() = AuthResult.Success(Unit)
   }

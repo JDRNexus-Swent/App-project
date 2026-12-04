@@ -1,12 +1,12 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.github.se.jdrnexus.ui.notification
 
+import com.github.se.jdrnexus.model.authentication.AuthRepository
+import com.github.se.jdrnexus.model.authentication.AuthResult
+import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.notification.Notification
 import com.github.se.jdrnexus.model.notification.NotificationRepository
 import com.github.se.jdrnexus.model.notification.NotificationType
-import com.github.se.jdrnexus.model.repository.AuthRepository
-import com.github.se.jdrnexus.model.repository.AuthResult
-import com.github.se.jdrnexus.model.repository.AuthUser
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.testNotification
 import kotlinx.coroutines.awaitCancellation
@@ -205,13 +205,13 @@ class NotificationViewModelTest {
     override val authState: Flow<AuthUser?> = currentUser
 
     override suspend fun signUpWithEmail(email: String, password: String, username: String) =
-        AuthResult.Failure(com.github.se.jdrnexus.model.repository.AuthError.UNKNOWN)
+        AuthResult.Failure(com.github.se.jdrnexus.model.authentication.AuthError.UNKNOWN)
 
     override suspend fun signInWithEmail(email: String, password: String) =
-        AuthResult.Failure(com.github.se.jdrnexus.model.repository.AuthError.UNKNOWN)
+        AuthResult.Failure(com.github.se.jdrnexus.model.authentication.AuthError.UNKNOWN)
 
     override suspend fun signInWithGoogle(idToken: String) =
-        AuthResult.Failure(com.github.se.jdrnexus.model.repository.AuthError.UNKNOWN)
+        AuthResult.Failure(com.github.se.jdrnexus.model.authentication.AuthError.UNKNOWN)
 
     override suspend fun signOut() = AuthResult.Success(Unit)
   }

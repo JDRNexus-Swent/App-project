@@ -102,7 +102,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.repository.DiceLogic
+import com.github.se.jdrnexus.model.dice.DiceLogic
 import com.github.se.jdrnexus.model.sensor.AccelerometerShakeDetector
 import com.github.se.jdrnexus.model.sensor.ShakeDetector
 import com.github.se.jdrnexus.resources.C

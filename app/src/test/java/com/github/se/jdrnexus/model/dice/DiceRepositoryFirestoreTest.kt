@@ -1,7 +1,9 @@
 // Co-authored-by: AI Agent
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.model.repository
+package com.github.se.jdrnexus.model.dice
 
+import com.github.se.jdrnexus.model.authentication.AuthRepository
+import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.ui.dice.DiceRollResult
 import com.github.se.jdrnexus.ui.dice.DiceType
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
