@@ -29,8 +29,8 @@ import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.help.HelpSeenRepository
-import com.github.se.jdrnexus.model.session.PlannedSession
-import com.github.se.jdrnexus.model.session.PlannedSessionRepository
+import com.github.se.jdrnexus.model.plannedSession.PlannedSession
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme

@@ -5,12 +5,12 @@ package com.github.se.jdrnexus.ui.game.player
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.github.se.jdrnexus.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.authentication.AuthRepository
-import com.github.se.jdrnexus.model.gameManagement.GameActivityEntry
-import com.github.se.jdrnexus.model.gameManagement.GamePlayerCombatant
-import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
-import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
+import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.game.GameActivityEntry
+import com.github.se.jdrnexus.model.game.GamePlayerCombatant
+import com.github.se.jdrnexus.model.game.GameSessionRepository
+import com.github.se.jdrnexus.model.game.GameSessionSnapshot
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.workspace.DocumentType

@@ -97,7 +97,10 @@ class EditFileLoreTests {
     assertEquals(
         "The Lost Kingdom",
         repository.updatedFiles.single().let {
-          com.github.se.jdrnexus.codec.JDRFileJsonCodec.deserializeLore(it.content).title
+          com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec.deserializeLore(
+                  it.content
+              )
+              .title
         },
     )
 

@@ -1,9 +1,9 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.model.gameManagement
+package com.github.se.jdrnexus.model.game
 
-import com.github.se.jdrnexus.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.dice.DiceRepository
+import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.firestore.safeFirestoreRequest
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.google.firebase.firestore.FieldValue

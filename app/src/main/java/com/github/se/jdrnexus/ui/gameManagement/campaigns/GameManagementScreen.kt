@@ -74,7 +74,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
-import com.github.se.jdrnexus.model.session.PlannedSession
+import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo

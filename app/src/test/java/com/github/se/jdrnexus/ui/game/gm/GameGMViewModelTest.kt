@@ -8,11 +8,11 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
-import com.github.se.jdrnexus.model.gameManagement.GameActivityEntry
-import com.github.se.jdrnexus.model.gameManagement.GameCombatNPC
-import com.github.se.jdrnexus.model.gameManagement.GameNpc
-import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
-import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
+import com.github.se.jdrnexus.model.game.GameActivityEntry
+import com.github.se.jdrnexus.model.game.GameCombatNPC
+import com.github.se.jdrnexus.model.game.GameNpc
+import com.github.se.jdrnexus.model.game.GameSessionRepository
+import com.github.se.jdrnexus.model.game.GameSessionSnapshot
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.ui.game.ActivityItem
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository

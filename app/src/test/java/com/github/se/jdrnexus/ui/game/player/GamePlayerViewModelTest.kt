@@ -2,7 +2,6 @@
 // Co-authored-by: Codex <noreply@openai.com>
 package com.github.se.jdrnexus.ui.game.player
 
-import com.github.se.jdrnexus.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.authentication.AuthError
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
@@ -11,13 +10,14 @@ import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
-import com.github.se.jdrnexus.model.gameManagement.GameActivityEntry
-import com.github.se.jdrnexus.model.gameManagement.GameCombatNPC
-import com.github.se.jdrnexus.model.gameManagement.GameCombatant
-import com.github.se.jdrnexus.model.gameManagement.GamePlayerCombatant
-import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
-import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
-import com.github.se.jdrnexus.model.gameManagement.withCombatEnded
+import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.game.GameActivityEntry
+import com.github.se.jdrnexus.model.game.GameCombatNPC
+import com.github.se.jdrnexus.model.game.GameCombatant
+import com.github.se.jdrnexus.model.game.GamePlayerCombatant
+import com.github.se.jdrnexus.model.game.GameSessionRepository
+import com.github.se.jdrnexus.model.game.GameSessionSnapshot
+import com.github.se.jdrnexus.model.game.withCombatEnded
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.workspace.DocumentType

@@ -10,9 +10,9 @@ import com.github.se.jdrnexus.model.map.MapGame
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapLocationRepository
 import com.github.se.jdrnexus.model.map.MapRepository
-import com.github.se.jdrnexus.model.session.PlannedSession
-import com.github.se.jdrnexus.model.session.PlannedSessionError
-import com.github.se.jdrnexus.model.session.PlannedSessionRepository
+import com.github.se.jdrnexus.model.plannedSession.PlannedSession
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionError
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeAuthRepository
 import com.github.se.jdrnexus.utils.FakeMapLocationRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository

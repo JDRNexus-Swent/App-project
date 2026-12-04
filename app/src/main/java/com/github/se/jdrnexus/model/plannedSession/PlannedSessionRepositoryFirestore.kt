@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.model.session
+package com.github.se.jdrnexus.model.plannedSession
 
 import com.firebase.geofire.GeoFireUtils
 import com.firebase.geofire.GeoLocation

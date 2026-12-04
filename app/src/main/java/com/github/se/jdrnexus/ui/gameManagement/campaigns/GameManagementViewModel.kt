@@ -15,8 +15,8 @@ import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.InvitationCodes
 import com.github.se.jdrnexus.model.group.InvitationError
 import com.github.se.jdrnexus.model.group.InvitationException
-import com.github.se.jdrnexus.model.session.PlannedSession
-import com.github.se.jdrnexus.model.session.PlannedSessionRepository
+import com.github.se.jdrnexus.model.plannedSession.PlannedSession
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi

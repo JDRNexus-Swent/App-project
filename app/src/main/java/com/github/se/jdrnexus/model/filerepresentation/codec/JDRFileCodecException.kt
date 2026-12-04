@@ -1,5 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-package com.github.se.jdrnexus.codec
+package com.github.se.jdrnexus.model.filerepresentation.codec
 
 /** Safe, consistent error for invalid JDR JSON or data that cannot be encoded. */
 class JDRFileCodecException(message: String, cause: Throwable) : Exception(message, cause) {

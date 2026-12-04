@@ -3,9 +3,9 @@ package com.github.se.jdrnexus.ui.game.gm
 
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
-import com.github.se.jdrnexus.model.gameManagement.GameCombatNPC
-import com.github.se.jdrnexus.model.gameManagement.GamePlayerCombatant
-import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
+import com.github.se.jdrnexus.model.game.GameCombatNPC
+import com.github.se.jdrnexus.model.game.GamePlayerCombatant
+import com.github.se.jdrnexus.model.game.GameSessionSnapshot
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
 import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
