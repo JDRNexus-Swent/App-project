@@ -1,7 +1,7 @@
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: OpenAI Codex
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.viewmodel
+package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

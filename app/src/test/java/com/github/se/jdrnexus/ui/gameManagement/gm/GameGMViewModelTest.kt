@@ -1,7 +1,7 @@
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.viewmodel
+package com.github.se.jdrnexus.ui.gameManagement.gm
 
 import androidx.lifecycle.ViewModel
 import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
@@ -15,11 +15,6 @@ import com.github.se.jdrnexus.model.gameManagement.GameSessionRepository
 import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.ui.game.ActivityItem
-import com.github.se.jdrnexus.ui.gameManagement.gm.CombatNPC
-import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMUiState
-import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModel
-import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModelFactory
-import com.github.se.jdrnexus.ui.gameManagement.gm.Npc
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
 import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository

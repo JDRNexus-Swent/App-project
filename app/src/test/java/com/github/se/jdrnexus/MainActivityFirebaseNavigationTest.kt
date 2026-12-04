@@ -19,11 +19,11 @@ import com.github.se.jdrnexus.model.repository.AuthRepositoryFirebase
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementTestTags
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewModel
 import com.github.se.jdrnexus.ui.home.TestTags
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
-import com.github.se.jdrnexus.viewmodel.GameManagementViewModel
 import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

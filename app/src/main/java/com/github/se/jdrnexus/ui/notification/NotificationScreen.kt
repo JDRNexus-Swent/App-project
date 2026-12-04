@@ -72,8 +72,6 @@ import com.github.se.jdrnexus.model.notification.NotificationType
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
-import com.github.se.jdrnexus.viewmodel.NotificationLoadState
-import com.github.se.jdrnexus.viewmodel.NotificationViewModelInterface
 import java.util.Date
 
 /** Bottom-bar tab highlighted on this screen: notifications are about campaigns. */

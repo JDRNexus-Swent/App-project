@@ -85,6 +85,8 @@ import com.github.se.jdrnexus.ui.edition.EditFileLore
 import com.github.se.jdrnexus.ui.game.GamePlayerViewModel
 import com.github.se.jdrnexus.ui.game.GameScreenPlayer
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementScreen
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewModel
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.GroupRole
 import com.github.se.jdrnexus.ui.gameManagement.gm.GameScreenGM
 import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModel
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupManagementScreen
@@ -99,8 +101,12 @@ import com.github.se.jdrnexus.ui.map.MapScreen
 import com.github.se.jdrnexus.ui.map.MapViewModel
 import com.github.se.jdrnexus.ui.notification.NotificationDestination
 import com.github.se.jdrnexus.ui.notification.NotificationScreen
+import com.github.se.jdrnexus.ui.notification.NotificationViewModel
+import com.github.se.jdrnexus.ui.notification.NotificationViewModelInterface
 import com.github.se.jdrnexus.ui.notification.destination
 import com.github.se.jdrnexus.ui.profile.ProfileScreen
+import com.github.se.jdrnexus.ui.profile.ProfileViewModel
+import com.github.se.jdrnexus.ui.profile.ProfileViewModelInterface
 import com.github.se.jdrnexus.ui.search.DocumentSearchInterfaceVM
 import com.github.se.jdrnexus.ui.search.DocumentSearchScope
 import com.github.se.jdrnexus.ui.search.DocumentSearchScreen
@@ -112,13 +118,7 @@ import com.github.se.jdrnexus.ui.soundboard.SoundboardScreen
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModel
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModelInterface
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
-import com.github.se.jdrnexus.viewmodel.GameManagementViewModel
-import com.github.se.jdrnexus.viewmodel.GroupRole
-import com.github.se.jdrnexus.viewmodel.NotificationViewModel
-import com.github.se.jdrnexus.viewmodel.NotificationViewModelInterface
 import com.github.se.jdrnexus.viewmodel.PersonalSpaceViewModel
-import com.github.se.jdrnexus.viewmodel.ProfileViewModel
-import com.github.se.jdrnexus.viewmodel.ProfileViewModelInterface
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map

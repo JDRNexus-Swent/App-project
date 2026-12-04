@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.viewmodel
+package com.github.se.jdrnexus.ui.profile
 
 import android.net.Uri
 import com.github.se.jdrnexus.model.profile.ProfileStats
