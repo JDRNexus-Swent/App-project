@@ -1,6 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.screen
+package com.github.se.jdrnexus.ui.search
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -15,12 +15,6 @@ import androidx.compose.ui.test.performTextInput
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.ui.search.DocumentSearchInterfaceVM
-import com.github.se.jdrnexus.ui.search.DocumentSearchResult
-import com.github.se.jdrnexus.ui.search.DocumentSearchScreen
-import com.github.se.jdrnexus.ui.search.DocumentSearchStatus
-import com.github.se.jdrnexus.ui.search.DocumentSearchUiState
-import com.github.se.jdrnexus.ui.search.SearchError
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
