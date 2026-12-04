@@ -1,6 +1,6 @@
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.ui.game
+package com.github.se.jdrnexus.ui.game.player
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

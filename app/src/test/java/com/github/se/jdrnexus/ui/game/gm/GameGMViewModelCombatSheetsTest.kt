@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.ui.gameManagement.gm
+package com.github.se.jdrnexus.ui.game.gm
 
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
@@ -8,11 +8,11 @@ import com.github.se.jdrnexus.model.gameManagement.GameSessionSnapshot
 import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.Placement
-import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModel.Companion.ENEMY_SHEET_NOT_FOUND_ERROR
-import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModel.Companion.GROUP_NOT_FOUND_ERROR
-import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModel.Companion.PLAYER_ALREADY_IN_COMBAT_ERROR
-import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModel.Companion.PLAYER_SHEET_NOT_FOUND_ERROR
-import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModel.Companion.UNREADABLE_SHEET_ERROR
+import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel.Companion.ENEMY_SHEET_NOT_FOUND_ERROR
+import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel.Companion.GROUP_NOT_FOUND_ERROR
+import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel.Companion.PLAYER_ALREADY_IN_COMBAT_ERROR
+import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel.Companion.PLAYER_SHEET_NOT_FOUND_ERROR
+import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel.Companion.UNREADABLE_SHEET_ERROR
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
 import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule

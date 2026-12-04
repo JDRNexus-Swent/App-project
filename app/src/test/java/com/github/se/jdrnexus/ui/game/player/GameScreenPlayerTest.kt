@@ -1,7 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.ui.game
+package com.github.se.jdrnexus.ui.game.player
 
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,6 +42,7 @@ import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.dice.formatModifier
+import com.github.se.jdrnexus.ui.game.ActivityItem
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow

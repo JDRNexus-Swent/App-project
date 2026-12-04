@@ -1,7 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.ui.game
+package com.github.se.jdrnexus.ui.game.player
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +49,7 @@ import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
+import com.github.se.jdrnexus.ui.game.ActivityFeed
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 
 /** Displays the player's turn and character sheet, saving pending edits before navigating away. */

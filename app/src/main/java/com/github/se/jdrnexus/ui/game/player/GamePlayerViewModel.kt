@@ -1,6 +1,6 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <noreply@openai.com>
-package com.github.se.jdrnexus.ui.game
+package com.github.se.jdrnexus.ui.game.player
 
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -18,6 +18,7 @@ import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
 import com.github.se.jdrnexus.model.personalSpace.observeGroupFiles
 import com.github.se.jdrnexus.model.personalSpace.toEdit
 import com.github.se.jdrnexus.model.repository.AuthRepository
+import com.github.se.jdrnexus.ui.game.toActivityItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

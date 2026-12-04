@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.ui.gameManagement.gm.sections
+package com.github.se.jdrnexus.ui.game.gm.sections
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -39,8 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.ui.gameManagement.gm.CombatSheet
-import com.github.se.jdrnexus.ui.gameManagement.gm.Combatant
+import com.github.se.jdrnexus.ui.game.gm.CombatSheet
+import com.github.se.jdrnexus.ui.game.gm.Combatant
 
 /**
  * Lets the GM pick a character sheet of the group and type its initiative.

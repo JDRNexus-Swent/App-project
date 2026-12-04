@@ -83,13 +83,13 @@ import com.github.se.jdrnexus.ui.dice.DiceViewModelFactory
 import com.github.se.jdrnexus.ui.editor.EditFileCharacter
 import com.github.se.jdrnexus.ui.editor.EditFileLore
 import com.github.se.jdrnexus.ui.editor.EditFileViewModel
-import com.github.se.jdrnexus.ui.game.GamePlayerViewModel
-import com.github.se.jdrnexus.ui.game.GameScreenPlayer
+import com.github.se.jdrnexus.ui.game.gm.GameScreenGM
+import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel
+import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel
+import com.github.se.jdrnexus.ui.game.player.GameScreenPlayer
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementScreen
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GroupRole
-import com.github.se.jdrnexus.ui.gameManagement.gm.GameScreenGM
-import com.github.se.jdrnexus.ui.gameManagement.gm.GameViewModelGMViewModel
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupManagementScreen
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupManagementViewModel
 import com.github.se.jdrnexus.ui.gameManagement.sessions.PlanSessionScreen

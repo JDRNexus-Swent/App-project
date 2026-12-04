@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.ui.gameManagement.gm
+package com.github.se.jdrnexus.ui.game.gm
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
@@ -31,7 +31,7 @@ import com.github.se.jdrnexus.model.filerepresentation.LoreFile
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.editor.EditFileSectionHeading
-import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GroupDocumentsLoadError
+import com.github.se.jdrnexus.ui.game.gm.sections.GroupDocumentsLoadError
 
 /**
  * Shows one group sheet in full screen, read-only: a lore's title and sections, or a character's

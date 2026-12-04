@@ -1,7 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <codex@openai.com>
-package com.github.se.jdrnexus.ui.gameManagement.gm.sections
+package com.github.se.jdrnexus.ui.game.gm.sections
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,9 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.ui.gameManagement.gm.CombatNPC
-import com.github.se.jdrnexus.ui.gameManagement.gm.Combatant
-import com.github.se.jdrnexus.ui.gameManagement.gm.PlayerCombatant
+import com.github.se.jdrnexus.ui.game.gm.CombatNPC
+import com.github.se.jdrnexus.ui.game.gm.Combatant
+import com.github.se.jdrnexus.ui.game.gm.PlayerCombatant
 
 /**
  * Shows the combat round and the combatants in turn order, with the current one highlighted. The

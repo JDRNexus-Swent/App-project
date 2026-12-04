@@ -1,6 +1,6 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <noreply@openai.com>
-package com.github.se.jdrnexus.ui.game
+package com.github.se.jdrnexus.ui.game.player
 
 import com.github.se.jdrnexus.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
@@ -23,14 +23,15 @@ import com.github.se.jdrnexus.model.repository.AuthError
 import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthResult
 import com.github.se.jdrnexus.model.repository.AuthUser
-import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.CHARACTER_REQUIRED_ERROR
-import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.CURRENT_HP_ERROR
-import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.CURRENT_HP_EXCEEDS_MAX_ERROR
-import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.FIRST_RETRY_DELAY_MS
-import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.GROUP_NOT_FOUND_ERROR
-import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.LOAD_ERROR
-import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.SAVE_ERROR
-import com.github.se.jdrnexus.ui.game.GamePlayerViewModel.Companion.SIGNED_OUT_ERROR
+import com.github.se.jdrnexus.ui.game.ActivityItem
+import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel.Companion.CHARACTER_REQUIRED_ERROR
+import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel.Companion.CURRENT_HP_ERROR
+import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel.Companion.CURRENT_HP_EXCEEDS_MAX_ERROR
+import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel.Companion.FIRST_RETRY_DELAY_MS
+import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel.Companion.GROUP_NOT_FOUND_ERROR
+import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel.Companion.LOAD_ERROR
+import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel.Companion.SAVE_ERROR
+import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel.Companion.SIGNED_OUT_ERROR
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
 import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule

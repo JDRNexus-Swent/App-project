@@ -1,7 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <codex@openai.com>
-package com.github.se.jdrnexus.ui.gameManagement.gm.sections
+package com.github.se.jdrnexus.ui.game.gm.sections
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,7 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.ui.gameManagement.gm.Npc
+import com.github.se.jdrnexus.ui.game.gm.Npc
 
 /**
  * Shows campaign NPC portraits and names in a horizontally scrollable row. Selecting an NPC lets

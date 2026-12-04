@@ -1,7 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <codex@openai.com>
-package com.github.se.jdrnexus.ui.gameManagement.gm
+package com.github.se.jdrnexus.ui.game.gm
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -50,15 +50,15 @@ import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
-import com.github.se.jdrnexus.ui.gameManagement.gm.sections.AddCombatantDialog
-import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmActivitySection
-import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmCombatSection
-import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmDocumentsSection
-import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmNpcDialog
-import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmNpcSection
-import com.github.se.jdrnexus.ui.gameManagement.gm.sections.GmSection
-import com.github.se.jdrnexus.ui.gameManagement.gm.sections.HiddenSections
-import com.github.se.jdrnexus.ui.gameManagement.gm.sections.InitiativeDialog
+import com.github.se.jdrnexus.ui.game.gm.sections.AddCombatantDialog
+import com.github.se.jdrnexus.ui.game.gm.sections.GmActivitySection
+import com.github.se.jdrnexus.ui.game.gm.sections.GmCombatSection
+import com.github.se.jdrnexus.ui.game.gm.sections.GmDocumentsSection
+import com.github.se.jdrnexus.ui.game.gm.sections.GmNpcDialog
+import com.github.se.jdrnexus.ui.game.gm.sections.GmNpcSection
+import com.github.se.jdrnexus.ui.game.gm.sections.GmSection
+import com.github.se.jdrnexus.ui.game.gm.sections.HiddenSections
+import com.github.se.jdrnexus.ui.game.gm.sections.InitiativeDialog
 
 /**
  * Connects the GM view model to the stateless game-master session UI.
