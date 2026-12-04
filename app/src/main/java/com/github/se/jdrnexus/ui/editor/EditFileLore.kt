@@ -1,4 +1,4 @@
-package com.github.se.jdrnexus.ui.edition
+package com.github.se.jdrnexus.ui.editor
 
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
@@ -39,8 +39,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
-import com.github.se.jdrnexus.ui.jdrfile.EditFileField
-import com.github.se.jdrnexus.ui.jdrfile.EditFileViewModel
 
 /** Test tags exposed by the lore editor for UI tests. */
 object EditFileLoreTestTags {

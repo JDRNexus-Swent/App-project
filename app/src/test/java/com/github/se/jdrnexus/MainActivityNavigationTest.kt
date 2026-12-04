@@ -73,11 +73,11 @@ import com.github.se.jdrnexus.ui.dice.DiceRollResult
 import com.github.se.jdrnexus.ui.dice.FlatDieView
 import com.github.se.jdrnexus.ui.dice.LocalDieView
 import com.github.se.jdrnexus.ui.dice.formatModifier
-import com.github.se.jdrnexus.ui.edition.EditFileLoreTestTags
+import com.github.se.jdrnexus.ui.editor.EditFileLoreTestTags
+import com.github.se.jdrnexus.ui.editor.EditFileViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementTestTags
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewModel
 import com.github.se.jdrnexus.ui.home.TestTags
-import com.github.se.jdrnexus.ui.jdrfile.EditFileViewModel
 import com.github.se.jdrnexus.ui.search.DocumentSearchInterfaceVM
 import com.github.se.jdrnexus.ui.search.DocumentSearchResult
 import com.github.se.jdrnexus.ui.search.DocumentSearchStatus

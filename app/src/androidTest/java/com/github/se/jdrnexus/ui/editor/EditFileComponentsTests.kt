@@ -1,5 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-package com.github.se.jdrnexus.screen
+package com.github.se.jdrnexus.ui.editor
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
@@ -18,10 +18,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.jdrnexus.ui.edition.EditFileErrorMessage
-import com.github.se.jdrnexus.ui.edition.EditFileSaveButton
-import com.github.se.jdrnexus.ui.edition.EditFileScaffold
-import com.github.se.jdrnexus.ui.edition.EditFileSectionHeading
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

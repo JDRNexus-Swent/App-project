@@ -1,7 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.ui.edition
+package com.github.se.jdrnexus.ui.editor
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,8 +46,6 @@ import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.ui.jdrfile.EditFileField
-import com.github.se.jdrnexus.ui.jdrfile.EditFileViewModel
 
 /**
  * Displays an editor for a character file, including its name, stats, actions, and save state.

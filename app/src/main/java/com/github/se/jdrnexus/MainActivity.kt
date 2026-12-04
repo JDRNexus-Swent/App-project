@@ -80,8 +80,9 @@ import com.github.se.jdrnexus.ui.components.showComingSoon
 import com.github.se.jdrnexus.ui.dice.DiceOfflineScreen
 import com.github.se.jdrnexus.ui.dice.DiceViewModel
 import com.github.se.jdrnexus.ui.dice.DiceViewModelFactory
-import com.github.se.jdrnexus.ui.edition.EditFileCharacter
-import com.github.se.jdrnexus.ui.edition.EditFileLore
+import com.github.se.jdrnexus.ui.editor.EditFileCharacter
+import com.github.se.jdrnexus.ui.editor.EditFileLore
+import com.github.se.jdrnexus.ui.editor.EditFileViewModel
 import com.github.se.jdrnexus.ui.game.GamePlayerViewModel
 import com.github.se.jdrnexus.ui.game.GameScreenPlayer
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementScreen
@@ -96,7 +97,6 @@ import com.github.se.jdrnexus.ui.gameManagement.sessions.PlanSessionViewModel
 import com.github.se.jdrnexus.ui.groupWorkSpace.GroupWorkSpaceScreen
 import com.github.se.jdrnexus.ui.groupWorkSpace.GroupWorkspaceViewModel
 import com.github.se.jdrnexus.ui.home.HomeScreen
-import com.github.se.jdrnexus.ui.jdrfile.EditFileViewModel
 import com.github.se.jdrnexus.ui.map.MapScreen
 import com.github.se.jdrnexus.ui.map.MapViewModel
 import com.github.se.jdrnexus.ui.notification.NotificationDestination
