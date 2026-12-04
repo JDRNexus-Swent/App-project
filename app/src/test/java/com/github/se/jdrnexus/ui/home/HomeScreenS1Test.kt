@@ -566,7 +566,7 @@ class HomeScreenS1Test {
 
   @Test
   @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
-  fun portraitAndSplitScreenKeepTheProfileEightDpAndLogOutFourDpFromTheEdges() {
+  fun portraitAndSplitScreenKeepTheProfileTwelveDpAndLogOutFourDpFromTheEdges() {
     setHomeInWindow(
         LandscapeTestSizes.PORTRAIT_PHONE,
         onProfileClick = {},
@@ -580,8 +580,8 @@ class HomeScreenS1Test {
       // The 4dp the top bar keeps around its items, plus PROFILE_BUTTON_EDGE_INSET before the
       // profile button only; no landscape inset.
       assertEquals(
-          "profile is not 8dp from the left edge at $size",
-          8f,
+          "profile is not 12dp from the left edge at $size",
+          12f,
           bounds(C.Tag.open_profile).left.value,
           0.5f,
       )

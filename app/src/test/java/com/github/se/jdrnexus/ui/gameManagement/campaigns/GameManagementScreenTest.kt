@@ -411,7 +411,7 @@ class GameManagementScreenTest {
     setContent(uiState = stateFor(), onProfileClick = {})
 
     // The 4dp the top bar keeps around its items, plus PROFILE_BUTTON_EDGE_INSET.
-    composeTestRule.onNodeWithTag(C.Tag.open_profile).assertLeftPositionInRootIsEqualTo(8.dp)
+    composeTestRule.onNodeWithTag(C.Tag.open_profile).assertLeftPositionInRootIsEqualTo(12.dp)
   }
 
   @Test

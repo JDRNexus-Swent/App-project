@@ -30,7 +30,7 @@ private val PROFILE_BUTTON_SIZE = 38.dp
  * so the circle does not look stuck to the screen edge. Home uses its larger landscape inset
  * instead when it is in landscape.
  */
-val PROFILE_BUTTON_EDGE_INSET = 4.dp
+val PROFILE_BUTTON_EDGE_INSET = 8.dp
 
 /**
  * Round avatar button opening the profile screen, meant for a top bar's leading slot. Home and
