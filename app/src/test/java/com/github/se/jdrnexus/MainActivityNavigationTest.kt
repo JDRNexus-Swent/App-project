@@ -64,6 +64,8 @@ import com.github.se.jdrnexus.model.repository.AuthUser
 import com.github.se.jdrnexus.model.soundboard.AudioFile
 import com.github.se.jdrnexus.model.soundboard.ImportedAudio
 import com.github.se.jdrnexus.model.soundboard.Soundboard
+import com.github.se.jdrnexus.model.soundboard.SoundboardError
+import com.github.se.jdrnexus.model.soundboard.SoundboardException
 import com.github.se.jdrnexus.model.soundboard.SoundboardPlayer
 import com.github.se.jdrnexus.model.soundboard.SoundboardRepository
 import com.github.se.jdrnexus.resources.C
@@ -2109,6 +2111,13 @@ class MainActivityNavigationTest {
           else saved.map { if (it.id == soundboard.id) soundboard else it }
       return Result.success(Unit)
     }
+
+    override suspend fun saveVolumes(
+        userId: String,
+        soundboardId: String,
+        ambienceVolume: Float,
+        effectsVolume: Float,
+    ): Result<Unit> = Result.failure(SoundboardException(SoundboardError.UNKNOWN))
 
     override suspend fun importAudio(userId: String, source: Uri): Result<ImportedAudio> =
         error("Navigation tests do not import audio")
