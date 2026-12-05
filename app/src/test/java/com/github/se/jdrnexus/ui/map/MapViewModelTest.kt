@@ -901,14 +901,32 @@ class MapViewModelTest {
   }
 
   @Test
+  fun selectedGameShowsTheReloadedDetails() = runTest {
+    val repository = FakeMapRepository(games = listOf(game("one")))
+    val viewModel = createViewModel(repository, FakeMapLocationRepository())
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+    viewModel.selectGame("one")
+    assertEquals("Campaign one", viewModel.uiState.value.selectedGame?.title)
+
+    repository.response = CompletableDeferred(listOf(game("one").copy(title = "Renamed")))
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+
+    assertEquals("Renamed", viewModel.uiState.value.selectedGame?.title)
+  }
+
+  @Test
   fun selectionDoesNotReappearAfterItsGameLeavesAndReturns() = runTest {
     val viewModel =
         createViewModel(FakeMapRepository(games = listOf(game("one"))), FakeMapLocationRepository())
     viewModel.loadNearbyGames()
     advanceUntilIdle()
     viewModel.selectGame("one")
+    assertEquals("one", viewModel.uiState.value.selectedGame?.id)
     viewModel.onFiltersChange(MapFilters(gameSystem = "D&D"))
     viewModel.applyFilters()
+    assertTrue(viewModel.uiState.value.games.isEmpty())
 
     viewModel.onFiltersChange(MapFilters())
     viewModel.applyFilters()
