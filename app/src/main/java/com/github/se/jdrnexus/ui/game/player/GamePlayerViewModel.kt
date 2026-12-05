@@ -6,13 +6,13 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
-import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.game.GameActivityEntry
 import com.github.se.jdrnexus.model.game.GamePlayerCombatant
 import com.github.se.jdrnexus.model.game.GameSessionRepository
 import com.github.se.jdrnexus.model.game.GameSessionSnapshot
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
