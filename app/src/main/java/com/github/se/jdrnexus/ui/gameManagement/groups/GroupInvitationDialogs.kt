@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -110,12 +111,16 @@ private fun InvitationError.withoutOfflineHint(isOnline: Boolean): InvitationErr
 }
 
 /**
- * Uppercases [input] and keeps only characters a code can contain, up to the length of a generated
- * code. Characters like `0`, `O`, `1`, `I` or `L` are never in a code, so they are dropped as the
- * user types.
+ * Uppercases [input] and keeps only characters a code can contain, up to
+ * [InvitationCodes.MAX_ACCEPTED_LENGTH], so codes generated with 8 characters before codes became 6
+ * long still fit. Characters like `0`, `O`, `1`, `I` or `L` are never in a code, so they are
+ * dropped as the user types.
  */
 internal fun cleanInvitationCodeInput(input: String): String =
-    input.uppercase().filter { it in InvitationCodes.ALPHABET }.take(InvitationCodes.LENGTH)
+    input
+        .uppercase()
+        .filter { it in InvitationCodes.ALPHABET }
+        .take(InvitationCodes.MAX_ACCEPTED_LENGTH)
 
 /**
  * Shows a group's invitation code with copy, share and regenerate actions.
@@ -168,6 +173,8 @@ internal fun InviteDialog(
         stringResource(R.string.invite_dialog_subtitle, groupName),
         color = colors.secondaryText,
         fontSize = 13.sp,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
     )
     Column(
         modifier =
