@@ -2,8 +2,6 @@
 package com.github.se.jdrnexus.ui.dice
 
 import com.github.se.jdrnexus.model.dice.DiceType
-import com.github.se.jdrnexus.model.dice.crossProduct
-import com.github.se.jdrnexus.model.dice.dotProduct
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
 import dev.romainguy.kotlin.math.normalize

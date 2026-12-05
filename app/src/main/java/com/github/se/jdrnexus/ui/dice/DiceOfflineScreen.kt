@@ -105,8 +105,6 @@ import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.dice.DiceLogic
 import com.github.se.jdrnexus.model.dice.DiceRollResult
 import com.github.se.jdrnexus.model.dice.DiceType
-import com.github.se.jdrnexus.model.dice.RollMotion
-import com.github.se.jdrnexus.model.dice.landingScale
 import com.github.se.jdrnexus.model.sensor.AccelerometerShakeDetector
 import com.github.se.jdrnexus.model.sensor.ShakeDetector
 import com.github.se.jdrnexus.resources.C
