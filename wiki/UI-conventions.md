@@ -21,7 +21,7 @@ interfaces and must not import Firebase or repository implementations.
 
 ## Shared components
 
-Use `AppTopBar` and `ScreenBottomBar` from `resources/ScreenBars.kt` rather
+Use `AppTopBar` and `ScreenBottomBar` from `ui/components/ScreenBars.kt` rather
 than creating screen-specific navigation bars. Primary signed-in screens show
 the shared bottom bar; secondary screens use the shared top bar when they need
 a title or back action.

@@ -40,19 +40,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.github.se.jdrnexus.FolderItem
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.personalSpace.JDRFile
-import com.github.se.jdrnexus.model.personalSpace.isContainer
-import com.github.se.jdrnexus.resources.AppTopBar
+import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.isContainer
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.personalSpace.FolderItem
 
 /**
  * Searches the files of a workspace by name.
  *
  * @param onDocumentClicked opens a lore or character result.
  * @param onFolderClicked opens a folder result in its workspace; the result carries the folders
- *   above it ([DocumentSearchResult.folderIds]).
+ *   above it ([DocumentSearchResult.folders]).
  * @param rootPathLabel the location shown for a result at the root of the searched workspace, such
  *   as "Personal Space" or the group's name.
  */
@@ -157,10 +157,8 @@ fun DocumentSearchScreen(
           ) {
             items(uiState.results, key = { it.file.id }) { result ->
               FolderItem(
-                  folder =
-                      result.file.copy(
-                          content = result.folderPath.joinToString(" / ").ifEmpty { rootPathLabel }
-                      ),
+                  folder = result.file,
+                  description = result.folderPath.joinToString(" / ").ifEmpty { rootPathLabel },
                   onFolderClicked = {
                     if (result.file.isContainer()) onFolderClicked(result)
                     else onDocumentClicked(result.file)

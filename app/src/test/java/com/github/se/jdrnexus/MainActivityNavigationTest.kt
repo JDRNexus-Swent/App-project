@@ -4,6 +4,7 @@
 package com.github.se.jdrnexus
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
@@ -25,8 +27,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.ViewModel
@@ -36,61 +40,79 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.jdrnexus.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.authentication.AuthError
+import com.github.se.jdrnexus.model.authentication.AuthRepository
+import com.github.se.jdrnexus.model.authentication.AuthResult
+import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
+import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.group.CampaignGroup
+import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.map.MapGame
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapRepository
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
-import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
-import com.github.se.jdrnexus.model.personalSpace.DocumentType
-import com.github.se.jdrnexus.model.personalSpace.FileEdit
-import com.github.se.jdrnexus.model.personalSpace.GroupRepository
-import com.github.se.jdrnexus.model.personalSpace.JDRFile
-import com.github.se.jdrnexus.model.personalSpace.Placement
-import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
 import com.github.se.jdrnexus.model.profile.ProfileRepositoryProvider
-import com.github.se.jdrnexus.model.repository.AuthError
-import com.github.se.jdrnexus.model.repository.AuthRepository
-import com.github.se.jdrnexus.model.repository.AuthResult
-import com.github.se.jdrnexus.model.repository.AuthUser
+import com.github.se.jdrnexus.model.profile.UserProfile
+import com.github.se.jdrnexus.model.soundboard.AudioFile
+import com.github.se.jdrnexus.model.soundboard.ImportedAudio
+import com.github.se.jdrnexus.model.soundboard.Soundboard
+import com.github.se.jdrnexus.model.soundboard.SoundboardError
+import com.github.se.jdrnexus.model.soundboard.SoundboardException
+import com.github.se.jdrnexus.model.soundboard.SoundboardPlayer
+import com.github.se.jdrnexus.model.soundboard.SoundboardRepository
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.FileEdit
+import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.Placement
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.authentication.AuthStatus
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
+import com.github.se.jdrnexus.ui.dice.DiceRollResult
 import com.github.se.jdrnexus.ui.dice.FlatDieView
 import com.github.se.jdrnexus.ui.dice.LocalDieView
-import com.github.se.jdrnexus.ui.edition.EditFileCharacterTestTags
-import com.github.se.jdrnexus.ui.edition.EditFileLoreTestTags
+import com.github.se.jdrnexus.ui.dice.formatModifier
+import com.github.se.jdrnexus.ui.editor.EditFileLoreTestTags
+import com.github.se.jdrnexus.ui.editor.EditFileViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementTestTags
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewModel
 import com.github.se.jdrnexus.ui.home.TestTags
-import com.github.se.jdrnexus.ui.jdrfile.EditFileViewModel
+import com.github.se.jdrnexus.ui.personalSpace.PersonalSpaceViewModel
 import com.github.se.jdrnexus.ui.search.DocumentSearchInterfaceVM
 import com.github.se.jdrnexus.ui.search.DocumentSearchResult
 import com.github.se.jdrnexus.ui.search.DocumentSearchStatus
 import com.github.se.jdrnexus.ui.search.DocumentSearchUiState
 import com.github.se.jdrnexus.ui.search.DocumentSearchViewModel
+import com.github.se.jdrnexus.ui.soundboard.SoundboardEditViewModel
 import com.github.se.jdrnexus.ui.soundboard.SoundboardUiState
+import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModel
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModelInterface
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
+import com.github.se.jdrnexus.utils.FakeDiceRepository
 import com.github.se.jdrnexus.utils.FakeNotificationViewModel
+import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeProfileRepository
 import com.github.se.jdrnexus.utils.LOADED_PROFILE_STATE
 import com.github.se.jdrnexus.utils.NavigationGameSessionRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.RecordingProfileViewModel
+import com.github.se.jdrnexus.utils.effect
+import com.github.se.jdrnexus.utils.plannedSession
 import com.github.se.jdrnexus.utils.tapInOneFrame
-import com.github.se.jdrnexus.viewmodel.GameManagementViewModel
-import com.github.se.jdrnexus.viewmodel.PersonalSpaceViewModel
 import com.google.firebase.FirebaseApp
+import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -114,7 +136,7 @@ class MainActivityNavigationTest {
 
     scrollToTag(SIGN_IN_SCROLL_CONTAINER, C.Tag.sign_in_sign_up)
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).assertIsDisplayed().performClick()
-    scrollToTag(SIGN_UP_SCROLL_CONTAINER, C.Tag.sign_up_sign_in)
+    scrollToTag(C.Tag.sign_up_scroll_container, C.Tag.sign_up_sign_in)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).performClick()
     scrollToTag(SIGN_IN_SCROLL_CONTAINER, C.Tag.sign_in_sign_up)
@@ -233,7 +255,7 @@ class MainActivityNavigationTest {
       repeat(10) { click() }
     }
     waitForTag(C.Tag.sign_up_sign_in)
-    scrollToTag(SIGN_UP_SCROLL_CONTAINER, C.Tag.sign_up_sign_in)
+    scrollToTag(C.Tag.sign_up_scroll_container, C.Tag.sign_up_sign_in)
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).assertIsDisplayed().performClick()
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).assertIsDisplayed()
@@ -243,7 +265,7 @@ class MainActivityNavigationTest {
       repeat(10) { click() }
     }
     waitForTag(C.Tag.sign_up_sign_in)
-    scrollToTag(SIGN_UP_SCROLL_CONTAINER, C.Tag.sign_up_sign_in)
+    scrollToTag(C.Tag.sign_up_scroll_container, C.Tag.sign_up_sign_in)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).performTouchInput {
       repeat(10) { click() }
     }
@@ -334,9 +356,10 @@ class MainActivityNavigationTest {
   }
 
   @Test
-  fun homeNavigationOpensDiceAndReturnsHome() {
+  fun homeNavigationOpensOfflineDiceAndReturnsHome() {
     val repository = FakeAuthRepository()
-    showApp(repository)
+    val diceRepository = FakeDiceRepository()
+    showApp(repository, diceRepository = diceRepository)
 
     composeTestRule.onNodeWithTag(C.Tag.sign_in_email).performTextInput("hero@example.com")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_password).performTextInput("secret1")
@@ -346,10 +369,12 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(TestTags.DICEBUTTON).performClick()
     waitForTag(C.Tag.dice_offline_screen)
     composeTestRule.onNodeWithTag(C.Tag.dice_offline_screen).assertIsDisplayed()
+    rollTheDice()
     composeTestRule.onNodeWithTag(C.Tag.dice_offline_close).performClick()
 
     composeTestRule.onNodeWithTag(TestTags.TITLE).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.dice_offline_screen).assertIsNotDisplayed()
+    assertEquals(emptyList<Pair<String, DiceRollResult>>(), diceRepository.savedRolls)
   }
 
   @Test
@@ -727,15 +752,118 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_item).performClick()
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_character).performClick()
 
-    waitForTag(EditFileCharacterTestTags.LIST)
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.LIST).assertIsDisplayed()
+    waitForTag(C.Tag.edit_character_list)
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).assertIsDisplayed()
     val created = workspaceRepository.createdFiles.single()
     assertEquals(DocumentType.CHARACTER, created.type)
     assertEquals(Placement("group-1", false), created.placements["group-1"])
 
-    composeTestRule.onNodeWithTag(EditFileCharacterTestTags.BACK).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_back).performClick()
     waitForTag(C.Tag.workspace_actions_fab)
     composeTestRule.onNodeWithTag(C.Tag.workspace_actions_fab).assertIsDisplayed()
+  }
+
+  // Creating a lore sheet in the group opens the lore editor, and back returns to the workspace.
+  @Test
+  fun groupWorkspaceCreateLoreOpensLoreEditorAndBackReturnsToWorkspace() {
+    val workspaceRepository = NavigationWorkspaceRepository()
+    showApp(groupRepository = groupRepository(), workspaceRepository = workspaceRepository)
+    signInAndOpenCampaigns()
+    waitForTag(C.Tag.enter_workspace_button)
+    composeTestRule.onNodeWithTag(C.Tag.enter_workspace_button).performClick()
+    waitForTag(C.Tag.workspace_actions_fab)
+
+    composeTestRule.onNodeWithTag(C.Tag.workspace_actions_fab).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_text).performClick()
+
+    waitForTag(EditFileLoreTestTags.LIST)
+    val created = workspaceRepository.createdFiles.single()
+    assertEquals(DocumentType.TEXT, created.type)
+    assertEquals("New lore", created.name)
+    assertEquals(Placement("group-1", false), created.placements["group-1"])
+
+    composeTestRule.onNodeWithTag(EditFileLoreTestTags.BACK).performClick()
+    waitForTag(C.Tag.workspace_actions_fab)
+    composeTestRule.onNodeWithTag(C.Tag.workspace_actions_fab).assertIsDisplayed()
+  }
+
+  // A lore sheet created in a personal folder opens the lore editor; back returns to that folder.
+  @Test
+  fun personalSpaceCreateLoreOpensLoreEditorAndBackReturnsToTheFolder() {
+    val authRepository = FakeAuthRepository()
+    val folder =
+        JDRFile(id = "atlas", name = "Atlas", ownerId = "user-1", type = DocumentType.FOLDER)
+    val workspaceRepository = NavigationWorkspaceRepository(listOf(folder))
+    showApp(
+        repository = authRepository,
+        workspaceRepository = workspaceRepository,
+        personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, authRepository),
+    )
+    signIn()
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+    waitForText(folder.name)
+    composeTestRule.onNodeWithText(folder.name).performClick()
+    // Inside the folder, its name is both the top bar title and the heading.
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithText(folder.name).fetchSemanticsNodes().size == 2
+    }
+
+    composeTestRule.onNodeWithContentDescription("Add item").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.personal_space_new_lore).performClick()
+
+    waitForTag(EditFileLoreTestTags.LIST)
+    val created = workspaceRepository.createdFiles.single()
+    assertEquals(DocumentType.TEXT, created.type)
+    assertEquals(folder.id, created.personalParentId)
+
+    composeTestRule.onNodeWithTag(EditFileLoreTestTags.BACK).performClick()
+    waitForText(folder.name)
+    composeTestRule.onAllNodesWithText(folder.name).assertCountEquals(2)
+  }
+
+  // Saving a lore names its file after its title, so the personal search finds it by that title.
+  @Test
+  fun savedLoreIsFoundByItsTitleInThePersonalSearch() {
+    val authRepository = FakeAuthRepository()
+    val workspaceRepository = NavigationWorkspaceRepository()
+    showApp(
+        repository = authRepository,
+        workspaceRepository = workspaceRepository,
+        personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, authRepository),
+        personalSearchViewModel =
+            DocumentSearchViewModel(
+                repository = workspaceRepository,
+                authRepository = authRepository,
+            ),
+    )
+    signIn()
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+    waitForText(PERSONAL_SPACE_TITLE)
+    composeTestRule.onNodeWithContentDescription("Add item").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.personal_space_new_lore).performClick()
+    waitForTag(EditFileLoreTestTags.LIST)
+
+    composeTestRule.onNodeWithTag("edit_lore_title").performTextReplacement("Dragon Atlas")
+    composeTestRule.onNodeWithTag("edit_lore_save").performClick()
+    waitForTag(C.Tag.search_open)
+    composeTestRule.onNodeWithTag(C.Tag.search_open).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.search_query).performTextInput("Atlas")
+
+    val createdId = workspaceRepository.createdFiles.single().id
+    waitForTag(C.Tag.searchResult(createdId))
+    composeTestRule.onNodeWithTag(C.Tag.searchResult(createdId)).assertTextContains("Dragon Atlas")
+  }
+
+  // A lore card in the personal space shows the lore's name, never its JSON content.
+  @Test
+  fun personalSpaceLoreCardNeverShowsItsJson() {
+    val loreFile = showAuthenticatedApp()
+
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+    waitForText(loreFile.name)
+
+    composeTestRule.onAllNodesWithText("\"type\":\"lore\"", substring = true).assertCountEquals(0)
   }
 
   @Test
@@ -1016,7 +1144,12 @@ class MainActivityNavigationTest {
     val workspaceRepository = FakeWorkspaceRepository(listOf(folder))
     val authViewModel = AuthViewModel(repository)
     val gameManagementViewModel =
-        GameManagementViewModel(FakeGroupRepository(), repository, FakeConnectivityRepository())
+        GameManagementViewModel(
+            FakeGroupRepository(),
+            repository,
+            FakeConnectivityRepository(),
+            FakePlannedSessionRepository(),
+        )
     val personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, repository)
     val editFileViewModel = EditFileViewModel(workspaceRepository)
     val searchViewModel = FakeSearchViewModel(folder)
@@ -1275,15 +1408,40 @@ class MainActivityNavigationTest {
   }
 
   @Test
-  fun gameMasterDiceOpensAndReturnsToTheGameScreen() {
-    openGameFromPlay(gameMasterId = "user-1")
+  fun gameMasterDiceSaveRollsForTheGroupAndReturnToTheGameScreen() {
+    val diceRepository = FakeDiceRepository()
+    openGameFromPlay(gameMasterId = "user-1", diceRepository = diceRepository)
     waitForTag(C.Tag.game_gm_dice)
 
     composeTestRule.onNodeWithTag(C.Tag.game_gm_dice).performClick()
     waitForTag(C.Tag.dice_offline_screen)
+    rollTheDice()
     Espresso.pressBack()
 
     waitForTag(C.Tag.game_gm_start_game)
+    assertEquals(listOf(GAME_GROUP_ID), diceRepository.savedRolls.map { (groupId, _) -> groupId })
+  }
+
+  @Test
+  fun groupRollThatCannotBeSavedShowsTheError() {
+    val diceRepository =
+        FakeDiceRepository().apply {
+          saveResult = Result.failure(IllegalStateException("Permission denied"))
+        }
+    openGameFromPlay(gameMasterId = "user-1", diceRepository = diceRepository)
+    waitForTag(C.Tag.game_gm_dice)
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_dice).performClick()
+    waitForTag(C.Tag.dice_offline_screen)
+
+    rollTheDice()
+
+    waitForTag(C.Tag.dice_offline_error)
+    // The die keeps the face of the roll that could not be saved: before any roll it shows no
+    // number, so this fails if the failed save cleared the result.
+    val (_, unsavedRoll) = diceRepository.savedRolls.single()
+    composeTestRule
+        .onNodeWithTag(C.Tag.dice_offline_result)
+        .assertTextEquals(unsavedRoll.rawValue.toString())
   }
 
   @Test
@@ -1343,14 +1501,114 @@ class MainActivityNavigationTest {
   }
 
   @Test
-  fun newUserOpensTheirEmptySoundboard() {
-    // No fake: the app builds the real soundboard VM on the device's (empty) Room database.
+  fun editingEmptyPlaybackOpensANewDraftAndBackReturnsToPlayback() {
+    // Exercise both default ViewModel factories against the empty local database.
     showApp(soundboardViewModelFactory = null)
     signIn()
-
     composeTestRule.onNodeWithTag(TestTags.SOUNDBOARDBUTTON).performClick()
+    waitForTag(C.Tag.soundboard_empty)
+
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).assertIsDisplayed().performClick()
+    waitForTag(C.Tag.soundboard_edit_name)
+
+    assertSoundboardDraftName("")
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+    waitForTag(C.Tag.soundboard_empty)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertDoesNotExist()
+  }
+
+  @Test
+  fun systemBackWhileEditorIsOpeningReturnsToPlayback() {
+    openPlaybackWithSoundboards()
+    waitForTag(C.Tag.soundboard_empty)
+
+    with(composeTestRule.mainClock) {
+      autoAdvance = false
+      try {
+        composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).performClick()
+        advanceTimeBy(64)
+        composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertExists()
+        Espresso.pressBack()
+      } finally {
+        autoAdvance = true
+      }
+    }
 
     waitForTag(C.Tag.soundboard_empty)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_loading).assertDoesNotExist()
+  }
+
+  @Test
+  fun editingFirstSavedSoundboardOpensItsExactDraft() {
+    val first =
+        Soundboard("board/first?slot=1#track%2F", "Tavern", effects = listOf(effect("bell")))
+    val second = Soundboard("board-second", "Dungeon", effects = listOf(effect("door")))
+    openPlaybackWithSoundboards(first, second)
+    waitForTag(C.Tag.soundboard_content)
+
+    scrollToTag(C.Tag.soundboard_content, C.Tag.soundboard_edit)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).assertIsDisplayed().performClick()
+    waitForTag(C.Tag.soundboard_edit_name)
+
+    assertSoundboardDraftName("Tavern")
+  }
+
+  @Test
+  fun editingSavedSoundboardWithoutSoundsOpensItsExistingDraft() {
+    openPlaybackWithSoundboards(Soundboard("saved-empty", "Quiet Camp"))
+    waitForTag(C.Tag.soundboard_empty)
+
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).assertIsDisplayed().performClick()
+    waitForTag(C.Tag.soundboard_edit_name)
+
+    assertSoundboardDraftName("Quiet Camp")
+  }
+
+  @Test
+  fun savingNewSoundboardReturnsToPlayback() {
+    val repository = openNewSoundboardDraft("Campfire")
+    scrollToTag(C.Tag.soundboard_edit_content, C.Tag.soundboard_edit_save)
+
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_save).assertIsEnabled().performClick()
+
+    waitForTag(C.Tag.soundboard_empty)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertDoesNotExist()
+    assertEquals(listOf(Soundboard("new-board", "Campfire")), repository.boards.value)
+  }
+
+  @Test
+  fun editorHomeTabLeavesOnlyAfterDiscardConfirmation() {
+    val repository = openNewSoundboardDraft("Unsaved Campfire")
+    val homeTab = composeTestRule.onNodeWithTag(C.Tag.bottomTab("home"))
+
+    homeTab.performClick()
+    waitForTag(C.Tag.soundboard_edit_discard_cancel)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_discard_cancel).performClick()
+    assertSoundboardDraftName("Unsaved Campfire")
+
+    homeTab.performClick()
+    waitForTag(C.Tag.soundboard_edit_discard_confirm)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_discard_confirm).performClick()
+
+    waitForTag(TestTags.SOUNDBOARDBUTTON)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertDoesNotExist()
+    assertEquals(emptyList<Soundboard>(), repository.boards.value)
+  }
+
+  @Test
+  fun editorFilesTabReplacesTheCleanEditorOnTheBackStack() {
+    openPlaybackWithSoundboards()
+    waitForTag(C.Tag.soundboard_empty)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).performClick()
+    waitForTag(C.Tag.soundboard_edit_name)
+
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+    waitForText(PERSONAL_SPACE_TITLE)
+    Espresso.pressBack()
+
+    waitForTag(C.Tag.soundboard_empty)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertDoesNotExist()
   }
 
   @Test
@@ -1422,20 +1680,32 @@ class MainActivityNavigationTest {
   }
 
   @Test
-  fun playerDiceOpensAndReturnsToTheGameScreen() {
+  fun playerStatOpensTheGroupDiceWithItsModifierAndReturnsToTheGameScreen() {
     val strengthRoll = C.Tag.gamePlayerStatRoll("strength")
+    val diceRepository = FakeDiceRepository()
     openGameFromPlay(
         gameMasterId = "gm-1",
         workspaceRepository = NavigationWorkspaceRepository(listOf(playerCharacterFile())),
+        diceRepository = diceRepository,
     )
     waitForTag(C.Tag.game_player_character_name)
 
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag(strengthRoll))
     composeTestRule.onNodeWithTag(strengthRoll).performClick()
     waitForTag(C.Tag.dice_offline_screen)
+    composeTestRule
+        .onNodeWithTag(C.Tag.dice_offline_modifier_value)
+        .assertTextEquals(formatModifier(HERO_STRENGTH))
+    // The player can still change the modifier given by the stat before rolling.
+    composeTestRule.onNodeWithTag(C.Tag.dice_offline_modifier_increase).performClick()
+    rollTheDice()
     Espresso.pressBack()
 
     waitForTag(C.Tag.game_player_back)
+    assertEquals(
+        listOf(GAME_GROUP_ID to HERO_STRENGTH + 1),
+        diceRepository.savedRolls.map { (groupId, roll) -> groupId to roll.modifier },
+    )
   }
 
   @Test
@@ -1489,12 +1759,61 @@ class MainActivityNavigationTest {
     assertBackOnCampaigns(C.Tag.groupManagementMember("user-1"))
   }
 
+  @Test
+  fun theGroupMembersScreenNamesTheMembersByTheirProfile() {
+    val profiles = FakeProfileRepository()
+    profiles.savedProfiles = mapOf("gm-1" to UserProfile(userId = "gm-1", username = "Morgane"))
+
+    openGroupManagement(groupRepository("gm-1"), profiles)
+
+    composeTestRule.onNodeWithText("Morgane").assertIsDisplayed()
+  }
+
+  @Test
+  fun planSessionOpensThePlanningScreenOfTheGroupAndBackReturnsToCampaigns() {
+    showApp(groupRepository = groupRepository("user-1"))
+    signInAndOpenCampaigns()
+    waitForTag(C.Tag.plan_session_button)
+
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_button).performScrollTo().performClick()
+    waitForTag(C.Tag.plan_session_save)
+    composeTestRule.onNodeWithText("Plan session").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+
+    assertBackOnCampaigns(C.Tag.plan_session_save)
+  }
+
+  @Test
+  fun cancellingThePlannedSessionReturnsToCampaignsWithoutIt() {
+    val sessions = FakePlannedSessionRepository()
+    runBlocking {
+      sessions.saveNextSession(
+          plannedSession("group-1", dateTime = LocalDateTime.now().plusDays(7))
+      )
+    }
+    showApp(groupRepository = groupRepository("user-1"), plannedSessionRepository = sessions)
+    signInAndOpenCampaigns()
+    waitForTag(C.Tag.group_next_session)
+
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_button).performScrollTo().performClick()
+    waitForTag(C.Tag.plan_session_cancel)
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_cancel).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_confirm_cancel).performClick()
+
+    assertBackOnCampaigns(C.Tag.plan_session_cancel)
+    assertEquals(1, sessions.cancelCalls)
+    waitForTagToDisappear(C.Tag.group_next_session)
+  }
+
   /**
    * Signs in as `user-1`, opens Campaigns and taps the members button of the only group's card
    * ("Manage group" for its Game Master, "See group members" for a player).
    */
-  private fun openGroupManagement(groupRepository: NavigationGroupRepository) {
-    showApp(groupRepository = groupRepository)
+  private fun openGroupManagement(
+      groupRepository: NavigationGroupRepository,
+      profileRepository: FakeProfileRepository = FakeProfileRepository(),
+  ) {
+    showApp(groupRepository = groupRepository, profileRepository = profileRepository)
     signInAndOpenCampaigns()
     waitForTag(C.Tag.group_members_button)
     composeTestRule.onNodeWithTag(C.Tag.group_members_button).performClick()
@@ -1592,11 +1911,13 @@ class MainActivityNavigationTest {
       gameMasterId: String,
       gameRepository: NavigationGameSessionRepository = NavigationGameSessionRepository(),
       workspaceRepository: NavigationWorkspaceRepository = NavigationWorkspaceRepository(),
+      diceRepository: FakeDiceRepository = FakeDiceRepository(),
   ) {
     showApp(
         groupRepository = groupRepository(gameMasterId),
         workspaceRepository = workspaceRepository,
         gameSessionRepository = gameRepository,
+        diceRepository = diceRepository,
     )
   }
 
@@ -1605,8 +1926,9 @@ class MainActivityNavigationTest {
       gameMasterId: String,
       gameRepository: NavigationGameSessionRepository = NavigationGameSessionRepository(),
       workspaceRepository: NavigationWorkspaceRepository = NavigationWorkspaceRepository(),
+      diceRepository: FakeDiceRepository = FakeDiceRepository(),
   ) {
-    showGameApp(gameMasterId, gameRepository, workspaceRepository)
+    showGameApp(gameMasterId, gameRepository, workspaceRepository, diceRepository)
     signInAndOpenCampaigns()
     waitForTag(C.Tag.play_button)
     composeTestRule.onNodeWithTag(C.Tag.play_button).performClick()
@@ -1625,6 +1947,12 @@ class MainActivityNavigationTest {
     waitForTagToDisappear(C.Tag.help_sheet)
   }
 
+  /** Taps Roll on the open dice screen and waits for the roll, and its save, to finish. */
+  private fun rollTheDice() {
+    composeTestRule.onNodeWithTag(C.Tag.dice_offline_roll).performClick()
+    composeTestRule.waitForIdle()
+  }
+
   private fun waitForTagToDisappear(tag: String) {
     composeTestRule.waitUntil(5_000) {
       composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()
@@ -1640,13 +1968,14 @@ class MainActivityNavigationTest {
               JDRFileJsonCodec.serializeCharacter(
                   CharacterFile(
                       name = "Hero",
-                      stats = listOf(CharacterStat("strength", "Strength", 16.0)),
+                      stats =
+                          listOf(CharacterStat("strength", "Strength", HERO_STRENGTH.toDouble())),
                       actions = emptyList(),
                       hp = CharacterHealthPoints(current = 10, max = 20),
                   )
               ),
-          sharedGroupsIds = listOf("group-1"),
-          placements = mapOf("group-1" to Placement("group-1", false)),
+          sharedGroupsIds = listOf(GAME_GROUP_ID),
+          placements = mapOf(GAME_GROUP_ID to Placement(GAME_GROUP_ID, false)),
       )
 
   private fun showApp(
@@ -1654,10 +1983,16 @@ class MainActivityNavigationTest {
       groupRepository: NavigationGroupRepository? = null,
       workspaceRepository: NavigationWorkspaceRepository = NavigationWorkspaceRepository(),
       gameSessionRepository: NavigationGameSessionRepository? = null,
+      diceRepository: FakeDiceRepository = FakeDiceRepository(),
       connectivityRepository: FakeConnectivityRepository = FakeConnectivityRepository(),
       profileViewModel: RecordingProfileViewModel? = RecordingProfileViewModel(),
       authViewModel: AuthViewModel = AuthViewModel(repository),
       soundboardViewModelFactory: ViewModelProvider.Factory? = soundboardFactory,
+      personalSpaceViewModel: PersonalSpaceViewModel? = null,
+      personalSearchViewModel: DocumentSearchInterfaceVM? = null,
+      profileRepository: FakeProfileRepository = FakeProfileRepository(),
+      soundboardEditViewModelFactory: ViewModelProvider.Factory? = null,
+      plannedSessionRepository: FakePlannedSessionRepository = FakePlannedSessionRepository(),
   ) {
     val context = ApplicationProvider.getApplicationContext<Context>()
     if (FirebaseApp.getApps(context).isEmpty()) {
@@ -1679,10 +2014,16 @@ class MainActivityNavigationTest {
             workspaceRepository = workspaceRepository,
             editFileViewModel = editFileViewModel,
             gameSessionRepository = gameSessionRepository,
+            diceRepository = diceRepository,
             notificationViewModel = FakeNotificationViewModel(),
             connectivityRepository = connectivityRepository,
             profileViewModel = profileViewModel,
             soundboardViewModelFactory = soundboardViewModelFactory,
+            personalSpaceViewModel = personalSpaceViewModel,
+            personalSearchViewModel = personalSearchViewModel,
+            profileRepository = profileRepository,
+            soundboardEditViewModelFactory = soundboardEditViewModelFactory,
+            plannedSessionRepository = plannedSessionRepository,
         )
       }
     }
@@ -1702,6 +2043,89 @@ class MainActivityNavigationTest {
     signIn()
     composeTestRule.onNodeWithTag(TestTags.SOUNDBOARDBUTTON).performClick()
     waitForTag(C.Tag.soundboard_loading)
+  }
+
+  /** Opens the playback screen over a test-owned copy of the account's saved boards. */
+  private fun openPlaybackWithSoundboards(
+      vararg boards: Soundboard
+  ): NavigationSoundboardRepository {
+    val auth = FakeAuthRepository()
+    val repository = NavigationSoundboardRepository(boards.toList())
+    val player =
+        object : SoundboardPlayer {
+          override fun create(
+              audio: AudioFile,
+              onEvent: (SoundboardPlayer.Event) -> Unit,
+          ): SoundboardPlayer.Playback = error("Navigation tests do not start audio")
+        }
+    showApp(
+        repository = auth,
+        soundboardViewModelFactory =
+            viewModelFactory {
+              initializer<ViewModel> { SoundboardViewModel(repository, player, auth) }
+            },
+        soundboardEditViewModelFactory =
+            viewModelFactory {
+              initializer<ViewModel> { SoundboardEditViewModel(repository, auth) }
+            },
+    )
+    signIn()
+    composeTestRule.onNodeWithTag(TestTags.SOUNDBOARDBUTTON).performClick()
+    return repository
+  }
+
+  private fun openNewSoundboardDraft(name: String): NavigationSoundboardRepository {
+    val repository = openPlaybackWithSoundboards()
+    waitForTag(C.Tag.soundboard_empty)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).performClick()
+    waitForTag(C.Tag.soundboard_edit_name)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).performTextReplacement(name)
+    return repository
+  }
+
+  private fun assertSoundboardDraftName(name: String) {
+    composeTestRule
+        .onNodeWithTag(C.Tag.soundboard_edit_name)
+        .assertIsDisplayed()
+        .assert(hasEditableText(name))
+  }
+
+  /** Keeps the account's saved boards in creation order and emits changes to both screens. */
+  private class NavigationSoundboardRepository(initialBoards: List<Soundboard>) :
+      SoundboardRepository {
+    val boards = MutableStateFlow(initialBoards)
+
+    override fun getNewSoundboardId(): String = "new-board"
+
+    override fun observeSoundboards(userId: String): Flow<List<Soundboard>> = boards
+
+    override fun observeSoundboard(userId: String, soundboardId: String): Flow<Soundboard?> =
+        boards.map { saved ->
+          saved.firstOrNull { it.id == soundboardId }
+        }
+
+    override suspend fun saveSoundboard(userId: String, soundboard: Soundboard): Result<Unit> {
+      val saved = boards.value
+      boards.value =
+          if (saved.none { it.id == soundboard.id }) saved + soundboard
+          else saved.map { if (it.id == soundboard.id) soundboard else it }
+      return Result.success(Unit)
+    }
+
+    override suspend fun saveVolumes(
+        userId: String,
+        soundboardId: String,
+        ambienceVolume: Float,
+        effectsVolume: Float,
+    ): Result<Unit> = Result.failure(SoundboardException(SoundboardError.UNKNOWN))
+
+    override suspend fun importAudio(userId: String, source: Uri): Result<ImportedAudio> =
+        error("Navigation tests do not import audio")
+
+    override suspend fun deleteSoundboard(userId: String, soundboardId: String): Result<Unit> =
+        error("Navigation tests do not delete soundboards")
+
+    override suspend fun discardUnsavedImports(userId: String): Result<Unit> = Result.success(Unit)
   }
 
   private fun signInAndOpenCampaigns() {
@@ -1751,7 +2175,12 @@ class MainActivityNavigationTest {
     val authViewModel = AuthViewModel(repository)
     val personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, repository)
     val gameManagementViewModel =
-        GameManagementViewModel(groupRepository, repository, FakeConnectivityRepository())
+        GameManagementViewModel(
+            groupRepository,
+            repository,
+            FakeConnectivityRepository(),
+            FakePlannedSessionRepository(),
+        )
     val editFileViewModel = EditFileViewModel(workspaceRepository)
     composeTestRule.setContent {
       JDRNexusApp(
@@ -1793,7 +2222,7 @@ class MainActivityNavigationTest {
   private fun groupRepository(gameMasterId: String = "gm-1") =
       NavigationGroupRepository(
           CampaignGroup(
-              id = "group-1",
+              id = GAME_GROUP_ID,
               name = "The Sunken Crown",
               gameMasterId = gameMasterId,
               participantIds =
@@ -1912,8 +2341,16 @@ class MainActivityNavigationTest {
 
   private companion object {
     const val SIGN_IN_SCROLL_CONTAINER = "sign_in_scroll_container"
-    const val SIGN_UP_SCROLL_CONTAINER = "sign_up_scroll_container"
     const val PERSONAL_SPACE_TITLE = "My Space"
+
+    /**
+     * Id of the only group of [groupRepository], whose game screens Play opens; the player's
+     * character sheet is shared with it.
+     */
+    const val GAME_GROUP_ID = "group-1"
+
+    /** Strength of the player's character sheet, which its roll button gives as the modifier. */
+    const val HERO_STRENGTH = 16
 
     val UnusedGroupRepository =
         object : GroupRepository {

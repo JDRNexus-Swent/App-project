@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
+import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.ui.help.HelpPage
 
 /**
@@ -88,10 +88,12 @@ private fun ExampleCampaignCard(highlighted: Set<CampaignCardElement>) {
   CampaignGroupCard(
       group = group,
       isGameMaster = true,
+      nextSession = null,
       colors = gameManagementColors(),
       onEnterWorkspace = {},
       onPlay = {},
       onManageGroup = {},
+      onPlanSession = {},
       onInvite = {},
       inviteEnabled = true,
       highlighted = highlighted,

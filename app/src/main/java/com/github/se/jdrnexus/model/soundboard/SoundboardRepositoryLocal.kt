@@ -122,6 +122,13 @@ internal constructor(
         }
       }
 
+  override suspend fun saveVolumes(
+      userId: String,
+      soundboardId: String,
+      ambienceVolume: Float,
+      effectsVolume: Float,
+  ): Result<Unit> = Result.failure(SoundboardException(SoundboardError.UNKNOWN))
+
   override suspend fun deleteSoundboard(userId: String, soundboardId: String): Result<Unit> =
       request(userId) {
         writeLock.withLock {
