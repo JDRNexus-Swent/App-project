@@ -25,14 +25,14 @@ interface SoundboardRepository {
   fun getNewSoundboardId(): String
 
   /**
-   * Emits the user's saved soundboards in the order they were created, then again after every save
-   * or deletion. Emits an empty list if the user has none.
+   * Emits the user's saved soundboards in the order they were created, then again after every save,
+   * volume change or deletion. Emits an empty list if the user has none.
    */
   fun observeSoundboards(userId: String): Flow<List<Soundboard>>
 
   /**
-   * Emits the user's saved soundboard with id [soundboardId], then again after every save. Emits
-   * null if the user has no soundboard with that id, for example after it is deleted.
+   * Emits the user's saved soundboard with id [soundboardId], then again after every save or volume
+   * change. Emits null if the user has no soundboard with that id, for example after it is deleted.
    */
   fun observeSoundboard(userId: String, soundboardId: String): Flow<Soundboard?>
 
@@ -59,6 +59,21 @@ interface SoundboardRepository {
    *   did not create for this user. The saved soundboards are then left unchanged.
    */
   suspend fun saveSoundboard(userId: String, soundboard: Soundboard): Result<Unit>
+
+  /**
+   * Saves only the [Soundboard.ambienceVolume] and [Soundboard.effectsVolume] of the user's
+   * soundboard with id [soundboardId], leaving the rest of the saved board as it is.
+   *
+   * @return [SoundboardError.INVALID_VOLUME] if a volume is outside [MIN_VOLUME]..[MAX_VOLUME],
+   *   [SoundboardError.SOUNDBOARD_NOT_FOUND] if the user has no soundboard with that id. The saved
+   *   soundboard is then left unchanged.
+   */
+  suspend fun saveVolumes(
+      userId: String,
+      soundboardId: String,
+      ambienceVolume: Float,
+      effectsVolume: Float,
+  ): Result<Unit>
 
   /**
    * Deletes the user's soundboard with id [soundboardId], and the copies of its tracks and effects.

@@ -1,0 +1,141 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+package com.github.se.jdrnexus.ui.editor
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.LocalIsOnline
+import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class EditFileCharacterTest {
+  @get:Rule val composeTestRule = createComposeRule()
+
+  /** A character sheet long enough that its save button is far below the header. */
+  private val longCharacter =
+      JDRFile(
+          id = CHARACTER_ID,
+          name = "Ilyra Vane",
+          type = DocumentType.CHARACTER,
+          content =
+              """{"version":1,"type":"character","character":{"name":"Ilyra Vane","stats":[""" +
+                  (1..STAT_COUNT).joinToString(",") {
+                    """{"statID":"s$it","name":"Stat $it","value":$it}"""
+                  } +
+                  """],"actions":[],"hp":{"current":10,"max":10}}}""",
+      )
+
+  @Test
+  fun offlineBannerShowsWhileScrolledToTheBottomAndHidesOnReconnect() {
+    val viewModel = EditFileViewModel(NavigationWorkspaceRepository(listOf(longCharacter)))
+    viewModel.loadFile(CHARACTER_ID)
+    composeTestRule.waitUntil(TIMEOUT_MILLIS) { viewModel.uiState.value.character != null }
+    var isOnline by mutableStateOf(true)
+    composeTestRule.setContent {
+      SampleAppTheme {
+        CompositionLocalProvider(LocalIsOnline provides isOnline) {
+          EditFileCharacter(viewModel = viewModel, onBack = {}, onSaved = {})
+        }
+      }
+    }
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("save")
+
+    composeTestRule.runOnIdle { isOnline = false }
+
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner, useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_back).assertIsDisplayed()
+
+    composeTestRule.runOnIdle { isOnline = true }
+
+    composeTestRule.onNodeWithTag(C.Tag.offline_banner, useUnmergedTree = true).assertDoesNotExist()
+  }
+
+  @Test
+  fun currentHealthPointsAboveTheMaximumStayShownWithTheirErrorAfterLeavingTheField() {
+    val viewModel = showLoadedEditor()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_current_hp)
+        .performClick()
+        .performTextReplacement("25")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_max_hp).performClick()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_current_hp)
+        .assert(hasText("25"))
+        .assert(hasText(EditFileViewModel.CURRENT_HP_EXCEEDS_MAX_ERROR))
+    composeTestRule.runOnIdle {
+      assertEquals(
+          mapOf(EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_EXCEEDS_MAX_ERROR),
+          viewModel.uiState.value.fieldErrors,
+      )
+    }
+  }
+
+  @Test
+  fun aStatValueThatIsNotANumberLeavesNoErrorAfterLeavingTheField() {
+    val viewModel = showLoadedEditor()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.editCharacterStatValue("s1"))
+        .performClick()
+        .performTextReplacement("-")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_current_hp).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue("s1")).assert(hasText("1.0"))
+    composeTestRule.runOnIdle { assertTrue(viewModel.uiState.value.fieldErrors.isEmpty()) }
+  }
+
+  @Test
+  fun aPastedStatValueThatIsNotFiniteLeavesNoErrorAfterLeavingTheField() {
+    val viewModel = showLoadedEditor()
+
+    // Kotlin parses these as NaN and Infinity, which a stat value cannot hold.
+    listOf("NaN", "1e999").forEach { pasted ->
+      composeTestRule
+          .onNodeWithTag(C.Tag.editCharacterStatValue("s1"))
+          .performClick()
+          .performTextReplacement(pasted)
+      composeTestRule.onNodeWithTag(C.Tag.edit_character_current_hp).performClick()
+
+      composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue("s1")).assert(hasText("1.0"))
+      composeTestRule.runOnIdle { assertTrue(viewModel.uiState.value.fieldErrors.isEmpty()) }
+    }
+  }
+
+  /** Loads [longCharacter] into a real [EditFileViewModel] and shows its editor. */
+  private fun showLoadedEditor(): EditFileViewModel {
+    val viewModel = EditFileViewModel(NavigationWorkspaceRepository(listOf(longCharacter)))
+    viewModel.loadFile(CHARACTER_ID)
+    composeTestRule.waitUntil(TIMEOUT_MILLIS) { viewModel.uiState.value.character != null }
+    composeTestRule.setContent {
+      SampleAppTheme { EditFileCharacter(viewModel = viewModel, onBack = {}, onSaved = {}) }
+    }
+    return viewModel
+  }
+
+  private companion object {
+    const val CHARACTER_ID = "character-1"
+    const val STAT_COUNT = 12
+    const val TIMEOUT_MILLIS = 2_000L
+  }
+}

@@ -6,6 +6,7 @@ package com.github.se.jdrnexus.ui.gameManagement.campaigns
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -21,23 +22,26 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
+import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.RecordingInvitationVM
-import com.github.se.jdrnexus.viewmodel.GameManagementUiState
-import com.github.se.jdrnexus.viewmodel.GroupActionState
-import com.github.se.jdrnexus.viewmodel.GroupLoadState
-import com.github.se.jdrnexus.viewmodel.GroupRole
-import com.github.se.jdrnexus.viewmodel.UserGroup
+import com.github.se.jdrnexus.utils.plannedSession
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class GameManagementScreenTest {
@@ -110,6 +114,99 @@ class GameManagementScreenTest {
         .assertTextEquals("See group members")
         .performClick()
     assertEquals("player-group", opened)
+  }
+
+  @Test
+  fun gameMasterPlansTheNextSessionOfTheirGroup() {
+    var opened = ""
+    setContent(
+        uiState = stateFor(CampaignGroup(id = "gm-group", gameMasterId = "user-1")),
+        onPlanSession = { opened = it },
+    )
+
+    composeTestRule.onAllNodesWithTag(C.Tag.group_next_session).assertCountEquals(0)
+    composeTestRule
+        .onNodeWithTag(C.Tag.plan_session_button)
+        .performScrollTo()
+        .assertTextEquals("Plan session")
+        .performClick()
+    assertEquals("gm-group", opened)
+  }
+
+  @Test
+  fun gameMasterEditsThePlannedSessionAndSeesIt() {
+    val group = CampaignGroup(id = "gm-group", gameMasterId = "user-1")
+    setContent(
+        uiState = stateFor(group).copy(nextSessions = mapOf("gm-group" to sessionOf("gm-group")))
+    )
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.plan_session_button)
+        .performScrollTo()
+        .assertTextEquals("Edit session")
+    composeTestRule
+        .onNodeWithTag(C.Tag.group_next_session)
+        .assertTextEquals("Next session: $SESSION_WHEN · Le Barbare, Lausanne")
+  }
+
+  @Test
+  fun playerSeesTheNextSessionButCannotPlanIt() {
+    val group =
+        CampaignGroup(
+            id = "player-group",
+            gameMasterId = "another-user",
+            participantIds = listOf("user-1", "another-user"),
+        )
+    setContent(
+        uiState =
+            stateFor(group).copy(nextSessions = mapOf("player-group" to sessionOf("player-group")))
+    )
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.group_next_session)
+        .performScrollTo()
+        .assertTextEquals("Next session: $SESSION_WHEN · Le Barbare, Lausanne")
+    composeTestRule.onAllNodesWithTag(C.Tag.plan_session_button).assertCountEquals(0)
+  }
+
+  @Test
+  @Config(qualifiers = "w320dp-h700dp", fontScale = 1.3f)
+  @GraphicsMode(GraphicsMode.Mode.NATIVE) // real font metrics, so text widths are measured
+  fun cardButtonsKeepTheirLabelOnOneLine() {
+    val group = CampaignGroup(id = "gm-group", gameMasterId = "user-1")
+    setContent(
+        uiState = stateFor(group).copy(nextSessions = mapOf("gm-group" to sessionOf("gm-group")))
+    )
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_button).performScrollTo()
+
+    // A small phone with a large font: no button label may wrap or be cut.
+    for (label in listOf("Manage group", "Invite", "Edit session")) {
+      val layouts = mutableListOf<TextLayoutResult>()
+      composeTestRule.onNodeWithText(label, useUnmergedTree = true).performSemanticsAction(
+          SemanticsActions.GetTextLayoutResult
+      ) {
+        it(layouts)
+      }
+      // The first line holds the whole label, and nothing is cut after it.
+      assertEquals(label, label.length, layouts.single().getLineEnd(0))
+      assertEquals(label, 1, layouts.single().lineCount)
+    }
+  }
+
+  @Test
+  fun eachCardShowsTheSessionOfItsOwnGroup() {
+    setContent(
+        uiState =
+            stateFor(
+                    CampaignGroup(id = "with", name = "With", gameMasterId = "user-1"),
+                    CampaignGroup(id = "without", name = "Without", gameMasterId = "user-1"),
+                )
+                .copy(nextSessions = mapOf("with" to sessionOf("with")))
+    )
+
+    composeTestRule.onAllNodesWithTag(C.Tag.group_next_session).assertCountEquals(1)
+    composeTestRule.onAllNodesWithText("Plan session").assertCountEquals(1)
+    composeTestRule.onAllNodesWithText("Edit session").assertCountEquals(1)
   }
 
   @Test
@@ -400,6 +497,7 @@ class GameManagementScreenTest {
       onEnterWorkspace: (String) -> Unit = {},
       onPlay: (String, GroupRole) -> Unit = { _, _ -> },
       onManageGroup: (String) -> Unit = {},
+      onPlanSession: (String) -> Unit = {},
       onCreateGroup: () -> Unit = {},
       onDismissCreateDialog: () -> Unit = {},
       onRetryLoad: () -> Unit = {},
@@ -428,6 +526,7 @@ class GameManagementScreenTest {
             onEnterWorkspace = onEnterWorkspace,
             onPlay = onPlay,
             onManageGroup = onManageGroup,
+            onPlanSession = onPlanSession,
             invitationVM = RecordingInvitationVM(),
             onTabSelected = {},
             isOnline = isOnline.value,
@@ -439,6 +538,10 @@ class GameManagementScreenTest {
       }
     }
   }
+
+  /** A session of [groupId] at [SESSION_DATE_TIME], which [SESSION_WHEN] writes. */
+  private fun sessionOf(groupId: String) =
+      plannedSession(groupId, SESSION_DATE_TIME, placeName = "Le Barbare, Lausanne")
 
   private fun stateFor(vararg groups: CampaignGroup) =
       GameManagementUiState(
@@ -456,4 +559,14 @@ class GameManagementScreenTest {
               },
           loadState = if (groups.isEmpty()) GroupLoadState.Empty else GroupLoadState.Success,
       )
+
+  private companion object {
+    val SESSION_DATE_TIME: LocalDateTime = LocalDateTime.of(2026, 12, 5, 20, 0)
+
+    /** How the card writes [SESSION_DATE_TIME]: the localized date and time. */
+    val SESSION_WHEN: String =
+        SESSION_DATE_TIME.format(
+            DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+        )
+  }
 }

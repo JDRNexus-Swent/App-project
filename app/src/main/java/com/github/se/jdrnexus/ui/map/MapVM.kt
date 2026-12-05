@@ -22,6 +22,10 @@ data class MapGameUiModel(
     val dateTime: LocalDateTime,
     val availableSeats: Int,
     val distanceKm: Double? = null,
+    /**
+     * Whether this is the next session of one of the user's groups rather than a public listing.
+     */
+    val isOwnGroup: Boolean = false,
 )
 
 /** Filters selected in the map screen. */
