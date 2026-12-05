@@ -177,15 +177,15 @@ class GameManagementScreenTest {
   }
 
   @Test
-  fun loadErrorShowsRepositoryMessageAndRetryInvokesCallback() {
+  fun loadErrorShowsMessageAndRetryInvokesCallback() {
     var retries = 0
     setContent(
-        uiState = GameManagementUiState(loadState = GroupLoadState.Error("No connection")),
+        uiState = GameManagementUiState(loadState = GroupLoadState.Error),
         onRetryLoad = { retries++ },
     )
 
     composeTestRule.onNodeWithText("Couldn't load groups").assertIsDisplayed()
-    composeTestRule.onNodeWithText("No connection").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Unable to load groups.").assertIsDisplayed()
     composeTestRule.onNodeWithText("Retry loading").performClick()
 
     assertEquals(1, retries)
@@ -278,7 +278,7 @@ class GameManagementScreenTest {
                 .copy(
                     isCreateDialogOpen = true,
                     groupName = "Keep this name",
-                    createState = GroupActionState.Error("Offline"),
+                    createState = GroupActionState.Error(CreateGroupError.CREATE_FAILED),
                 ),
         onCreateGroup = { createClicks++ },
     )
@@ -323,7 +323,7 @@ class GameManagementScreenTest {
                     createState =
                         GroupActionState.Success(
                             groupId = "new-campaign",
-                            message = "New campaign was created.",
+                            groupName = "New campaign",
                         )
                 ),
         onDismissSuccess = { dismissClicks++ },
@@ -427,7 +427,7 @@ class GameManagementScreenTest {
     groupNameField.performTextInput("New campaign")
     composeTestRule.mainClock.advanceTimeBy(100)
     composeTestRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_CONFIRM).performClick()
-    composeTestRule.waitUntil(5_000) { viewModel.uiState.value.successMessage.isNotEmpty() }
+    composeTestRule.waitUntil(5_000) { viewModel.uiState.value.createdGroupName != null }
     composeTestRule.mainClock.advanceTimeBy(100)
     composeTestRule.onNodeWithText("New campaign was created.").assertIsDisplayed()
     assertEquals("New campaign", groupRepository.createdGroups.single().name)

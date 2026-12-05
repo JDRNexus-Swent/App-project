@@ -285,16 +285,16 @@ internal fun GameManagementScreenContent(
         }
         if (!isOnline) item { NeedsConnectionHint(isOnline = false) }
       }
-      if (uiState.successMessage.isNotEmpty()) {
+      uiState.createdGroupName?.let { groupName ->
         item {
           SuccessBanner(
-              message = uiState.successMessage,
+              message = stringResource(R.string.groups_created, groupName),
               colors = colors,
               onDismiss = onDismissSuccess,
           )
         }
       }
-      when (val loadState = uiState.loadState) {
+      when (uiState.loadState) {
         GroupLoadState.Loading -> item { GroupLoadingCard(colors) }
         GroupLoadState.SignedOut ->
             item {
@@ -304,10 +304,10 @@ internal fun GameManagementScreenContent(
                   modifier = Modifier.padding(vertical = 16.dp),
               )
             }
-        is GroupLoadState.Error ->
+        GroupLoadState.Error ->
             item {
               GroupLoadError(
-                  message = loadState.message,
+                  message = stringResource(R.string.groups_error_load),
                   colors = colors,
                   onRetry = onRetryLoad,
               )
@@ -1067,7 +1067,7 @@ private fun CreateGroupDialog(
   var nameTouched by rememberSaveable { mutableStateOf(false) }
   val nameIsEmpty = uiState.groupName.isBlank()
   val showRequiredError = nameTouched && nameIsEmpty
-  val isFailure = uiState.createError.isNotEmpty() && !nameIsEmpty
+  val isFailure = uiState.createError != null && !nameIsEmpty
   val dialogContent: @Composable () -> Unit = {
     Column(
         modifier =
@@ -1138,7 +1138,14 @@ private fun CreateGroupDialog(
       if (uiState.isCreatingGroup) {
         Text("Creating your group. Please wait...", color = colors.secondaryText, fontSize = 11.sp)
       }
-      if (isFailure) {
+      if (isFailure && uiState.createError == CreateGroupError.NOT_SIGNED_IN) {
+        // Retrying can't fix a signed-out user, so don't suggest checking the connection.
+        Text(
+            stringResource(R.string.groups_create_not_signed_in),
+            color = MaterialTheme.colorScheme.error,
+            fontSize = 12.sp,
+        )
+      } else if (isFailure) {
         Text(
             "Couldn't create your group.",
             color = MaterialTheme.colorScheme.error,
