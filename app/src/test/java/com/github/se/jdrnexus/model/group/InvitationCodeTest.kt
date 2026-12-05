@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.group
 
 import java.util.Random
@@ -13,7 +14,7 @@ class InvitationCodeTest {
   fun generatedCodeHasTheExpectedLength() {
     val code = InvitationCodes.generate(Random(1))
 
-    assertEquals(8, code.length)
+    assertEquals(6, code.length)
   }
 
   @Test
