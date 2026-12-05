@@ -71,8 +71,11 @@ data class MapStatus(
 data class MapUiState(
     /** Games loaded for the map that match [appliedFilters]. */
     val games: List<MapGameUiModel> = emptyList(),
-    /** The selected game, or null if none is selected or it no longer matches the filters. */
-    val selectedGame: MapGameUiModel? = null,
+    /**
+     * Id of the selected game in [games], or null if none is selected. Cleared when the game stops
+     * matching [appliedFilters] or a reload no longer returns it.
+     */
+    val selectedGameId: String? = null,
     /**
      * Coordinates of the last successful city search; cleared when the device location is fetched.
      */
@@ -100,6 +103,13 @@ data class MapUiState(
   /** Whether any map request is active. */
   val isLoading: Boolean
     get() = loadingOperations.isNotEmpty()
+
+  /**
+   * The game in [games] whose id is [selectedGameId], or null if none is selected. Read from
+   * [games] each time, so it always shows the latest loaded details of that game.
+   */
+  val selectedGame: MapGameUiModel?
+    get() = games.firstOrNull { it.id == selectedGameId }
 }
 
 /** UI-facing contract for discovering and selecting nearby campaign sessions. */
