@@ -127,7 +127,7 @@ class MapViewModel(
     _uiState.update { state ->
       val selected = gameId?.let { id -> state.games.firstOrNull { it.id == id } }
       state.copy(
-          selectedGame = selected,
+          selectedGameId = selected?.id,
           camera = selected?.let { MapCamera(it.coordinates, GAME_ZOOM) } ?: state.camera,
       )
     }
@@ -334,9 +334,10 @@ class MapViewModel(
               val hasSeats = !appliedFilters.onlyGamesWithAvailableSeats || game.availableSeats > 0
               matchesSystem && hasSeats
             }
-    val selected =
-        selectedGame?.id?.let { selectedId -> visibleGames.firstOrNull { it.id == selectedId } }
-    return copy(games = visibleGames, selectedGame = selected)
+    return copy(
+        games = visibleGames,
+        selectedGameId = selectedGameId?.takeIf { id -> visibleGames.any { it.id == id } },
+    )
   }
 
   private fun MapUiState.withEmptyStatus(
