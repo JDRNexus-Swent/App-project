@@ -2,6 +2,7 @@
 package com.github.se.jdrnexus.model.help
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -28,6 +29,6 @@ class HelpSeenRepositorySharedPreferences(
       withContext(ioDispatcher) { preferences.getBoolean(topic, false) }
 
   override suspend fun markSeen(topic: String) {
-    withContext(ioDispatcher) { preferences.edit().putBoolean(topic, true).apply() }
+    withContext(ioDispatcher) { preferences.edit { putBoolean(topic, true) } }
   }
 }

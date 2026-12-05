@@ -66,7 +66,7 @@ class HomeScreenS1Test {
     val background = Color(0xFF123456)
     composeTestRule.setContent {
       MaterialTheme(colorScheme = lightColorScheme(background = background)) {
-        HomeScreen(createViewModel())
+        HomeScreen(viewModel = createViewModel())
       }
     }
 
@@ -75,7 +75,7 @@ class HomeScreenS1Test {
 
   @Test
   fun displaysTitleQuicktoolsAndSharedBottomBar() {
-    composeTestRule.setContent { SampleAppTheme { HomeScreen(createViewModel()) } }
+    composeTestRule.setContent { SampleAppTheme { HomeScreen(viewModel = createViewModel()) } }
 
     composeTestRule.onNodeWithTag(TestTags.TITLE).assertIsDisplayed()
     composeTestRule.onNodeWithTag(TestTags.QUICKTOOLS).assertIsDisplayed()
@@ -173,7 +173,7 @@ class HomeScreenS1Test {
     var loggedOut = false
 
     composeTestRule.setContent {
-      SampleAppTheme { HomeScreen(viewModel, onLogout = { loggedOut = true }) }
+      SampleAppTheme { HomeScreen(viewModel = viewModel, onLogout = { loggedOut = true }) }
     }
     composeTestRule.onNodeWithText("Log out").performClick()
     composeTestRule.waitForIdle()
@@ -190,7 +190,7 @@ class HomeScreenS1Test {
     var loggedOut = false
 
     composeTestRule.setContent {
-      SampleAppTheme { HomeScreen(viewModel, onLogout = { loggedOut = true }) }
+      SampleAppTheme { HomeScreen(viewModel = viewModel, onLogout = { loggedOut = true }) }
     }
     composeTestRule.onNodeWithText("Log out").performClick()
     composeTestRule.waitForIdle()
@@ -206,7 +206,7 @@ class HomeScreenS1Test {
     val signOutResult = CompletableDeferred<AuthResult<Unit>>()
     val repository = FakeAuthRepository { signOutResult.await() }
     val viewModel = AuthViewModel(repository)
-    composeTestRule.setContent { SampleAppTheme { HomeScreen(viewModel) } }
+    composeTestRule.setContent { SampleAppTheme { HomeScreen(viewModel = viewModel) } }
 
     composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
     composeTestRule.waitUntil(5_000) { repository.signOutCalls == 1 }
@@ -229,7 +229,7 @@ class HomeScreenS1Test {
     val viewModel = AuthViewModel(repository, workspace)
     var loggedOut = false
     composeTestRule.setContent {
-      SampleAppTheme { HomeScreen(viewModel, onLogout = { loggedOut = true }) }
+      SampleAppTheme { HomeScreen(viewModel = viewModel, onLogout = { loggedOut = true }) }
     }
 
     composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
@@ -256,7 +256,7 @@ class HomeScreenS1Test {
     val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository(true))
     var loggedOut = false
     composeTestRule.setContent {
-      SampleAppTheme { HomeScreen(viewModel, onLogout = { loggedOut = true }) }
+      SampleAppTheme { HomeScreen(viewModel = viewModel, onLogout = { loggedOut = true }) }
     }
     composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
     composeTestRule.waitUntil(SIGN_OUT_TIMEOUT_MS) { viewModel.uiState.value.isSignOutWarningShown }
@@ -277,7 +277,7 @@ class HomeScreenS1Test {
     val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository(true))
     var loggedOut = false
     composeTestRule.setContent {
-      SampleAppTheme { HomeScreen(viewModel, onLogout = { loggedOut = true }) }
+      SampleAppTheme { HomeScreen(viewModel = viewModel, onLogout = { loggedOut = true }) }
     }
     composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
     composeTestRule.waitUntil(SIGN_OUT_TIMEOUT_MS) { viewModel.uiState.value.isSignOutWarningShown }
@@ -298,7 +298,7 @@ class HomeScreenS1Test {
     val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository(true))
     var logouts = 0
     composeTestRule.setContent {
-      SampleAppTheme { HomeScreen(viewModel, onLogout = { logouts++ }) }
+      SampleAppTheme { HomeScreen(viewModel = viewModel, onLogout = { logouts++ }) }
     }
     composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
     composeTestRule.waitUntil(SIGN_OUT_TIMEOUT_MS) { viewModel.uiState.value.isSignOutWarningShown }
@@ -318,7 +318,7 @@ class HomeScreenS1Test {
     val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository(false))
     var loggedOut = false
     composeTestRule.setContent {
-      SampleAppTheme { HomeScreen(viewModel, onLogout = { loggedOut = true }) }
+      SampleAppTheme { HomeScreen(viewModel = viewModel, onLogout = { loggedOut = true }) }
     }
 
     composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
@@ -334,7 +334,9 @@ class HomeScreenS1Test {
   fun personalSpaceButtonInvokesCallback() {
     var clicked = false
     composeTestRule.setContent {
-      SampleAppTheme { HomeScreen(createViewModel(), onPersonalSpaceClick = { clicked = true }) }
+      SampleAppTheme {
+        HomeScreen(viewModel = createViewModel(), onPersonalSpaceClick = { clicked = true })
+      }
     }
 
     composeTestRule.onNodeWithTag(TestTags.PSPACEBUTTON).performClick()
@@ -348,7 +350,7 @@ class HomeScreenS1Test {
   fun mapTabInvokesCallback() {
     var clicked = false
     composeTestRule.setContent {
-      SampleAppTheme { HomeScreen(createViewModel(), onMapClick = { clicked = true }) }
+      SampleAppTheme { HomeScreen(viewModel = createViewModel(), onMapClick = { clicked = true }) }
     }
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("map")).performClick()
@@ -358,7 +360,7 @@ class HomeScreenS1Test {
 
   @Test
   fun notificationBellIsHiddenWithoutNotificationCallback() {
-    composeTestRule.setContent { SampleAppTheme { HomeScreen(createViewModel()) } }
+    composeTestRule.setContent { SampleAppTheme { HomeScreen(viewModel = createViewModel()) } }
 
     composeTestRule.onAllNodesWithTag(C.Tag.notification_bell).assertCountEquals(0)
   }
@@ -369,7 +371,7 @@ class HomeScreenS1Test {
     composeTestRule.setContent {
       SampleAppTheme {
         HomeScreen(
-            createViewModel(),
+            viewModel = createViewModel(),
             unreadNotificationCount = UNREAD_NOTIFICATIONS,
             onNotificationsClick = { notificationClicks++ },
         )
@@ -392,7 +394,9 @@ class HomeScreenS1Test {
     val viewModel = AuthViewModel(repository)
     var notificationClicks = 0
     composeTestRule.setContent {
-      SampleAppTheme { HomeScreen(viewModel, onNotificationsClick = { notificationClicks++ }) }
+      SampleAppTheme {
+        HomeScreen(viewModel = viewModel, onNotificationsClick = { notificationClicks++ })
+      }
     }
 
     composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
@@ -406,7 +410,7 @@ class HomeScreenS1Test {
 
   @Test
   fun profileButtonIsHiddenWithoutProfileCallback() {
-    composeTestRule.setContent { SampleAppTheme { HomeScreen(createViewModel()) } }
+    composeTestRule.setContent { SampleAppTheme { HomeScreen(viewModel = createViewModel()) } }
 
     composeTestRule.onAllNodesWithTag(C.Tag.open_profile).assertCountEquals(0)
   }
@@ -415,7 +419,9 @@ class HomeScreenS1Test {
   fun profileButtonOpensProfile() {
     var profileClicks = 0
     composeTestRule.setContent {
-      SampleAppTheme { HomeScreen(createViewModel(), onProfileClick = { profileClicks++ }) }
+      SampleAppTheme {
+        HomeScreen(viewModel = createViewModel(), onProfileClick = { profileClicks++ })
+      }
     }
 
     composeTestRule.onNodeWithTag(C.Tag.open_profile).assertIsDisplayed().performClick()
@@ -427,7 +433,11 @@ class HomeScreenS1Test {
   fun profileButtonShowsTheProfilePicture() {
     composeTestRule.setContent {
       SampleAppTheme {
-        HomeScreen(createViewModel(), onProfileClick = {}, profilePictureUrl = PICTURE_URL)
+        HomeScreen(
+            viewModel = createViewModel(),
+            onProfileClick = {},
+            profilePictureUrl = PICTURE_URL,
+        )
       }
     }
 
@@ -443,7 +453,7 @@ class HomeScreenS1Test {
     val viewModel = AuthViewModel(repository)
     var profileClicks = 0
     composeTestRule.setContent {
-      SampleAppTheme { HomeScreen(viewModel, onProfileClick = { profileClicks++ }) }
+      SampleAppTheme { HomeScreen(viewModel = viewModel, onProfileClick = { profileClicks++ }) }
     }
 
     composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
@@ -670,7 +680,9 @@ class HomeScreenS1Test {
     screenSize = LandscapeTestSizes.PORTRAIT_PHONE
     composeTestRule.setContent {
       SampleAppTheme {
-        Box(Modifier.size(screenSize)) { HomeScreen(viewModel, onDiceClick = { diceClicks++ }) }
+        Box(Modifier.size(screenSize)) {
+          HomeScreen(viewModel = viewModel, onDiceClick = { diceClicks++ })
+        }
       }
     }
 
@@ -701,7 +713,7 @@ class HomeScreenS1Test {
     restorationTester.setContent {
       SampleAppTheme {
         Box(Modifier.size(LandscapeTestSizes.PHONE)) {
-          HomeScreen(viewModel, onDiceClick = { diceClicks++ })
+          HomeScreen(viewModel = viewModel, onDiceClick = { diceClicks++ })
         }
       }
     }
@@ -760,7 +772,7 @@ class HomeScreenS1Test {
         CompositionLocalProvider(LocalIsOnline provides online) {
           Box(Modifier.size(screenSize)) {
             HomeScreen(
-                createViewModel(),
+                viewModel = createViewModel(),
                 onProfileClick = onProfileClick,
                 onNotificationsClick = onNotificationsClick,
                 onDiceClick = onDiceClick,

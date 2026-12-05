@@ -72,8 +72,8 @@ object TestTags {
 
 @Composable
 fun HomeScreen(
-    viewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory),
     modifier: Modifier = Modifier,
+    viewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory),
     onLogout: () -> Unit = {},
     onPersonalSpaceClick: () -> Unit = {},
     onDiceClick: () -> Unit = {},

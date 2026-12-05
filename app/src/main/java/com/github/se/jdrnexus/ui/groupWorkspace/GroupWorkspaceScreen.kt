@@ -65,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -744,7 +745,7 @@ fun WorkspaceHeader(
     Spacer(Modifier.height(8.dp))
 
     Text(
-        text = stringResource(R.string.workspace_item_count, itemCount),
+        text = pluralStringResource(R.plurals.workspace_item_count, itemCount, itemCount),
         style = MaterialTheme.typography.bodyMedium,
         color = color().tertiary,
     )
