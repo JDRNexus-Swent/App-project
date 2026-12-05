@@ -24,11 +24,11 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.jdrnexus.model.repository.DiceLogic
+import com.github.se.jdrnexus.model.dice.DiceLogic
 import com.github.se.jdrnexus.model.sensor.ShakeDetector
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.resources.LocalIsOnline
-import com.github.se.jdrnexus.resources.MAX_LANDSCAPE_CONTENT_WIDTH
+import com.github.se.jdrnexus.ui.components.LocalIsOnline
+import com.github.se.jdrnexus.ui.components.MAX_LANDSCAPE_CONTENT_WIDTH
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.LandscapeTestSizes
 import com.github.se.jdrnexus.utils.anythingScrollsVertically

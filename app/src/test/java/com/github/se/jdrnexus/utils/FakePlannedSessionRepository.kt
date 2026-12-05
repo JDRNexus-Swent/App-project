@@ -1,10 +1,10 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.utils
 
-import com.github.se.jdrnexus.model.session.PlannedSession
-import com.github.se.jdrnexus.model.session.PlannedSessionError
-import com.github.se.jdrnexus.model.session.PlannedSessionException
-import com.github.se.jdrnexus.model.session.PlannedSessionRepository
+import com.github.se.jdrnexus.model.plannedSession.PlannedSession
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionError
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionException
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

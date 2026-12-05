@@ -1,8 +1,8 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.firestoreRules
 
-import com.github.se.jdrnexus.model.personalSpace.addPlacementUpdate
-import com.github.se.jdrnexus.model.personalSpace.removePlacementUpdate
+import com.github.se.jdrnexus.model.workspace.addPlacementUpdate
+import com.github.se.jdrnexus.model.workspace.removePlacementUpdate
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore

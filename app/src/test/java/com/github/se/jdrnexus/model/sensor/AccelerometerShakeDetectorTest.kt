@@ -5,8 +5,6 @@ import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.jdrnexus.model.repository.DEFAULT_SHAKE_SETTLE_MILLIS
-import com.github.se.jdrnexus.model.repository.STANDARD_GRAVITY
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch

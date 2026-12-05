@@ -20,12 +20,12 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.MainActivity
-import com.github.se.jdrnexus.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
-import com.github.se.jdrnexus.model.personalSpace.DocumentType
-import com.github.se.jdrnexus.model.personalSpace.JDRFile
-import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepositoryProvider
+import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.home.TestTags
 import com.google.firebase.auth.FirebaseAuth

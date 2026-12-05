@@ -54,9 +54,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.resources.DivideWithDiamonds
-import com.github.se.jdrnexus.resources.JdrNexusLogo
-import com.github.se.jdrnexus.resources.darkFieldColors
+import com.github.se.jdrnexus.ui.components.DivideWithDiamonds
+import com.github.se.jdrnexus.ui.components.JdrNexusLogo
+import com.github.se.jdrnexus.ui.components.darkFieldColors
 
 @Composable
 fun SignUpScreen(

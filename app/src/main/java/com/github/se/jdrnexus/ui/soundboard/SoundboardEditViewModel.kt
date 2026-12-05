@@ -4,7 +4,7 @@ package com.github.se.jdrnexus.ui.soundboard
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.github.se.jdrnexus.model.repository.AuthRepository
+import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.soundboard.AmbiencePlaylist
 import com.github.se.jdrnexus.model.soundboard.AmbienceTrack
 import com.github.se.jdrnexus.model.soundboard.ImportedAudio

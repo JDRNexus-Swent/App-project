@@ -40,32 +40,34 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.jdrnexus.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.authentication.AuthError
+import com.github.se.jdrnexus.model.authentication.AuthRepository
+import com.github.se.jdrnexus.model.authentication.AuthResult
+import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
 import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
+import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.group.CampaignGroup
+import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.map.MapGame
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapRepository
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
-import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
-import com.github.se.jdrnexus.model.personalSpace.DocumentType
-import com.github.se.jdrnexus.model.personalSpace.FileEdit
-import com.github.se.jdrnexus.model.personalSpace.GroupRepository
-import com.github.se.jdrnexus.model.personalSpace.JDRFile
-import com.github.se.jdrnexus.model.personalSpace.Placement
-import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
 import com.github.se.jdrnexus.model.profile.ProfileRepositoryProvider
 import com.github.se.jdrnexus.model.profile.UserProfile
-import com.github.se.jdrnexus.model.repository.AuthError
-import com.github.se.jdrnexus.model.repository.AuthRepository
-import com.github.se.jdrnexus.model.repository.AuthResult
-import com.github.se.jdrnexus.model.repository.AuthUser
 import com.github.se.jdrnexus.model.soundboard.AudioFile
 import com.github.se.jdrnexus.model.soundboard.ImportedAudio
 import com.github.se.jdrnexus.model.soundboard.Soundboard
+import com.github.se.jdrnexus.model.soundboard.SoundboardError
+import com.github.se.jdrnexus.model.soundboard.SoundboardException
 import com.github.se.jdrnexus.model.soundboard.SoundboardPlayer
 import com.github.se.jdrnexus.model.soundboard.SoundboardRepository
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.FileEdit
+import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.Placement
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.authentication.AuthStatus
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
@@ -73,10 +75,12 @@ import com.github.se.jdrnexus.ui.dice.DiceRollResult
 import com.github.se.jdrnexus.ui.dice.FlatDieView
 import com.github.se.jdrnexus.ui.dice.LocalDieView
 import com.github.se.jdrnexus.ui.dice.formatModifier
-import com.github.se.jdrnexus.ui.edition.EditFileLoreTestTags
+import com.github.se.jdrnexus.ui.editor.EditFileLoreTestTags
+import com.github.se.jdrnexus.ui.editor.EditFileViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementTestTags
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewModel
 import com.github.se.jdrnexus.ui.home.TestTags
-import com.github.se.jdrnexus.ui.jdrfile.EditFileViewModel
+import com.github.se.jdrnexus.ui.personalSpace.PersonalSpaceViewModel
 import com.github.se.jdrnexus.ui.search.DocumentSearchInterfaceVM
 import com.github.se.jdrnexus.ui.search.DocumentSearchResult
 import com.github.se.jdrnexus.ui.search.DocumentSearchStatus
@@ -100,8 +104,6 @@ import com.github.se.jdrnexus.utils.RecordingProfileViewModel
 import com.github.se.jdrnexus.utils.effect
 import com.github.se.jdrnexus.utils.plannedSession
 import com.github.se.jdrnexus.utils.tapInOneFrame
-import com.github.se.jdrnexus.viewmodel.GameManagementViewModel
-import com.github.se.jdrnexus.viewmodel.PersonalSpaceViewModel
 import com.google.firebase.FirebaseApp
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
@@ -647,6 +649,49 @@ class MainActivityNavigationTest {
     composeTestRule
         .onAllNodesWithTag(GameManagementTestTags.CREATE_GROUP_BUTTON)
         .assertCountEquals(0)
+  }
+
+  // A tab reopens its screen on top of Home, so switching tabs never piles screens up.
+  @Test
+  fun switchingTabsNeverStacksScreensAndBackReturnsHome() {
+    showAuthenticatedApp()
+
+    repeat(2) {
+      composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
+      waitForTag(GameManagementTestTags.CREATE_GROUP_BUTTON)
+      composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+      waitForText(PERSONAL_SPACE_TITLE)
+    }
+    // Ends on Files: on Campaigns, back would first close the help sheet it opens by itself.
+    Espresso.pressBack()
+
+    waitForTag(TestTags.TITLE)
+    composeTestRule
+        .onAllNodesWithTag(GameManagementTestTags.CREATE_GROUP_BUTTON)
+        .assertCountEquals(0)
+    composeTestRule.onAllNodesWithText(PERSONAL_SPACE_TITLE).assertCountEquals(0)
+  }
+
+  // #211: the Files tab inside a personal folder shows the personal space root again.
+  @Test
+  fun filesTabInsideAFolderShowsThePersonalSpaceRoot() {
+    val folder =
+        JDRFile(id = "atlas", name = "Atlas", ownerId = "user-1", type = DocumentType.FOLDER)
+    // No injected ViewModel: JDRNexusApp creates one for each Files entry.
+    showApp(workspaceRepository = NavigationWorkspaceRepository(listOf(folder)))
+    signIn()
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+    waitForText(folder.name)
+    composeTestRule.onNodeWithText(folder.name).performClick()
+    // Inside the folder, its name is both the top bar title and the heading.
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithText(folder.name).fetchSemanticsNodes().size == 2
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+
+    waitForText(PERSONAL_SPACE_TITLE)
+    composeTestRule.onAllNodesWithText(folder.name).assertCountEquals(1)
   }
 
   @Test
@@ -1635,7 +1680,7 @@ class MainActivityNavigationTest {
   }
 
   @Test
-  fun editorFilesTabReplacesTheCleanEditorOnTheBackStack() {
+  fun editorFilesTabClosesTheCleanEditorAndBackReturnsHome() {
     openPlaybackWithSoundboards()
     waitForTag(C.Tag.soundboard_empty)
     composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).performClick()
@@ -1645,7 +1690,7 @@ class MainActivityNavigationTest {
     waitForText(PERSONAL_SPACE_TITLE)
     Espresso.pressBack()
 
-    waitForTag(C.Tag.soundboard_empty)
+    waitForTag(TestTags.TITLE)
     composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertDoesNotExist()
   }
 
@@ -2149,6 +2194,13 @@ class MainActivityNavigationTest {
           else saved.map { if (it.id == soundboard.id) soundboard else it }
       return Result.success(Unit)
     }
+
+    override suspend fun saveVolumes(
+        userId: String,
+        soundboardId: String,
+        ambienceVolume: Float,
+        effectsVolume: Float,
+    ): Result<Unit> = Result.failure(SoundboardException(SoundboardError.UNKNOWN))
 
     override suspend fun importAudio(userId: String, source: Uri): Result<ImportedAudio> =
         error("Navigation tests do not import audio")

@@ -29,16 +29,11 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
+import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.RecordingInvitationVM
 import com.github.se.jdrnexus.utils.plannedSession
-import com.github.se.jdrnexus.viewmodel.GameManagementUiState
-import com.github.se.jdrnexus.viewmodel.GroupActionState
-import com.github.se.jdrnexus.viewmodel.GroupLoadState
-import com.github.se.jdrnexus.viewmodel.GroupRole
-import com.github.se.jdrnexus.viewmodel.UserGroup
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle

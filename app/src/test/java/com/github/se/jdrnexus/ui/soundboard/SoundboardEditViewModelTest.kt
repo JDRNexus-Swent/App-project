@@ -1,4 +1,5 @@
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.soundboard
 
 import android.net.Uri
@@ -6,9 +7,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.github.se.jdrnexus.model.repository.AuthRepository
-import com.github.se.jdrnexus.model.repository.AuthResult
-import com.github.se.jdrnexus.model.repository.AuthUser
+import com.github.se.jdrnexus.model.authentication.AuthRepository
+import com.github.se.jdrnexus.model.authentication.AuthResult
+import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.soundboard.AmbiencePlaylist
 import com.github.se.jdrnexus.model.soundboard.AmbienceTrack
 import com.github.se.jdrnexus.model.soundboard.ImportedAudio
@@ -694,6 +695,13 @@ class SoundboardEditViewModelTest {
       saves.add(userId to soundboard)
       return saveAction()
     }
+
+    override suspend fun saveVolumes(
+        userId: String,
+        soundboardId: String,
+        ambienceVolume: Float,
+        effectsVolume: Float,
+    ): Result<Unit> = Result.failure(SoundboardException(SoundboardError.UNKNOWN))
 
     override suspend fun deleteSoundboard(userId: String, soundboardId: String): Result<Unit> =
         error("Editor cannot delete boards")

@@ -4,7 +4,7 @@ package com.github.se.jdrnexus.ui.dice
 
 import androidx.lifecycle.ViewModel
 import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
-import com.github.se.jdrnexus.model.repository.DiceLogic
+import com.github.se.jdrnexus.model.dice.DiceLogic
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeDiceRepository
 import io.mockk.every

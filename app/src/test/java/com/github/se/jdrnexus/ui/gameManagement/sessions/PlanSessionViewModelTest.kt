@@ -2,8 +2,8 @@
 package com.github.se.jdrnexus.ui.gameManagement.sessions
 
 import com.github.se.jdrnexus.model.map.MapLocation
-import com.github.se.jdrnexus.model.session.PlannedSession
-import com.github.se.jdrnexus.model.session.PlannedSessionError
+import com.github.se.jdrnexus.model.plannedSession.PlannedSession
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionError
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeMapLocationRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository

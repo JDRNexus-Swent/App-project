@@ -58,9 +58,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.soundboard.Soundboard
-import com.github.se.jdrnexus.resources.AppTopBar
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.resources.ScreenBottomBar
+import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 
 /** MIME type of the files the Game Master can import: the soundboard only plays mp3. */
 private const val MP3_MIME_TYPE = "audio/mpeg"

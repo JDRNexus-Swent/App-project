@@ -2,9 +2,9 @@
 package com.github.se.jdrnexus.model.profile
 
 import android.net.Uri
-import com.github.se.jdrnexus.model.personalSpace.DocumentType
-import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepositoryFirestore
-import com.github.se.jdrnexus.model.personalSpace.safeFirestoreRequest
+import com.github.se.jdrnexus.model.firestore.safeFirestoreRequest
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryFirestore
 import com.google.firebase.firestore.AggregateSource
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query

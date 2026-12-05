@@ -15,7 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.gameManagement.GameActivityEntry
+import com.github.se.jdrnexus.model.game.GameActivityEntry
 import com.github.se.jdrnexus.resources.C
 
 /** One line of a group's activity feed: who did what, and the dice result if there is one. */
