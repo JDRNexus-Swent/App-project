@@ -119,6 +119,8 @@ object C {
     const val profile_leave_stay = "profile_leave_stay"
     /** Button opening the profile screen, in the top bar of Home and of Campaigns. */
     const val open_profile = "open_profile"
+    /** The user's picture inside the profile button, shown when they have one. */
+    const val open_profile_picture = "open_profile_picture"
 
     const val sign_in_email = "auth_sign_in_email"
     const val sign_in_password = "auth_sign_in_password"

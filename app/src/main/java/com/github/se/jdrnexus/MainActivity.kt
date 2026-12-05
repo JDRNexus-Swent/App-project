@@ -106,6 +106,7 @@ import com.github.se.jdrnexus.ui.notification.NotificationViewModelInterface
 import com.github.se.jdrnexus.ui.notification.destination
 import com.github.se.jdrnexus.ui.personalSpace.PersonalSpaceScreen
 import com.github.se.jdrnexus.ui.personalSpace.PersonalSpaceViewModel
+import com.github.se.jdrnexus.ui.profile.ProfilePictureViewModel
 import com.github.se.jdrnexus.ui.profile.ProfileScreen
 import com.github.se.jdrnexus.ui.profile.ProfileViewModel
 import com.github.se.jdrnexus.ui.profile.ProfileViewModelInterface
@@ -336,6 +337,19 @@ fun JDRNexusApp(
                     }
                   }
           )
+  // Shared by Home and Campaigns, whose top bar profile button shows the signed-in user's picture.
+  val activeProfilePictureViewModel =
+      viewModel<ProfilePictureViewModel>(
+          factory =
+              viewModelFactory {
+                initializer {
+                  ProfilePictureViewModel(
+                      profileRepository = profileRepository ?: ProfileRepositoryProvider.repository,
+                      authRepository = activeAuthRepository,
+                  )
+                }
+              }
+      )
   val openDocument: (JDRFile, String?) -> Unit = { document, groupId ->
     activeEditFileViewModel.loadFile(document.id, groupId)
     when (document.type) {
@@ -459,6 +473,7 @@ fun JDRNexusApp(
               onMapClick = onMapClicked,
               onProfileClick = openProfile,
               unreadNotificationCount = notificationState.unreadCount,
+              profilePictureUrl = rememberProfilePictureUrl(activeProfilePictureViewModel),
               onNotificationsClick = {
                 navigation.navigate(AllRoutes.Notifications.name) { launchSingleTop = true }
               },
@@ -590,6 +605,7 @@ fun JDRNexusApp(
                   )
           GameManagementScreen(
               gameManagementViewModel = activeGameManagementViewModel,
+              profilePictureUrl = rememberProfilePictureUrl(activeProfilePictureViewModel),
               onEnterWorkspace = { groupId ->
                 navigation.navigate(GroupWorkspaceRoute.createRoute(groupId)) {
                   launchSingleTop = true
@@ -1000,4 +1016,15 @@ private fun NavHostController.replaceSearchWith(
     popUpTo(searchEntry.destination.id) { inclusive = true }
     launchSingleTop = true
   }
+}
+
+/**
+ * Returns the signed-in user's profile picture URL held by [viewModel], and asks it to read the
+ * picture again each time the calling screen enters the composition. Home and Campaigns call it, so
+ * a picture changed on the profile screen shows when the user comes back to them.
+ */
+@Composable
+private fun rememberProfilePictureUrl(viewModel: ProfilePictureViewModel): String {
+  LaunchedEffect(viewModel) { viewModel.refresh() }
+  return viewModel.pictureUrl.collectAsState().value
 }
