@@ -776,7 +776,6 @@ class MapViewModelTest {
     assertFalse(viewModel.uiState.value.isLoading)
   }
 
-  /** Drops consecutive duplicates, so the test checks transitions rather than emission count. */
   /**
    * Grants the location permission while the device location request throws [failure], and checks
    * that the screen gets a retryable device location error with [expected].
@@ -794,6 +793,7 @@ class MapViewModelTest {
     )
   }
 
+  /** Drops consecutive duplicates, so the test checks transitions rather than emission count. */
   private fun List<Boolean>.distinctUntilChangedValues(): List<Boolean> =
       filterIndexed { index, value ->
         index == 0 || value != this[index - 1]

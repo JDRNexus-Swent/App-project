@@ -13,7 +13,10 @@ enum class DeviceLocationError {
   NO_FIX,
 }
 
-/** Thrown by [MapLocationRepository.getDeviceLocation] with the [error] that stopped it. */
+/**
+ * Thrown by [MapLocationRepository.getDeviceLocation] when it cannot return a location. It carries
+ * no message: read [error] for the reason.
+ */
 class DeviceLocationException(val error: DeviceLocationError) : IOException()
 
 /** A campaign session's location and details needed by the map feature. */
@@ -52,8 +55,10 @@ interface MapLocationRepository {
   suspend fun searchCity(query: String): MapLocation?
 
   /**
-   * Returns the current device location. The Android implementation throws an `IOException` with a
-   * user-readable message when device location is disabled or unavailable.
+   * Returns the current device location. Throws a [DeviceLocationException] when there is none:
+   * [DeviceLocationError.PROVIDERS_DISABLED] if every location provider is turned off, and
+   * [DeviceLocationError.NO_FIX] if no enabled provider returns a location. A revoked location
+   * permission surfaces as a `SecurityException`.
    */
   suspend fun getDeviceLocation(): MapLocation
 }
