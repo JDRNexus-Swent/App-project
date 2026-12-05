@@ -1130,12 +1130,12 @@ private fun CreateGroupDialog(
         )
       } else if (isFailure) {
         Text(
-            "Couldn't create your group.",
+            stringResource(R.string.groups_create_failed),
             color = MaterialTheme.colorScheme.error,
             fontSize = 12.sp,
         )
         Text(
-            "Check your connection and try again. Your group name is still here.",
+            stringResource(R.string.groups_create_failed_hint),
             color = colors.secondaryText,
             fontSize = 11.sp,
         )
