@@ -9,12 +9,12 @@ import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.connectivity.isOnlineIn
-import com.github.se.jdrnexus.model.filerepresentation.DEFAULT_CHARACTER_NAME
-import com.github.se.jdrnexus.model.filerepresentation.DEFAULT_LORE_NAME
-import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileCodecException
-import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
-import com.github.se.jdrnexus.model.filerepresentation.renameCharacterSheet
 import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.sheet.DEFAULT_CHARACTER_NAME
+import com.github.se.jdrnexus.model.sheet.DEFAULT_LORE_NAME
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileCodecException
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.sheet.renameCharacterSheet
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID

@@ -17,6 +17,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.dice.DiceLogic
+import com.github.se.jdrnexus.model.dice.DiceRollResult
+import com.github.se.jdrnexus.model.dice.DiceType
+import com.github.se.jdrnexus.model.dice.assertSameRotation
+import com.github.se.jdrnexus.model.dice.sameRotation
 import com.github.se.jdrnexus.model.sensor.ShakeDetector
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme

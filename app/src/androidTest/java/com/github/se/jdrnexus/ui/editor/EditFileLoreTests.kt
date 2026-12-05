@@ -15,7 +15,7 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec.deserializeLore
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec.deserializeLore
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileEdit
 import com.github.se.jdrnexus.model.workspace.JDRFile
