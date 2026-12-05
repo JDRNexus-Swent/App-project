@@ -360,10 +360,13 @@ internal fun GameManagementScreenContent(
     if (invitedGroup == null) inviteGroupId = null
   }
   if (invitedGroup != null) {
+    // The invite code and state belong to the group in uiState.inviteGroupId. While they belong
+    // to another group, the dialog shows its loading state without a code.
+    val isStateOfInvitedGroup = uiState.inviteGroupId == invitedGroup.id
     InviteDialog(
         groupName = invitedGroup.name,
-        code = uiState.inviteCode,
-        state = uiState.invitationState,
+        code = uiState.inviteCode.takeIf { isStateOfInvitedGroup },
+        state = if (isStateOfInvitedGroup) uiState.invitationState else InvitationState.Loading,
         isOnline = isOnline,
         renderAsWindow = renderDialogsAsWindow,
         onRetry = { invitationVM.loadInvitation(invitedGroup.id) },

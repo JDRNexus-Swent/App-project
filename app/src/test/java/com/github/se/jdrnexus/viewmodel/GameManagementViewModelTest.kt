@@ -811,6 +811,55 @@ class GameManagementViewModelTest {
     assertEquals(GM_GROUP.id, viewModel.uiState.value.inviteGroupId)
   }
 
+  @Test
+  fun regeneratingAnotherGroupDoesNotKeepTheLoadedGroupsCode() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    val repository = InvitationGroupRepository(listOf(GM_GROUP, SECOND_GM_GROUP))
+    val viewModel = createViewModel(repository, FakeAuthRepository(GM))
+    runCurrent()
+    viewModel.loadInvitation(GM_GROUP.id)
+    runCurrent()
+    assertEquals(FIRST_CODE, viewModel.uiState.value.inviteCode)
+    repository.inviteGate = gate
+
+    viewModel.regenerateInvitation(SECOND_GM_GROUP.id)
+    runCurrent()
+
+    // The first group's code must not stay visible, relabelled as the second group's.
+    assertEquals(null, viewModel.uiState.value.inviteCode)
+    assertEquals(SECOND_GM_GROUP.id, viewModel.uiState.value.inviteGroupId)
+    assertEquals(InvitationState.Loading, viewModel.uiState.value.invitationState)
+    gate.complete(Unit)
+    runCurrent()
+
+    assertEquals(SECOND_CODE, viewModel.uiState.value.inviteCode)
+  }
+
+  @Test
+  fun playerGroupRequestWhileAnotherCodeLoadsShowsItsErrorAndDropsTheLateCode() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    val playedGroup = PLAYER_GROUP.copy(participantIds = PLAYER_GROUP.participantIds + GM.uid)
+    val repository =
+        InvitationGroupRepository(listOf(GM_GROUP, playedGroup)).apply { inviteGate = gate }
+    val viewModel = createViewModel(repository, FakeAuthRepository(GM))
+    runCurrent()
+    viewModel.loadInvitation(GM_GROUP.id)
+    runCurrent()
+
+    viewModel.loadInvitation(playedGroup.id)
+    runCurrent()
+    gate.complete(Unit)
+    runCurrent()
+
+    // The local check rejects the played group, and the first group's late code is dropped.
+    assertEquals(
+        InvitationState.Error(InvitationError.NOT_GAME_MASTER),
+        viewModel.uiState.value.invitationState,
+    )
+    assertEquals(playedGroup.id, viewModel.uiState.value.inviteGroupId)
+    assertEquals(null, viewModel.uiState.value.inviteCode)
+  }
+
   // ==========================================
   // JOINING WITH A CODE
   // ==========================================

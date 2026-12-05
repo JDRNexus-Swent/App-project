@@ -259,6 +259,27 @@ class GroupInvitationDialogsTest {
   }
 
   @Test
+  fun inviteDialogShowsLoadingNotTheErrorOfAnotherGroup() {
+    setContent(gameMasterGroup())
+    uiState.update {
+      it.copy(
+          invitationState = InvitationState.Error(InvitationError.NETWORK),
+          inviteGroupId = OTHER_GROUP_ID,
+      )
+    }
+    composeTestRule.mainClock.autoAdvance = false
+
+    composeTestRule.onNodeWithTag(C.Tag.invite_button).performClick()
+    composeTestRule.mainClock.advanceTimeBy(FRAME_MS)
+
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.invite_error, useUnmergedTree = true)
+        .assertCountEquals(0)
+    composeTestRule.onNodeWithTag(C.Tag.invite_loading).assertIsDisplayed()
+    closeInviteDialogWhileTheClockIsPaused()
+  }
+
+  @Test
   fun loadingWithoutACodeShowsASpinnerDisablesTheActionsButStillCloses() {
     openInviteDialog(code = null)
     // The spinner animates forever, so the test clock must not wait for the UI to settle.
