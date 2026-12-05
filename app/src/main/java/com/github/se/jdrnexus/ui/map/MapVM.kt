@@ -51,9 +51,34 @@ enum class MapStatusType {
   PERMISSION_DENIED,
 }
 
+/** Which message the map screen shows in its status banner; the screen chooses the wording. */
+enum class MapMessage {
+  /** The city search was submitted blank. */
+  CITY_NAME_REQUIRED,
+  /** The city search found no match. */
+  CITY_NOT_FOUND,
+  /** No game was loaded around the shown place. */
+  NO_GAMES,
+  /** Games were loaded but none passes the filters. */
+  NO_GAMES_MATCH_FILTERS,
+  /** The location permission was refused or revoked. */
+  PERMISSION_DENIED,
+  /** The city search failed for any reason other than finding no match. */
+  CITY_SEARCH_FAILED,
+  /** Loading the games failed. */
+  GAMES_LOAD_FAILED,
+  /** Getting the device location failed for a reason other than the two below. */
+  DEVICE_LOCATION_FAILED,
+  /** `DeviceLocationError.PROVIDERS_DISABLED`: location is switched off on the device. */
+  LOCATION_PROVIDERS_DISABLED,
+  /** `DeviceLocationError.NO_FIX`: location is on but returned no position. */
+  LOCATION_UNAVAILABLE,
+}
+
 /**
  * A typed message shown over the map, with retry support when appropriate.
  *
+ * @property message which sentence to show; the screen resolves it with `mapMessageRes`.
  * @property canRetry whether the screen should offer a retry. [MapVM] has no generic retry: the
  *   screen repeats the action of [operation]. [MapOperation.GAMES] calls [MapVM.loadNearbyGames],
  *   [MapOperation.CITY_SEARCH] calls [MapVM.searchCity], and [MapOperation.DEVICE_LOCATION]
@@ -63,7 +88,7 @@ enum class MapStatusType {
 data class MapStatus(
     val operation: MapOperation,
     val type: MapStatusType,
-    val message: String,
+    val message: MapMessage,
     val canRetry: Boolean = false,
 )
 
