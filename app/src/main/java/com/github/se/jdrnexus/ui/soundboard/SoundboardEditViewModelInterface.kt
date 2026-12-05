@@ -70,6 +70,8 @@ enum class SoundboardNameError {
  *   draft remains available. Null when there is no import or save error.
  * @property isDiscardDialogVisible Whether the editor asks the Game Master to confirm discarding
  *   the unsaved changes.
+ * @property leaveTab The pending tab selection, carried through [SoundboardEditStatus.DISCARDED].
+ *   Null means the editor returns to playback after leaving.
  */
 data class SoundboardEditUiState(
     val draft: Soundboard? = null,
@@ -82,6 +84,7 @@ data class SoundboardEditUiState(
     val status: SoundboardEditStatus = SoundboardEditStatus.IDLE,
     val error: SoundboardEditError? = null,
     val isDiscardDialogVisible: Boolean = false,
+    val leaveTab: String? = null,
 )
 
 /**
@@ -159,11 +162,13 @@ interface SoundboardEditViewModelInterface {
    * Called when the Game Master leaves the editor. Shows the discard dialog when
    * [SoundboardEditUiState.hasUnsavedChanges] is true; otherwise calls [discard]. Ignored while a
    * file is being imported or the draft is being saved, so the operation can finish and its copy is
-   * kept in the draft or removed with it.
+   * kept in the draft or removed with it. Also ignored while discard confirmation is open.
+   *
+   * @param tab The destination to open after discarding, or null to return to playback.
    */
-  fun requestLeave()
+  fun requestLeave(tab: String? = null)
 
-  /** Hides the discard dialog and keeps the draft. */
+  /** Hides the discard dialog, clears the requested tab, and keeps the draft. */
   fun dismissDiscardDialog()
 
   /**
@@ -179,10 +184,9 @@ interface SoundboardEditViewModelInterface {
    * reported as [SoundboardError.SOUNDBOARD_NOT_FOUND].
    *
    * Calling it again with the same argument keeps the open draft and its unsaved changes, including
-   * null while a new draft is open, because the screen calls this again after a rotation.
-   * Otherwise, including once the draft has been saved or discarded, it starts from
-   * [SoundboardEditStatus.IDLE] with no error and the discard dialog hidden. After a failed load,
-   * the same call loads again, so the screen's Retry works.
+   * null while a new draft is open, because the screen calls this again after a rotation. After a
+   * failed load, the same call retries. Once the draft has been saved or discarded, this call
+   * preserves the completion state. A new editor visit uses a new ViewModel.
    */
   fun loadSoundboard(soundboardId: String?)
 }

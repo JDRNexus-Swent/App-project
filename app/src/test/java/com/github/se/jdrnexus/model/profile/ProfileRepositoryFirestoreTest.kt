@@ -4,7 +4,7 @@ package com.github.se.jdrnexus.model.profile
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
-import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
+import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.profile.ProfileRepositoryFirestore.Companion.BLANK_USER_ID_MESSAGE
 import com.github.se.jdrnexus.model.profile.ProfileRepositoryFirestore.Companion.PROFILES_COLLECTION_PATH
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils

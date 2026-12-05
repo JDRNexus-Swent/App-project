@@ -3,9 +3,9 @@ package com.github.se.jdrnexus.utils
 
 import com.github.se.jdrnexus.model.notification.Notification
 import com.github.se.jdrnexus.model.notification.NotificationType
-import com.github.se.jdrnexus.viewmodel.NotificationLoadState
-import com.github.se.jdrnexus.viewmodel.NotificationUiState
-import com.github.se.jdrnexus.viewmodel.NotificationViewModelInterface
+import com.github.se.jdrnexus.ui.notification.NotificationLoadState
+import com.github.se.jdrnexus.ui.notification.NotificationUiState
+import com.github.se.jdrnexus.ui.notification.NotificationViewModelInterface
 import java.util.Date
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update

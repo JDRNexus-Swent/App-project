@@ -5,8 +5,8 @@ package com.github.se.jdrnexus.utils
 import android.net.Uri
 import com.github.se.jdrnexus.model.profile.ProfileStats
 import com.github.se.jdrnexus.model.profile.UserProfile
-import com.github.se.jdrnexus.viewmodel.ProfileUiState
-import com.github.se.jdrnexus.viewmodel.ProfileViewModelInterface
+import com.github.se.jdrnexus.ui.profile.ProfileUiState
+import com.github.se.jdrnexus.ui.profile.ProfileViewModelInterface
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**

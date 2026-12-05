@@ -3,7 +3,7 @@ package com.github.se.jdrnexus.ui.soundboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.github.se.jdrnexus.model.repository.AuthRepository
+import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.soundboard.AudioFile
 import com.github.se.jdrnexus.model.soundboard.MAX_VOLUME
 import com.github.se.jdrnexus.model.soundboard.MIN_VOLUME

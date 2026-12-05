@@ -1,4 +1,5 @@
 // Co-authored-by: OpenAI Codex
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.map
 
 import com.firebase.geofire.GeoFireUtils
@@ -62,7 +63,7 @@ class MapRepositoryFirestore(
    * cannot combine them with a date range, so both are checked here.
    */
   private fun DocumentSnapshot.toMapGame(center: GeoLocation?, now: Instant): MapGame? {
-    val point = get("coordinates") as? GeoPoint ?: return null
+    val point = get(COORDINATES_FIELD) as? GeoPoint ?: return null
     val start = (get(DATE_FIELD) as? Timestamp)?.toDate()?.toInstant() ?: return null
     if (start.isBefore(now)) return null
     val distanceKm = center?.let {
@@ -71,15 +72,16 @@ class MapRepositoryFirestore(
     if (distanceKm != null && distanceKm > RADIUS_KM) return null
     // Fractional seats round down; negative and NaN values are malformed.
     val seats =
-        (get("availableSeats") as? Number)?.toDouble()?.takeIf { it >= 0 && it <= Int.MAX_VALUE }
-            ?: return null
+        (get(AVAILABLE_SEATS_FIELD) as? Number)?.toDouble()?.takeIf {
+          it >= 0 && it <= Int.MAX_VALUE
+        } ?: return null
     return MapGame(
         id = id,
         latitude = point.latitude,
         longitude = point.longitude,
-        title = text("title") ?: return null,
-        gameMasterName = text("gameMasterName") ?: return null,
-        gameSystem = text("gameSystem") ?: return null,
+        title = text(TITLE_FIELD) ?: return null,
+        gameMasterName = text(GAME_MASTER_NAME_FIELD) ?: return null,
+        gameSystem = text(GAME_SYSTEM_FIELD) ?: return null,
         dateTime = LocalDateTime.ofInstant(start, zoneId),
         availableSeats = seats.toInt(),
         distanceKm = distanceKm,
@@ -93,9 +95,15 @@ class MapRepositoryFirestore(
     const val MAP_SESSIONS_COLLECTION = "map_sessions"
     const val GEOHASH_FIELD = "geohash"
 
+    // The other fields of a listing, also written by PlannedSessionRepositoryFirestore.
+    const val COORDINATES_FIELD = "coordinates"
+    const val DATE_FIELD = "dateTime"
+    const val TITLE_FIELD = "title"
+    const val GAME_MASTER_NAME_FIELD = "gameMasterName"
+    const val GAME_SYSTEM_FIELD = "gameSystem"
+    const val AVAILABLE_SEATS_FIELD = "availableSeats"
+
     /** Sessions further than this from the searched city or the user are not shown. */
     const val RADIUS_KM = 50.0
-
-    private const val DATE_FIELD = "dateTime"
   }
 }
