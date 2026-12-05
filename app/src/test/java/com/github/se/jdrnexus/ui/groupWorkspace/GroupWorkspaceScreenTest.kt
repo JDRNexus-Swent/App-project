@@ -356,6 +356,21 @@ class GroupWorkspaceScreenTest {
       composeTestRule.onNodeWithTag(C.Tag.workspaceItem(id)).captureToImage().toPixelMap().buffer
 
   @Test
+  fun headerCountsOneItemInTheSingularAndSeveralInThePlural() {
+    composeTestRule.setContent {
+      SampleAppTheme {
+        Column {
+          WorkspaceHeader(groupName = "One", itemCount = 1, onBack = {}, roleLabel = null)
+          WorkspaceHeader(groupName = "Two", itemCount = 2, onBack = {}, roleLabel = null)
+        }
+      }
+    }
+
+    composeTestRule.onAllNodesWithText("1 item · Shared group workspace").assertCountEquals(1)
+    composeTestRule.onAllNodesWithText("2 items · Shared group workspace").assertCountEquals(1)
+  }
+
+  @Test
   fun actionsMenuLabelsTheSharingActionShareAndOpensTheSharingDialog() {
     var shareRequests = 0
     composeTestRule.setContent {

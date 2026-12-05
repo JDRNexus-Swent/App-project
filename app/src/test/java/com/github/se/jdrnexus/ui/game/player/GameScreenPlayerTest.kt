@@ -267,7 +267,7 @@ class GameScreenPlayerTest {
     composeTestRule.onNodeWithTag(C.Tag.game_player_save).performScrollTo().performClick()
     assertEquals(1, viewModel.saveCalls)
 
-    composeTestRule.onNodeWithText("Saving changes...").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Saving changes…").performScrollTo().assertIsDisplayed()
     composeTestRule.onAllNodesWithTag(C.Tag.game_player_save).assertCountEquals(0)
 
     viewModel.setState(viewModel.uiState.value.copy(isSaving = false, error = "Save failed."))
