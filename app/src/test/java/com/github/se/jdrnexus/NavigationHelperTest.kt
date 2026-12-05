@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus
 
 import androidx.lifecycle.Lifecycle
@@ -9,6 +10,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -123,5 +125,57 @@ class NavigationHelperTest {
 
     verify(exactly = 0) { navController.popBackStack(AllRoutes.Home.name, true) }
     verify(exactly = 0) { navController.popBackStack(AllRoutes.SignIn.name, true) }
+  }
+
+  @Test
+  fun navigateToTabReopensTheTabOnTopOfHome() {
+    val tabs =
+        mapOf(
+            "Campaigns" to AllRoutes.GroupManagement,
+            "Files" to AllRoutes.PersoSpace,
+            "Map" to AllRoutes.Map,
+        )
+    for ((tab, route) in tabs) {
+      val navController = resumedNavController()
+      every { navController.navigate(any<String>(), any<NavOptions>(), isNull()) } returns Unit
+      val options = slot<NavOptions>()
+
+      NavigationHelper(navController).navigateToTab(tab)
+
+      verify(exactly = 1) { navController.navigate(route.name, capture(options), isNull()) }
+      assertEquals(AllRoutes.Home.name, options.captured.popUpToRoute)
+      assertFalse(options.captured.isPopUpToInclusive())
+    }
+  }
+
+  @Test
+  fun homeTabPopsBackToHome() {
+    val navController = resumedNavController()
+    every { navController.popBackStack(AllRoutes.Home.name, false) } returns true
+
+    NavigationHelper(navController).navigateToTab("Home")
+
+    verify(exactly = 1) { navController.popBackStack(AllRoutes.Home.name, false) }
+  }
+
+  @Test
+  fun unknownTabDoesNothing() {
+    val navController = resumedNavController()
+
+    NavigationHelper(navController).navigateToTab("Settings")
+
+    verify(exactly = 0) { navController.navigate(any<String>(), any<NavOptions>(), any()) }
+    verify(exactly = 0) { navController.popBackStack(any<String>(), any()) }
+  }
+
+  /** A controller whose current entry is resumed, so [NavigationHelper] lets requests through. */
+  private fun resumedNavController(): NavHostController {
+    val fakeLifecycle = mockk<Lifecycle>()
+    every { fakeLifecycle.currentState } returns Lifecycle.State.RESUMED
+    val entry = mockk<NavBackStackEntry>()
+    every { entry.lifecycle } returns fakeLifecycle
+    val navController = mockk<NavHostController>()
+    every { navController.currentBackStackEntry } returns entry
+    return navController
   }
 }
