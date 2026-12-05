@@ -295,7 +295,8 @@ class MapScreenTest {
 
   @Test
   fun aPublicSessionIsANearbyAdventure() {
-    val mapVM = FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGameId = SUNKEN_CROWN.id))
+    val mapVM =
+        FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGameId = SUNKEN_CROWN.id))
     composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
 
     composeTestRule
