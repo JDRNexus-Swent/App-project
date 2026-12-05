@@ -245,13 +245,7 @@ class GroupInvitationDialogsTest {
 
   @Test
   fun inviteDialogHidesCodeLoadedForAnotherGroup() {
-    setContent(gameMasterGroup())
-    uiState.update { it.copy(inviteCode = CODE, inviteGroupId = OTHER_GROUP_ID) }
-    // The other group's code counts as this group's code still loading: an endless spinner.
-    composeTestRule.mainClock.autoAdvance = false
-
-    composeTestRule.onNodeWithTag(C.Tag.invite_button).performClick()
-    composeTestRule.mainClock.advanceTimeBy(FRAME_MS)
+    openInviteDialogWithAnotherGroupsState { it.copy(inviteCode = CODE) }
 
     composeTestRule.onAllNodesWithTag(C.Tag.invite_code).assertCountEquals(0)
     composeTestRule.onNodeWithTag(C.Tag.invite_loading).assertIsDisplayed()
@@ -260,17 +254,9 @@ class GroupInvitationDialogsTest {
 
   @Test
   fun inviteDialogShowsLoadingNotTheErrorOfAnotherGroup() {
-    setContent(gameMasterGroup())
-    uiState.update {
-      it.copy(
-          invitationState = InvitationState.Error(InvitationError.NETWORK),
-          inviteGroupId = OTHER_GROUP_ID,
-      )
+    openInviteDialogWithAnotherGroupsState {
+      it.copy(invitationState = InvitationState.Error(InvitationError.NETWORK))
     }
-    composeTestRule.mainClock.autoAdvance = false
-
-    composeTestRule.onNodeWithTag(C.Tag.invite_button).performClick()
-    composeTestRule.mainClock.advanceTimeBy(FRAME_MS)
 
     composeTestRule
         .onAllNodesWithTag(C.Tag.invite_error, useUnmergedTree = true)
@@ -628,6 +614,22 @@ class GroupInvitationDialogsTest {
   }
 
   // --- Helpers ---
+
+  /**
+   * Seeds an invite state that belongs to another group ([OTHER_GROUP_ID]), changed by [state],
+   * then opens this group's invite dialog. The screen must treat it as this group's code still
+   * loading, an endless spinner, so the clock stays paused: end the test with
+   * [closeInviteDialogWhileTheClockIsPaused].
+   */
+  private fun openInviteDialogWithAnotherGroupsState(
+      state: (GameManagementUiState) -> GameManagementUiState
+  ) {
+    setContent(gameMasterGroup())
+    uiState.update { state(it).copy(inviteGroupId = OTHER_GROUP_ID) }
+    composeTestRule.mainClock.autoAdvance = false
+    composeTestRule.onNodeWithTag(C.Tag.invite_button).performClick()
+    composeTestRule.mainClock.advanceTimeBy(FRAME_MS)
+  }
 
   /**
    * Taps the invite dialog's close button and checks it closed, for tests that paused the clock.
