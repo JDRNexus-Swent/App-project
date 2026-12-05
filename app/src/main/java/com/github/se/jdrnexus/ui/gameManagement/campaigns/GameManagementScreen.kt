@@ -336,9 +336,9 @@ internal fun GameManagementScreenContent(
                       invitationVM.loadInvitation(userGroup.group.id)
                       inviteGroupId = userGroup.group.id
                     },
-                    // The ViewModel ignores a load while another runs, so opening a second
-                    // group's dialog then would show the first group's code under its name.
-                    // Codes live on the server, so inviting also needs a connection.
+                    // Another group's request would cancel the running one, so the invite
+                    // buttons stay disabled while a code loads. Codes live on the server, so
+                    // inviting also needs a connection.
                     inviteEnabled = isOnline && uiState.invitationState != InvitationState.Loading,
                 )
               }

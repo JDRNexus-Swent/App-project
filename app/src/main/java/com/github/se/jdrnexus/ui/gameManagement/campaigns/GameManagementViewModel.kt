@@ -61,7 +61,10 @@ sealed interface GroupActionState {
 
 /** Progress of loading or regenerating the invite code of a group the user manages. */
 sealed interface InvitationState {
-  /** No request is running; [GameManagementUiState.inviteCode] holds the last code, if any. */
+  /**
+   * No request is running; [GameManagementUiState.inviteCode] holds the code of
+   * [GameManagementUiState.inviteGroupId], if any.
+   */
   data object Idle : InvitationState
 
   /** The code is being loaded or regenerated. */
@@ -113,8 +116,9 @@ sealed interface GroupLoadState {
  * The screen can collect [GameManagementViewModel.uiState] and render [loadState] alongside the
  * [groups] list. Each row includes its [UserGroup.role]. [inviteGroupId] is the group the last
  * invite request was made for, or null if none was made. [inviteCode] and [invitationState]
- * describe that group's request; [inviteCode] is null while its code is not loaded yet or the
- * request failed. The screen shows them only in that group's invite dialog.
+ * describe that group's request. [inviteCode] is null until a code has loaded for that group, and a
+ * failed load leaves it null; a failed regeneration keeps the old code. The screen shows them only
+ * in that group's invite dialog.
  */
 data class GameManagementUiState(
     val groups: List<UserGroup> = emptyList(),
@@ -474,8 +478,9 @@ class GameManagementViewModel(
 
   /**
    * Shared flow of [loadInvitation] and [regenerateInvitation]: checks the caller locally, then
-   * runs [request] with the signed-in user's id and exposes the code or the error, and sets
-   * [GameManagementUiState.inviteGroupId] to [groupId] when the request starts.
+   * runs [request] with the signed-in user's id and exposes the code or the error. It sets
+   * [GameManagementUiState.inviteGroupId] to [groupId] whether the local checks pass or not, so a
+   * rejected request is still attributed to its group.
    *
    * A group the user plays in as a Player fails with [InvitationError.NOT_GAME_MASTER] without any
    * request. A group missing from the user's list is sent to the repository, because only it can
