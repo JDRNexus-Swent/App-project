@@ -1,9 +1,9 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.game
 
-import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
-import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
-import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.sheet.CharacterFile
+import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.utils.FakeDiceRepository
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
 import com.github.se.jdrnexus.utils.waitFor
