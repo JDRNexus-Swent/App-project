@@ -4,15 +4,15 @@ package com.github.se.jdrnexus.ui.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.github.se.jdrnexus.model.personalSpace.DocumentType
-import com.github.se.jdrnexus.model.personalSpace.GroupRepository
-import com.github.se.jdrnexus.model.personalSpace.JDRFile
-import com.github.se.jdrnexus.model.personalSpace.PERSONAL_ROOT_ID
-import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
-import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepositoryProvider
-import com.github.se.jdrnexus.model.personalSpace.isContainer
-import com.github.se.jdrnexus.model.repository.AuthRepository
-import com.github.se.jdrnexus.model.repository.AuthRepositoryProvider
+import com.github.se.jdrnexus.model.authentication.AuthRepository
+import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
+import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
+import com.github.se.jdrnexus.model.workspace.isContainer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -135,19 +135,20 @@ class DocumentSearchViewModel(
       }
 
   private suspend fun collectPersonalDocuments(ownerId: String): List<DocumentSearchResult> {
+    // One read for the whole space, then the folders are walked in memory.
+    val childrenByFolder = repository.fetchAllPersonalFiles(ownerId).groupBy { it.personalParentId }
     val documents = mutableListOf<DocumentSearchResult>()
-    // Each pending folder carries the location of its children: the names and ids down to it.
-    val pendingFolders = ArrayDeque<Triple<String, List<String>, List<String>>>()
+    // Each pending folder carries the location of its children: the folders down to it.
+    val pendingFolders = ArrayDeque<Pair<String, List<JDRFile>>>()
     val visitedFolderIds = mutableSetOf<String>()
-    pendingFolders.addLast(Triple(PERSONAL_ROOT_ID, emptyList(), emptyList()))
+    pendingFolders.addLast(PERSONAL_ROOT_ID to emptyList())
 
-    // One-shot reads: the first value of a listener can come from a partial local cache.
     while (pendingFolders.isNotEmpty()) {
-      val (folderId, folderPath, folderIds) = pendingFolders.removeFirst()
-      repository.fetchPersonalFolderFiles(folderId, ownerId).forEach { item ->
-        documents.add(DocumentSearchResult(item, folderPath, folderIds))
+      val (folderId, folders) = pendingFolders.removeFirst()
+      childrenByFolder[folderId].orEmpty().forEach { item ->
+        documents.add(DocumentSearchResult(item, folders))
         if (item.isContainer() && visitedFolderIds.add(item.id)) {
-          pendingFolders.addLast(Triple(item.id, folderPath + item.name, folderIds + item.id))
+          pendingFolders.addLast(item.id to folders + item)
         }
       }
     }
@@ -166,17 +167,19 @@ class DocumentSearchViewModel(
       throw SearchException(SearchError.GROUP_ACCESS_DENIED)
     }
 
+    // One read for the whole group, then the folders are walked in memory from the group root.
+    val childrenByFolder =
+        repository
+            .fetchAllGroupFiles(groupId)
+            .filter { groupId in it.sharedGroupsIds }
+            .groupBy { it.placements[groupId]?.folderId }
     val documentsById = linkedMapOf<String, JDRFile>()
     val pendingFolderIds = ArrayDeque<String>()
     val visitedFolderIds = mutableSetOf(groupId)
     pendingFolderIds.addLast(groupId)
 
     while (pendingFolderIds.isNotEmpty()) {
-      val folderId = pendingFolderIds.removeFirst()
-      repository.fetchGroupFolderFiles(folderId, groupId).forEach { item ->
-        if (groupId !in item.sharedGroupsIds || item.placements[groupId]?.folderId != folderId) {
-          return@forEach
-        }
+      childrenByFolder[pendingFolderIds.removeFirst()].orEmpty().forEach { item ->
         documentsById[item.id] = item
         if (item.isContainer() && visitedFolderIds.add(item.id)) {
           pendingFolderIds.addLast(item.id)
@@ -230,7 +233,7 @@ class DocumentSearchViewModel(
         parentId = parent.placements[groupId]?.folderId
       }
       parents.reverse()
-      DocumentSearchResult(item, parents.map { it.name }, parents.map { it.id })
+      DocumentSearchResult(item, parents)
     }
   }
 

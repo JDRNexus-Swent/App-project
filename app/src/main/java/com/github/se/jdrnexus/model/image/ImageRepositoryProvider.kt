@@ -1,7 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.image
 
-import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepositoryProvider
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.google.firebase.Firebase
 import com.google.firebase.app
 import com.google.firebase.storage.storage

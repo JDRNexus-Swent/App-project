@@ -1,8 +1,8 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.utils
 
-import com.github.se.jdrnexus.model.repository.DiceRepository
-import com.github.se.jdrnexus.model.repository.DiceRollEntity
+import com.github.se.jdrnexus.model.dice.DiceRepository
+import com.github.se.jdrnexus.model.dice.DiceRollEntity
 import com.github.se.jdrnexus.ui.dice.DiceRollResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow

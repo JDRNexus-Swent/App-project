@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.endToEnd
 
 import android.util.Log
@@ -80,7 +81,7 @@ class AuthFlowE2ETest {
     composeRule.onNodeWithTag(C.Tag.sign_up_email).performTextInput(email)
     composeRule.onNodeWithTag(C.Tag.sign_up_password).performTextInput(password)
     composeRule
-        .onNodeWithTag("sign_up_scroll_container")
+        .onNodeWithTag(C.Tag.sign_up_scroll_container)
         .performScrollToNode(hasTestTag(C.Tag.sign_up_submit))
     composeRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 

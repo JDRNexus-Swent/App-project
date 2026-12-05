@@ -54,9 +54,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.resources.DivideWithDiamonds
-import com.github.se.jdrnexus.resources.JdrNexusLogo
-import com.github.se.jdrnexus.resources.darkFieldColors
+import com.github.se.jdrnexus.ui.components.DivideWithDiamonds
+import com.github.se.jdrnexus.ui.components.JdrNexusLogo
+import com.github.se.jdrnexus.ui.components.darkFieldColors
 
 @Composable
 fun SignUpScreen(
@@ -109,7 +109,7 @@ fun SignUpScreen(
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .padding(24.dp)
-                .testTag("sign_up_scroll_container"),
+                .testTag(C.Tag.sign_up_scroll_container),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
       // Application logo.
