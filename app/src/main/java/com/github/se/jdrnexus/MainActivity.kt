@@ -512,7 +512,8 @@ fun JDRNexusApp(
               }
           // Null when the search was not opened from the Personal Space.
           val workspaceViewModel = personalSpaceEntry?.let {
-            personalSpaceViewModel ?: viewModel<PersonalSpaceViewModel>(it)
+            personalSpaceViewModel
+                ?: viewModel<PersonalSpaceViewModel>(it, factory = personalSpaceViewModelFactory)
           }
           DocumentSearchScreen(
               onBack = { navigation.popBackStack() },
