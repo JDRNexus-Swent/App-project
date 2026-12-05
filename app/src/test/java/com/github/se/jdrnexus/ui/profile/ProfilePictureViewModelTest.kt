@@ -50,6 +50,9 @@ class ProfilePictureViewModelTest {
 
     auth.signOut()
     advanceUntilIdle()
+    // Sign-out alone clears the picture, before any refresh.
+    assertEquals("", viewModel.pictureUrl.value)
+
     viewModel.refresh()
     advanceUntilIdle()
 
