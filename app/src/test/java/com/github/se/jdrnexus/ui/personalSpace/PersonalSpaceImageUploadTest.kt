@@ -142,20 +142,22 @@ class PersonalSpaceImageUploadTest {
   }
 
   @Test
-  fun homeTabWhileUploadingAsksButOtherTabsDoNot() {
+  fun everyTabAsksWhileUploadingAndNavigatesAtOnceOtherwise() {
     showScreen(runningUpload())
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("map")).performClick()
+    assertEquals(listOf("Map"), tabs)
     chooseNewImage()
 
+    for (tab in listOf("home", "campaigns", "files", "map")) {
+      composeTestRule.onNodeWithTag(C.Tag.bottomTab(tab)).performClick()
+      composeTestRule.onNodeWithTag(C.Tag.image_leave_dialog).assertIsDisplayed()
+      composeTestRule.onNodeWithTag(C.Tag.image_leave_stay).performClick()
+    }
+    assertEquals(listOf("Map"), tabs)
+
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
-    assertEquals(listOf("Campaigns"), tabs)
-    composeTestRule.onNodeWithTag(C.Tag.image_leave_dialog).assertDoesNotExist()
-
-    composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.image_leave_dialog).assertIsDisplayed()
-    assertEquals(listOf("Campaigns"), tabs)
-
     composeTestRule.onNodeWithTag(C.Tag.image_leave_confirm).performClick()
-    assertEquals(listOf("Campaigns", "Home"), tabs)
+    assertEquals(listOf("Map", "Campaigns"), tabs)
   }
 
   @Test

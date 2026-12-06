@@ -464,9 +464,9 @@ class PersonalSpaceViewModel(
    * [PersonalSpaceUiState.imageUpload] holds the progress while it runs; on failure it holds the
    * [ImageError] until [onImageUploadErrorShown]. On success the item-list flow loaded by
    * [fetchItems] shows the new file. Signing out, or leaving the Personal Space screen for an
-   * earlier screen (back, or the Home tab: this clears the ViewModel; `PersonalSpaceScreen` asks
-   * first), cancels the upload, and the repository then deletes the partial picture. Opening a file
-   * or another tab keeps it running.
+   * earlier screen (back at the root or any bottom-bar tab: this clears the ViewModel;
+   * `PersonalSpaceScreen` asks first), cancels the upload, and the repository then deletes the
+   * partial picture. Opening a file keeps it running.
    */
   fun uploadImage(image: Uri, name: String) {
     if (_uiState.value.imageUpload.isUploading) return
