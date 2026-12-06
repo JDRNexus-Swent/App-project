@@ -113,6 +113,7 @@ object C {
     const val profile_loading = "profile_loading"
     const val profile_saving = "profile_saving"
     const val profile_error = "profile_error"
+    const val profile_needs_connection = "profile_needs_connection"
     /** Dialog asking to confirm leaving the profile while a save or picture upload runs. */
     const val profile_leave_dialog = "profile_leave_dialog"
     const val profile_leave_confirm = "profile_leave_confirm"
@@ -289,6 +290,8 @@ object C {
     const val game_gm_initiative_save = "game_gm_initiative_save"
     const val game_gm_start_game = "game_gm_start_game"
     const val game_gm_start_game_progress = "game_gm_start_game_progress"
+    const val game_gm_needs_connection = "game_gm_needs_connection"
+    const val game_gm_combat_needs_connection = "game_gm_combat_needs_connection"
     const val game_gm_game_in_progress = "game_gm_game_in_progress"
     const val game_gm_start_combat = "game_gm_start_combat"
     const val game_gm_next_turn = "game_gm_next_turn"
@@ -336,6 +339,7 @@ object C {
     const val group_management_confirm = "group_management_confirm"
     const val group_management_cancel = "group_management_cancel"
     const val group_management_retry = "group_management_retry"
+    const val group_management_needs_connection = "group_management_needs_connection"
 
     /** Tag of the row of the group member [uid] on the group management screen. */
     fun groupManagementMember(uid: String) = "group_management_member_$uid"

@@ -143,6 +143,12 @@ interface GameViewModelGM {
   val uiState: StateFlow<GameViewModelGMUiState>
 
   /**
+   * Whether the device is online. Every change of the session (starting the game, the combat, the
+   * NPCs) is saved on the server, so it needs a connection.
+   */
+  val isOnline: StateFlow<Boolean>
+
+  /**
    * Starts the campaign's game session and saves it. Does nothing while a start is being saved or
    * once the game has started. A failed save is reported in [uiState] and can be tried again.
    */

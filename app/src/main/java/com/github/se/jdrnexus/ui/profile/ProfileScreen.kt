@@ -64,9 +64,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.github.se.jdrnexus.R
+import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.profile.ProfileStats
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
 
@@ -77,6 +79,10 @@ import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
  * system back, or a bottom-bar tab) while [ProfileUiState.isSaving] is true first asks the user to
  * confirm, since leaving cancels the save or picture upload. The dialog closes by itself when the
  * save ends.
+ *
+ * Saving the profile and changing its picture need the server: offline, Save and the picture picker
+ * are disabled, and a "Needs a connection" line under the edit form explains why. The drafts can
+ * still be typed.
  */
 @Composable
 fun ProfileScreen(
@@ -86,6 +92,7 @@ fun ProfileScreen(
     selectedTab: String = "Home",
 ) {
   val state by viewModel.uiState.collectAsState()
+  val isOnline by viewModel.isOnline.collectAsState()
   val pickPicture =
       rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         uri?.let(viewModel::updateProfilePicture)
@@ -115,6 +122,7 @@ fun ProfileScreen(
 
   ProfileContent(
       state,
+      isOnline = isOnline,
       onRetry = viewModel::loadProfile,
       onStartEditing = viewModel::startEditing,
       onUsernameChange = viewModel::onUsernameChange,
@@ -156,6 +164,7 @@ private fun LeaveWhileSavingDialog(onLeave: () -> Unit, onStay: () -> Unit) {
 @Composable
 private fun ProfileContent(
     state: ProfileUiState,
+    isOnline: Boolean,
     onRetry: () -> Unit,
     onStartEditing: () -> Unit,
     onUsernameChange: (String) -> Unit,
@@ -190,21 +199,24 @@ private fun ProfileContent(
       if (state.isLoading) {
         CircularProgressIndicator(Modifier.testTag(C.Tag.profile_loading))
       } else {
-        state.errorMessage?.let { error ->
-          Text(
-              error,
-              Modifier.testTag(C.Tag.profile_error),
-              color = colors.error,
-          )
-          if (!profileLoaded && !state.isEditing) {
-            TextButton(
-                onClick = onRetry,
-                modifier = Modifier.testTag(C.Tag.profile_retry),
-            ) {
-              Text("Retry")
+        // Offline, the hint under the edit form already says the connection is missing.
+        state.errorMessage
+            ?.takeUnless { it == NEEDS_CONNECTION && !isOnline }
+            ?.let { error ->
+              Text(
+                  error,
+                  Modifier.testTag(C.Tag.profile_error),
+                  color = colors.error,
+              )
+              if (!profileLoaded && !state.isEditing) {
+                TextButton(
+                    onClick = onRetry,
+                    modifier = Modifier.testTag(C.Tag.profile_retry),
+                ) {
+                  Text("Retry")
+                }
+              }
             }
-          }
-        }
         if (state.isSaving) {
           LinearProgressIndicator(Modifier.fillMaxWidth().testTag(C.Tag.profile_saving))
         }
@@ -212,10 +224,10 @@ private fun ProfileContent(
             pictureUrl = profile.pictureUrl,
             isEditable = state.isEditing,
             onPickPicture = onPickPicture,
-            enabled = !state.isSaving,
+            enabled = isOnline && !state.isSaving,
         )
         if (state.isEditing) {
-          ProfileEditor(state, onUsernameChange, onBioChange, onCancel, onSave)
+          ProfileEditor(state, isOnline, onUsernameChange, onBioChange, onCancel, onSave)
         } else {
           Text(
               profile.username.ifBlank { NO_USERNAME },
@@ -250,6 +262,7 @@ private fun ProfileContent(
 @Composable
 private fun ProfileEditor(
     state: ProfileUiState,
+    isOnline: Boolean,
     onUsernameChange: (String) -> Unit,
     onBioChange: (String) -> Unit,
     onCancel: () -> Unit,
@@ -285,11 +298,12 @@ private fun ProfileEditor(
     Button(
         onClick = onSave,
         modifier = Modifier.testTag(C.Tag.profile_save),
-        enabled = state.canSave && !state.isSaving,
+        enabled = isOnline && state.canSave && !state.isSaving,
     ) {
       Text("Save")
     }
   }
+  NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.profile_needs_connection)
 }
 
 @Composable

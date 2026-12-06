@@ -7,6 +7,7 @@ import com.github.se.jdrnexus.model.game.GameCombatNPC
 import com.github.se.jdrnexus.model.game.GamePlayerCombatant
 import com.github.se.jdrnexus.model.game.GameSessionSnapshot
 import com.github.se.jdrnexus.model.group.CampaignGroup
+import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
 import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
@@ -234,6 +235,7 @@ class GameGMViewModelCombatTest {
           GroupFilesWorkspaceRepository(),
           NavigationGroupRepository(CampaignGroup(id = GROUP_ID, gameMasterId = "gm")),
           GROUP_ID,
+          FakeConnectivityRepository(),
       )
 
   private fun player(id: String, name: String, initiative: Int) =

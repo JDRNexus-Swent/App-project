@@ -13,6 +13,7 @@ import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel.Companion.GROU
 import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel.Companion.PLAYER_ALREADY_IN_COMBAT_ERROR
 import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel.Companion.PLAYER_SHEET_NOT_FOUND_ERROR
 import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel.Companion.UNREADABLE_SHEET_ERROR
+import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
 import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
@@ -181,6 +182,7 @@ class GameGMViewModelCombatSheetsTest {
             workspace,
             NavigationGroupRepository(group.copy(id = "other-group")),
             GROUP_ID,
+            FakeConnectivityRepository(),
         )
     advanceUntilIdle()
 
@@ -325,7 +327,13 @@ class GameGMViewModelCombatSheetsTest {
   }
 
   private fun createViewModel() =
-      GameViewModelGMViewModel(sessions, workspace, NavigationGroupRepository(group), GROUP_ID)
+      GameViewModelGMViewModel(
+          sessions,
+          workspace,
+          NavigationGroupRepository(group),
+          GROUP_ID,
+          FakeConnectivityRepository(),
+      )
 
   private fun character(name: String) = goblin.copy(name = name)
 

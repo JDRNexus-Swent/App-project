@@ -382,6 +382,7 @@ class GameScreenGMTest {
     val state = MutableStateFlow(initial)
     val calls = mutableListOf<String>()
     override val uiState: StateFlow<GameViewModelGMUiState> = state
+    override val isOnline: StateFlow<Boolean> = MutableStateFlow(true)
 
     override fun startGame() {
       calls += "startGame"

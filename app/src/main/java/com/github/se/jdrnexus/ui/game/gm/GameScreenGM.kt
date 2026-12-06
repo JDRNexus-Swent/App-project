@@ -47,8 +47,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.se.jdrnexus.R
+import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.game.gm.sections.AddCombatantDialog
 import com.github.se.jdrnexus.ui.game.gm.sections.GmActivitySection
@@ -78,9 +80,11 @@ fun GameScreenGM(
     onBack: (() -> Unit)? = null,
 ) {
   val uiState by viewModel.uiState.collectAsState()
+  val isOnline by viewModel.isOnline.collectAsState()
   GameScreenGMContent(
       uiState = uiState,
       groupName = groupName,
+      isOnline = isOnline,
       onAddPlayerCombatant = viewModel::addPlayerCombatant,
       onAddEnemyFromSheet = viewModel::addEnemyFromSheet,
       onUpdateInitiative = viewModel::updateInitiative,
@@ -104,10 +108,15 @@ fun GameScreenGM(
 /**
  * Shows the Start game button, or a "Game in progress" label once the game has started.
  *
- * The button is disabled while the screen loads and while the start is being saved.
+ * The button is disabled while the screen loads, while the start is being saved and while
+ * [isOnline] is false; offline, a "Needs a connection" line under it explains why.
  */
 @Composable
-private fun GameStartControl(uiState: GameViewModelGMUiState, onStartGame: () -> Unit) {
+private fun GameStartControl(
+    uiState: GameViewModelGMUiState,
+    isOnline: Boolean,
+    onStartGame: () -> Unit,
+) {
   if (uiState.isGameStarted) {
     val colors = MaterialTheme.colorScheme
     Row(
@@ -129,7 +138,7 @@ private fun GameStartControl(uiState: GameViewModelGMUiState, onStartGame: () ->
   } else {
     Button(
         onClick = onStartGame,
-        enabled = !uiState.isLoading && !uiState.isStartingGame,
+        enabled = isOnline && !uiState.isLoading && !uiState.isStartingGame,
         modifier = Modifier.fillMaxWidth().height(46.dp).testTag(C.Tag.game_gm_start_game),
         shape = RoundedCornerShape(10.dp),
     ) {
@@ -145,6 +154,7 @@ private fun GameStartControl(uiState: GameViewModelGMUiState, onStartGame: () ->
       Spacer(Modifier.width(8.dp))
       Text(stringResource(R.string.game_gm_start_game))
     }
+    NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.game_gm_needs_connection)
   }
 }
 
@@ -156,6 +166,8 @@ private fun GameStartControl(uiState: GameViewModelGMUiState, onStartGame: () ->
  *
  * @param uiState Current combat, activity, NPC, and group document state.
  * @param groupName Name shown for the active campaign.
+ * @param isOnline Whether the device is online. Offline, every action that changes the session is
+ *   disabled and a "Needs a connection" line explains why; reading the session stays possible.
  * @param onAddPlayerCombatant Adds the player character of a sheet, with its initiative.
  * @param onAddEnemyFromSheet Adds an enemy copied from a sheet, with its initiative.
  * @param onUpdateInitiative Changes a combatant's initiative.
@@ -177,6 +189,7 @@ private fun GameStartControl(uiState: GameViewModelGMUiState, onStartGame: () ->
 internal fun GameScreenGMContent(
     uiState: GameViewModelGMUiState,
     groupName: String = "",
+    isOnline: Boolean = true,
     onAddPlayerCombatant: (String, Int) -> Unit = { _, _ -> },
     onAddEnemyFromSheet: (String, Int) -> Unit = { _, _ -> },
     onUpdateInitiative: (String, Int) -> Unit = { _, _ -> },
@@ -253,7 +266,7 @@ internal fun GameScreenGMContent(
                 fontSize = 30.sp,
                 lineHeight = 34.sp,
             )
-            GameStartControl(uiState = uiState, onStartGame = onStartGame)
+            GameStartControl(uiState = uiState, isOnline = isOnline, onStartGame = onStartGame)
           }
         }
         if (hidden.isNotEmpty()) {
@@ -267,6 +280,7 @@ internal fun GameScreenGMContent(
                 combatants = uiState.combatants,
                 currentCombatantId = uiState.currentCombatantId,
                 isAdvancingTurn = uiState.isAdvancingTurn,
+                isOnline = isOnline,
                 // The sheets load with the rest of the screen: until then the group looks empty.
                 canAddCombatant = !uiState.isLoading,
                 onDismiss = { hidden += GmSection.COMBAT },
@@ -291,7 +305,8 @@ internal fun GameScreenGMContent(
             }
           }
         }
-        if (uiState.error.isNotBlank()) {
+        // Offline, the "Needs a connection" lines already say why a change was not saved.
+        if (uiState.error.isNotBlank() && !(uiState.error == NEEDS_CONNECTION && !isOnline)) {
           item {
             Column(
                 modifier = Modifier.fillMaxWidth().testTag(C.Tag.game_gm_error),
