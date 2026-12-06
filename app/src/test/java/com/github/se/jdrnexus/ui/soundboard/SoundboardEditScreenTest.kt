@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.github.se.jdrnexus.ui.soundboard
 
 import android.app.Activity
@@ -19,6 +20,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.soundboard.AmbiencePlaylist
@@ -31,6 +34,7 @@ import com.github.se.jdrnexus.model.soundboard.SoundboardError
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.RecordingPickerOwner
+import com.github.se.jdrnexus.utils.TestScreenLifecycleOwner
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -123,7 +127,7 @@ class SoundboardEditScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
 
-    assertEquals(listOf("requestLeave"), vm.callsAfterLoad())
+    assertEquals(listOf("requestLeave(null)"), vm.callsAfterLoad())
     assertEquals(0, dones)
   }
 
@@ -134,7 +138,7 @@ class SoundboardEditScreenTest {
     Espresso.pressBack()
     composeTestRule.waitForIdle()
 
-    assertEquals(listOf("requestLeave"), vm.callsAfterLoad())
+    assertEquals(listOf("requestLeave(null)"), vm.callsAfterLoad())
   }
 
   @Test
@@ -177,19 +181,53 @@ class SoundboardEditScreenTest {
   }
 
   @Test
-  fun editorClosesOnceWhenDiscarded() {
-    setContent(ready.copy(status = SoundboardEditStatus.DISCARDED))
+  fun editorClosesWhenAlreadyDiscarded() {
+    val vm = setContent(ready.copy(status = SoundboardEditStatus.DISCARDED))
 
     assertEquals(1, dones)
+    assertEquals(listOf("loadSoundboard(board)"), vm.calls)
   }
 
   @Test
-  fun bottomBarSendsTheSelectedTab() {
-    setContent(ready)
+  fun editorWaitsUntilResumedToLeaveAfterDiscarding() {
+    val owner = TestScreenLifecycleOwner().apply { moveTo(Lifecycle.State.STARTED) }
+    val vm = setContent(ready, lifecycleOwner = owner)
+
+    vm.state.value = ready.copy(status = SoundboardEditStatus.DISCARDED)
+    composeTestRule.runOnIdle { assertEquals(0, dones) }
+    composeTestRule.runOnIdle { owner.moveTo(Lifecycle.State.RESUMED) }
+
+    composeTestRule.runOnIdle { assertEquals(1, dones) }
+  }
+
+  @Test
+  fun bottomTabNavigatesOnlyAfterDiscarding() {
+    val dirty = ready.copy(hasUnsavedChanges = true)
+    val vm = setContent(dirty)
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
 
+    assertEquals(listOf("requestLeave(Home)"), vm.callsAfterLoad())
+    assertEquals(emptyList<String>(), tabs)
+    assertEquals(0, dones)
+
+    vm.state.value = dirty.copy(isDiscardDialogVisible = true, leaveTab = "Home")
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_discard_confirm).performClick()
+    vm.state.value = dirty.copy(status = SoundboardEditStatus.DISCARDED, leaveTab = "Home")
+    composeTestRule.waitForIdle()
+
+    assertEquals(listOf("requestLeave(Home)", "discard"), vm.callsAfterLoad())
     assertEquals(listOf("Home"), tabs)
+    assertEquals(0, dones)
+  }
+
+  @Test
+  fun editorUsesTheDiscardedTabFromAnExistingViewModel() {
+    val vm = setContent(ready.copy(status = SoundboardEditStatus.DISCARDED, leaveTab = "Files"))
+
+    assertEquals(listOf("Files"), tabs)
+    assertEquals(0, dones)
+    assertEquals(listOf("loadSoundboard(board)"), vm.calls)
   }
 
   // ============ Name ============
@@ -524,10 +562,14 @@ class SoundboardEditScreenTest {
   private fun setContent(
       uiState: SoundboardEditUiState,
       soundboardId: String? = "board",
+      lifecycleOwner: TestScreenLifecycleOwner? = null,
   ): FakeSoundboardEditViewModel {
     val vm = FakeSoundboardEditViewModel(uiState)
     composeTestRule.setContent {
-      CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
+      CompositionLocalProvider(
+          LocalActivityResultRegistryOwner provides picker,
+          LocalLifecycleOwner provides (lifecycleOwner ?: LocalLifecycleOwner.current),
+      ) {
         SampleAppTheme(darkTheme = false) {
           SoundboardEditScreen(
               viewModel = vm,
@@ -670,8 +712,8 @@ private class FakeSoundboardEditViewModel(initial: SoundboardEditUiState) :
     calls += "save"
   }
 
-  override fun requestLeave() {
-    calls += "requestLeave"
+  override fun requestLeave(tab: String?) {
+    calls += "requestLeave($tab)"
   }
 
   override fun dismissDiscardDialog() {

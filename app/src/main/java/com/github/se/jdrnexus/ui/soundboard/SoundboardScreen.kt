@@ -78,9 +78,9 @@ import com.github.se.jdrnexus.model.soundboard.SoundEffect
 import com.github.se.jdrnexus.model.soundboard.SoundEffectIcon
 import com.github.se.jdrnexus.model.soundboard.Soundboard
 import com.github.se.jdrnexus.model.soundboard.SoundboardError
-import com.github.se.jdrnexus.resources.AppTopBar
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.resources.ScreenBottomBar
+import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import kotlin.math.roundToInt
 
 /** Number of rows of the sound effects grid, as in the mockup. */

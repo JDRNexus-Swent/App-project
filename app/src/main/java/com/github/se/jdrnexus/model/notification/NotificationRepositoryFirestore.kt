@@ -1,7 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.github.se.jdrnexus.model.notification
 
-import com.github.se.jdrnexus.model.personalSpace.safeFirestoreRequest
+import com.github.se.jdrnexus.model.firestore.safeFirestoreRequest
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue

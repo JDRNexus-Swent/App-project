@@ -6,9 +6,10 @@ import android.content.Context
 import android.os.Looper
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
-import com.github.se.jdrnexus.model.personalSpace.DocumentType
-import com.github.se.jdrnexus.model.personalSpace.JDRFile
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -16,7 +17,10 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.GeoPoint
 import com.google.firebase.firestore.util.CustomClassMapper
 import com.google.firebase.storage.FirebaseStorage
+import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.URL
 import java.time.Instant
 import java.util.Base64
@@ -40,7 +44,8 @@ import org.robolectric.Shadows.shadowOf
 /**
  * Shared helpers for every test class that talks to the Firestore emulator.
  *
- * Those tests need the emulator started with: firebase emulators:exec --only auth,firestore
+ * Those tests need the emulator started with: firebase emulators:exec --only auth,firestore (add
+ * functions for the tests of the Cloud Functions, see [emulatorProjectFirestore]).
  */
 object FirebaseEmulatorTestUtils {
 
@@ -48,10 +53,16 @@ object FirebaseEmulatorTestUtils {
   const val DEFAULT_TIMEOUT_MS = 5000L
 
   private const val EMULATOR_APP_NAME = "EmulatorApp"
+  private const val EMULATOR_PROJECT_APP_NAME = "EmulatorProjectApp"
+
+  /** Project the emulators are started with (`firebase emulators:exec --project`). */
+  private const val EMULATOR_PROJECT_ID = "demo-jdrnexus"
   private const val EMULATOR_HOST = "127.0.0.1"
   private const val EMULATOR_PORT = 8080
   private const val AUTH_EMULATOR_PORT = 9099
   private const val STORAGE_EMULATOR_PORT = 9199
+  private const val FUNCTIONS_EMULATOR_PORT = 5001
+  private const val PROBE_TIMEOUT_MS = 1_000
 
   /** Firestore refuses batches of more than 500 writes. */
   private const val MAX_BATCH_SIZE = 500
@@ -76,6 +87,42 @@ object FirebaseEmulatorTestUtils {
     if (FirebaseApp.getApps(context).isEmpty()) FirebaseApp.initializeApp(context)
     return emulatorFirestore(FirebaseApp.getInstance())
   }
+
+  /**
+   * Returns a Firestore instance on the emulator for the project the emulators are started with
+   * (`demo-jdrnexus`), instead of the project of google-services.json that the other helpers use.
+   * The Functions emulator only reacts to writes in its own project, so the tests of the Cloud
+   * Functions write and read their data through this instance, with the *BypassingRules helpers.
+   */
+  fun emulatorProjectFirestore(): FirebaseFirestore {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    if (FirebaseApp.getApps(context).isEmpty()) FirebaseApp.initializeApp(context)
+    val app =
+        FirebaseApp.getApps(context).firstOrNull { it.name == EMULATOR_PROJECT_APP_NAME }
+            ?: FirebaseApp.initializeApp(
+                context,
+                FirebaseOptions.Builder(FirebaseApp.getInstance().options)
+                    .setProjectId(EMULATOR_PROJECT_ID)
+                    .build(),
+                EMULATOR_PROJECT_APP_NAME,
+            )
+    return emulatorFirestore(app)
+  }
+
+  /**
+   * Returns whether the Functions emulator accepts connections on its port (firebase.json). Lets
+   * the tests of the Cloud Functions fail at once when the emulators were started without
+   * `functions`, instead of waiting for a deletion that never comes.
+   */
+  fun isFunctionsEmulatorRunning(): Boolean =
+      try {
+        Socket().use {
+          it.connect(InetSocketAddress(EMULATOR_HOST, FUNCTIONS_EMULATOR_PORT), PROBE_TIMEOUT_MS)
+        }
+        true
+      } catch (e: IOException) {
+        false
+      }
 
   // Points the Firestore instance of [app] to the emulator, or aborts if it already uses a server.
   private fun emulatorFirestore(app: FirebaseApp): FirebaseFirestore {
@@ -157,13 +204,33 @@ object FirebaseEmulatorTestUtils {
    * document [documentPath], bypassing the security rules. For test setup only: the code under test
    * must go through a [signInAs] instance so the rules apply to it.
    */
-  suspend fun writeBypassingRules(firestore: FirebaseFirestore, documentPath: String, data: Any) {
-    val fields =
-        toRestValue(CustomClassMapper.convertToPlainJavaTypes(data)).getJSONObject("mapValue")
-    val write =
-        JSONObject().put("update", fields.put("name", documentName(firestore, documentPath)))
-    commitAsOwner(firestore, listOf(write))
+  suspend fun writeBypassingRules(firestore: FirebaseFirestore, documentPath: String, data: Any) =
+      writeAllBypassingRules(firestore, mapOf(documentPath to data))
+
+  /**
+   * Writes each value of [documents] at its document path, like [writeBypassingRules], in one
+   * commit. For test setup that needs many documents. The emulator refuses a commit above
+   * [MAX_BATCH_SIZE] writes, so callers keep [documents] within it; this function does not split.
+   */
+  suspend fun writeAllBypassingRules(firestore: FirebaseFirestore, documents: Map<String, Any>) {
+    val writes = documents.map { (documentPath, data) ->
+      val fields =
+          toRestValue(CustomClassMapper.convertToPlainJavaTypes(data)).getJSONObject("mapValue")
+      JSONObject().put("update", fields.put("name", documentName(firestore, documentPath)))
+    }
+    commitAsOwner(firestore, writes)
   }
+
+  /**
+   * Deletes the document [documentPath], bypassing the security rules. Its sub-collections are
+   * kept, as with any Firestore delete. For tests where who deletes does not matter, such as the
+   * tests of the Cloud Functions, which react to any deletion.
+   */
+  suspend fun deleteBypassingRules(firestore: FirebaseFirestore, documentPath: String) =
+      commitAsOwner(
+          firestore,
+          listOf(JSONObject().put("delete", documentName(firestore, documentPath))),
+      )
 
   /**
    * Makes [userId] a member of [groupIds] for the rules, which read `users/{uid}.groupIds`, by

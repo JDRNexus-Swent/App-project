@@ -65,10 +65,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.resources.DivideWithDiamonds
-import com.github.se.jdrnexus.resources.JdrNexusLogo
-import com.github.se.jdrnexus.resources.darkFieldColors
-import com.github.se.jdrnexus.resources.showComingSoon
+import com.github.se.jdrnexus.ui.components.DivideWithDiamonds
+import com.github.se.jdrnexus.ui.components.JdrNexusLogo
+import com.github.se.jdrnexus.ui.components.darkFieldColors
 
 @Composable
 fun SignInScreen(
@@ -76,7 +75,6 @@ fun SignInScreen(
     credentialManager: CredentialManager = CredentialManager.create(LocalContext.current),
     onSignInSuccess: () -> Unit = {},
     onSignUp: () -> Unit = {},
-    forgotPassword: (() -> Unit)? = null,
 ) {
   val uiState by signInViewModel.uiState.collectAsState()
   // Get the colors defined by the application's Material theme.
@@ -261,21 +259,6 @@ fun SignInScreen(
         Text(text = error, modifier = Modifier.fillMaxWidth(), color = colors.error)
       }
 
-      // button in case of forgotten password
-      TextButton(
-          onClick = {
-            if (canAct()) {
-              forgotPassword?.invoke() ?: showComingSoon(context, "Password recovery")
-            }
-          },
-          enabled = !isAuthenticationLocked,
-          modifier = Modifier.align(Alignment.End).testTag(C.Tag.sign_in_forgot_password),
-      ) {
-        Text(
-            text = "Forgot password ?",
-            color = colors.primary,
-        )
-      }
       Spacer(Modifier.height(4.dp))
       // Sign-in button to sign in to the app .
       Button(
@@ -383,8 +366,7 @@ fun SignInScreen(
  * The buttons' `enabled` flag is not enough: two buttons tapped in the same frame both run before
  * recomposition disables the other one. When the first tap starts a request, [viewModel] is locked
  * at once; when it navigates, the NavController moves this screen to CREATED at once. Either way
- * the second tap is ignored. A first tap that does neither, such as "Forgot password" showing a
- * message, blocks nothing. The screen being opened is STARTED during its enter animation, so it
+ * the second tap is ignored. The screen being opened is STARTED during its enter animation, so it
  * accepts taps right away.
  */
 @Composable

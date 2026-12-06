@@ -19,11 +19,11 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.MainActivity
+import com.github.se.jdrnexus.model.group.GroupRepositoryFirestore
 import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
-import com.github.se.jdrnexus.model.personalSpace.DocumentType
-import com.github.se.jdrnexus.model.personalSpace.GroupRepositoryFirestore
-import com.github.se.jdrnexus.model.personalSpace.JDRFile
-import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepositoryProvider
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.CAMPAIGNS_HELP_TOPIC
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementTestTags
@@ -245,7 +245,7 @@ class CampaignGroupWorkspaceE2ETest {
     composeRule.onNodeWithTag(C.Tag.sign_up_email).performTextInput(email)
     composeRule.onNodeWithTag(C.Tag.sign_up_password).performTextInput(PASSWORD)
     composeRule
-        .onNodeWithTag("sign_up_scroll_container")
+        .onNodeWithTag(C.Tag.sign_up_scroll_container)
         .performScrollToNode(hasTestTag(C.Tag.sign_up_submit))
     composeRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
   }

@@ -20,14 +20,13 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.MainActivity
-import com.github.se.jdrnexus.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
 import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
-import com.github.se.jdrnexus.model.personalSpace.DocumentType
-import com.github.se.jdrnexus.model.personalSpace.JDRFile
-import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepositoryProvider
+import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.ui.edition.EditFileCharacterTestTags
 import com.github.se.jdrnexus.ui.home.TestTags
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -88,7 +87,8 @@ class CharacterEditionE2ETest {
 
     composeRule.onNodeWithContentDescription("Add item").performClick()
     composeRule.onNodeWithText("New folder").assertIsDisplayed()
-    composeRule.onNodeWithText("New file").assertIsDisplayed()
+    composeRule.onNodeWithText("New character sheet").assertIsDisplayed()
+    composeRule.onNodeWithText("New lore sheet").assertIsDisplayed()
   }
 
   @Test
@@ -103,21 +103,21 @@ class CharacterEditionE2ETest {
     composeRule.onNodeWithText("1 items").assertIsDisplayed()
 
     composeRule.onNodeWithText(SEEDED_NAME).performClick()
-    waitForTag(EditFileCharacterTestTags.LIST)
+    waitForTag(C.Tag.edit_character_list)
 
     // name modification
-    composeRule.onNodeWithTag("edit_character_name").performTextReplacement(EDITED_NAME)
+    composeRule.onNodeWithTag(C.Tag.edit_character_name).performTextReplacement(EDITED_NAME)
     // Close the keyboard: while it slides in, it can cover the save button.
     Espresso.closeSoftKeyboard()
 
     composeRule
-        .onNodeWithTag(EditFileCharacterTestTags.LIST)
-        .performScrollToNode(hasTestTag("edit_character_save"))
-    composeRule.onNodeWithTag("edit_character_save").performClick()
+        .onNodeWithTag(C.Tag.edit_character_list)
+        .performScrollToNode(hasTestTag(C.Tag.edit_character_save))
+    composeRule.onNodeWithTag(C.Tag.edit_character_save).performClick()
 
     // The editor only navigates back once the repository write has succeeded.
     waitForContentDescription("Add item")
-    composeRule.onNodeWithTag(EditFileCharacterTestTags.LIST).assertDoesNotExist()
+    composeRule.onNodeWithTag(C.Tag.edit_character_list).assertDoesNotExist()
     composeRule.onNodeWithText("CHARACTER SHEET").assertIsDisplayed()
     composeRule.onNodeWithText("1 items").assertIsDisplayed()
 
@@ -138,9 +138,9 @@ class CharacterEditionE2ETest {
 
     // Reopening the character shows the edited name.
     composeRule.onNodeWithText("CHARACTER SHEET").performClick()
-    waitForTag(EditFileCharacterTestTags.LIST)
+    waitForTag(C.Tag.edit_character_list)
     composeRule
-        .onNode(hasTestTag("edit_character_name") and hasText(EDITED_NAME))
+        .onNode(hasTestTag(C.Tag.edit_character_name) and hasText(EDITED_NAME))
         .assertIsDisplayed()
   }
 
@@ -178,7 +178,7 @@ class CharacterEditionE2ETest {
     composeRule.onNodeWithTag(C.Tag.sign_up_email).performTextInput("e2e_$suffix@example.com")
     composeRule.onNodeWithTag(C.Tag.sign_up_password).performTextInput("Passw0rd123")
     composeRule
-        .onNodeWithTag("sign_up_scroll_container")
+        .onNodeWithTag(C.Tag.sign_up_scroll_container)
         .performScrollToNode(hasTestTag(C.Tag.sign_up_submit))
     composeRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
   }

@@ -2,7 +2,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.search
 
-import com.github.se.jdrnexus.model.personalSpace.JDRFile
+import com.github.se.jdrnexus.model.workspace.JDRFile
 import kotlinx.coroutines.flow.StateFlow
 
 /** The workspace whose documents are searched. */
@@ -42,11 +42,16 @@ sealed interface DocumentSearchStatus {
 /** A file matching the query, and where it is in its workspace. */
 data class DocumentSearchResult(
     val file: JDRFile,
-    /** Folder names from the workspace root to the folder containing [file]. */
-    val folderPath: List<String>,
-    /** Ids of the folders of [folderPath], in the same order: the root itself is not included. */
-    val folderIds: List<String> = emptyList(),
-)
+    /**
+     * The folders from the workspace root (excluded) down to the one holding [file]. Each folder
+     * carries its own id and name, so the location shown and the folders opened always match.
+     */
+    val folders: List<JDRFile>,
+) {
+  /** Names of [folders], shown as the result's location. */
+  val folderPath: List<String>
+    get() = folders.map { it.name }
+}
 
 /** Observable data needed to render document search results and progress. */
 data class DocumentSearchUiState(

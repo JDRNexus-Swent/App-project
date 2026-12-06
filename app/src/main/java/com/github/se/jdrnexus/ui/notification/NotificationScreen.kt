@@ -69,11 +69,9 @@ import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.notification.Notification
 import com.github.se.jdrnexus.model.notification.NotificationType
-import com.github.se.jdrnexus.resources.AppTopBar
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.resources.ScreenBottomBar
-import com.github.se.jdrnexus.viewmodel.NotificationLoadState
-import com.github.se.jdrnexus.viewmodel.NotificationViewModelInterface
+import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import java.util.Date
 
 /** Bottom-bar tab highlighted on this screen: notifications are about campaigns. */
