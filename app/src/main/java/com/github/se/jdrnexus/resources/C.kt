@@ -35,8 +35,47 @@ object C {
     const val game_player_character_name = "game_player_character_name"
     const val game_player_saving = "game_player_saving"
     const val game_player_workspace = "game_player_workspace"
+    const val game_player_turn_banner = "game_player_turn_banner"
+    const val game_activity_feed = "game_activity_feed"
+    const val game_activity_loading = "game_activity_loading"
+    const val game_activity_empty = "game_activity_empty"
+    const val game_activity_error = "game_activity_error"
 
     fun gamePlayerStatRoll(statId: String) = "game_player_stat_roll_$statId"
+
+    const val edit_character_list = "edit_character_list"
+    const val edit_character_back = "edit_character_back"
+    const val edit_character_name = "edit_character_name"
+    const val edit_character_current_hp = "edit_character_current_hp"
+    const val edit_character_max_hp = "edit_character_max_hp"
+    const val edit_character_stats = "edit_character_stats"
+    const val edit_character_new_stat_name = "add_entry_name"
+    const val edit_character_new_stat_value = "add_entry_value"
+    const val edit_character_confirm_add_stat = "confirm_add_stat"
+    const val edit_character_actions = "edit_character_actions"
+    const val edit_character_new_action_name = "add_action_name"
+    const val edit_character_new_action_description = "add_action_description"
+    const val edit_character_confirm_add_action = "confirm_add_action"
+    const val edit_character_error = "edit_character_error"
+    const val edit_character_save = "edit_character_save"
+
+    /** Tag of the name field of the character stat with [statId]. */
+    fun editCharacterStatName(statId: String) = "stat_name_$statId"
+
+    /** Tag of the value field of the character stat with [statId]. */
+    fun editCharacterStatValue(statId: String) = "stat_value_$statId"
+
+    /** Tag of the remove button of the character stat with [statId]. */
+    fun editCharacterRemoveStat(statId: String) = "remove_stat_$statId"
+
+    /** Tag of the name field of the character action with [actionId]. */
+    fun editCharacterActionName(actionId: String) = "action_name_$actionId"
+
+    /** Tag of the description field of the character action with [actionId]. */
+    fun editCharacterActionDescription(actionId: String) = "action_description_$actionId"
+
+    /** Tag of the remove button of the character action with [actionId]. */
+    fun editCharacterRemoveAction(actionId: String) = "remove_action_$actionId"
 
     fun gamePlayerNavigationTab(name: String) = "game_player_navigation_$name"
 
@@ -55,6 +94,8 @@ object C {
     const val sign_out_unsynced_dialog = "sign_out_unsynced_dialog"
     const val sign_out_unsynced_cancel = "sign_out_unsynced_cancel"
     const val sign_out_unsynced_confirm = "sign_out_unsynced_confirm"
+    const val personal_space_new_character = "personal_space_new_character"
+    const val personal_space_new_lore = "personal_space_new_lore"
     const val search_open = "document_search_open"
     const val search_query = "document_search_query"
     const val search_clear = "document_search_clear"
@@ -78,13 +119,14 @@ object C {
     const val profile_leave_stay = "profile_leave_stay"
     /** Button opening the profile screen, in the top bar of Home and of Campaigns. */
     const val open_profile = "open_profile"
+    /** The user's picture inside the profile button, shown when they have one. */
+    const val open_profile_picture = "open_profile_picture"
 
     const val sign_in_email = "auth_sign_in_email"
     const val sign_in_password = "auth_sign_in_password"
     const val sign_in_password_visibility = "auth_sign_in_password_visibility"
     const val sign_in_submit = "auth_sign_in_submit"
     const val sign_in_google = "auth_sign_in_google"
-    const val sign_in_forgot_password = "auth_sign_in_forgot_password"
     const val sign_in_sign_up = "auth_sign_in_sign_up"
     const val sign_up_username = "auth_sign_up_username"
     const val sign_up_email = "auth_sign_up_email"
@@ -92,12 +134,14 @@ object C {
     const val sign_up_password_visibility = "auth_sign_up_password_visibility"
     const val sign_up_submit = "auth_sign_up_submit"
     const val sign_up_sign_in = "auth_sign_up_sign_in"
+    const val sign_up_scroll_container = "sign_up_scroll_container"
 
     fun bottomTab(name: String) = "bottom_tab_$name"
 
     const val map_screen = "map_screen"
     const val map_google_map = "map_google_map"
     const val map_game_pin = "map_game_pin"
+    const val map_own_game_pin = "map_own_game_pin"
     const val map_city_search_field = "map_city_search_field"
     const val map_city_search_button = "map_city_search_button"
     const val map_filters_toggle = "map_filters_toggle"
@@ -108,6 +152,7 @@ object C {
     const val map_status_message = "map_status_message"
     const val map_retry = "map_retry"
     const val map_selected_game_title = "map_selected_game_title"
+    const val map_selected_game_own = "map_selected_game_own"
     const val map_selected_game_distance = "map_selected_game_distance"
     const val map_view_game_details = "map_view_game_details"
 
@@ -128,6 +173,22 @@ object C {
 
     const val invite_button = "game_management_invite"
     const val group_members_button = "game_management_group_members"
+    const val plan_session_button = "game_management_plan_session"
+    const val group_next_session = "game_management_next_session"
+
+    const val plan_session_loading = "plan_session_loading"
+    const val plan_session_date = "plan_session_date"
+    const val plan_session_time = "plan_session_time"
+    const val plan_session_place = "plan_session_place"
+    const val plan_session_game_system = "plan_session_game_system"
+    const val plan_session_seats = "plan_session_seats"
+    const val plan_session_show_on_map = "plan_session_show_on_map"
+    const val plan_session_save = "plan_session_save"
+    const val plan_session_cancel = "plan_session_cancel"
+    const val plan_session_confirm_cancel = "plan_session_confirm_cancel"
+    const val plan_session_error = "plan_session_error"
+    const val plan_session_retry = "plan_session_retry"
+    const val plan_session_needs_connection = "plan_session_needs_connection"
     const val join_group_button = "game_management_join_group"
     const val invite_dialog = "invite_dialog"
     const val invite_close = "invite_close"
@@ -210,38 +271,58 @@ object C {
     const val game_gm_error = "game_gm_error"
     const val game_gm_empty_combat = "game_gm_empty_combat"
     const val game_gm_empty_npcs = "game_gm_empty_npcs"
-    const val game_gm_empty_lore = "game_gm_empty_lore"
-    const val game_gm_add_enemy = "game_gm_add_enemy"
-    const val game_gm_add_enemy_dialog = "game_gm_add_enemy_dialog"
-    const val game_gm_enemy_name = "game_gm_enemy_name"
-    const val game_gm_enemy_hp = "game_gm_enemy_hp"
-    const val game_gm_enemy_max_hp = "game_gm_enemy_max_hp"
-    const val game_gm_enemy_ac = "game_gm_enemy_ac"
-    const val game_gm_enemy_condition = "game_gm_enemy_condition"
+    const val game_gm_empty_documents = "game_gm_empty_documents"
+    const val game_gm_documents_error = "game_gm_documents_error"
+    const val game_gm_documents_retry = "game_gm_documents_retry"
+    const val game_gm_document_reader = "game_gm_document_reader"
+    const val game_gm_document_close = "game_gm_document_close"
+    const val game_gm_document_unreadable = "game_gm_document_unreadable"
+    const val game_gm_document_gone = "game_gm_document_gone"
+    const val game_gm_document_loading = "game_gm_document_loading"
+    const val game_gm_add_combatant = "game_gm_add_combatant"
+    const val game_gm_add_combatant_dialog = "game_gm_add_combatant_dialog"
+    const val game_gm_add_combatant_confirm = "game_gm_add_combatant_confirm"
+    const val game_gm_no_sheets = "game_gm_no_sheets"
+    const val game_gm_sheet_list = "game_gm_sheet_list"
+    const val game_gm_initiative_field = "game_gm_initiative_field"
+    const val game_gm_initiative_dialog = "game_gm_initiative_dialog"
+    const val game_gm_initiative_save = "game_gm_initiative_save"
     const val game_gm_start_game = "game_gm_start_game"
     const val game_gm_start_game_progress = "game_gm_start_game_progress"
     const val game_gm_game_in_progress = "game_gm_game_in_progress"
     const val game_gm_start_combat = "game_gm_start_combat"
-    const val game_gm_next_round = "game_gm_next_round"
+    const val game_gm_next_turn = "game_gm_next_turn"
     const val game_gm_end_combat = "game_gm_end_combat"
     const val game_gm_dice = "game_gm_dice"
     const val game_gm_hidden_sections = "game_gm_hidden_sections"
 
-    fun gameGmEnemy(id: String) = "game_gm_enemy_$id"
+    fun gameGmCombatant(id: String) = "game_gm_combatant_$id"
+
+    fun gameGmCombatantInitiative(id: String) = "game_gm_combatant_initiative_$id"
+
+    fun gameGmCombatantEditInitiative(id: String) = "game_gm_combatant_edit_initiative_$id"
+
+    fun gameGmCombatantRemove(id: String) = "game_gm_combatant_remove_$id"
 
     fun gameGmEnemyIncrease(id: String) = "game_gm_enemy_increase_$id"
 
     fun gameGmEnemyDecrease(id: String) = "game_gm_enemy_decrease_$id"
 
-    fun gameGmEnemyRemove(id: String) = "game_gm_enemy_remove_$id"
+    /** Tag of a player's sheet in the add-combatant dialog. */
+    fun gameGmPlayerSheet(sheetId: String) = "game_gm_player_sheet_$sheetId"
 
-    fun gameGmActivity(id: String) = "game_gm_activity_$id"
+    /** Tag of one of the GM's sheets, used as an enemy template, in the add-combatant dialog. */
+    fun gameGmEnemySheet(sheetId: String) = "game_gm_enemy_sheet_$sheetId"
+
+    fun gameActivity(id: String) = "game_activity_$id"
 
     fun gameGmNpc(id: String) = "game_gm_npc_$id"
 
-    fun gameGmLore(id: String) = "game_gm_lore_$id"
+    /** Tag of the row of the group document [id] in the GM game screen. */
+    fun gameGmDocument(id: String) = "game_gm_document_$id"
 
-    fun gameGmLoreExpand(id: String) = "game_gm_lore_expand_$id"
+    /** Tag of the "Hidden" mark on the row of the group document [id]. */
+    fun gameGmDocumentHidden(id: String) = "game_gm_document_hidden_$id"
 
     /** Tag of the button hiding the GM dashboard section [key] (e.g. "combat"). */
     fun gameGmHide(key: String) = "game_gm_hide_$key"
@@ -258,6 +339,14 @@ object C {
 
     /** Tag of the row of the group member [uid] on the group management screen. */
     fun groupManagementMember(uid: String) = "group_management_member_$uid"
+
+    /** Tag of the avatar of the group member [uid] on the group management screen. */
+    fun groupManagementAvatar(uid: String) = "group_management_avatar_$uid"
+
+    /**
+     * Tag of the profile picture inside the avatar of the group member [uid], when they have one.
+     */
+    fun groupManagementPicture(uid: String) = "group_management_picture_$uid"
 
     /** Tag of the button removing the player [uid] on the group management screen. */
     fun groupManagementRemove(uid: String) = "group_management_remove_$uid"

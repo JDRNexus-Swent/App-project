@@ -40,8 +40,6 @@ import com.github.se.jdrnexus.utils.LOADED_PROFILE
 import com.github.se.jdrnexus.utils.LOADED_PROFILE_STATE
 import com.github.se.jdrnexus.utils.RecordingPickerOwner
 import com.github.se.jdrnexus.utils.RecordingProfileViewModel
-import com.github.se.jdrnexus.viewmodel.ProfileUiState
-import com.github.se.jdrnexus.viewmodel.ProfileViewModelInterface
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

@@ -2,7 +2,7 @@
 package com.github.se.jdrnexus.model.image
 
 import android.net.Uri
-import com.github.se.jdrnexus.model.personalSpace.JDRFile
+import com.github.se.jdrnexus.model.workspace.JDRFile
 
 /**
  * Stores the pictures of image files: the picture in Firebase Storage at

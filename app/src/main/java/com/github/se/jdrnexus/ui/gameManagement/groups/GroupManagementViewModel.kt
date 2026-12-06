@@ -4,10 +4,13 @@ package com.github.se.jdrnexus.ui.gameManagement.groups
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
-import com.github.se.jdrnexus.model.personalSpace.GroupRepository
-import com.github.se.jdrnexus.model.repository.AuthRepository
-import com.github.se.jdrnexus.model.repository.AuthUser
+import com.github.se.jdrnexus.model.authentication.AuthRepository
+import com.github.se.jdrnexus.model.authentication.AuthUser
+import com.github.se.jdrnexus.model.group.CampaignGroup
+import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.group.TooManyDocumentsException
+import com.github.se.jdrnexus.model.profile.ProfileRepository
+import com.github.se.jdrnexus.model.profile.UserProfile
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -23,19 +27,37 @@ import kotlinx.coroutines.launch
  * delete the group.
  *
  * The members come from [GroupRepository.getGroupFlow], so the list follows every change while the
- * screen is open. The signed-in user ([AuthRepository.authState]) may manage the group only as its
- * Game Master, and is named by their username (their user id if it is blank); every other member is
- * named by their user id. When the group stops existing, deleted here or elsewhere,
- * [GroupManagementUiState.isGroupDeleted] becomes true. If the group cannot be read, the error is
- * [GroupManagementError.LOAD_FAILED] and [retry] follows it again.
+ * screen is open. Each member is named and pictured by their profile
+ * ([ProfileRepository.getProfiles]); the signed-in user ([AuthRepository.authState]) without a
+ * profile is named by their account username, and any other member without one gets no name. A
+ * profile that cannot be read is not an error: that member gets no name either. A member whose
+ * profile was not found is read again at the next change of the group. The signed-in user may
+ * manage the group only as its Game Master. When the group stops existing, deleted here or
+ * elsewhere, [GroupManagementUiState.isGroupDeleted] becomes true. If the group cannot be read, the
+ * error is [GroupManagementError.LOAD_FAILED] and [retry] follows it again.
  */
 class GroupManagementViewModel(
     private val groupId: String,
     private val groupRepository: GroupRepository,
     private val authRepository: AuthRepository,
+    private val profileRepository: ProfileRepository,
 ) : ViewModel(), GroupManagementInterfaceVM {
   private val _uiState = MutableStateFlow(GroupManagementUiState())
   override val uiState: StateFlow<GroupManagementUiState> = _uiState.asStateFlow()
+
+  /**
+   * What is known about the members' profiles.
+   *
+   * @property found The saved profiles read so far, by user id. Only these members are not read
+   *   again.
+   * @property firstReadDone True once the first read has ended, whatever its result.
+   */
+  private data class ProfileReadState(
+      val found: Map<String, UserProfile> = emptyMap(),
+      val firstReadDone: Boolean = false,
+  )
+
+  private val profiles = MutableStateFlow(ProfileReadState())
 
   /** The collection of the group; it ends at the first error, and only [retry] starts another. */
   private var groupJob: Job? = null
@@ -52,8 +74,14 @@ class GroupManagementViewModel(
 
   private fun followGroup() {
     groupJob =
-        combine(authRepository.authState, groupRepository.getGroupFlow(groupId)) { user, group ->
-              showGroup(user, group)
+        combine(
+                authRepository.authState,
+                groupRepository.getGroupFlow(groupId).onEach { group ->
+                  group?.let { readMissingProfiles(it.participantIds) }
+                },
+                profiles,
+            ) { user, group, profiles ->
+              showGroup(user, group, profiles)
             }
             .catch {
               _uiState.update {
@@ -77,22 +105,51 @@ class GroupManagementViewModel(
         }
       }
 
-  private fun showGroup(user: AuthUser?, group: CampaignGroup?) {
+  /**
+   * Reads the profiles of the [memberIds] not found yet. The members of a read still running are
+   * not found yet, so they are read again with the new ones. Each read only adds to [profiles], so
+   * reads that end in any order leave the same result. The first read to end shows the list: a
+   * member who joins during that first read may show a neutral label until their own read ends.
+   */
+  private fun readMissingProfiles(memberIds: List<String>) {
+    val missing = memberIds.filter { it !in profiles.value.found }
+    if (missing.isEmpty()) {
+      profiles.update { it.copy(firstReadDone = true) }
+      return
+    }
+    viewModelScope.launch {
+      val found = profileRepository.getProfiles(missing).getOrNull()
+      // getProfiles leaves out a member without a profile and one it could not read, and fails
+      // when it could read none: those members stay missing and are read again at the next change.
+      profiles.update { known ->
+        known.copy(found = known.found + found.orEmpty(), firstReadDone = true)
+      }
+    }
+  }
+
+  private fun showGroup(user: AuthUser?, group: CampaignGroup?, profiles: ProfileReadState) {
     if (group == null) {
       _uiState.update { it.copy(isLoading = false, isGroupDeleted = true) }
       return
     }
     val gameMaster = group.gameMasterId
-    // The signed-in user is named by their username; the others by their id until #329.
-    fun label(uid: String) = user?.username?.takeIf { user.uid == uid && it.isNotBlank() } ?: uid
+    fun member(uid: String): GroupMember {
+      val profile = profiles.found[uid]
+      val accountName = user?.username?.takeIf { user.uid == uid && it.isNotBlank() }
+      return GroupMember(
+          uid = uid,
+          name = profile?.username ?: accountName,
+          pictureUrl = profile?.pictureUrl.orEmpty(),
+          isGameMaster = uid == gameMaster,
+      )
+    }
     val players = group.participantIds.filter { it != gameMaster }
     _uiState.update {
       it.copy(
           groupName = group.name,
-          members =
-              listOf(GroupMember(gameMaster, label(gameMaster), isGameMaster = true)) +
-                  players.map { uid -> GroupMember(uid, label(uid), isGameMaster = false) },
-          isLoading = false,
+          members = listOf(member(gameMaster)) + players.map(::member),
+          // The names arrive with the profiles: waiting avoids showing neutral labels that change.
+          isLoading = !profiles.firstReadDone,
           canManage = user?.uid == gameMaster,
       )
     }
@@ -100,16 +157,22 @@ class GroupManagementViewModel(
 
   /**
    * Runs [action] when the user manages the group and no other action runs, and reports [failure]
-   * if it fails. The check and the flag are set on the main thread before launching, so two taps in
-   * the same frame start one action only.
+   * if it fails, or [GroupManagementError.TOO_MANY_DOCUMENTS] if the repository refused it with a
+   * [TooManyDocumentsException]. The check and the flag are set on the main thread before
+   * launching, so two taps in the same frame start one action only.
    */
   private fun runAction(failure: GroupManagementError, action: suspend () -> Result<Unit>) {
     val state = _uiState.value
     if (!state.canManage || state.isWorking) return
     _uiState.update { it.copy(isWorking = true, error = null) }
     viewModelScope.launch {
-      val failed = action().isFailure
-      _uiState.update { it.copy(isWorking = false, error = if (failed) failure else it.error) }
+      val error =
+          when (action().exceptionOrNull()) {
+            null -> null
+            is TooManyDocumentsException -> GroupManagementError.TOO_MANY_DOCUMENTS
+            else -> failure
+          }
+      _uiState.update { it.copy(isWorking = false, error = error ?: it.error) }
     }
   }
 }

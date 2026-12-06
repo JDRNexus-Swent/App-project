@@ -62,13 +62,11 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.profile.ProfileStats
-import com.github.se.jdrnexus.resources.AppTopBar
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.resources.ScreenBottomBar
-import com.github.se.jdrnexus.resources.rememberImagePicker
+import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.components.ScreenBottomBar
+import com.github.se.jdrnexus.ui.components.rememberImagePicker
 import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
-import com.github.se.jdrnexus.viewmodel.ProfileUiState
-import com.github.se.jdrnexus.viewmodel.ProfileViewModelInterface
 
 /**
  * Displays the signed-in user's profile and forwards edits to the supplied ViewModel.

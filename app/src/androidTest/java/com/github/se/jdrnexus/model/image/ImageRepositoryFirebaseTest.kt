@@ -9,9 +9,9 @@ import android.provider.MediaStore
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
-import com.github.se.jdrnexus.model.personalSpace.DocumentType
-import com.github.se.jdrnexus.model.personalSpace.JDRFile
-import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepositoryFirestore
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryFirestore
 import com.github.se.jdrnexus.utils.StorageEmulatorTestUtils.MAX_IMAGE_BYTES
 import com.github.se.jdrnexus.utils.StorageEmulatorTestUtils.TIMEOUT_MS
 import com.github.se.jdrnexus.utils.StorageEmulatorTestUtils.awaitWithTimeout

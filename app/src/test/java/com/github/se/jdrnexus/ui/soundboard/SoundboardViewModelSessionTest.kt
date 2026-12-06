@@ -1,7 +1,7 @@
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.github.se.jdrnexus.ui.soundboard
 
-import com.github.se.jdrnexus.model.repository.AuthUser
+import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.soundboard.SoundboardError
 import com.github.se.jdrnexus.model.soundboard.SoundboardException
 import com.github.se.jdrnexus.model.soundboard.SoundboardPlayer.Event
