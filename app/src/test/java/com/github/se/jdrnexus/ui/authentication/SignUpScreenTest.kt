@@ -43,10 +43,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.jdrnexus.model.repository.AuthError
-import com.github.se.jdrnexus.model.repository.AuthRepository
-import com.github.se.jdrnexus.model.repository.AuthResult
-import com.github.se.jdrnexus.model.repository.AuthUser
+import com.github.se.jdrnexus.model.authentication.AuthError
+import com.github.se.jdrnexus.model.authentication.AuthRepository
+import com.github.se.jdrnexus.model.authentication.AuthResult
+import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.TestScreenLifecycleOwner
@@ -78,8 +78,8 @@ class SignUpScreenTest {
         .assertCountEquals(1)
     composeTestRule.onNodeWithText("Log in").assertIsDisplayed()
     usernameInput().assertIsDisplayed()
-    emailInput(C.Tag.sign_up_email).assertIsDisplayed()
-    passwordInput(C.Tag.sign_up_password).assertIsDisplayed()
+    emailInput().assertIsDisplayed()
+    passwordInput().assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).assertIsDisplayed()
   }
@@ -88,7 +88,7 @@ class SignUpScreenTest {
   fun signUpScreen_passwordFieldUsesPasswordKeyboardSoTheKeyboardDoesNotCacheIt() {
     showSignUp()
 
-    passwordInput(C.Tag.sign_up_password)
+    passwordInput()
         .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentType, ContentType.Password))
   }
 
@@ -96,8 +96,8 @@ class SignUpScreenTest {
   fun signUpScreen_acceptsUsernameEmailAndMasksPasswordUntilVisibilityIsToggled() {
     showSignUp()
     val username = usernameInput()
-    val email = emailInput(C.Tag.sign_up_email)
-    val password = passwordInput(C.Tag.sign_up_password)
+    val email = emailInput()
+    val password = passwordInput()
     username.performTextInput("Ranger")
     username.assertTextEquals("Ranger")
     email.performTextInput("hero@example.com")
@@ -137,8 +137,8 @@ class SignUpScreenTest {
   fun signUpScreen_emptyUsernameShowsValidation() {
     val repository = FakeAuthRepository()
     showSignUp(repository)
-    emailInput(C.Tag.sign_up_email).performTextInput("hero@example.com")
-    passwordInput(C.Tag.sign_up_password).performTextInput("secret1")
+    emailInput().performTextInput("hero@example.com")
+    passwordInput().performTextInput("secret1")
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
@@ -151,8 +151,8 @@ class SignUpScreenTest {
     val repository = FakeAuthRepository()
     showSignUp(repository)
     usernameInput().performTextInput("Ranger")
-    emailInput(C.Tag.sign_up_email).performTextInput("invalid")
-    passwordInput(C.Tag.sign_up_password).performTextInput("secret1")
+    emailInput().performTextInput("invalid")
+    passwordInput().performTextInput("secret1")
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
@@ -165,8 +165,8 @@ class SignUpScreenTest {
     val repository = FakeAuthRepository()
     showSignUp(repository)
     usernameInput().performTextInput("Ranger")
-    emailInput(C.Tag.sign_up_email).performTextInput("hero@example.com")
-    passwordInput(C.Tag.sign_up_password).performTextInput("12345")
+    emailInput().performTextInput("hero@example.com")
+    passwordInput().performTextInput("12345")
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
@@ -177,7 +177,7 @@ class SignUpScreenTest {
         .assertIsDisplayed()
     assertEquals(0, repository.signUpCalls)
 
-    passwordInput(C.Tag.sign_up_password).performTextInput("6")
+    passwordInput().performTextInput("6")
     composeTestRule
         .onAllNodesWithText(
             "Password must be at least ${AuthViewModel.MIN_PASSWORD_LENGTH} characters."
@@ -228,13 +228,13 @@ class SignUpScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_up_email).assert(hasText(emailError))
     composeTestRule.onNodeWithTag(C.Tag.sign_up_password).assert(hasText(passwordError))
 
-    emailInput(C.Tag.sign_up_email).performTextInput("hero@example.com")
+    emailInput().performTextInput("hero@example.com")
     composeTestRule.onAllNodesWithText(emailError).assertCountEquals(0)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_username).assert(hasText(usernameError))
     composeTestRule.onNodeWithTag(C.Tag.sign_up_password).assert(hasText(passwordError))
     assertEquals(0, repository.signUpCalls)
 
-    passwordInput(C.Tag.sign_up_password).performTextInput("secret1")
+    passwordInput().performTextInput("secret1")
     composeTestRule.onAllNodesWithText(passwordError).assertCountEquals(0)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_username).assert(hasText(usernameError))
 
@@ -260,8 +260,8 @@ class SignUpScreenTest {
     composeTestRule.onAllNodesWithText("Register").assertCountEquals(0)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).assertIsDisplayed().assertIsNotEnabled()
     usernameInput().assertIsNotEnabled()
-    emailInput(C.Tag.sign_up_email).assertIsNotEnabled()
-    passwordInput(C.Tag.sign_up_password).assertIsNotEnabled()
+    emailInput().assertIsNotEnabled()
+    passwordInput().assertIsNotEnabled()
     composeTestRule
         .onAllNodes(
             SemanticsMatcher.expectValue(
@@ -338,7 +338,7 @@ class SignUpScreenTest {
   fun signUpScreen_canScrollToBottomControls() {
     showSignUp()
 
-    val scrollContainer = composeTestRule.onNodeWithTag("sign_up_scroll_container")
+    val scrollContainer = composeTestRule.onNodeWithTag(C.Tag.sign_up_scroll_container)
 
     // Scroll to the Register button and check it is visible.
     scrollContainer.performScrollToNode(hasTestTag(C.Tag.sign_up_submit))
@@ -405,16 +405,16 @@ class SignUpScreenTest {
     }
   }
 
-  private fun emailInput(tag: String) = composeTestRule.onNodeWithTag(tag)
+  private fun emailInput() = composeTestRule.onNodeWithTag(C.Tag.sign_up_email)
 
-  private fun passwordInput(tag: String) = composeTestRule.onNodeWithTag(tag)
+  private fun passwordInput() = composeTestRule.onNodeWithTag(C.Tag.sign_up_password)
 
   private fun usernameInput() = composeTestRule.onNodeWithTag(C.Tag.sign_up_username)
 
   private fun enterSignUpCredentials() {
     usernameInput().performTextInput("Ranger")
-    emailInput(C.Tag.sign_up_email).performTextInput("hero@example.com")
-    passwordInput(C.Tag.sign_up_password).performTextInput("secret1")
+    emailInput().performTextInput("hero@example.com")
+    passwordInput().performTextInput("secret1")
   }
 
   private class FakeAuthRepository : AuthRepository {

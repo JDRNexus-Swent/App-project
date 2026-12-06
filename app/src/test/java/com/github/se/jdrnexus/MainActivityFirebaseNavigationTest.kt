@@ -14,15 +14,16 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.jdrnexus.model.personalSpace.GroupRepositoryFirestore
-import com.github.se.jdrnexus.model.repository.AuthRepositoryFirebase
+import com.github.se.jdrnexus.model.authentication.AuthRepositoryFirebase
+import com.github.se.jdrnexus.model.group.GroupRepositoryFirestore
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementTestTags
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewModel
 import com.github.se.jdrnexus.ui.home.TestTags
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
+import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
-import com.github.se.jdrnexus.viewmodel.GameManagementViewModel
 import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -36,7 +37,6 @@ class MainActivityFirebaseNavigationTest {
 
   private companion object {
     const val SIGN_IN_SCROLL_CONTAINER = "sign_in_scroll_container"
-    const val SIGN_UP_SCROLL_CONTAINER = "sign_up_scroll_container"
     const val SYNC_TIMEOUT_MS = 10_000L
   }
 
@@ -50,7 +50,7 @@ class MainActivityFirebaseNavigationTest {
 
     scrollToTag(SIGN_IN_SCROLL_CONTAINER, C.Tag.sign_in_sign_up)
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).assertIsDisplayed().performClick()
-    scrollToTag(SIGN_UP_SCROLL_CONTAINER, C.Tag.sign_up_sign_in)
+    scrollToTag(C.Tag.sign_up_scroll_container, C.Tag.sign_up_sign_in)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).performClick()
     scrollToTag(SIGN_IN_SCROLL_CONTAINER, C.Tag.sign_in_sign_up)
@@ -73,7 +73,7 @@ class MainActivityFirebaseNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_up_username).performTextInput("Ranger")
     composeTestRule.onNodeWithTag(C.Tag.sign_up_email).performTextInput(email)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_password).performTextInput("secret1")
-    scrollToTag(SIGN_UP_SCROLL_CONTAINER, C.Tag.sign_up_submit)
+    scrollToTag(C.Tag.sign_up_scroll_container, C.Tag.sign_up_submit)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
     waitForTag(TestTags.TITLE)
@@ -110,6 +110,7 @@ class MainActivityFirebaseNavigationTest {
             GroupRepositoryFirestore(FirebaseEmulatorTestUtils.getFirestore()),
             authRepository,
             FakeConnectivityRepository(),
+            FakePlannedSessionRepository(),
         )
     val email = "campaign-${UUID.randomUUID()}@example.com"
     composeTestRule.setContent {
@@ -125,7 +126,7 @@ class MainActivityFirebaseNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_up_username).performTextInput("Ranger")
     composeTestRule.onNodeWithTag(C.Tag.sign_up_email).performTextInput(email)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_password).performTextInput("secret1")
-    scrollToTag(SIGN_UP_SCROLL_CONTAINER, C.Tag.sign_up_submit)
+    scrollToTag(C.Tag.sign_up_scroll_container, C.Tag.sign_up_submit)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
     waitForTag(TestTags.TITLE)
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()

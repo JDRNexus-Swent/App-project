@@ -3,17 +3,16 @@
 package com.github.se.jdrnexus.ui.search
 
 import android.os.Looper
-import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
-import com.github.se.jdrnexus.model.personalSpace.DocumentType
-import com.github.se.jdrnexus.model.personalSpace.FileEdit
-import com.github.se.jdrnexus.model.personalSpace.GroupRepository
-import com.github.se.jdrnexus.model.personalSpace.JDRFile
-import com.github.se.jdrnexus.model.personalSpace.PERSONAL_ROOT_ID
-import com.github.se.jdrnexus.model.personalSpace.Placement
-import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepository
-import com.github.se.jdrnexus.model.repository.AuthRepository
-import com.github.se.jdrnexus.model.repository.AuthResult
-import com.github.se.jdrnexus.model.repository.AuthUser
+import com.github.se.jdrnexus.model.authentication.AuthRepository
+import com.github.se.jdrnexus.model.authentication.AuthResult
+import com.github.se.jdrnexus.model.authentication.AuthUser
+import com.github.se.jdrnexus.model.group.CampaignGroup
+import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.FileEdit
+import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.Placement
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +30,13 @@ class DocumentSearchViewModelTest {
   private val debounceMillis = 250L
   private val personalFolder = JDRFile("folder", "Campaign", type = DocumentType.FOLDER)
   private val personalFile = JDRFile("personal-file", "Dragon Lore")
-  private val nestedCharacter = JDRFile("character", "Dragon Slayer", type = DocumentType.CHARACTER)
+  private val nestedCharacter =
+      JDRFile(
+          "character",
+          "Dragon Slayer",
+          type = DocumentType.CHARACTER,
+          personalParentId = personalFolder.id,
+      )
 
   private fun idleMainLooperForSearch() {
     shadowOf(Looper.getMainLooper()).idleFor(debounceMillis, TimeUnit.MILLISECONDS)
@@ -42,8 +47,7 @@ class DocumentSearchViewModelTest {
   fun searchesNamesRecursivelyAndClearsQueryAndResults() {
     val repository =
         FakeWorkspaceRepository(
-            rootItems = listOf(personalFolder, personalFile),
-            itemsByFolder = mapOf(personalFolder.id to listOf(nestedCharacter)),
+            personalFiles = listOf(personalFolder, personalFile, nestedCharacter),
         )
     val viewModel =
         DocumentSearchViewModel(
@@ -52,10 +56,10 @@ class DocumentSearchViewModelTest {
         )
 
     viewModel.retry()
-    assertEquals(0, repository.personalRootRequests)
+    assertEquals(0, repository.personalReads)
     viewModel.onQueryChanged(" ")
     assertEquals(DocumentSearchStatus.Blank, viewModel.uiState.value.status)
-    assertEquals(0, repository.personalRootRequests)
+    assertEquals(0, repository.personalReads)
 
     viewModel.onQueryChanged("dRaGoN")
     assertEquals(DocumentSearchStatus.Loading, viewModel.uiState.value.status)
@@ -77,19 +81,27 @@ class DocumentSearchViewModelTest {
   @Test
   fun personalSearchFindsFoldersLoreAndCharactersAtEveryDepth() {
     val rootFolder = JDRFile("root-folder", "Dragon Den", type = DocumentType.FOLDER)
-    val nestedFolder = JDRFile("nested-folder", "Dragon Eggs", type = DocumentType.FOLDER)
+    val nestedFolder =
+        JDRFile(
+            "nested-folder",
+            "Dragon Eggs",
+            type = DocumentType.FOLDER,
+            personalParentId = rootFolder.id,
+        )
     val lore = JDRFile("lore", "Dragon History", type = DocumentType.TEXT)
-    val character = JDRFile("hero", "Dragon Rider", type = DocumentType.CHARACTER)
+    val character =
+        JDRFile(
+            "hero",
+            "Dragon Rider",
+            type = DocumentType.CHARACTER,
+            personalParentId = nestedFolder.id,
+        )
     val viewModel =
         DocumentSearchViewModel(
             repository =
                 FakeWorkspaceRepository(
-                    rootItems = listOf(rootFolder, lore),
-                    itemsByFolder =
-                        mapOf(
-                            rootFolder.id to listOf(nestedFolder),
-                            nestedFolder.id to listOf(character),
-                        ),
+                    // Children come before their folders: the read order must not matter.
+                    personalFiles = listOf(character, nestedFolder, lore, rootFolder),
                 ),
             authRepository = FakeAuthRepository(),
         )
@@ -106,15 +118,45 @@ class DocumentSearchViewModelTest {
         viewModel.uiState.value.results.map { it.folderPath },
     )
     assertEquals(
-        listOf(
-            emptyList(),
-            listOf(rootFolder.id),
-            emptyList(),
-            listOf(rootFolder.id, nestedFolder.id),
-        ),
-        viewModel.uiState.value.results.map { it.folderIds },
+        listOf(emptyList(), listOf(rootFolder), emptyList(), listOf(rootFolder, nestedFolder)),
+        viewModel.uiState.value.results.map { it.folders },
     )
     assertEquals(DocumentSearchStatus.Results, viewModel.uiState.value.status)
+  }
+
+  @Test
+  fun personalSearchSkipsFilesOutsideTheFolderTree() {
+    val folder = JDRFile("folder", "Dragon Den", type = DocumentType.FOLDER)
+    val inFolder = JDRFile("inside", "Dragon Egg", personalParentId = folder.id)
+    val orphan = JDRFile("orphan", "Dragon Bone", personalParentId = "deleted-folder")
+    val viewModel =
+        DocumentSearchViewModel(
+            repository = FakeWorkspaceRepository(personalFiles = listOf(folder, inFolder, orphan)),
+            authRepository = FakeAuthRepository(),
+        )
+
+    viewModel.onQueryChanged("dragon")
+    idleMainLooperForSearch()
+
+    assertEquals(listOf(folder, inFolder), viewModel.uiState.value.results.map { it.file })
+    assertEquals(listOf(folder), viewModel.uiState.value.results.last().folders)
+  }
+
+  @Test
+  fun personalSearchReadsTheWholeSpaceOnce() {
+    val folder = JDRFile("folder", "Folder", type = DocumentType.FOLDER)
+    val subfolder =
+        JDRFile("subfolder", "Subfolder", type = DocumentType.FOLDER, personalParentId = folder.id)
+    val deepFile = JDRFile("deep", "Dragon deep", personalParentId = subfolder.id)
+    val repository = FakeWorkspaceRepository(personalFiles = listOf(folder, subfolder, deepFile))
+    val viewModel =
+        DocumentSearchViewModel(repository = repository, authRepository = FakeAuthRepository())
+
+    viewModel.onQueryChanged("dragon")
+    idleMainLooperForSearch()
+
+    assertEquals(listOf(deepFile), viewModel.uiState.value.results.map { it.file })
+    assertEquals(1, repository.personalReads)
   }
 
   @Test
@@ -125,7 +167,7 @@ class DocumentSearchViewModelTest {
     val folder = JDRFile("folder", "Dragon Maps", type = DocumentType.FOLDER)
     val viewModel =
         DocumentSearchViewModel(
-            repository = FakeWorkspaceRepository(rootItems = listOf(groupRoot, image, folder)),
+            repository = FakeWorkspaceRepository(personalFiles = listOf(groupRoot, image, folder)),
             authRepository = FakeAuthRepository(),
         )
 
@@ -148,11 +190,7 @@ class DocumentSearchViewModelTest {
             scope = DocumentSearchScope.Group(groupId),
             repository =
                 FakeWorkspaceRepository(
-                    groupItems =
-                        mapOf(
-                            groupId to listOf(visibleFolder, hiddenFolder),
-                            visibleFolder.id to listOf(nestedFolder),
-                        )
+                    groupFiles = listOf(visibleFolder, hiddenFolder, nestedFolder)
                 ),
             authRepository = FakeAuthRepository(AuthUser("player", null, null)),
             groupRepository =
@@ -173,8 +211,8 @@ class DocumentSearchViewModelTest {
         viewModel.uiState.value.results.map { it.file },
     )
     assertEquals(listOf("Map folder"), viewModel.uiState.value.results.first().folderPath)
-    assertEquals(listOf(visibleFolder.id), viewModel.uiState.value.results.first().folderIds)
-    assertEquals(emptyList<String>(), viewModel.uiState.value.results.last().folderIds)
+    assertEquals(listOf(visibleFolder), viewModel.uiState.value.results.first().folders)
+    assertEquals(emptyList<JDRFile>(), viewModel.uiState.value.results.last().folders)
   }
 
   @Test
@@ -190,7 +228,7 @@ class DocumentSearchViewModelTest {
         )
     val viewModel =
         DocumentSearchViewModel(
-            repository = FakeWorkspaceRepository(rootItems = matchingFiles),
+            repository = FakeWorkspaceRepository(personalFiles = matchingFiles),
             authRepository = FakeAuthRepository(),
         )
 
@@ -205,17 +243,17 @@ class DocumentSearchViewModelTest {
 
   @Test
   fun retryRepeatsTheCurrentSearchAndBlankQueryDoesNotSearch() {
-    val repository = FakeWorkspaceRepository(rootItems = listOf(personalFile))
+    val repository = FakeWorkspaceRepository(personalFiles = listOf(personalFile))
     val viewModel =
         DocumentSearchViewModel(repository = repository, authRepository = FakeAuthRepository())
 
     viewModel.onQueryChanged("Dragon")
     idleMainLooperForSearch()
-    assertEquals(1, repository.personalRootRequests)
+    assertEquals(1, repository.personalReads)
 
     viewModel.retry()
     idleMainLooperForSearch()
-    assertEquals(2, repository.personalRootRequests)
+    assertEquals(2, repository.personalReads)
     assertEquals(DocumentSearchStatus.Results, viewModel.uiState.value.status)
   }
 
@@ -263,7 +301,7 @@ class DocumentSearchViewModelTest {
 
   @Test
   fun clearingQueryCancelsThePendingSearch() {
-    val repository = FakeWorkspaceRepository(rootItems = listOf(personalFile))
+    val repository = FakeWorkspaceRepository(personalFiles = listOf(personalFile))
     val viewModel =
         DocumentSearchViewModel(repository = repository, authRepository = FakeAuthRepository())
 
@@ -271,7 +309,7 @@ class DocumentSearchViewModelTest {
     viewModel.clearQuery()
     idleMainLooperForSearch()
 
-    assertEquals(0, repository.personalRootRequests)
+    assertEquals(0, repository.personalReads)
     assertEquals(DocumentSearchStatus.Blank, viewModel.uiState.value.status)
   }
 
@@ -279,7 +317,7 @@ class DocumentSearchViewModelTest {
   fun reportsNoResultsAndSearchFailure() {
     val viewModel =
         DocumentSearchViewModel(
-            repository = FakeWorkspaceRepository(rootItems = listOf(personalFile)),
+            repository = FakeWorkspaceRepository(personalFiles = listOf(personalFile)),
             authRepository = FakeAuthRepository(),
         )
 
@@ -289,7 +327,8 @@ class DocumentSearchViewModelTest {
 
     val failingViewModel =
         DocumentSearchViewModel(
-            repository = FakeWorkspaceRepository(rootFailure = IllegalStateException("offline")),
+            repository =
+                FakeWorkspaceRepository(personalFailure = IllegalStateException("offline")),
             authRepository = FakeAuthRepository(),
         )
     failingViewModel.onQueryChanged("Dragon")
@@ -313,11 +352,7 @@ class DocumentSearchViewModelTest {
     val visibleFile = groupFile("visible", groupId, "gm", groupId, DocumentType.TEXT)
     val repository =
         FakeWorkspaceRepository(
-            groupItems =
-                mapOf(
-                    groupId to listOf(hiddenFolder, otherHiddenFile, visibleFile),
-                    hiddenFolder.id to listOf(ownHiddenFile),
-                )
+            groupFiles = listOf(hiddenFolder, otherHiddenFile, visibleFile, ownHiddenFile)
         )
     val viewModel =
         DocumentSearchViewModel(
@@ -383,17 +418,8 @@ class DocumentSearchViewModelTest {
             scope = DocumentSearchScope.Group(groupId),
             repository =
                 FakeWorkspaceRepository(
-                    groupItems =
-                        mapOf(
-                            groupId to
-                                listOf(
-                                    visible,
-                                    hidden,
-                                    unshared,
-                                    missingPlacement,
-                                    mismatchedPlacement,
-                                )
-                        )
+                    groupFiles =
+                        listOf(visible, hidden, unshared, missingPlacement, mismatchedPlacement)
                 ),
             authRepository = FakeAuthRepository(AuthUser("gm", null, null)),
             groupRepository = FakeGroupRepository(CampaignGroup(id = groupId, gameMasterId = "gm")),
@@ -414,11 +440,7 @@ class DocumentSearchViewModelTest {
     val viewModel =
         DocumentSearchViewModel(
             scope = DocumentSearchScope.Group(groupId),
-            repository =
-                FakeWorkspaceRepository(
-                    groupItems =
-                        mapOf(groupId to listOf(hiddenFolder), hiddenFolder.id to listOf(inside))
-                ),
+            repository = FakeWorkspaceRepository(groupFiles = listOf(hiddenFolder, inside)),
             authRepository = FakeAuthRepository(AuthUser("gm", null, null)),
             groupRepository = FakeGroupRepository(CampaignGroup(id = groupId, gameMasterId = "gm")),
         )
@@ -428,7 +450,7 @@ class DocumentSearchViewModelTest {
 
     val results = viewModel.uiState.value.results
     assertEquals(listOf(hiddenFolder, inside), results.map { it.file })
-    assertEquals(listOf(hiddenFolder.id), results.single { it.file == inside }.folderIds)
+    assertEquals(listOf(hiddenFolder), results.single { it.file == inside }.folders)
   }
 
   @Test
@@ -444,19 +466,22 @@ class DocumentSearchViewModelTest {
         groupFile("Hidden folder", groupId, "gm", groupId, DocumentType.FOLDER, hidden = true)
     val hiddenDocument =
         groupFile("Needle hidden", groupId, "gm", hiddenFolder.id, DocumentType.TEXT)
+    val repository =
+        FakeWorkspaceRepository(
+            groupFiles =
+                listOf(
+                    firstFolder,
+                    hiddenFolder,
+                    nestedFolder,
+                    ownDocument,
+                    visibleDocument,
+                    hiddenDocument,
+                )
+        )
     val viewModel =
         DocumentSearchViewModel(
             scope = DocumentSearchScope.Group(groupId),
-            repository =
-                FakeWorkspaceRepository(
-                    groupItems =
-                        mapOf(
-                            groupId to listOf(firstFolder, hiddenFolder),
-                            firstFolder.id to listOf(nestedFolder),
-                            nestedFolder.id to listOf(ownDocument, visibleDocument),
-                            hiddenFolder.id to listOf(hiddenDocument),
-                        )
-                ),
+            repository = repository,
             authRepository = FakeAuthRepository(AuthUser("player", null, null)),
             groupRepository =
                 FakeGroupRepository(
@@ -477,6 +502,28 @@ class DocumentSearchViewModelTest {
     )
   }
 
+  @Test
+  fun groupSearchReadsTheWholeGroupOnce() {
+    val groupId = "group"
+    val folder = groupFile("Folder", groupId, "gm", groupId, DocumentType.FOLDER)
+    val subfolder = groupFile("Subfolder", groupId, "gm", folder.id, DocumentType.FOLDER)
+    val deepFile = groupFile("Needle deep", groupId, "gm", subfolder.id, DocumentType.TEXT)
+    val repository = FakeWorkspaceRepository(groupFiles = listOf(folder, subfolder, deepFile))
+    val viewModel =
+        DocumentSearchViewModel(
+            scope = DocumentSearchScope.Group(groupId),
+            repository = repository,
+            authRepository = FakeAuthRepository(AuthUser("gm", null, null)),
+            groupRepository = FakeGroupRepository(CampaignGroup(id = groupId, gameMasterId = "gm")),
+        )
+
+    viewModel.onQueryChanged("Needle")
+    idleMainLooperForSearch()
+
+    assertEquals(listOf(deepFile), viewModel.uiState.value.results.map { it.file })
+    assertEquals(1, repository.groupReads)
+  }
+
   private fun groupFile(
       id: String,
       groupId: String,
@@ -495,12 +542,14 @@ class DocumentSearchViewModelTest {
       )
 
   private class FakeWorkspaceRepository(
-      private val rootItems: List<JDRFile> = emptyList(),
-      private val itemsByFolder: Map<String, List<JDRFile>> = emptyMap(),
-      private val groupItems: Map<String, List<JDRFile>> = emptyMap(),
-      private val rootFailure: Exception? = null,
+      private val personalFiles: List<JDRFile> = emptyList(),
+      private val groupFiles: List<JDRFile> = emptyList(),
+      private val personalFailure: Exception? = null,
   ) : WorkspaceRepository {
-    var personalRootRequests = 0
+    var personalReads = 0
+      private set
+
+    var groupReads = 0
       private set
 
     override fun getNewUid(): String = "new-id"
@@ -538,32 +587,27 @@ class DocumentSearchViewModelTest {
 
     override fun getFileFlow(fileId: String): Flow<JDRFile?> = flowOf(null)
 
-    // The search must read each folder once: a listener's first value can come from a partial
-    // local cache, so the listeners of this fake fail.
+    // The search reads a whole workspace at once: reading folder by folder fails.
     override fun getPersonalFolderFiles(folderId: String, ownerId: String): Flow<List<JDRFile>> =
         flow {
-          error("The search must not read folders through a listener.")
+          error("The search must read the whole Personal Space at once.")
         }
 
     override fun getGroupFolderFiles(folderId: String, groupId: String): Flow<List<JDRFile>> =
         flow {
-          error("The search must not read folders through a listener.")
+          error("The search must read the whole group at once.")
         }
 
-    override suspend fun fetchPersonalFolderFiles(
-        folderId: String,
-        ownerId: String,
-    ): List<JDRFile> {
-      if (folderId == PERSONAL_ROOT_ID) {
-        personalRootRequests++
-        rootFailure?.let { throw it }
-        return rootItems
-      }
-      return itemsByFolder[folderId].orEmpty()
+    override suspend fun fetchAllPersonalFiles(ownerId: String): List<JDRFile> {
+      personalReads++
+      personalFailure?.let { throw it }
+      return personalFiles
     }
 
-    override suspend fun fetchGroupFolderFiles(folderId: String, groupId: String): List<JDRFile> =
-        groupItems[folderId].orEmpty()
+    override suspend fun fetchAllGroupFiles(groupId: String): List<JDRFile> {
+      groupReads++
+      return groupFiles
+    }
   }
 
   private class FakeGroupRepository(private val group: CampaignGroup?) : GroupRepository {

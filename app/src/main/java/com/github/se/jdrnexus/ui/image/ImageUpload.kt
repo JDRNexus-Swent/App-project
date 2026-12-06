@@ -24,8 +24,8 @@ import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.resources.pickedImageName
-import com.github.se.jdrnexus.resources.rememberImagePicker
+import com.github.se.jdrnexus.ui.components.pickedImageName
+import com.github.se.jdrnexus.ui.components.rememberImagePicker
 import kotlin.math.roundToInt
 
 /** Text shown to the user when an image upload fails with this error. */

@@ -8,7 +8,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties.EditableText
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertAll
@@ -32,20 +34,21 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.personalSpace.CampaignGroup
-import com.github.se.jdrnexus.model.personalSpace.InvitationError
+import com.github.se.jdrnexus.model.group.CampaignGroup
+import com.github.se.jdrnexus.model.group.InvitationError
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementScreenContent
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementUiState
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.GroupLoadState
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.GroupRole
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.InvitationState
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.JoinState
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.UserGroup
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.RecordingInvitationVM
-import com.github.se.jdrnexus.viewmodel.GameManagementUiState
-import com.github.se.jdrnexus.viewmodel.GroupLoadState
-import com.github.se.jdrnexus.viewmodel.GroupRole
-import com.github.se.jdrnexus.viewmodel.InvitationState
-import com.github.se.jdrnexus.viewmodel.JoinState
-import com.github.se.jdrnexus.viewmodel.UserGroup
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import org.junit.Assert.assertEquals
@@ -54,6 +57,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 
 @RunWith(AndroidJUnit4::class)
@@ -235,6 +239,26 @@ class GroupInvitationDialogsTest {
     openInviteDialog()
 
     composeTestRule.onNodeWithTag(C.Tag.invite_code).assertTextEquals(CODE)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE) // real font metrics, so the text really wraps
+  fun aVeryLongGroupNameTakesAtMostTwoLinesInTheSubtitle() {
+    openInviteDialog(groupName = LONG_GROUP_NAME)
+
+    val subtitle =
+        composeTestRule.onNode(hasText(string(R.string.invite_dialog_subtitle, LONG_GROUP_NAME)))
+    val layouts = mutableListOf<TextLayoutResult>()
+    composeTestRule.runOnUiThread {
+      subtitle
+          .fetchSemanticsNode()
+          .config
+          .getOrNull(SemanticsActions.GetTextLayoutResult)
+          ?.action
+          ?.invoke(layouts)
+    }
+    assertEquals(1, layouts.size)
+    assertTrue("subtitle used ${layouts[0].lineCount} lines", layouts[0].lineCount <= 2)
   }
 
   @Test
@@ -609,8 +633,12 @@ class GroupInvitationDialogsTest {
   private fun needsConnectionTextIn(dialogTag: String): SemanticsMatcher =
       hasText(string(R.string.needs_connection)) and hasAnyAncestor(hasTestTag(dialogTag))
 
-  private fun openInviteDialog(code: String? = CODE, renderDialogsAsWindow: Boolean = false) {
-    setContent(gameMasterGroup(), renderDialogsAsWindow = renderDialogsAsWindow)
+  private fun openInviteDialog(
+      code: String? = CODE,
+      renderDialogsAsWindow: Boolean = false,
+      groupName: String = GROUP_NAME,
+  ) {
+    setContent(gameMasterGroup(name = groupName), renderDialogsAsWindow = renderDialogsAsWindow)
     composeTestRule.onNodeWithTag(C.Tag.invite_button).performClick()
     uiState.update { it.copy(inviteCode = code) }
   }
@@ -641,6 +669,7 @@ class GroupInvitationDialogsTest {
             onEnterWorkspace = {},
             onPlay = { _, _ -> },
             onManageGroup = {},
+            onPlanSession = {},
             invitationVM = invitationVM,
             onTabSelected = {},
             isOnline = online,
@@ -665,6 +694,7 @@ class GroupInvitationDialogsTest {
   private companion object {
     const val GROUP_ID = "campaign-1"
     const val GROUP_NAME = "The Sunken Crown"
+    val LONG_GROUP_NAME = List(12) { "The Sunken Crown of the Black Depths" }.joinToString(" ")
     const val OTHER_GROUP_ID = "campaign-2"
     const val OTHER_GROUP_NAME = "Tides of the Black Depths"
     const val CODE = "ABCD2345"

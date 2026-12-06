@@ -2,9 +2,9 @@
 package com.github.se.jdrnexus.model.profile
 
 import android.net.Uri
-import com.github.se.jdrnexus.model.personalSpace.DocumentType
-import com.github.se.jdrnexus.model.personalSpace.WorkspaceRepositoryFirestore
-import com.github.se.jdrnexus.model.personalSpace.safeFirestoreRequest
+import com.github.se.jdrnexus.model.firestore.safeFirestoreRequest
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryFirestore
 import com.google.firebase.firestore.AggregateSource
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
@@ -12,6 +12,7 @@ import com.google.firebase.firestore.SetOptions
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageMetadata
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.tasks.await
 
@@ -39,6 +40,22 @@ class ProfileRepositoryFirestore(
         pictureUrl = snapshot.getString(PICTURE_URL_FIELD) ?: "",
     )
   }
+
+  override suspend fun getProfiles(userIds: List<String>): Result<Map<String, UserProfile>> =
+      safeFirestoreRequest {
+        val ids = userIds.distinct()
+        ids.forEach(::requireUserId)
+        // The rules let other users get a profile but not list profiles (DATA_ARCHITECTURE.md,
+        // section 1.8): one get per user, all at once. Each read fails on its own.
+        val results = coroutineScope {
+          ids.map { userId -> async { getProfile(userId) } }.awaitAll()
+        }
+        val read = results.mapNotNull { it.getOrNull() }
+        // When no read succeeded, the request fails with the first failure.
+        if (read.isEmpty() && results.isNotEmpty()) results.first().getOrThrow()
+        // The rules require a username in every saved profile, so a blank one means none.
+        read.filter { it.username.isNotBlank() }.associateBy { it.userId }
+      }
 
   override suspend fun updateProfile(userId: String, username: String, bio: String): Result<Unit> =
       safeFirestoreRequest {

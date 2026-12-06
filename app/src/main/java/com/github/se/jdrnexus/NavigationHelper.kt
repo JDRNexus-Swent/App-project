@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus
 
 import androidx.compose.runtime.Composable
@@ -46,6 +47,30 @@ class NavigationHelper(private val navController: NavHostController) {
 
     if (inclusive && route in setOf(AllRoutes.Home.name, AllRoutes.SignIn.name)) return false
     return navController.popBackStack(route, inclusive)
+  }
+
+  /**
+   * Opens the bottom bar tab named [tab] (a label of `ScreenBottomBar`: "Home", "Campaigns",
+   * "Files" or "Map"), or does nothing if a transition is in progress or the label is unknown.
+   *
+   * "Home" pops back to Home. The other tabs pop every screen above Home and open a new entry of
+   * the tab, even when it is the current screen. The back stack is therefore always Home or Home →
+   * tab, and the tab starts afresh: its entry gets new ViewModels, so the personal space shows its
+   * root folder again.
+   */
+  fun navigateToTab(tab: String) {
+    val route =
+        when (tab) {
+          "Home" -> {
+            popBackStack(AllRoutes.Home.name)
+            return
+          }
+          "Campaigns" -> AllRoutes.GroupManagement
+          "Files" -> AllRoutes.PersoSpace
+          "Map" -> AllRoutes.Map
+          else -> return
+        }
+    navigate(route.name) { popUpTo(AllRoutes.Home.name) }
   }
 
   private fun canNavigate() =

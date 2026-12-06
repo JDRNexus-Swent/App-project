@@ -1,7 +1,11 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.profile
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -44,5 +48,23 @@ class ProfileButtonTest {
     composeTestRule.onNodeWithTag(C.Tag.open_profile).assertIsNotEnabled().performClick()
 
     assertEquals(0, clicks)
+  }
+
+  @Test
+  fun showsThePictureOnlyWhenAUrlIsGiven() {
+    var pictureUrl by mutableStateOf("")
+    composeTestRule.setContent {
+      SampleAppTheme { ProfileButton(onClick = {}, pictureUrl = pictureUrl) }
+    }
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.open_profile_picture, useUnmergedTree = true)
+        .assertDoesNotExist()
+
+    pictureUrl = "https://example.com/alice.png"
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.open_profile_picture, useUnmergedTree = true)
+        .assertIsDisplayed()
   }
 }
