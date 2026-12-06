@@ -3,6 +3,8 @@ package com.github.se.jdrnexus.ui.groupWorkspace
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -27,6 +30,7 @@ import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.FolderCard
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
@@ -35,6 +39,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -376,6 +381,89 @@ class GroupWorkspaceScreenTest {
 
     assertEquals(1, shareRequests)
   }
+
+  // The Group Workspace card of a folder is the shared FolderCard, node for node.
+  @Test
+  fun workspaceCardShowsAFolderExactlyAsTheSharedFolderCard() {
+    val folder = JDRFile(id = "maps", name = "Maps", type = DocumentType.FOLDER)
+    composeTestRule.setContent {
+      SampleAppTheme {
+        Column {
+          FolderCard(
+              folder = folder,
+              onOpen = {},
+              onEdit = {},
+              onRemove = {},
+              onToggleVisibility = {},
+          )
+          WorkspaceCard(
+              file = folder.copy(id = "workspace-folder"),
+              canEdit = true,
+              canRemove = true,
+              isHidden = false,
+              canChangeVisibility = true,
+              operationInProgress = false,
+              onOpen = {},
+              onEdit = {},
+              onRemove = {},
+              onToggleVisibility = {},
+          )
+        }
+      }
+    }
+
+    assertEquals(cardStructure("maps"), cardStructure("workspace-folder"))
+  }
+
+  // Permissions decide the actions; the card stays the same.
+  @Test
+  fun workspaceCardHidesTheFolderActionsTheUserMayNotTake() {
+    val folder = JDRFile(id = "maps", name = "Maps", type = DocumentType.FOLDER)
+    composeTestRule.setContent {
+      SampleAppTheme {
+        WorkspaceCard(
+            file = folder,
+            canEdit = false,
+            canRemove = true,
+            isHidden = false,
+            canChangeVisibility = false,
+            operationInProgress = false,
+            onOpen = {},
+            onEdit = {},
+            onRemove = {},
+            onToggleVisibility = {},
+        )
+      }
+    }
+
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.workspaceEdit("maps"), useUnmergedTree = true)
+        .assertCountEquals(0)
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.workspaceRemove("maps"), useUnmergedTree = true)
+        .assertCountEquals(1)
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.workspaceVisibility("maps"), useUnmergedTree = true)
+        .assertCountEquals(0)
+    composeTestRule
+        .onNodeWithContentDescription("Open Maps", useUnmergedTree = true)
+        .assertIsDisplayed()
+  }
+
+  /** Tag, text and content description of every node inside card [id], with the id masked. */
+  private fun cardStructure(id: String): List<String> =
+      composeTestRule
+          .onAllNodes(hasAnyAncestor(hasTestTag(C.Tag.workspaceItem(id))), useUnmergedTree = true)
+          .fetchSemanticsNodes()
+          .map { node ->
+            listOf(
+                    node.config.getOrNull(SemanticsProperties.TestTag)?.replace(id, "<id>"),
+                    node.config.getOrNull(SemanticsProperties.Text)?.joinToString(),
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(),
+                )
+                .joinToString(" | ")
+          }
+          .also { assertTrue("Card $id not found", it.size > 5) }
 
   private fun assertTagText(tag: String, value: String, useUnmergedTree: Boolean = true) {
     composeTestRule.onNodeWithTag(tag, useUnmergedTree).assertTextEquals(value)
