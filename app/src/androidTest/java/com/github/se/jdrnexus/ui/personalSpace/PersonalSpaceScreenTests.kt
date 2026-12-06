@@ -582,6 +582,7 @@ class PersonalSpaceScreenTests {
     var openedDocument: JDRFile? = null
     setScreen(onDocumentClicked = { openedDocument = it })
 
+    scrollToItem(hasText("Elara Moonwhisper"))
     composeTestRule.onNodeWithText("Elara Moonwhisper").performClick()
 
     assertEquals("elara-moonwhisper", openedDocument?.id)
