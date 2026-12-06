@@ -49,10 +49,10 @@ import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.ui.components.FolderCardAction
 import com.github.se.jdrnexus.ui.components.FolderItem
-import com.github.se.jdrnexus.ui.components.assertSharedFolderCard
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.FolderCardAction
+import com.github.se.jdrnexus.utils.assertSharedFolderCard
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

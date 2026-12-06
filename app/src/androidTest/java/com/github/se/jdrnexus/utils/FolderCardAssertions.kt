@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.ui.components
+package com.github.se.jdrnexus.utils
 
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assertCountEquals
@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.FolderCard
 
 /** The actions a [FolderCard] can offer. */
 enum class FolderCardAction(val tag: (String) -> String) {
