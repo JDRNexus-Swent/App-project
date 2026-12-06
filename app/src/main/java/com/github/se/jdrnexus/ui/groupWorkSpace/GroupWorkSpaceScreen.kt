@@ -81,6 +81,7 @@ import com.github.se.jdrnexus.resources.OfflineBanner
 import com.github.se.jdrnexus.resources.ScreenBottomBar
 import com.github.se.jdrnexus.ui.image.ImageUploadErrorEffect
 import com.github.se.jdrnexus.ui.image.ImageUploadProgress
+import com.github.se.jdrnexus.ui.image.LeaveWhileUploadingDialog
 import com.github.se.jdrnexus.ui.image.rememberImageFilePicker
 import com.github.se.jdrnexus.viewmodel.LoadState
 import kotlin.collections.emptyList
@@ -157,13 +158,25 @@ fun GroupWorkSpaceScreen(
   // Close a dialog after a successful operation.
   // An error leaves the dialog open so the user can correct or retry.
 
+  // Back at the root and the Home or Campaigns tab pop this screen, which clears its ViewModel and
+  // so cancels a running image upload: those exits ask first. pendingExit is the exit waiting for
+  // that answer, BACK_EXIT or a tab; saveable so the dialog survives rotation.
+  var pendingExit by rememberSaveable { mutableStateOf<String?>(null) }
+  val isUploading = uiState.imageUpload.isUploading
+  LaunchedEffect(isUploading) { if (!isUploading) pendingExit = null }
+  val leave = { exit: String -> if (exit == BACK_EXIT) onBack() else onTabSelected(exit) }
+  val requestExit = { exit: String ->
+    if (gwViewModel.uiState.value.imageUpload.isUploading) pendingExit = exit else leave(exit)
+  }
+
   fun navigateBack() {
     if (!gwViewModel.navigateBack()) {
-      onBack()
+      requestExit(BACK_EXIT)
     }
   }
 
-  BackHandler(enabled = uiState.folderHistory.isNotEmpty()) { navigateBack() }
+  // At the root, system back is left to the navigation unless an upload needs the dialog.
+  BackHandler(enabled = uiState.folderHistory.isNotEmpty() || isUploading) { navigateBack() }
 
   Box(Modifier.fillMaxSize().background(color().background)) {
     Box(
@@ -193,7 +206,9 @@ fun GroupWorkSpaceScreen(
         bottomBar = {
           ScreenBottomBar(
               selectedTab = "Campaigns",
-              onTabSelected = onTabSelected,
+              onTabSelected = { tab ->
+                if (tab in POPPING_TABS) requestExit(tab) else onTabSelected(tab)
+              },
           )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -597,6 +612,16 @@ fun GroupWorkSpaceScreen(
               },
           )
         }
+  }
+
+  pendingExit?.let { exit ->
+    LeaveWhileUploadingDialog(
+        onLeave = {
+          pendingExit = null
+          leave(exit)
+        },
+        onStay = { pendingExit = null },
+    )
   }
 }
 
@@ -1168,3 +1193,9 @@ private val DocumentType.labelResource: Int
         DocumentType.CHARACTER -> R.string.workspace_character_type
         DocumentType.GROUP_ROOT -> R.string.workspace_group_root_type
       }
+
+/** [GroupWorkSpaceScreen]'s pending exit for back at the group root (top-bar or system back). */
+private const val BACK_EXIT = "back"
+
+/** The bottom-bar tabs whose navigation pops [GroupWorkSpaceScreen] (see `JDRNexusApp`). */
+private val POPPING_TABS = setOf("Home", "Campaigns")

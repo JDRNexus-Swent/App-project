@@ -15,6 +15,7 @@ import com.github.se.jdrnexus.model.filerepresentation.renameCharacterSheet
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.model.image.ImageRepository
 import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
+import com.github.se.jdrnexus.model.image.toImageError
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.GroupRepository
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
@@ -27,7 +28,6 @@ import com.github.se.jdrnexus.model.personalSpace.toEdit
 import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthRepositoryProvider
 import com.github.se.jdrnexus.ui.image.ImageUploadState
-import com.github.se.jdrnexus.ui.image.toImageError
 import com.github.se.jdrnexus.viewmodel.ItemErrors
 import com.github.se.jdrnexus.viewmodel.LoadState
 import java.util.concurrent.atomic.AtomicInteger
@@ -719,8 +719,8 @@ class GroupWorkspaceViewModel(
    * there as an [ImageError] until [clearImageUploadError], while a membership or folder failure is
    * shown through [GroupWorkspaceUiState.errorMessage] like the other operations. Leaving the Group
    * Workspace screen for an earlier screen (back, or the Home or Campaigns tab: this clears the
-   * ViewModel) cancels the upload, and the repository then deletes the partial picture. Opening a
-   * file or another tab keeps it running.
+   * ViewModel; [GroupWorkSpaceScreen] asks first) cancels the upload, and the repository then
+   * deletes the partial picture. Opening a file or another tab keeps it running.
    */
   fun uploadImage(image: Uri, name: String): Job? {
     if (_uiState.value.imageUpload.isUploading) return null
