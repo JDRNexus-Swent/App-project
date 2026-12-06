@@ -64,7 +64,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.profile.ProfileStats
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
@@ -80,9 +79,10 @@ import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
  * confirm, since leaving cancels the save or picture upload. The dialog closes by itself when the
  * save ends.
  *
- * Saving the profile and changing its picture need the server: offline, Save and the picture picker
- * are disabled, and a "Needs a connection" line under the edit form explains why. The drafts can
- * still be typed.
+ * Editing the profile needs the server: offline, Edit profile is disabled and a "Needs a
+ * connection" line under it explains why, in place of the error the failed load would show. If the
+ * connection drops while the edit form is open, Save and the picture picker are disabled with the
+ * same line under the form, and the drafts can still be typed.
  */
 @Composable
 fun ProfileScreen(
@@ -199,9 +199,10 @@ private fun ProfileContent(
       if (state.isLoading) {
         CircularProgressIndicator(Modifier.testTag(C.Tag.profile_loading))
       } else {
-        // Offline, the hint under the edit form already says the connection is missing.
+        // Offline, any error comes from the missing connection (the load needs the server): the
+        // "Needs a connection" line says so instead of Firestore's raw message.
         state.errorMessage
-            ?.takeUnless { it == NEEDS_CONNECTION && !isOnline }
+            ?.takeIf { isOnline }
             ?.let { error ->
               Text(
                   error,
@@ -242,17 +243,19 @@ private fun ProfileContent(
               textAlign = TextAlign.Center,
           )
           ProfileStatistics(state.stats)
+          val canEdit = isOnline && !state.isSaving
           OutlinedButton(
               onClick = onStartEditing,
               modifier = Modifier.fillMaxWidth().testTag(C.Tag.profile_edit),
-              enabled = !state.isSaving,
-              border = BorderStroke(1.dp, colors.primary),
+              enabled = canEdit,
+              border = BorderStroke(1.dp, if (canEdit) colors.primary else colors.outline),
               colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary),
           ) {
             Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text("Edit profile")
           }
+          NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.profile_needs_connection)
         }
       }
     }

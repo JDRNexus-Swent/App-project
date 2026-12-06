@@ -26,10 +26,17 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The profile screen without a connection: saving and changing the picture are disabled. */
+/**
+ * The profile screen without a connection: editing, saving and changing the picture are disabled.
+ */
 @RunWith(AndroidJUnit4::class)
 class ProfileScreenOfflineTest {
   @get:Rule val composeTestRule = createComposeRule()
+
+  private companion object {
+    /** What Firestore reports when the profile load fails offline. */
+    const val RAW_FIRESTORE_ERROR = "UNAVAILABLE: Unable to resolve host firestore.googleapis.com"
+  }
 
   /** The edit form with a valid changed draft, which Save would send online. */
   private val editingState =
@@ -101,22 +108,56 @@ class ProfileScreenOfflineTest {
   }
 
   @Test
-  fun otherErrorsStayShownOffline() {
+  fun offlineEditProfileIsDisabledAndTheProfileSaysWhy() {
+    val viewModel = RecordingProfileViewModel(LOADED_PROFILE_STATE, isOnline = false)
+    setContent(viewModel)
+
+    composeTestRule.onNodeWithTag(C.Tag.profile_edit).performScrollTo().assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.profile_edit).performClick()
+    assertEquals(0, viewModel.startEditingCalls)
+    composeTestRule
+        .onNodeWithTag(C.Tag.profile_needs_connection)
+        .performScrollTo()
+        .assertIsDisplayed()
+  }
+
+  @Test
+  fun offlineAFailedLoadShowsTheHintInsteadOfTheRawErrorAndRetry() {
     setContent(
         RecordingProfileViewModel(
-            LOADED_PROFILE_STATE.copy(errorMessage = "Unable to load the profile."),
+            ProfileUiState(isLoading = false, errorMessage = RAW_FIRESTORE_ERROR),
             isOnline = false,
         )
     )
 
+    composeTestRule.onAllNodesWithTag(C.Tag.profile_error).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.profile_retry).assertCountEquals(0)
+    composeTestRule.onNodeWithTag(C.Tag.profile_edit).performScrollTo().assertIsNotEnabled()
     composeTestRule
-        .onNodeWithTag(C.Tag.profile_error)
-        .assertTextContains("Unable to load the profile.")
+        .onNodeWithTag(C.Tag.profile_needs_connection)
+        .performScrollTo()
+        .assertIsDisplayed()
   }
 
   @Test
-  fun outsideTheEditFormOfflineNoHintIsShown() {
-    setContent(RecordingProfileViewModel(LOADED_PROFILE_STATE, isOnline = false))
+  fun backOnlineAFailedLoadShowsItsErrorAndRetryAgain() {
+    val viewModel =
+        RecordingProfileViewModel(
+            ProfileUiState(isLoading = false, errorMessage = RAW_FIRESTORE_ERROR),
+            isOnline = false,
+        )
+    setContent(viewModel)
+
+    viewModel.isOnline.value = true
+
+    composeTestRule.onNodeWithTag(C.Tag.profile_error).assertTextContains(RAW_FIRESTORE_ERROR)
+    composeTestRule.onNodeWithTag(C.Tag.profile_retry).assertIsDisplayed()
+    composeTestRule.onAllNodesWithTag(C.Tag.profile_needs_connection).assertCountEquals(0)
+  }
+
+  @Test
+  fun onlineEditProfileIsEnabledWithoutHint() {
+    setContent(RecordingProfileViewModel(LOADED_PROFILE_STATE, isOnline = true))
 
     composeTestRule.onNodeWithTag(C.Tag.profile_edit).performScrollTo().assertIsEnabled()
     composeTestRule.onAllNodesWithTag(C.Tag.profile_needs_connection).assertCountEquals(0)
