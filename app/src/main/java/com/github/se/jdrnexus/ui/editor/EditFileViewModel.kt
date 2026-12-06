@@ -292,16 +292,42 @@ class EditFileViewModel(
     mutateLore { it.copy(title = title) }
   }
 
-  override fun addLoreSection(title: String, description: String) {
+  override fun onAddLoreSectionTitleChange(title: String) {
     if (!ensureEditable()) return
-    val sectionID = UUID.randomUUID().toString()
-    mutateLore { lore ->
-      when {
-        title.isBlank() ->
-            rejectField(EditFileField.LoreSectionTitle(sectionID), SECTION_TITLE_ERROR)
-        else -> lore.copy(sections = lore.sections + LoreSection(sectionID, title, description))
-      }
+    val field = EditFileField.NewLoreSectionTitle
+    _uiState.update { state ->
+      val errors =
+          if (title.isBlank()) state.fieldErrors + (field to SECTION_TITLE_ERROR)
+          else state.fieldErrors - field
+      state.copy(newSectionTitle = title, fieldErrors = errors)
     }
+  }
+
+  override fun onAddLoreSectionDescriptionChange(description: String) {
+    if (!ensureEditable()) return
+    _uiState.update { it.copy(newSectionDescription = description) }
+  }
+
+  override fun addLoreSection() {
+    if (!ensureEditable()) return
+    val state = _uiState.value
+    val lore = state.lore ?: return reportError(LORE_REQUIRED_ERROR)
+    val title = state.newSectionTitle.trim()
+    val field = EditFileField.NewLoreSectionTitle
+    if (title.isBlank()) {
+      rejectField(field, SECTION_TITLE_ERROR)
+      return
+    }
+    val section = LoreSection(UUID.randomUUID().toString(), title, state.newSectionDescription)
+    _uiState.value =
+        state.copy(
+            lore = lore.copy(sections = lore.sections + section),
+            newSectionTitle = "",
+            newSectionDescription = "",
+            fieldErrors = state.fieldErrors - field,
+            error = null,
+            isSaved = false,
+        )
   }
 
   override fun updateLoreSectionTitle(sectionID: String, title: String) {
@@ -347,7 +373,8 @@ class EditFileViewModel(
                       EditFileField.NewCharacterActionName,
                   )
             }
-    if (fieldErrors.isNotEmpty()) {
+    // Keep the lore draft warning visible if an existing section blocks saving.
+    if (fieldErrors.keys.any { it != EditFileField.NewLoreSectionTitle }) {
       _uiState.update { it.copy(error = null, isSaved = false, fieldErrors = fieldErrors) }
       return
     }

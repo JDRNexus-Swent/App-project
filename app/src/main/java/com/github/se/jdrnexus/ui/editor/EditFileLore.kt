@@ -1,7 +1,7 @@
-package com.github.se.jdrnexus.ui.editor
-
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
+package com.github.se.jdrnexus.ui.editor
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,9 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -39,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.filerepresentation.LoreSection
+import com.github.se.jdrnexus.resources.C
 
 /** Test tags exposed by the lore editor for UI tests. */
 object EditFileLoreTestTags {
@@ -57,7 +55,7 @@ object EditFileLoreTestTags {
  */
 @Composable
 fun EditFileLore(
-    viewModel: EditFileViewModel,
+    viewModel: EditFileInterfaceVM,
     onBack: () -> Unit,
     onSaved: () -> Unit,
 ) {
@@ -77,8 +75,7 @@ fun EditFileLore(
   ) {
     val lore = state.lore ?: return@EditFileScaffold
     val enabled = !state.isReadOnly
-    var newSectionTitle by remember { mutableStateOf("") }
-    var newSectionDescription by remember { mutableStateOf("") }
+    val newSectionTitleError = state.fieldErrors[EditFileField.NewLoreSectionTitle]
 
     LazyColumn(
         modifier =
@@ -120,34 +117,27 @@ fun EditFileLore(
       item(key = "add-section") {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
           OutlinedTextField(
-              value = newSectionTitle,
-              onValueChange = { newSectionTitle = it },
-              modifier = Modifier.fillMaxWidth().testTag("add_section_title"),
+              value = state.newSectionTitle,
+              onValueChange = viewModel::onAddLoreSectionTitleChange,
+              modifier = Modifier.fillMaxWidth().testTag(C.Tag.add_section_title),
               label = { Text(stringResource(R.string.edit_lore_section_title_label)) },
               singleLine = true,
+              isError = newSectionTitleError != null,
+              supportingText = newSectionTitleError?.let { message -> ({ Text(message) }) },
               enabled = enabled,
           )
           OutlinedTextField(
-              value = newSectionDescription,
-              onValueChange = { newSectionDescription = it },
-              modifier = Modifier.fillMaxWidth().testTag("add_section_description"),
+              value = state.newSectionDescription,
+              onValueChange = viewModel::onAddLoreSectionDescriptionChange,
+              modifier = Modifier.fillMaxWidth().testTag(C.Tag.add_section_description),
               label = { Text(stringResource(R.string.edit_lore_content_label)) },
               minLines = 2,
               enabled = enabled,
           )
           OutlinedButton(
-              onClick = {
-                val title = newSectionTitle.trim()
-                val description = newSectionDescription
-                if (title.isBlank()) {
-                  return@OutlinedButton
-                }
-                viewModel.addLoreSection(title, description)
-                newSectionTitle = ""
-                newSectionDescription = ""
-              },
+              onClick = viewModel::addLoreSection,
               enabled = enabled,
-              modifier = Modifier.fillMaxWidth().testTag("confirm_add_section"),
+              modifier = Modifier.fillMaxWidth().testTag(C.Tag.confirm_add_section),
               shape = RoundedCornerShape(8.dp),
           ) {
             Icon(Icons.Default.Add, contentDescription = null)
