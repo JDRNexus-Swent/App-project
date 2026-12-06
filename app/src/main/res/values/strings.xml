@@ -271,6 +271,10 @@
     <string name="image_error_not_signed_in">You must be signed in to add an image.</string>
     <string name="image_error_permission">You are not allowed to add an image here.</string>
     <string name="image_error_unknown">The image could not be added.</string>
+    <string name="image_leave_title">Leave during the upload?</string>
+    <string name="image_leave_message">The image is still uploading. If you leave now, the upload is cancelled.</string>
+    <string name="image_leave_confirm">Leave anyway</string>
+    <string name="image_leave_stay">Stay</string>
     <string name="group_management_title">Manage group</string>
     <string name="group_members_title">Group members</string>
     <string name="manage_group_action">Manage group</string>

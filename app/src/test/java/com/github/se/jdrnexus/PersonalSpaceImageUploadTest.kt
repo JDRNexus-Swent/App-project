@@ -1,14 +1,20 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus
 
+import android.content.Context
 import android.net.Uri
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
@@ -17,9 +23,10 @@ import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthUser
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
-import com.github.se.jdrnexus.utils.FakeImagePicker
 import com.github.se.jdrnexus.utils.FakeImageRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
+import com.github.se.jdrnexus.utils.RecordingPickerOwner
+import com.github.se.jdrnexus.utils.answerLastPick
 import com.github.se.jdrnexus.viewmodel.PersonalSpaceViewModel
 import io.mockk.every
 import io.mockk.mockk
@@ -35,8 +42,11 @@ import org.junit.runner.RunWith
 class PersonalSpaceImageUploadTest {
   @get:Rule val composeTestRule = createComposeRule()
 
+  private val context = ApplicationProvider.getApplicationContext<Context>()
   private val picture = Uri.parse("content://media/picker/0/42")
-  private val picker = FakeImagePicker(picked = picture)
+  private val picker = RecordingPickerOwner()
+  private var backs = 0
+  private val tabs = mutableListOf<String>()
 
   @Test
   fun newImageOpensThePickerAndUploadsThePickedPictureToTheRoot() {
@@ -45,21 +55,21 @@ class PersonalSpaceImageUploadTest {
 
     chooseNewImage()
 
-    assertEquals(1, picker.requests.size)
+    assertEquals(1, picker.requestCodes.size)
     val (file, image) = images.uploads.single()
     assertEquals(picture, image)
-    assertEquals("Image", file.name)
+    assertEquals(context.getString(R.string.image_default_name), file.name)
     assertEquals(USER_ID, file.ownerId)
     assertEquals("", file.personalParentId)
   }
 
   @Test
   fun runningUploadShowsItsProgressAndDisablesNewImage() {
-    showScreen(FakeImageRepository(progressSteps = listOf(0.5f), gate = CompletableDeferred()))
+    showScreen(runningUpload())
 
     chooseNewImage()
 
-    composeTestRule.onNodeWithText("Uploading image… 50%").assertIsDisplayed()
+    composeTestRule.onNodeWithText(halfUploaded()).assertIsDisplayed()
     composeTestRule.onNodeWithContentDescription("Add item").performClick()
     composeTestRule.onNodeWithTag(C.Tag.personal_new_image).assertIsNotEnabled()
   }
@@ -71,8 +81,110 @@ class PersonalSpaceImageUploadTest {
     chooseNewImage()
 
     composeTestRule
-        .onNodeWithText("Only JPEG, PNG and WebP images can be added.")
+        .onNodeWithText(context.getString(R.string.image_error_format))
         .assertIsDisplayed()
+  }
+
+  @Test
+  fun backWithoutUploadLeavesAtOnce() {
+    showScreen(FakeImageRepository())
+
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+
+    assertEquals(1, backs)
+    composeTestRule.onNodeWithTag(C.Tag.image_leave_dialog).assertDoesNotExist()
+  }
+
+  @Test
+  fun backWhileUploadingAsksAndStayKeepsTheUpload() {
+    val images = runningUpload()
+    showScreen(images)
+    chooseNewImage()
+
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.image_leave_dialog).assertIsDisplayed()
+    assertEquals(0, backs)
+
+    composeTestRule.onNodeWithTag(C.Tag.image_leave_stay).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.image_leave_dialog).assertDoesNotExist()
+    composeTestRule.onNodeWithText(halfUploaded()).assertIsDisplayed()
+    assertEquals(0, backs)
+  }
+
+  @Test
+  fun backWhileUploadingLeavesOnceConfirmed() {
+    showScreen(runningUpload())
+    chooseNewImage()
+
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.image_leave_confirm).performClick()
+
+    assertEquals(1, backs)
+    composeTestRule.onNodeWithTag(C.Tag.image_leave_dialog).assertDoesNotExist()
+  }
+
+  @Test
+  fun backInAFolderWhileUploadingGoesUpWithoutAsking() {
+    val folder =
+        JDRFile(id = "folder-1", name = "Maps", ownerId = USER_ID, type = DocumentType.FOLDER)
+    showScreen(runningUpload(), listOf(folder))
+    composeTestRule.onNodeWithText("Maps").performClick()
+    composeTestRule.waitForIdle()
+    chooseNewImage()
+
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.image_leave_dialog).assertDoesNotExist()
+    composeTestRule.onNodeWithText("Personal Space").assertIsDisplayed()
+    composeTestRule.onNodeWithText(halfUploaded()).assertIsDisplayed()
+    assertEquals(0, backs)
+  }
+
+  @Test
+  fun homeTabWhileUploadingAsksButOtherTabsDoNot() {
+    showScreen(runningUpload())
+    chooseNewImage()
+
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
+    assertEquals(listOf("Campaigns"), tabs)
+    composeTestRule.onNodeWithTag(C.Tag.image_leave_dialog).assertDoesNotExist()
+
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.image_leave_dialog).assertIsDisplayed()
+    assertEquals(listOf("Campaigns"), tabs)
+
+    composeTestRule.onNodeWithTag(C.Tag.image_leave_confirm).performClick()
+    assertEquals(listOf("Campaigns", "Home"), tabs)
+  }
+
+  @Test
+  fun leaveDialogClosesWhenTheUploadEnds() {
+    val gate = CompletableDeferred<Unit>()
+    showScreen(FakeImageRepository(progressSteps = listOf(0.5f), gate = gate))
+    chooseNewImage()
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.image_leave_dialog).assertIsDisplayed()
+
+    gate.complete(Unit)
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag(C.Tag.image_leave_dialog).assertDoesNotExist()
+    assertEquals(0, backs)
+  }
+
+  @Test
+  fun leaveDialogSurvivesRecreation() {
+    val restoration = StateRestorationTester(composeTestRule)
+    showScreen(runningUpload()) { restoration.setContent(it) }
+    chooseNewImage()
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+
+    restoration.emulateSavedInstanceStateRestore()
+
+    composeTestRule.onNodeWithTag(C.Tag.image_leave_dialog).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.image_leave_confirm).performClick()
+    assertEquals(1, backs)
   }
 
   @Test
@@ -88,24 +200,34 @@ class PersonalSpaceImageUploadTest {
     showScreen(FakeImageRepository(), listOf(image))
 
     composeTestRule.onNodeWithText("Kingdom map").assertIsDisplayed()
-    composeTestRule.onNodeWithText("IMAGE").assertIsDisplayed()
+    composeTestRule.onNodeWithText(context.getString(R.string.image_type)).assertIsDisplayed()
     composeTestRule.onNodeWithContentDescription("Image").assertIsDisplayed()
     composeTestRule.onNodeWithText(image.content).assertDoesNotExist()
   }
 
-  private fun showScreen(images: FakeImageRepository, files: List<JDRFile> = emptyList()) {
+  /** An upload that reports half its progress, then waits until the test ends. */
+  private fun runningUpload() =
+      FakeImageRepository(progressSteps = listOf(0.5f), gate = CompletableDeferred())
+
+  private fun halfUploaded() = context.getString(R.string.image_uploading, 50)
+
+  private fun showScreen(
+      images: FakeImageRepository,
+      files: List<JDRFile> = emptyList(),
+      setContent: (@Composable () -> Unit) -> Unit = composeTestRule::setContent,
+  ) {
     val auth = mockk<AuthRepository>()
     every { auth.authState } returns flowOf(AuthUser(USER_ID, "player@example.com", "Player"))
     val viewModel = PersonalSpaceViewModel(NavigationWorkspaceRepository(files), auth, images)
-    composeTestRule.setContent {
+    setContent {
       SampleAppTheme {
-        picker.Provide {
+        CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
           PersonalSpaceScreen(
-              onBackButton = {},
+              onBackButton = { backs++ },
               personalSpaceViewModel = viewModel,
               onDocumentClicked = {},
               onCreateFile = {},
-              onTabSelected = {},
+              onTabSelected = { tabs += it },
           )
         }
       }
@@ -113,9 +235,11 @@ class PersonalSpaceImageUploadTest {
     composeTestRule.waitForIdle()
   }
 
+  /** Picks [picture] through "+" then "New image". */
   private fun chooseNewImage() {
     composeTestRule.onNodeWithContentDescription("Add item").performClick()
     composeTestRule.onNodeWithTag(C.Tag.personal_new_image).performClick()
+    composeTestRule.runOnIdle { picker.answerLastPick(picture) }
     composeTestRule.waitForIdle()
   }
 

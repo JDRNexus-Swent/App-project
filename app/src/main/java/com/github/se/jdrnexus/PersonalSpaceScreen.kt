@@ -45,9 +45,13 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +74,7 @@ import com.github.se.jdrnexus.ui.groupWorkSpace.EditItemDialog
 import com.github.se.jdrnexus.ui.groupWorkSpace.FolderCard
 import com.github.se.jdrnexus.ui.image.ImageUploadErrorEffect
 import com.github.se.jdrnexus.ui.image.ImageUploadProgress
+import com.github.se.jdrnexus.ui.image.LeaveWhileUploadingDialog
 import com.github.se.jdrnexus.ui.image.rememberImageFilePicker
 import com.github.se.jdrnexus.viewmodel.LoadState
 import com.github.se.jdrnexus.viewmodel.PersonalSpaceViewModel
@@ -94,11 +99,22 @@ fun PersonalSpaceScreen(
   val borderColor = themeColors.outline
   val accentColor = themeColors.primary
 
+  // Leaving for an earlier screen (back at the root, or the Home tab) pops this screen: that clears
+  // its ViewModel and so cancels a running image upload: those exits ask first. pendingExit is the
+  // exit waiting for that answer, BACK_EXIT or HOME_TAB; saveable so the dialog survives rotation.
+  var pendingExit by rememberSaveable { mutableStateOf<String?>(null) }
+  val isUploading = uiState.imageUpload.isUploading
+  LaunchedEffect(isUploading) { if (!isUploading) pendingExit = null }
+  val leave = { exit: String -> if (exit == BACK_EXIT) onBackButton() else onTabSelected(exit) }
+  val requestExit = { exit: String ->
+    if (personalSpaceViewModel.uiState.value.imageUpload.isUploading) pendingExit = exit
+    else leave(exit)
+  }
   val handleBack = {
     if (personalSpaceViewModel.uiState.value.canNavigateUp) {
       personalSpaceViewModel.onNavigateUp()
     } else {
-      onBackButton()
+      requestExit(BACK_EXIT)
     }
   }
   BackHandler(onBack = handleBack)
@@ -132,7 +148,14 @@ fun PersonalSpaceScreen(
             },
         )
       },
-      bottomBar = { ScreenBottomBar(selectedTab = "Files", onTabSelected = onTabSelected) },
+      bottomBar = {
+        ScreenBottomBar(
+            selectedTab = "Files",
+            onTabSelected = { tab ->
+              if (tab == HOME_TAB) requestExit(tab) else onTabSelected(tab)
+            },
+        )
+      },
       floatingActionButton = {
         if (uiState.loadState != LoadState.SignedOut) {
           Box {
@@ -335,6 +358,16 @@ fun PersonalSpaceScreen(
     )
   }
 
+  pendingExit?.let { exit ->
+    LeaveWhileUploadingDialog(
+        onLeave = {
+          pendingExit = null
+          leave(exit)
+        },
+        onStay = { pendingExit = null },
+    )
+  }
+
   // Same rename dialog as the Group Workspace.
   if (uiState.renamingItemId != null) {
     EditItemDialog(
@@ -448,3 +481,9 @@ fun FolderItem(
     }
   }
 }
+
+/** [PersonalSpaceScreen]'s pending exit for back at the root folder (top-bar or system back). */
+private const val BACK_EXIT = "back"
+
+/** The bottom-bar tab whose navigation pops [PersonalSpaceScreen] (see `JDRNexusApp`). */
+private const val HOME_TAB = "Home"

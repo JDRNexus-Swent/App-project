@@ -10,6 +10,7 @@ import com.github.se.jdrnexus.model.filerepresentation.DEFAULT_CHARACTER_NAME
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.model.image.ImageRepository
 import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
+import com.github.se.jdrnexus.model.image.toImageError
 import com.github.se.jdrnexus.model.personalSpace.DocumentType
 import com.github.se.jdrnexus.model.personalSpace.JDRFile
 import com.github.se.jdrnexus.model.personalSpace.PERSONAL_ROOT_ID
@@ -20,7 +21,6 @@ import com.github.se.jdrnexus.model.personalSpace.toEdit
 import com.github.se.jdrnexus.model.repository.AuthRepository
 import com.github.se.jdrnexus.model.repository.AuthRepositoryFirebase
 import com.github.se.jdrnexus.ui.image.ImageUploadState
-import com.github.se.jdrnexus.ui.image.toImageError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -447,8 +447,9 @@ class PersonalSpaceViewModel(
    * [PersonalSpaceUiState.imageUpload] holds the progress while it runs; on failure it holds the
    * [ImageError] until [onImageUploadErrorShown]. On success the item-list flow loaded by
    * [fetchItems] shows the new file. Signing out, or leaving the Personal Space screen for an
-   * earlier screen (back, or the Home tab: this clears the ViewModel), cancels the upload, and the
-   * repository then deletes the partial picture. Opening a file or another tab keeps it running.
+   * earlier screen (back, or the Home tab: this clears the ViewModel; `PersonalSpaceScreen` asks
+   * first), cancels the upload, and the repository then deletes the partial picture. Opening a file
+   * or another tab keeps it running.
    */
   fun uploadImage(image: Uri, name: String) {
     if (_uiState.value.imageUpload.isUploading) return

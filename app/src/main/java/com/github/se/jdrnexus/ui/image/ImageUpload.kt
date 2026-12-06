@@ -6,10 +6,12 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,26 +23,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.image.ImageError
-import com.github.se.jdrnexus.model.image.ImageException
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.resources.pickedImageName
 import com.github.se.jdrnexus.resources.rememberImagePicker
 import kotlin.math.roundToInt
-
-/**
- * Upload of a picked image, as shown by the personal space and the group workspace.
- *
- * @property progress Fraction uploaded, from 0 to 1, while an upload runs; null when none runs.
- * @property error Why the last upload failed, kept until the screen has shown it.
- */
-data class ImageUploadState(val progress: Float? = null, val error: ImageError? = null) {
-  /** Whether an upload is running; a new one is refused until it ends. */
-  val isUploading: Boolean
-    get() = progress != null
-}
-
-/** The [ImageError] of a failed `ImageRepository` call, or [ImageError.UNKNOWN] for any other. */
-fun Throwable.toImageError(): ImageError = (this as? ImageException)?.error ?: ImageError.UNKNOWN
 
 /** Text shown to the user when an image upload fails with this error. */
 @get:StringRes
@@ -60,7 +46,8 @@ val ImageError.messageRes: Int
 
 /**
  * Remembers the photo picker used to add an image file. [onPicked] receives the chosen picture and
- * the name of its file, which is its display name without extension, or "Image" when unknown.
+ * the name of its file, which is its display name without its image extension, or "Image" when
+ * unknown.
  */
 @Composable
 fun rememberImageFilePicker(onPicked: (image: Uri, name: String) -> Unit): () -> Unit {
@@ -108,4 +95,29 @@ fun ImageUploadErrorEffect(
       currentOnShown()
     }
   }
+}
+
+/**
+ * Asks whether to leave a screen while an image upload runs, since leaving cancels it. [onLeave]
+ * leaves anyway; [onStay] (also called on outside tap or back) keeps the user and the upload on the
+ * screen.
+ */
+@Composable
+fun LeaveWhileUploadingDialog(onLeave: () -> Unit, onStay: () -> Unit) {
+  AlertDialog(
+      modifier = Modifier.testTag(C.Tag.image_leave_dialog),
+      onDismissRequest = onStay,
+      title = { Text(stringResource(R.string.image_leave_title)) },
+      text = { Text(stringResource(R.string.image_leave_message)) },
+      confirmButton = {
+        TextButton(onClick = onLeave, modifier = Modifier.testTag(C.Tag.image_leave_confirm)) {
+          Text(stringResource(R.string.image_leave_confirm))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = onStay, modifier = Modifier.testTag(C.Tag.image_leave_stay)) {
+          Text(stringResource(R.string.image_leave_stay))
+        }
+      },
+  )
 }

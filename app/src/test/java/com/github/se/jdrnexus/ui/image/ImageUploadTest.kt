@@ -3,10 +3,12 @@ package com.github.se.jdrnexus.ui.image
 
 import android.content.Context
 import android.net.Uri
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.material3.Button
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,12 +24,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.image.ImageError
-import com.github.se.jdrnexus.model.image.ImageException
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.utils.FakeImagePicker
+import com.github.se.jdrnexus.utils.RecordingPickerOwner
+import com.github.se.jdrnexus.utils.answerLastPick
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,35 +38,24 @@ class ImageUploadTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private val context = ApplicationProvider.getApplicationContext<Context>()
-
-  @Test
-  fun stateIsUploadingOnlyWhileItHasAProgress() {
-    assertFalse(ImageUploadState().isUploading)
-    assertFalse(ImageUploadState(error = ImageError.NETWORK).isUploading)
-    assertTrue(ImageUploadState(progress = 0f).isUploading)
-  }
-
-  @Test
-  fun imageExceptionKeepsItsErrorAndAnyOtherFailureIsUnknown() {
-    assertEquals(ImageError.TOO_LARGE, ImageException(ImageError.TOO_LARGE).toImageError())
-    assertEquals(ImageError.UNKNOWN, IllegalStateException("boom").toImageError())
-  }
+  private val networkMessage = context.getString(R.string.image_error_network)
+  private val formatMessage = context.getString(R.string.image_error_format)
 
   @Test
   fun eachErrorHasItsMessage() {
     val expected =
         mapOf(
-            ImageError.TOO_LARGE to "This image is over 10 MB.",
-            ImageError.UNSUPPORTED_FORMAT to "Only JPEG, PNG and WebP images can be added.",
-            ImageError.NETWORK to "The upload failed: check your connection and try again.",
-            ImageError.NOT_SIGNED_IN to "You must be signed in to add an image.",
-            ImageError.PERMISSION_DENIED to "You are not allowed to add an image here.",
-            ImageError.NOT_AN_IMAGE to "The image could not be added.",
-            ImageError.NOT_FOUND to "The image could not be added.",
-            ImageError.UNKNOWN to "The image could not be added.",
+            ImageError.TOO_LARGE to R.string.image_error_too_large,
+            ImageError.UNSUPPORTED_FORMAT to R.string.image_error_format,
+            ImageError.NETWORK to R.string.image_error_network,
+            ImageError.NOT_SIGNED_IN to R.string.image_error_not_signed_in,
+            ImageError.PERMISSION_DENIED to R.string.image_error_permission,
+            ImageError.NOT_AN_IMAGE to R.string.image_error_unknown,
+            ImageError.NOT_FOUND to R.string.image_error_unknown,
+            ImageError.UNKNOWN to R.string.image_error_unknown,
         )
 
-    assertEquals(expected, ImageError.entries.associateWith { context.getString(it.messageRes) })
+    assertEquals(expected, ImageError.entries.associateWith { it.messageRes })
   }
 
   @Test
@@ -74,7 +63,9 @@ class ImageUploadTest {
     composeTestRule.setContent { ImageUploadProgress(progress = 0.426f) }
 
     composeTestRule.onNodeWithTag(C.Tag.image_upload_progress).assertIsDisplayed()
-    composeTestRule.onNodeWithText("Uploading image… 43%").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.image_uploading, 43))
+        .assertIsDisplayed()
   }
 
   @Test
@@ -93,9 +84,7 @@ class ImageUploadTest {
     assertEquals(0, shown)
 
     error = ImageError.UNSUPPORTED_FORMAT
-    composeTestRule
-        .onNodeWithText("Only JPEG, PNG and WebP images can be added.")
-        .assertIsDisplayed()
+    composeTestRule.onNodeWithText(formatMessage).assertIsDisplayed()
     composeTestRule.mainClock.advanceTimeBy(SNACKBAR_SHORT_MS)
     composeTestRule.waitForIdle()
 
@@ -112,11 +101,11 @@ class ImageUploadTest {
       SnackbarHost(snackbarHostState)
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText(NETWORK_MESSAGE).assertDoesNotExist()
+    composeTestRule.onNodeWithText(networkMessage).assertDoesNotExist()
 
     enabled = true
 
-    composeTestRule.onNodeWithText(NETWORK_MESSAGE).assertIsDisplayed()
+    composeTestRule.onNodeWithText(networkMessage).assertIsDisplayed()
     composeTestRule.mainClock.advanceTimeBy(SNACKBAR_SHORT_MS)
     composeTestRule.waitForIdle()
     assertEquals(1, shown)
@@ -125,24 +114,42 @@ class ImageUploadTest {
   @Test
   fun filePickerNamesAPictureWithoutKnownNameImage() {
     val picture = Uri.parse("content://media/picker/0/42")
-    val picker = FakeImagePicker(picked = picture)
+    val picker = RecordingPickerOwner()
     val picked = mutableListOf<Pair<Uri, String>>()
     composeTestRule.setContent {
-      picker.Provide {
+      CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
         val pick = rememberImageFilePicker { image, name -> picked += image to name }
         Button(onClick = pick, modifier = Modifier.testTag(PICK)) { Text("Pick") }
       }
     }
 
     composeTestRule.onNodeWithTag(PICK).performClick()
+    composeTestRule.runOnIdle { picker.answerLastPick(picture) }
     composeTestRule.waitForIdle()
 
     assertEquals(listOf(picture to context.getString(R.string.image_default_name)), picked)
   }
 
+  @Test
+  fun leaveDialogLeavesOrStays() {
+    var left = 0
+    var stayed = 0
+    composeTestRule.setContent {
+      LeaveWhileUploadingDialog(onLeave = { left++ }, onStay = { stayed++ })
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.image_leave_dialog).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.image_leave_message))
+        .assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.image_leave_stay).performClick()
+    assertEquals(0 to 1, left to stayed)
+    composeTestRule.onNodeWithTag(C.Tag.image_leave_confirm).performClick()
+    assertEquals(1 to 1, left to stayed)
+  }
+
   private companion object {
     const val PICK = "pick"
-    const val NETWORK_MESSAGE = "The upload failed: check your connection and try again."
     // SnackbarDuration.Short lasts 4 seconds.
     const val SNACKBAR_SHORT_MS = 4_500L
   }
