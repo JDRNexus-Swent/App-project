@@ -739,9 +739,9 @@ class GroupWorkspaceViewModel(
    * [GroupWorkspaceUiState.imageUpload] holds the progress while it runs; an upload failure is kept
    * there as an [ImageError] until [clearImageUploadError], while a membership or folder failure is
    * shown through [GroupWorkspaceUiState.errorMessage] like the other operations. Leaving the Group
-   * Workspace screen for an earlier screen (back, or the Home or Campaigns tab: this clears the
+   * Workspace screen for an earlier screen (back at the root or any bottom-bar tab: this clears the
    * ViewModel; [GroupWorkspaceScreen] asks first) cancels the upload, and the repository then
-   * deletes the partial picture. Opening a file or another tab keeps it running.
+   * deletes the partial picture. Opening a file keeps it running.
    */
   fun uploadImage(image: Uri, name: String): Job? {
     if (_uiState.value.imageUpload.isUploading) return null

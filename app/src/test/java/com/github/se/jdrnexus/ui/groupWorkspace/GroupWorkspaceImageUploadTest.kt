@@ -176,25 +176,22 @@ class GroupWorkspaceImageUploadTest {
   }
 
   @Test
-  fun homeAndCampaignsTabsAskWhileUploadingButFilesAndMapDoNot() {
+  fun everyTabAsksWhileUploadingAndNavigatesAtOnceOtherwise() {
     showScreen(runningUpload())
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("map")).performClick()
+    assertEquals(listOf("Map"), tabs)
     chooseImageOption()
 
-    composeTestRule.onNodeWithTag(C.Tag.bottomTab("map")).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
-    assertEquals(listOf("Map", "Files"), tabs)
-    composeTestRule.onNodeWithTag(C.Tag.image_leave_dialog).assertDoesNotExist()
-
-    composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.image_leave_dialog).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.image_leave_stay).performClick()
+    for (tab in listOf("home", "campaigns", "files", "map")) {
+      composeTestRule.onNodeWithTag(C.Tag.bottomTab(tab)).performClick()
+      composeTestRule.onNodeWithTag(C.Tag.image_leave_dialog).assertIsDisplayed()
+      composeTestRule.onNodeWithTag(C.Tag.image_leave_stay).performClick()
+    }
+    assertEquals(listOf("Map"), tabs)
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.image_leave_dialog).assertIsDisplayed()
-    assertEquals(listOf("Map", "Files"), tabs)
-
     composeTestRule.onNodeWithTag(C.Tag.image_leave_confirm).performClick()
-    assertEquals(listOf("Map", "Files", "Home"), tabs)
+    assertEquals(listOf("Map", "Home"), tabs)
   }
 
   @Test

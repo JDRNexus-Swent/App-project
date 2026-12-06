@@ -158,9 +158,10 @@ fun GroupWorkspaceScreen(
   // Close a dialog after a successful operation.
   // An error leaves the dialog open so the user can correct or retry.
 
-  // Back at the root and the Home or Campaigns tab pop this screen, which clears its ViewModel and
-  // so cancels a running image upload: those exits ask first. pendingExit is the exit waiting for
-  // that answer, BACK_EXIT or a tab; saveable so the dialog survives rotation.
+  // Back at the root and every bottom-bar tab pop this screen (`NavigationHelper.navigateToTab`
+  // opens a fresh entry for each tab), which clears its ViewModel and so cancels a running image
+  // upload: those exits ask first. pendingExit is the exit waiting for that answer, BACK_EXIT or a
+  // tab; saveable so the dialog survives rotation.
   var pendingExit by rememberSaveable { mutableStateOf<String?>(null) }
   val isUploading = uiState.imageUpload.isUploading
   LaunchedEffect(isUploading) { if (!isUploading) pendingExit = null }
@@ -206,9 +207,7 @@ fun GroupWorkspaceScreen(
         bottomBar = {
           ScreenBottomBar(
               selectedTab = "Campaigns",
-              onTabSelected = { tab ->
-                if (tab in POPPING_TABS) requestExit(tab) else onTabSelected(tab)
-              },
+              onTabSelected = requestExit,
           )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -1189,6 +1188,3 @@ private val DocumentType.labelResource: Int
 
 /** [GroupWorkspaceScreen]'s pending exit for back at the group root (top-bar or system back). */
 private const val BACK_EXIT = "back"
-
-/** The bottom-bar tabs whose navigation pops [GroupWorkspaceScreen] (see `JDRNexusApp`). */
-private val POPPING_TABS = setOf("Home", "Campaigns")
