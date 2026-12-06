@@ -49,6 +49,7 @@ import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.FolderItem
 import com.github.se.jdrnexus.ui.groupWorkspace.FolderCardAction
 import com.github.se.jdrnexus.ui.groupWorkspace.assertSharedFolderCard
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
