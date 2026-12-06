@@ -61,7 +61,6 @@ data class GroupWorkspaceUiState(
     val isOperationInProgress: Boolean = false,
     val errorMessage: String = "",
     val isGameMaster: Boolean = false,
-    val canEditItems: Boolean = false,
     val currentFolderName: String = "",
     val folderHistory: List<String> = emptyList(),
     val groupId: String = "",
@@ -316,26 +315,7 @@ class GroupWorkspaceViewModel(
             }
 
         if (newRole == null) {
-          role = null
-          pendingFolderOpen = null
-          fetchJob?.cancel()
-          fetchGeneration++
-
-          _uiState.update {
-            it.copy(
-                items = emptyList(),
-                currentFolderId = "",
-                currentFolderName = "",
-                folderHistory = emptyList(),
-                isGameMaster = false,
-                canEditItems = false,
-                loadState = LoadState.Error("You are no longer a member of this group."),
-                groupId = "",
-                groupName = "",
-            )
-          }
-          personalFilesJob?.cancel()
-          personalFilesJob = null
+          clearAccess("You are no longer a member of this group.")
           return@collect
         }
 
@@ -345,7 +325,6 @@ class GroupWorkspaceViewModel(
         _uiState.update {
           it.copy(
               isGameMaster = newRole == GroupWorkspaceRole.GAME_MASTER,
-              canEditItems = newRole == GroupWorkspaceRole.GAME_MASTER,
               groupId = groupId,
               groupName = group?.name.orEmpty(),
           )
@@ -366,21 +345,34 @@ class GroupWorkspaceViewModel(
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      role = null
-      fetchJob?.cancel()
-      fetchGeneration++
-      _uiState.update {
-        it.copy(
-            currentUserId = "",
-            items = emptyList(),
-            currentFolderId = "",
-            currentFolderName = "",
-            folderHistory = emptyList(),
-            isGameMaster = false,
-            canEditItems = false,
-            loadState = LoadState.Error(e.message ?: "Unable to verify group membership."),
-        )
-      }
+      clearAccess(e.message ?: "Unable to verify group membership.")
+    }
+  }
+
+  /**
+   * Takes away the user's access to the workspace, when they are no longer a member or their
+   * membership cannot be read: forgets their role, stops the loads, and clears the user, the group
+   * and the open folder. The screen shows [message].
+   */
+  private fun clearAccess(message: String) {
+    role = null
+    pendingFolderOpen = null
+    fetchJob?.cancel()
+    fetchGeneration++
+    personalFilesJob?.cancel()
+    personalFilesJob = null
+    _uiState.update {
+      it.copy(
+          currentUserId = "",
+          items = emptyList(),
+          currentFolderId = "",
+          currentFolderName = "",
+          folderHistory = emptyList(),
+          isGameMaster = false,
+          loadState = LoadState.Error(message),
+          groupId = "",
+          groupName = "",
+      )
     }
   }
 
@@ -706,10 +698,12 @@ class GroupWorkspaceViewModel(
   /**
    * Shares an existing, user-owned Personal Space item into the selected group folder. A folder is
    * shared with all its personal content, keeping the same structure.
+   *
+   * @param itemId The id of the personal file or folder to share.
    */
-  fun shareItem(fileId: String): Job? {
-    if (fileId.isBlank()) {
-      showError("File ID cannot be empty.")
+  fun shareItem(itemId: String): Job? {
+    if (itemId.isBlank()) {
+      showError("Item ID cannot be empty.")
       return null
     }
 
@@ -718,24 +712,26 @@ class GroupWorkspaceViewModel(
 
     return viewModelScope.launch {
       performOperation {
+        // At the group root no folder check runs, so this is what stops a removed member.
+        requireMember()
         val uid = requireUid()
 
         if (parentId.isNotEmpty()) {
           requireAccessibleFolder(parentId, uid)
         }
 
-        val file = getItem(fileId, "Item not found")
+        val item = getItem(itemId, "Item not found")
 
-        check(file.type != DocumentType.GROUP_ROOT) { "A group root cannot be added here." }
-        check(file.ownerId == uid) { "You can only share items that you own." }
-        check(groupId !in file.sharedGroupsIds) { "This item is already in the group." }
+        check(item.type != DocumentType.GROUP_ROOT) { "A group root cannot be added here." }
+        check(item.ownerId == uid) { "You can only share items that you own." }
+        check(groupId !in item.sharedGroupsIds) { "This item is already in the group." }
         repository
             .addItemToGroup(
-                itemId = file.id,
+                itemId = item.id,
                 groupId = groupId,
                 folderId = existingParent,
                 isHidden = false,
-                includeContent = file.type == DocumentType.FOLDER,
+                includeContent = item.type == DocumentType.FOLDER,
             )
             .getOrThrow()
         refreshPersonalFiles(uid)
