@@ -21,8 +21,10 @@ fun rememberImagePicker(onPicked: (Uri) -> Unit): () -> Unit {
 }
 
 /**
- * Returns the display name of the picture at [image] without its extension (`"map.png"` gives
- * `"map"`), or [fallback] when [contentResolver] does not know a non-blank name for it.
+ * Returns the display name of the picture at [image] without its image extension (`"map.png"` gives
+ * `"map"`), or [fallback] when [contentResolver] does not know a non-blank name for it. Only a
+ * `.jpg`, `.jpeg`, `.png` or `.webp` ending is dropped, so a name without one keeps its dots (`"Dr.
+ * Dre"` stays `"Dr. Dre"`).
  */
 fun pickedImageName(contentResolver: ContentResolver, image: Uri, fallback: String): String {
   val displayName =
@@ -34,6 +36,14 @@ fun pickedImageName(contentResolver: ContentResolver, image: Uri, fallback: Stri
         // A provider that refuses the query only loses the name: the upload still checks the file.
         null
       }
-  val name = displayName?.substringBeforeLast('.')?.trim()
+  val name = displayName?.let(::withoutImageExtension)?.trim()
   return if (name.isNullOrEmpty()) fallback else name
+}
+
+/** The extensions of the picture types an upload accepts, which [pickedImageName] drops. */
+private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
+
+private fun withoutImageExtension(name: String): String {
+  val extension = name.substringAfterLast('.', missingDelimiterValue = "")
+  return if (extension.lowercase() in IMAGE_EXTENSIONS) name.substringBeforeLast('.') else name
 }
