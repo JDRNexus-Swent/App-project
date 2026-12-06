@@ -16,6 +16,7 @@ import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.isContainer
 import com.github.se.jdrnexus.model.workspace.toEdit
+import com.github.se.jdrnexus.ui.components.ItemErrors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
