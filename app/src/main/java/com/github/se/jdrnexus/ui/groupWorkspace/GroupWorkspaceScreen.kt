@@ -74,11 +74,17 @@ import com.github.se.jdrnexus.model.filerepresentation.characterSheetSummary
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.EditItemDialog
+import com.github.se.jdrnexus.ui.components.FolderCard
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
 import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.OfflineBanner
+import com.github.se.jdrnexus.ui.components.OperationButtonContent
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
+import com.github.se.jdrnexus.ui.components.WorkspaceItemCard
+import com.github.se.jdrnexus.ui.components.color
+import com.github.se.jdrnexus.ui.components.workspaceFieldColors
 import kotlin.collections.emptyList
 import kotlinx.coroutines.launch
 
