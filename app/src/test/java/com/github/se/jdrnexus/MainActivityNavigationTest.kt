@@ -65,6 +65,7 @@ import com.github.se.jdrnexus.model.soundboard.SoundboardPlayer
 import com.github.se.jdrnexus.model.soundboard.SoundboardRepository
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileEdit
+import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
@@ -692,6 +693,27 @@ class MainActivityNavigationTest {
 
     waitForText(PERSONAL_SPACE_TITLE)
     composeTestRule.onAllNodesWithText(folder.name).assertCountEquals(1)
+  }
+
+  @Test
+  fun filesTopBarSortButtonChangesTheOrderOfThePersonalSpace() {
+    val authRepository = FakeAuthRepository()
+    val workspaceRepository = NavigationWorkspaceRepository()
+    val personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, authRepository)
+    showApp(
+        repository = authRepository,
+        workspaceRepository = workspaceRepository,
+        personalSpaceViewModel = personalSpaceViewModel,
+    )
+    signIn()
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+    waitForTag(C.Tag.sort_order_button)
+
+    composeTestRule.onNodeWithTag(C.Tag.sort_order_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.sortOrderOption(FileSortOrder.NAME.name)).performClick()
+
+    composeTestRule.waitForIdle()
+    assertEquals(FileSortOrder.NAME, personalSpaceViewModel.uiState.value.sortOrder)
   }
 
   @Test

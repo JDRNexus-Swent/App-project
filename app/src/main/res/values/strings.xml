@@ -198,6 +198,11 @@
     <string name="personal_space_new_character">New character sheet</string>
     <string name="personal_space_new_lore">New lore sheet</string>
     <string name="search_open">Search documents</string>
+    <string name="sort_order_button">Sort files</string>
+    <string name="sort_order_name">Name</string>
+    <string name="sort_order_name_folders_first">Name, folders first</string>
+    <string name="sort_order_type">Type</string>
+    <string name="sort_order_selected">Selected</string>
     <string name="search_hint">Search documents</string>
     <string name="search_clear">Clear search</string>
     <string name="search_blank_hint">Enter a document name to search.</string>

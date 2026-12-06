@@ -24,6 +24,7 @@ import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.resources.C
@@ -339,6 +340,31 @@ class GroupWorkspaceScreenTest {
     }
     composeTestRule.onNodeWithTag(C.Tag.workspace_actions_fab).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.workspaceRemove(CARD_ID)).assertIsEnabled()
+  }
+
+  @Test
+  fun headerSortButtonChangesTheOrderOfTheWorkspace() {
+    val group =
+        CampaignGroup(id = GROUP_ID, gameMasterId = USER_ID, participantIds = listOf(USER_ID))
+    val viewModel =
+        GroupWorkspaceViewModel(
+            GROUP_ID,
+            NavigationGroupRepository(group),
+            NavigationWorkspaceRepository(),
+            SignedInAuthRepository,
+            FakeConnectivityRepository(),
+        )
+    composeTestRule.setContent {
+      SampleAppTheme {
+        GroupWorkspaceScreen(gwViewModel = viewModel, groupId = GROUP_ID, groupName = "Crown")
+      }
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.sort_order_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.sortOrderOption(FileSortOrder.NAME.name)).performClick()
+
+    composeTestRule.waitForIdle()
+    assertEquals(FileSortOrder.NAME, viewModel.uiState.value.sortOrder)
   }
 
   // Same name and content, so the two cards can differ only by their icon and type label.
