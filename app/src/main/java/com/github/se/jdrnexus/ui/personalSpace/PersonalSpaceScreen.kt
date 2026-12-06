@@ -65,6 +65,7 @@ import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.groupWorkspace.EditItemDialog
 import com.github.se.jdrnexus.ui.groupWorkspace.FolderCard
+import com.github.se.jdrnexus.ui.groupWorkspace.SortOrderButton
 
 @Composable
 fun PersonalSpaceScreen(
@@ -102,6 +103,10 @@ fun PersonalSpaceScreen(
             title = uiState.folderPath.lastOrNull() ?: "Personal Space",
             onBack = handleBack,
             trailingContent = {
+              SortOrderButton(
+                  sortOrder = uiState.sortOrder,
+                  onSortOrderSelected = personalSpaceViewModel::onSortOrderSelected,
+              )
               IconButton(
                   onClick = onSearchClicked,
                   modifier = Modifier.testTag(C.Tag.search_open),
