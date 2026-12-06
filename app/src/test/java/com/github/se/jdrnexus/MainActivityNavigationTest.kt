@@ -90,6 +90,7 @@ import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModel
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModelInterface
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeDiceRepository
+import com.github.se.jdrnexus.utils.FakeImageRepository
 import com.github.se.jdrnexus.utils.FakeNotificationViewModel
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeProfileRepository
@@ -977,24 +978,43 @@ class MainActivityNavigationTest {
     composeTestRule.onAllNodesWithText(PERSONAL_SPACE_TITLE).assertCountEquals(1)
   }
 
+  // An image opens the viewer, not an editor; back returns to the folder it was opened from.
   @Test
-  fun tappingAnImageInPersonalSpaceOpensNoEditor() {
+  fun tappingAnImageOpensTheViewerAndBackReturnsToItsFolder() {
+    val folder =
+        JDRFile(id = "atlas", name = "Atlas", ownerId = "user-1", type = DocumentType.FOLDER)
     val image =
         JDRFile(
             id = "image-1",
             name = "Kingdom Map",
             ownerId = "user-1",
+            personalParentId = folder.id,
             type = DocumentType.IMAGE,
             content = "images/user-1/image-1",
         )
-    showAuthenticatedApp(extraFiles = listOf(image))
+    // A link to a missing local file: Coil fails at once, without network, and the viewer shows its
+    // error.
+    val imageRepository = FakeImageRepository(linkFor = { "file:///missing/${it.id}.png" })
+    showAuthenticatedApp(
+        personalFolder = folder,
+        extraFiles = listOf(image),
+        imageRepository = imageRepository,
+    )
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+    waitForText(folder.name)
+    composeTestRule.onNodeWithText(folder.name).performClick()
     waitForText(image.name)
     composeTestRule.onNodeWithText(image.name).performClick()
-    composeTestRule.waitForIdle()
 
-    composeTestRule.onAllNodesWithText(PERSONAL_SPACE_TITLE).assertCountEquals(1)
+    waitForTag(C.Tag.image_viewer_error)
+    assertEquals(listOf(image.id), imageRepository.downloadRequests.map { it.id })
+    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).assertDoesNotExist()
+
+    Espresso.pressBack()
+    waitForText(folder.name)
+    // Back inside the folder: its name is both the top bar title and the heading.
+    composeTestRule.onAllNodesWithText(folder.name).assertCountEquals(2)
     composeTestRule.onNodeWithText(image.name).assertIsDisplayed()
   }
 
@@ -2255,6 +2275,7 @@ class MainActivityNavigationTest {
       documentSearchViewModel: DocumentSearchInterfaceVM? = null,
       personalFolder: JDRFile? = null,
       extraFiles: List<JDRFile> = emptyList(),
+      imageRepository: FakeImageRepository = FakeImageRepository(),
   ): JDRFile {
     val repository = FakeAuthRepository()
     val loreFile =
@@ -2293,6 +2314,7 @@ class MainActivityNavigationTest {
           groupSearchViewModel = documentSearchViewModel,
           notificationViewModel = FakeNotificationViewModel(),
           connectivityRepository = FakeConnectivityRepository(),
+          imageRepository = imageRepository,
       )
     }
     composeTestRule.onNodeWithTag(C.Tag.sign_in_email).performTextInput("hero@example.com")

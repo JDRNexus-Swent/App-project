@@ -21,12 +21,20 @@ import kotlinx.coroutines.CompletableDeferred
  * @param progressSteps Fractions reported to `onProgress` before the upload waits on [gate].
  * @param gate When set, an upload suspends on it after its progress, until it is completed.
  * @param workspaceRepository Where a successful upload creates its image file, like the real one.
+ * @param downloadFailure When set, a download link request for an image fails with this error.
+ * @param downloadGate When set, a download link request for an image suspends on it until
+ *   completed.
+ * @param linkFor The download link of an image file; [downloadUrlOf] unless a test needs a picture
+ *   Coil can open without network.
  */
 class FakeImageRepository(
     var failure: ImageError? = null,
     var progressSteps: List<Float> = emptyList(),
     var gate: CompletableDeferred<Unit>? = null,
     private val workspaceRepository: WorkspaceRepository? = null,
+    var downloadFailure: ImageError? = null,
+    var downloadGate: CompletableDeferred<Unit>? = null,
+    private val linkFor: (JDRFile) -> String = ::downloadUrlOf,
 ) : ImageRepository {
   /** Every upload request, in call order: the file and the picture passed. */
   val uploads = mutableListOf<Pair<JDRFile, Uri>>()
@@ -60,7 +68,27 @@ class FakeImageRepository(
     return Result.success(imageFile)
   }
 
-  override suspend fun getDownloadUrl(file: JDRFile): Result<String> = error("Not used")
+  /** Every file whose download link was asked for, in call order. */
+  val downloadRequests = mutableListOf<JDRFile>()
+
+  /**
+   * Like the real repository, refuses a file that is not an image with [ImageError.NOT_AN_IMAGE];
+   * otherwise waits on [downloadGate] when set, then fails with [downloadFailure] when set, else
+   * returns the link [linkFor] gives the file.
+   */
+  override suspend fun getDownloadUrl(file: JDRFile): Result<String> {
+    downloadRequests += file
+    if (file.type != DocumentType.IMAGE)
+        return Result.failure(ImageException(ImageError.NOT_AN_IMAGE))
+    downloadGate?.await()
+    downloadFailure?.let {
+      return Result.failure(ImageException(it))
+    }
+    return Result.success(linkFor(file))
+  }
 
   override suspend fun deleteImage(fileId: String): Result<Unit> = error("Not used")
 }
+
+/** The download link [FakeImageRepository] returns for [file]. */
+fun downloadUrlOf(file: JDRFile): String = "https://storage.test/${file.content}"
