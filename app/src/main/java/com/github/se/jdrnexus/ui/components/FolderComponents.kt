@@ -1,5 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.ui.groupWorkspace
+package com.github.se.jdrnexus.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -41,8 +41,6 @@ import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
-import com.github.se.jdrnexus.ui.components.darkFieldColors
 
 /**
  * The folder card shared by the Group Workspace and the Personal Space, so folders look and behave

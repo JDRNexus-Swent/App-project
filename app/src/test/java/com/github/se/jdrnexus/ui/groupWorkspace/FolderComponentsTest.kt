@@ -21,6 +21,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.FolderCard
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
