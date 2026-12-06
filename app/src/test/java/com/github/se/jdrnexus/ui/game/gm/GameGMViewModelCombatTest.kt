@@ -195,6 +195,72 @@ class GameGMViewModelCombatTest {
   }
 
   @Test
+  fun aDoubleStartCombatStartsTheCombatOnceWithoutAnError() = runTest {
+    sessions.session.value = GameSessionSnapshot(combatants = listOf(aria, borin))
+    val viewModel = createViewModel()
+    advanceUntilIdle()
+    val attemptsBefore = sessions.sessionWriteAttempts
+    val saveGate = CompletableDeferred<Unit>()
+    sessions.sessionWriteGate = saveGate
+
+    viewModel.startCombat()
+    advanceUntilIdle()
+    assertTrue(viewModel.uiState.value.isChangingCombat)
+    viewModel.startCombat()
+    saveGate.complete(Unit)
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertEquals(1, sessions.sessionWriteAttempts - attemptsBefore)
+    assertTrue(state.isCombatActive)
+    assertEquals("aria" to 1, currentTurn(viewModel))
+    assertEquals("", state.error)
+    assertFalse(state.isChangingCombat)
+  }
+
+  @Test
+  fun startCombatIsIgnoredWhileTheEndOfCombatIsSaved() = runTest {
+    val viewModel = combatOfAriaAndBorin()
+    val attemptsBefore = sessions.sessionWriteAttempts
+    val saveGate = CompletableDeferred<Unit>()
+    sessions.sessionWriteGate = saveGate
+
+    viewModel.endCombat()
+    advanceUntilIdle()
+    assertTrue(viewModel.uiState.value.isChangingCombat)
+    viewModel.startCombat()
+    saveGate.complete(Unit)
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertEquals(1, sessions.sessionWriteAttempts - attemptsBefore)
+    assertFalse(state.isCombatActive)
+    assertEquals("", state.error)
+    assertFalse(state.isChangingCombat)
+  }
+
+  @Test
+  fun aFailedStartCombatReportsTheErrorAndCanBeRetried() = runTest {
+    sessions.session.value = GameSessionSnapshot(combatants = listOf(aria, borin))
+    val viewModel = createViewModel()
+    advanceUntilIdle()
+    sessions.sessionWriteFailure = IllegalStateException("Permission denied")
+
+    viewModel.startCombat()
+    advanceUntilIdle()
+
+    assertFalse(viewModel.uiState.value.isCombatActive)
+    assertEquals("Permission denied", viewModel.uiState.value.error)
+    assertFalse(viewModel.uiState.value.isChangingCombat)
+
+    sessions.sessionWriteFailure = null
+    viewModel.startCombat()
+    advanceUntilIdle()
+
+    assertTrue(viewModel.uiState.value.isCombatActive)
+  }
+
+  @Test
   fun aCombatSavedBeforeTurnsExistedGivesTheTurnToTheFirstCombatant() = runTest {
     // An old session: enemies typed by hand, an active combat and no turn marker.
     val typedGoblin = GameCombatNPC("typed-goblin", goblin, 0)

@@ -63,6 +63,8 @@ import com.github.se.jdrnexus.ui.game.gm.PlayerCombatant
  * @param currentCombatantId The combatant whose turn it is, or null when nobody has the turn.
  * @param isAdvancingTurn Whether the previous turn change is still being saved; Next turn is
  *   disabled meanwhile.
+ * @param isChangingCombat Whether the previous start or end of combat is still being saved; Start
+ *   combat and End combat are disabled meanwhile.
  * @param canAddCombatant Whether the group's character sheets are loaded; Add combatant is disabled
  *   until then, so the dialog never shows an empty group while they load.
  * @param onDismiss Called when the GM hides the combat section.
@@ -81,6 +83,7 @@ internal fun GmCombatSection(
     combatants: List<Combatant>,
     currentCombatantId: String?,
     isAdvancingTurn: Boolean,
+    isChangingCombat: Boolean,
     canAddCombatant: Boolean,
     onDismiss: () -> Unit,
     onStartCombat: () -> Unit,
@@ -111,6 +114,7 @@ internal fun GmCombatSection(
       if (!isCombatActive) {
         Button(
             onClick = onStartCombat,
+            enabled = !isChangingCombat,
             modifier = Modifier.testTag(C.Tag.game_gm_start_combat),
         ) {
           Icon(Icons.Filled.PlayArrow, contentDescription = null)
@@ -132,6 +136,7 @@ internal fun GmCombatSection(
             stringResource(R.string.game_gm_end_combat_cd),
             C.Tag.game_gm_end_combat,
             onEndCombat,
+            enabled = !isChangingCombat,
         )
       }
       CombatIconButton(

@@ -210,11 +210,24 @@ class GameViewModelGMViewModel(
   }
 
   override fun startCombat() {
-    mutateSession { session -> session.withCombatStarted() }
+    changeCombat { session -> session.withCombatStarted() }
   }
 
   override fun endCombat() {
-    mutateSession { session -> session.withCombatEnded() }
+    changeCombat { session -> session.withCombatEnded() }
+  }
+
+  /**
+   * Starts or ends the combat with [change], ignoring the call while the previous start or end is
+   * still being saved, so a double tap does not fail with "Combat is already active.".
+   */
+  private fun changeCombat(change: (GameSessionSnapshot) -> GameSessionSnapshot) {
+    if (_uiState.value.isChangingCombat) return
+    _uiState.update { it.copy(isChangingCombat = true) }
+    // As for startGame: clear the flag however the save ends, including before it starts.
+    mutateSession(change).invokeOnCompletion {
+      _uiState.update { it.copy(isChangingCombat = false) }
+    }
   }
 
   override fun loadActivityFeed() {
