@@ -98,9 +98,11 @@ fun PersonalSpaceScreen(
   val borderColor = themeColors.outline
   val accentColor = themeColors.primary
 
-  // Leaving for an earlier screen (back at the root, or the Home tab) pops this screen: that clears
-  // its ViewModel and so cancels a running image upload: those exits ask first. pendingExit is the
-  // exit waiting for that answer, BACK_EXIT or HOME_TAB; saveable so the dialog survives rotation.
+  // Back at the root and every bottom-bar tab pop this screen (`NavigationHelper.navigateToTab`
+  // opens a fresh entry even for "Files"), which clears its ViewModel and so cancels a running
+  // image
+  // upload: those exits ask first. pendingExit is the exit waiting for that answer, BACK_EXIT or a
+  // tab; saveable so the dialog survives rotation.
   var pendingExit by rememberSaveable { mutableStateOf<String?>(null) }
   val isUploading = uiState.imageUpload.isUploading
   LaunchedEffect(isUploading) { if (!isUploading) pendingExit = null }
@@ -150,9 +152,7 @@ fun PersonalSpaceScreen(
       bottomBar = {
         ScreenBottomBar(
             selectedTab = "Files",
-            onTabSelected = { tab ->
-              if (tab == HOME_TAB) requestExit(tab) else onTabSelected(tab)
-            },
+            onTabSelected = requestExit,
         )
       },
       floatingActionButton = {
@@ -499,6 +499,3 @@ fun FolderItem(
 
 /** [PersonalSpaceScreen]'s pending exit for back at the root folder (top-bar or system back). */
 private const val BACK_EXIT = "back"
-
-/** The bottom-bar tab whose navigation pops [PersonalSpaceScreen] (see `JDRNexusApp`). */
-private const val HOME_TAB = "Home"
