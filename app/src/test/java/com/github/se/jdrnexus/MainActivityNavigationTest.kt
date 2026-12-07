@@ -92,9 +92,11 @@ import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModel
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModelInterface
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeDiceRepository
+import com.github.se.jdrnexus.utils.FakeImageRepository
 import com.github.se.jdrnexus.utils.FakeNotificationViewModel
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeProfileRepository
+import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import com.github.se.jdrnexus.utils.LOADED_PROFILE
 import com.github.se.jdrnexus.utils.LOADED_PROFILE_STATE
 import com.github.se.jdrnexus.utils.NavigationGameSessionRepository
@@ -881,7 +883,14 @@ class MainActivityNavigationTest {
     showApp(
         repository = authRepository,
         workspaceRepository = workspaceRepository,
-        personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, authRepository),
+        personalSpaceViewModel =
+            PersonalSpaceViewModel(
+                workspaceRepository,
+                authRepository,
+                FakeConnectivityRepository(),
+                FakeUserGroupsRepository(),
+                FakeImageRepository(),
+            ),
     )
     signIn()
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
@@ -913,7 +922,14 @@ class MainActivityNavigationTest {
     showApp(
         repository = authRepository,
         workspaceRepository = workspaceRepository,
-        personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, authRepository),
+        personalSpaceViewModel =
+            PersonalSpaceViewModel(
+                workspaceRepository,
+                authRepository,
+                FakeConnectivityRepository(),
+                FakeUserGroupsRepository(),
+                FakeImageRepository(),
+            ),
         personalSearchViewModel =
             DocumentSearchViewModel(
                 repository = workspaceRepository,
@@ -1233,7 +1249,14 @@ class MainActivityNavigationTest {
             FakeConnectivityRepository(),
             FakePlannedSessionRepository(),
         )
-    val personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, repository)
+    val personalSpaceViewModel =
+        PersonalSpaceViewModel(
+            workspaceRepository,
+            repository,
+            FakeConnectivityRepository(),
+            FakeUserGroupsRepository(),
+            FakeImageRepository(),
+        )
     val editFileViewModel = EditFileViewModel(workspaceRepository)
     val searchViewModel = FakeSearchViewModel(folder)
     // The search is the first screen: there is no Personal Space under it to open the folder in.
@@ -1306,7 +1329,14 @@ class MainActivityNavigationTest {
     val workspaceRepository = FakeWorkspaceRepository(emptyList())
     val groupRepository = FakeGroupRepository()
     val authViewModel = AuthViewModel(authRepository)
-    val personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, authRepository)
+    val personalSpaceViewModel =
+        PersonalSpaceViewModel(
+            workspaceRepository,
+            authRepository,
+            FakeConnectivityRepository(),
+            FakeUserGroupsRepository(),
+            FakeImageRepository(),
+        )
     val editFileViewModel = EditFileViewModel(workspaceRepository)
     val searchViewModel =
         DocumentSearchViewModel(
@@ -2256,7 +2286,14 @@ class MainActivityNavigationTest {
         FakeWorkspaceRepository(listOfNotNull(personalFolder, loreFile) + extraFiles)
     val groupRepository = FakeGroupRepository()
     val authViewModel = AuthViewModel(repository)
-    val personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, repository)
+    val personalSpaceViewModel =
+        PersonalSpaceViewModel(
+            workspaceRepository,
+            repository,
+            FakeConnectivityRepository(),
+            FakeUserGroupsRepository(),
+            FakeImageRepository(),
+        )
     val gameManagementViewModel =
         GameManagementViewModel(
             groupRepository,

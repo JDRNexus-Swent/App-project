@@ -57,6 +57,8 @@ import com.github.se.jdrnexus.model.game.GameSessionRepository
 import com.github.se.jdrnexus.model.game.GameSessionRepositoryFirestore
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.GroupRepositoryFirestore
+import com.github.se.jdrnexus.model.image.ImageRepository
+import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
 import com.github.se.jdrnexus.model.notification.Notification
 import com.github.se.jdrnexus.model.notification.NotificationRepositoryProvider
@@ -279,6 +281,7 @@ fun JDRNexusApp(
     profileRepository: ProfileRepository? = null,
     soundboardEditViewModelFactory: ViewModelProvider.Factory? = null,
     plannedSessionRepository: PlannedSessionRepository? = null,
+    imageRepository: ImageRepository? = null,
 ) {
   val activeAuthViewModel = authViewModel ?: viewModel(factory = AuthViewModel.Factory)
   val activeAuthRepository = authRepository ?: AuthRepositoryFirebase()
@@ -374,7 +377,16 @@ fun JDRNexusApp(
   // Builds the Files screen's PersonalSpaceViewModel with the app's repositories. viewModel() in
   // the PersoSpace route scopes it to that entry, so a tab reopening Files starts at the root.
   val personalSpaceViewModelFactory = viewModelFactory {
-    initializer { PersonalSpaceViewModel(activeWorkspaceRepository, activeAuthRepository) }
+    initializer {
+      PersonalSpaceViewModel(
+          repository = activeWorkspaceRepository,
+          authRepository = activeAuthRepository,
+          connectivityRepository = activeConnectivityRepository,
+          groupRepository = activeGroupRepository,
+          // Read only here, so that tests passing a personal space ViewModel never build it.
+          imageRepository = imageRepository ?: ImageRepositoryProvider.repository,
+      )
+    }
   }
   // Shared by the group workspace and its search, which reuses the workspace's ViewModel.
   val groupWorkspaceViewModelFactory: (String) -> ViewModelProvider.Factory = { groupId ->

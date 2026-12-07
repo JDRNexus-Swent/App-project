@@ -44,7 +44,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
@@ -60,7 +59,7 @@ import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 @Composable
 fun PersonalSpaceScreen(
     onBackButton: () -> Unit,
-    personalSpaceViewModel: PersonalSpaceViewModel = viewModel(),
+    personalSpaceViewModel: PersonalSpaceViewModel,
     onDocumentClicked: (JDRFile) -> Unit,
     onCreateFile: (JDRFile) -> Unit,
     onTabSelected: (String) -> Unit,
