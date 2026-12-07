@@ -63,9 +63,10 @@ class MapViewModel(
   /** True once the own sessions have been emitted at least once. */
   private var hasReceivedOwnSessions = false
   /**
-   * True while the camera follows the earliest visible session: until both the own sessions and the
-   * public listings have answered once, with no city search, device location or game selection
-   * moving it first.
+   * True while the camera follows the earliest visible session. It turns false once the own
+   * sessions have emitted and a public load has succeeded (a failed load does not count, so Retry
+   * still centres the Map), or as soon as a city is found, the device location arrives or a game is
+   * selected.
    */
   private var cameraFollowsEarliestSession = true
   private var gamesJob: Job? = null
@@ -208,10 +209,10 @@ class MapViewModel(
   /**
    * Points the camera at the visible game that starts first, while [cameraFollowsEarliestSession].
    * Called whenever the own sessions or the public listings arrive, so whichever source answers
-   * first can be corrected by the other. Once both have answered, a later change (a session
-   * planned, cancelled or started) no longer moves the camera away from where the user looks.
-   * [MapUiState.games] holds no own session that has started, and the loaded public listings held
-   * none when they loaded.
+   * first can be corrected by the other. Once the own sessions have emitted and a public load has
+   * succeeded, a later change (a session planned, cancelled or started) no longer moves the camera
+   * away from where the user looks. [MapUiState.games] holds no own session that has started, and
+   * the loaded public listings held none when they loaded.
    */
   private fun centreOnEarliestGameIfAutomatic() {
     if (!cameraFollowsEarliestSession) return
