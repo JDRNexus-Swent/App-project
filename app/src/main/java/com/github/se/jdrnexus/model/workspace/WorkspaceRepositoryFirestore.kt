@@ -71,16 +71,27 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
       return@safeFirestoreRequest
     }
 
-    // The folder and its personal content are deleted, and leave every group they are in.
-    // TODO(offline): offline, the listings below come from the local cache only. Content that was
+    // The folder and its personal content are deleted, and leave every group they are in. Each
+    // tree is read once from the server, not through the first values of listeners: those can
+    // come from the local cache alone, which would miss items of other members and leave them
+    // placed in a deleted folder.
+    // TODO(offline): offline, the reads below come from the local cache only. Content that was
     //  never loaded on this device is missing from them, so it is neither deleted nor reattached.
-    val deleted = collectPersonalSubtree(file)
+    val personalContent = fetchAllPersonalFiles(file.ownerId).groupBy { it.personalParentId }
+    val deleted = subtreeOf(file) { personalContent[it.id].orEmpty() }
     val deletedIds = deleted.map { it.id }.toSet()
+    val groupContent = mutableMapOf<String, Map<String?, List<JDRFile>>>()
     val removals =
         planDeletion(
             deleted,
             isParentHidden = { folderId, groupId -> isHiddenIn(folderId, groupId) },
-            childrenOf = { folder, groupId -> getGroupFolderFiles(folder.id, groupId).first() },
+            childrenOf = { folder, groupId ->
+              groupContent
+                  .getOrPut(groupId) {
+                    fetchAllGroupFiles(groupId).groupBy { it.placements[groupId]?.folderId }
+                  }[folder.id]
+                  .orEmpty()
+            },
         )
 
     // Files that are deleted anyway do not need an update.

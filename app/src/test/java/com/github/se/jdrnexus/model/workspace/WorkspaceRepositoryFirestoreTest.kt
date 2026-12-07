@@ -993,7 +993,7 @@ class WorkspaceRepositoryFirestoreTest {
     persistFiles(groupRootOf("group"), inGroup("folder", "group", "group", DocumentType.FOLDER))
     val repositorySpy = spyk(WorkspaceRepositoryFirestore(firestore))
     val children = (1..500).map { inGroup("child-$it", "group", "folder", ownerId = "B") }
-    every { repositorySpy.getGroupFolderFiles("folder", "group") } returns flowOf(children)
+    coEvery { repositorySpy.fetchAllGroupFiles("group") } returns children
 
     val result = delete("folder", repositorySpy)
 
@@ -1003,6 +1003,117 @@ class WorkspaceRepositoryFirestoreTest {
         "Too many items to delete at once (maximum 500).",
     )
     assertTrue(isInGroup("folder"))
+  }
+
+  // ---- deleteFile, the Personal Space delete of issue #215: A deletes, B is another member.
+
+  /** Ids of every stored document, so a test sees exactly what the delete left. */
+  private suspend fun storedIds() =
+      FirebaseEmulatorTestUtils.documentIdsBypassingRules(firestore, "documents")
+
+  /** [file], placed in the personal folder [parent] of its owner too. */
+  private fun underPersonal(file: JDRFile, parent: String) = file.copy(personalParentId = parent)
+
+  @Test
+  fun deleteFile_deletesAFileSharedWithGroupsAndLeavesNoPlacementBehind() = runBlocking {
+    val shared =
+        JDRFile(
+            id = "file",
+            ownerId = "A",
+            sharedGroupsIds = listOf("group", "other"),
+            placements = mapOf("group" to Placement("group"), "other" to Placement("other")),
+        )
+    persistFiles(groupRootOf("group"), groupRootOf("other"), shared)
+
+    val result = delete("file")
+
+    assertTrue(result.isSuccess)
+    assertEquals(listOf("group", "other"), storedIds())
+  }
+
+  @Test
+  fun deleteFile_deletesAnEmptyFolder() = runBlocking {
+    persistFiles(personal("folder", "", DocumentType.FOLDER))
+
+    val result = delete("folder")
+
+    assertTrue(result.isSuccess)
+    assertEquals(emptyList<String>(), storedIds())
+  }
+
+  @Test
+  fun deleteFile_deletesASharedNestedFolderOwnedOnlyByTheOwnerWithAllItsContent() = runBlocking {
+    persistFiles(
+        groupRootOf("group"),
+        inGroup("folder", "group", "group", DocumentType.FOLDER),
+        underPersonal(inGroup("sub", "group", "folder", DocumentType.FOLDER), "folder"),
+        underPersonal(inGroup("deep", "group", "sub"), "sub"),
+        underPersonal(inGroup("note", "group", "folder"), "folder"),
+    )
+
+    val result = delete("folder")
+
+    assertTrue(result.isSuccess)
+    assertEquals(listOf("group"), storedIds())
+  }
+
+  @Test
+  fun deleteFile_movesTheFilesOfAnotherMemberUpToTheParentOfTheDeletedFolder() = runBlocking {
+    val theirs = inGroup("theirs", "group", "folder", ownerId = "B")
+    persistFiles(
+        groupRootOf("group"),
+        inGroup("campaign", "group", "group", DocumentType.FOLDER),
+        underPersonal(inGroup("folder", "group", "campaign", DocumentType.FOLDER), "campaign"),
+        underPersonal(inGroup("mine", "group", "folder"), "folder"),
+        theirs,
+    )
+
+    val result = delete("folder")
+
+    assertTrue(result.isSuccess)
+    assertEquals(listOf("campaign", "group", "theirs"), storedIds())
+    assertEquals(
+        theirs.copy(placements = mapOf("group" to Placement("campaign"))),
+        getPersistedFile("theirs"),
+    )
+  }
+
+  @Test
+  fun deleteFile_movesAFileOfAnotherMemberInADeletedSubfolderToTheNearestSurvivingAncestor() =
+      runBlocking {
+        persistFiles(
+            groupRootOf("group"),
+            inGroup("campaign", "group", "group", DocumentType.FOLDER),
+            underPersonal(inGroup("folder", "group", "campaign", DocumentType.FOLDER), "campaign"),
+            underPersonal(inGroup("sub", "group", "folder", DocumentType.FOLDER), "folder"),
+            inGroup("theirs", "group", "sub", ownerId = "B"),
+        )
+
+        val result = delete("folder")
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf("campaign", "group", "theirs"), storedIds())
+        assertEquals(Placement("campaign"), placementOf("theirs"))
+        assertTrue(isInGroup("theirs"))
+      }
+
+  @Test
+  fun deleteFile_movesAFolderOfAnotherMemberUpWithItsContentIntact() = runBlocking {
+    val coin = inGroup("coin", "group", "loot", ownerId = "B")
+    persistFiles(
+        groupRootOf("group"),
+        inGroup("campaign", "group", "group", DocumentType.FOLDER),
+        underPersonal(inGroup("folder", "group", "campaign", DocumentType.FOLDER), "campaign"),
+        inGroup("loot", "group", "folder", DocumentType.FOLDER, ownerId = "B"),
+        coin,
+    )
+
+    val result = delete("folder")
+
+    assertTrue(result.isSuccess)
+    assertEquals(listOf("campaign", "coin", "group", "loot"), storedIds())
+    assertEquals(Placement("campaign"), placementOf("loot"))
+    assertEquals(coin, getPersistedFile("coin"))
   }
 
   @Test
