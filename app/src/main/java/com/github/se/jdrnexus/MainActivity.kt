@@ -647,6 +647,7 @@ fun JDRNexusApp(
                               activeGroupRepository,
                               activeAuthRepository,
                               profileRepository ?: ProfileRepositoryProvider.repository,
+                              activeConnectivityRepository,
                           )
                         }
                       }
@@ -701,6 +702,7 @@ fun JDRNexusApp(
                               workspaceRepository = activeWorkspaceRepository,
                               groupRepository = activeGroupRepository,
                               groupId = groupId,
+                              connectivityRepository = activeConnectivityRepository,
                           )
                         }
                       }
@@ -962,7 +964,12 @@ fun JDRNexusApp(
                   ?: viewModel<ProfileViewModel>(
                       factory =
                           viewModelFactory {
-                            initializer { ProfileViewModel(authRepository = activeAuthRepository) }
+                            initializer {
+                              ProfileViewModel(
+                                  connectivityRepository = activeConnectivityRepository,
+                                  authRepository = activeAuthRepository,
+                              )
+                            }
                           }
                   )
           ProfileScreen(

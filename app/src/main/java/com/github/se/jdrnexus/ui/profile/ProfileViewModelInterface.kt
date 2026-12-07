@@ -46,6 +46,9 @@ interface ProfileViewModelInterface {
   /** Current profile, stats, edit form and operation status. */
   val uiState: StateFlow<ProfileUiState>
 
+  /** Whether the device is online; saving the profile and changing the picture need the server. */
+  val isOnline: StateFlow<Boolean>
+
   /**
    * Loads the profile and stats of the signed-in user. Ignored while a load for that user runs or
    * once that user's profile is loaded; for another user, replaces the previous user's state.
@@ -64,12 +67,16 @@ interface ProfileViewModelInterface {
   /** Closes the edit form and drops the drafts. */
   fun cancelEditing()
 
-  /** Validates and saves the drafts, then closes the edit form once the save succeeds. */
+  /**
+   * Validates and saves the drafts, then closes the edit form once the save succeeds. Offline, it
+   * fails with [com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION] and keeps the drafts.
+   */
   fun saveProfile()
 
   /**
    * Uploads the picked [image] as the new profile picture and shows it once the upload succeeds.
-   * Ignored until the profile is loaded or while another save or upload runs.
+   * Ignored until the profile is loaded or while another save or upload runs. Offline, it fails
+   * with [com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION].
    */
   fun updateProfilePicture(image: Uri)
 }
