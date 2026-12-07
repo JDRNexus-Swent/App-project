@@ -56,23 +56,6 @@ import com.github.se.jdrnexus.ui.notification.NotificationBell
 import com.github.se.jdrnexus.ui.profile.PROFILE_BUTTON_EDGE_INSET
 import com.github.se.jdrnexus.ui.profile.ProfileButton
 
-/**
- * Home's test tags. The ones the end-to-end tests use come from `C.Tag`, so both name the same
- * node.
- */
-object TestTags {
-  const val TITLE = C.Tag.home_title
-  const val QUICKTOOLS = "home_quicktools"
-  const val PSPACEBUTTON = C.Tag.home_personal_space_button
-  const val DICEBUTTON = "home_to_dice"
-  const val DICE_ICON = "home_dice_icon"
-  const val SOUNDBOARDBUTTON = C.Tag.home_soundboard_button
-  const val SOUNDBOARD_ICON = "home_soundboard_icon"
-  const val PSPACE_ICON = "home_personal_space_icon"
-  const val LOGOUT = C.Tag.home_logout
-  val BUTTONS = listOf(DICEBUTTON, SOUNDBOARDBUTTON)
-}
-
 @Composable
 fun HomeScreen(
     viewModel: AuthViewModel,
@@ -118,7 +101,7 @@ fun HomeScreen(
         topBar = {
           AppTopBar(
               title = "JDRNexus",
-              titleModifier = Modifier.testTag(TestTags.TITLE),
+              titleModifier = Modifier.testTag(C.Tag.home_title),
               leadingContent = {
                 if (onProfileClick != null) {
                   ProfileButton(
@@ -152,7 +135,7 @@ fun HomeScreen(
                       }
                     },
                     enabled = !logoutRequested.value && uiState.status !is AuthStatus.Loading,
-                    modifier = Modifier.testTag(TestTags.LOGOUT),
+                    modifier = Modifier.testTag(C.Tag.home_logout),
                 ) {
                   Text("Log out")
                 }
@@ -179,24 +162,24 @@ fun HomeScreen(
       val quickTools: @Composable (Modifier) -> Unit = { buttonModifier ->
         QuickToolButton(
             icon = Icons.Filled.Casino,
-            tag = TestTags.DICEBUTTON,
-            iconTag = TestTags.DICE_ICON,
+            tag = C.Tag.home_dice_button,
+            iconTag = C.Tag.home_dice_icon,
             enabled = canNavigate(),
             onClick = { if (canNavigate()) onDiceClick() },
             modifier = buttonModifier,
         )
         QuickToolButton(
             icon = Icons.Filled.Mic,
-            tag = TestTags.SOUNDBOARDBUTTON,
-            iconTag = TestTags.SOUNDBOARD_ICON,
+            tag = C.Tag.home_soundboard_button,
+            iconTag = C.Tag.home_soundboard_icon,
             enabled = canNavigate(),
             onClick = { if (canNavigate()) onSoundboardClick() },
             modifier = buttonModifier,
         )
         QuickToolButton(
             icon = Icons.Filled.Edit,
-            tag = TestTags.PSPACEBUTTON,
-            iconTag = TestTags.PSPACE_ICON,
+            tag = C.Tag.home_personal_space_button,
+            iconTag = C.Tag.home_personal_space_icon,
             enabled = canNavigate(),
             onClick = { if (canNavigate()) onPersonalSpaceClick() },
             modifier = buttonModifier,
@@ -213,7 +196,7 @@ fun HomeScreen(
       val quickToolsLabel: @Composable () -> Unit = {
         Text(
             text = "Quicktools",
-            modifier = Modifier.testTag(TestTags.QUICKTOOLS),
+            modifier = Modifier.testTag(C.Tag.home_quick_tools),
             style = MaterialTheme.typography.headlineSmall,
             color = colors.onSurface,
         )
