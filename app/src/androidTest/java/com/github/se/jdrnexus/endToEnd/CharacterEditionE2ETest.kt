@@ -8,14 +8,11 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -27,7 +24,9 @@ import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.ui.home.TestTags
+import com.github.se.jdrnexus.utils.signUpNewUser
+import com.github.se.jdrnexus.utils.waitForTag
+import com.github.se.jdrnexus.utils.waitForText
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.runBlocking
@@ -82,7 +81,7 @@ class CharacterEditionE2ETest {
     signUpNewUser()
     openPersonalSpace()
 
-    waitForText("Your personal space is empty.")
+    composeRule.waitForText("Your personal space is empty.")
     composeRule.onNodeWithText("Your personal space is empty.").assertIsDisplayed()
 
     composeRule.onNodeWithContentDescription("Add item").performClick()
@@ -94,18 +93,18 @@ class CharacterEditionE2ETest {
   @Test
   fun new_user_can_edit_a_prefilled_character_from_personal_space() {
     signUpNewUser()
-    waitForTag(TestTags.TITLE)
+    composeRule.waitForTag(C.Tag.home_title)
 
     val fileId = seedCharacter()
 
-    composeRule.onNodeWithTag(TestTags.PSPACEBUTTON).performClick()
-    waitForText("CHARACTER SHEET") // collect file from firestore
+    composeRule.onNodeWithTag(C.Tag.home_personal_space_button).performClick()
+    composeRule.waitForText("CHARACTER SHEET") // collect file from firestore
     composeRule.onNodeWithText("1 items").assertIsDisplayed()
 
     // Tap the name itself, as a user does: the card's centre may be on its edit and delete
     // buttons.
     composeRule.onNodeWithText(SEEDED_NAME, useUnmergedTree = true).performClick()
-    waitForTag(C.Tag.edit_character_list)
+    composeRule.waitForTag(C.Tag.edit_character_list)
 
     // name modification
     composeRule.onNodeWithTag(C.Tag.edit_character_name).performTextReplacement(EDITED_NAME)
@@ -140,7 +139,7 @@ class CharacterEditionE2ETest {
 
     // Reopening the character shows the edited name.
     composeRule.onNodeWithText("CHARACTER SHEET", useUnmergedTree = true).performClick()
-    waitForTag(C.Tag.edit_character_list)
+    composeRule.waitForTag(C.Tag.edit_character_list)
     composeRule
         .onNode(hasTestTag(C.Tag.edit_character_name) and hasText(EDITED_NAME))
         .assertIsDisplayed()
@@ -169,40 +168,17 @@ class CharacterEditionE2ETest {
 
   private fun signUpNewUser() {
     val suffix = System.currentTimeMillis()
-    waitForTag(C.Tag.sign_in_sign_up)
-    composeRule
-        .onNodeWithTag("sign_in_scroll_container")
-        .performScrollToNode(hasTestTag(C.Tag.sign_in_sign_up))
-    composeRule.onNodeWithTag(C.Tag.sign_in_sign_up).performClick()
-
-    waitForTag(C.Tag.sign_up_username)
-    composeRule.onNodeWithTag(C.Tag.sign_up_username).performTextInput("e2e_user_$suffix")
-    composeRule.onNodeWithTag(C.Tag.sign_up_email).performTextInput("e2e_$suffix@example.com")
-    composeRule.onNodeWithTag(C.Tag.sign_up_password).performTextInput("Passw0rd123")
-    composeRule
-        .onNodeWithTag(C.Tag.sign_up_scroll_container)
-        .performScrollToNode(hasTestTag(C.Tag.sign_up_submit))
-    composeRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
+    composeRule.signUpNewUser("e2e_user_$suffix", "e2e_$suffix@example.com")
   }
 
   private fun openPersonalSpace() {
-    waitForTag(TestTags.TITLE)
-    composeRule.onNodeWithTag(TestTags.PSPACEBUTTON).performClick()
+    composeRule.waitForTag(C.Tag.home_title)
+    composeRule.onNodeWithTag(C.Tag.home_personal_space_button).performClick()
     waitForContentDescription("Add item")
   }
-
-  private fun waitForTag(tag: String, timeout: Long = TIMEOUT_MS) =
-      composeRule.waitUntil(timeout) {
-        composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
-      }
 
   private fun waitForContentDescription(desc: String, timeout: Long = TIMEOUT_MS) =
       composeRule.waitUntil(timeout) {
         composeRule.onAllNodesWithContentDescription(desc).fetchSemanticsNodes().isNotEmpty()
-      }
-
-  private fun waitForText(text: String, timeout: Long = TIMEOUT_MS) =
-      composeRule.waitUntil(timeout) {
-        composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
       }
 }

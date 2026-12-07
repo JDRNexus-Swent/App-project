@@ -252,9 +252,7 @@ class GameManagementScreenTest {
     setContent(uiState = GameManagementUiState(loadState = GroupLoadState.SignedOut))
 
     composeTestRule.onNodeWithText("Sign in to manage campaigns.").assertIsDisplayed()
-    composeTestRule
-        .onAllNodesWithTag(GameManagementTestTags.CREATE_GROUP_BUTTON)
-        .assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.game_management_create_group).assertCountEquals(0)
     composeTestRule.onAllNodesWithText("Create your first group").assertCountEquals(0)
   }
 
@@ -309,14 +307,14 @@ class GameManagementScreenTest {
         onDismissCreateDialog = { dismissals++ },
     )
 
-    val nameField = composeTestRule.onNodeWithTag(GameManagementTestTags.GROUP_NAME_FIELD)
+    val nameField = composeTestRule.onNodeWithTag(C.Tag.game_management_group_name)
     nameField.performTextInput("Campaign")
     composeTestRule.mainClock.advanceTimeBy(100)
     nameField.performTextClearance()
     composeTestRule.mainClock.advanceTimeBy(100)
 
     composeTestRule.onNodeWithText("A group name is required.").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_CONFIRM).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.game_management_create_group_confirm).assertIsNotEnabled()
     composeTestRule.onNodeWithText("Cancel").performClick()
 
     assertEquals(1, dismissals)
@@ -354,7 +352,7 @@ class GameManagementScreenTest {
                 )
     )
 
-    composeTestRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_CONFIRM).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.game_management_create_group_confirm).assertIsNotEnabled()
     composeTestRule.onNodeWithText("Cancel").assertIsNotEnabled()
     composeTestRule.onNodeWithText("Creating your group. Please wait...").assertIsDisplayed()
   }
@@ -463,7 +461,7 @@ class GameManagementScreenTest {
     )
 
     composeTestRule.onNodeWithTag(C.Tag.needs_connection).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_BUTTON).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.game_management_create_group).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.join_group_button).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.invite_button).assertIsNotEnabled()
     // Content already loaded stays usable offline.
@@ -472,7 +470,7 @@ class GameManagementScreenTest {
     isOnline.value = true
 
     composeTestRule.onAllNodesWithTag(C.Tag.needs_connection).assertCountEquals(0)
-    composeTestRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_BUTTON).assertIsEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.game_management_create_group).assertIsEnabled()
     composeTestRule.onNodeWithTag(C.Tag.join_group_button).assertIsEnabled()
     composeTestRule.onNodeWithTag(C.Tag.invite_button).assertIsEnabled()
   }
@@ -495,7 +493,7 @@ class GameManagementScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.create_group_needs_connection).assertIsDisplayed()
     composeTestRule
-        .onNodeWithTag(GameManagementTestTags.CREATE_GROUP_CONFIRM)
+        .onNodeWithTag(C.Tag.game_management_create_group_confirm)
         .assertIsNotEnabled()
         .performClick()
 
