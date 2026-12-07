@@ -4,9 +4,9 @@ package com.github.se.jdrnexus.ui.gameManagement.groups
 
 /**
  * The invitation actions the game-management screen needs from its ViewModel. These functions
- * return nothing: their results appear in `GameManagementUiState` (`inviteCode`, `inviteGroupId`,
- * `invitationState`, `joinState`), exposed by `GameManagementViewModel.uiState`. The invite state
- * names the group it belongs to.
+ * return nothing: their results appear in `GameManagementUiState` (`inviteCode`,
+ * `inviteCodeGroupId`, `invitationState`, `joinState`), exposed by
+ * `GameManagementViewModel.uiState`. The invite state names the group it belongs to.
  */
 interface GroupInvitationVM {
   /**

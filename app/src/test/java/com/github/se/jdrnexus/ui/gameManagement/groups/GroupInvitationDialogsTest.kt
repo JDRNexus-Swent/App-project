@@ -649,7 +649,7 @@ class GroupInvitationDialogsTest {
       state: (GameManagementUiState) -> GameManagementUiState
   ) {
     setContent(gameMasterGroup())
-    uiState.update { state(it).copy(inviteGroupId = OTHER_GROUP_ID) }
+    uiState.update { state(it).copy(inviteCodeGroupId = OTHER_GROUP_ID) }
     composeTestRule.mainClock.autoAdvance = false
     composeTestRule.onNodeWithTag(C.Tag.invite_button).performClick()
     composeTestRule.mainClock.advanceTimeBy(FRAME_MS)
@@ -685,7 +685,7 @@ class GroupInvitationDialogsTest {
     setContent(gameMasterGroup(name = groupName), renderDialogsAsWindow = renderDialogsAsWindow)
     composeTestRule.onNodeWithTag(C.Tag.invite_button).performClick()
     // The ViewModel records which group the code belongs to; the dialog shows only its own group's.
-    uiState.update { it.copy(inviteCode = code, inviteGroupId = GROUP_ID) }
+    uiState.update { it.copy(inviteCode = code, inviteCodeGroupId = GROUP_ID) }
   }
 
   private fun openJoinDialog(renderDialogsAsWindow: Boolean = false) {

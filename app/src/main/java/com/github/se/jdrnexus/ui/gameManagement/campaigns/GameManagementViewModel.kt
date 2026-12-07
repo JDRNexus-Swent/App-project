@@ -63,7 +63,7 @@ sealed interface GroupActionState {
 sealed interface InvitationState {
   /**
    * No request is running; [GameManagementUiState.inviteCode] holds the code of
-   * [GameManagementUiState.inviteGroupId], if any.
+   * [GameManagementUiState.inviteCodeGroupId], if any.
    */
   data object Idle : InvitationState
 
@@ -114,7 +114,7 @@ sealed interface GroupLoadState {
  * Read-only state consumed by the group-management screen.
  *
  * The screen can collect [GameManagementViewModel.uiState] and render [loadState] alongside the
- * [groups] list. Each row includes its [UserGroup.role]. [inviteGroupId] is the group the last
+ * [groups] list. Each row includes its [UserGroup.role]. [inviteCodeGroupId] is the group the last
  * invite request was made for, or null if none was made. [inviteCode] and [invitationState]
  * describe that group's request. [inviteCode] is null until a code has loaded for that group, and a
  * failed load leaves it null; a failed regeneration keeps the old code. The screen shows them only
@@ -125,7 +125,7 @@ data class GameManagementUiState(
     val loadState: GroupLoadState = GroupLoadState.Loading,
     val createState: GroupActionState = GroupActionState.Idle,
     val inviteCode: String? = null,
-    val inviteGroupId: String? = null,
+    val inviteCodeGroupId: String? = null,
     val invitationState: InvitationState = InvitationState.Idle,
     val joinState: JoinState = JoinState.Idle,
     val isCreateDialogOpen: Boolean = false,
@@ -479,8 +479,8 @@ class GameManagementViewModel(
   /**
    * Shared flow of [loadInvitation] and [regenerateInvitation]: checks the caller locally, then
    * runs [request] with the signed-in user's id and exposes the code or the error. It sets
-   * [GameManagementUiState.inviteGroupId] to [groupId] whether the local checks pass or not, so a
-   * rejected request is still attributed to its group.
+   * [GameManagementUiState.inviteCodeGroupId] to [groupId] whether the local checks pass or not, so
+   * a rejected request is still attributed to its group.
    *
    * A group the user plays in as a Player fails with [InvitationError.NOT_GAME_MASTER] without any
    * request. A group missing from the user's list is sent to the repository, because only it can
@@ -497,7 +497,7 @@ class GameManagementViewModel(
     if (state.invitationState == InvitationState.Loading) {
       // A repeated tap for the same group is dropped. A request for another group replaces the
       // running one, so the previous group's late code never lands under the new group.
-      if (state.inviteGroupId == groupId) return
+      if (state.inviteCodeGroupId == groupId) return
       invitationJob?.cancel()
     }
     val userId = currentUserId
@@ -509,12 +509,13 @@ class GameManagementViewModel(
           else -> null
         }
     // Only this group's own code may stay visible; another group's code would be relabelled.
-    val code = if (clearPreviousCode || state.inviteGroupId != groupId) null else state.inviteCode
+    val code =
+        if (clearPreviousCode || state.inviteCodeGroupId != groupId) null else state.inviteCode
     if (error != null) {
       _uiState.update {
         it.copy(
             inviteCode = code,
-            inviteGroupId = groupId,
+            inviteCodeGroupId = groupId,
             invitationState = InvitationState.Error(error),
         )
       }
@@ -522,7 +523,11 @@ class GameManagementViewModel(
     }
 
     _uiState.update {
-      it.copy(inviteCode = code, inviteGroupId = groupId, invitationState = InvitationState.Loading)
+      it.copy(
+          inviteCode = code,
+          inviteCodeGroupId = groupId,
+          invitationState = InvitationState.Loading,
+      )
     }
     invitationJob = viewModelScope.launch {
       val result = whenOnline { request(requireNotNull(userId)) }

@@ -891,7 +891,7 @@ class GameManagementViewModelTest {
     runCurrent()
 
     assertEquals(SECOND_CODE, viewModel.uiState.value.inviteCode)
-    assertEquals(SECOND_GM_GROUP.id, viewModel.uiState.value.inviteGroupId)
+    assertEquals(SECOND_GM_GROUP.id, viewModel.uiState.value.inviteCodeGroupId)
     assertEquals(InvitationState.Idle, viewModel.uiState.value.invitationState)
     assertEquals(
         listOf(GM_GROUP.id to GM.uid, SECOND_GM_GROUP.id to GM.uid),
@@ -901,27 +901,26 @@ class GameManagementViewModelTest {
 
   @Test
   fun inviteStateRecordsWhichGroupItBelongsTo() = runTest {
-    val playedGroup = PLAYER_GROUP.copy(participantIds = PLAYER_GROUP.participantIds + GM.uid)
-    val repository = InvitationGroupRepository(listOf(GM_GROUP, playedGroup))
+    val repository = InvitationGroupRepository(listOf(GM_GROUP, GM_PLAYED_GROUP))
     val viewModel = createViewModel(repository, FakeAuthRepository(GM))
     runCurrent()
 
     viewModel.loadInvitation(GM_GROUP.id)
     runCurrent()
-    assertEquals(GM_GROUP.id, viewModel.uiState.value.inviteGroupId)
+    assertEquals(GM_GROUP.id, viewModel.uiState.value.inviteCodeGroupId)
 
-    viewModel.loadInvitation(playedGroup.id)
+    viewModel.loadInvitation(GM_PLAYED_GROUP.id)
     runCurrent()
     assertEquals(
         InvitationState.Error(InvitationError.NOT_GAME_MASTER),
         viewModel.uiState.value.invitationState,
     )
-    assertEquals(playedGroup.id, viewModel.uiState.value.inviteGroupId)
+    assertEquals(GM_PLAYED_GROUP.id, viewModel.uiState.value.inviteCodeGroupId)
 
     viewModel.regenerateInvitation(GM_GROUP.id)
     runCurrent()
     assertEquals(SECOND_CODE, viewModel.uiState.value.inviteCode)
-    assertEquals(GM_GROUP.id, viewModel.uiState.value.inviteGroupId)
+    assertEquals(GM_GROUP.id, viewModel.uiState.value.inviteCodeGroupId)
   }
 
   @Test
@@ -940,7 +939,7 @@ class GameManagementViewModelTest {
 
     // The first group's code must not stay visible, relabelled as the second group's.
     assertEquals(null, viewModel.uiState.value.inviteCode)
-    assertEquals(SECOND_GM_GROUP.id, viewModel.uiState.value.inviteGroupId)
+    assertEquals(SECOND_GM_GROUP.id, viewModel.uiState.value.inviteCodeGroupId)
     assertEquals(InvitationState.Loading, viewModel.uiState.value.invitationState)
     gate.complete(Unit)
     runCurrent()
@@ -951,15 +950,14 @@ class GameManagementViewModelTest {
   @Test
   fun playerGroupRequestWhileAnotherCodeLoadsShowsItsErrorAndDropsTheLateCode() = runTest {
     val gate = CompletableDeferred<Unit>()
-    val playedGroup = PLAYER_GROUP.copy(participantIds = PLAYER_GROUP.participantIds + GM.uid)
     val repository =
-        InvitationGroupRepository(listOf(GM_GROUP, playedGroup)).apply { inviteGate = gate }
+        InvitationGroupRepository(listOf(GM_GROUP, GM_PLAYED_GROUP)).apply { inviteGate = gate }
     val viewModel = createViewModel(repository, FakeAuthRepository(GM))
     runCurrent()
     viewModel.loadInvitation(GM_GROUP.id)
     runCurrent()
 
-    viewModel.loadInvitation(playedGroup.id)
+    viewModel.loadInvitation(GM_PLAYED_GROUP.id)
     runCurrent()
     gate.complete(Unit)
     runCurrent()
@@ -969,7 +967,7 @@ class GameManagementViewModelTest {
         InvitationState.Error(InvitationError.NOT_GAME_MASTER),
         viewModel.uiState.value.invitationState,
     )
-    assertEquals(playedGroup.id, viewModel.uiState.value.inviteGroupId)
+    assertEquals(GM_PLAYED_GROUP.id, viewModel.uiState.value.inviteCodeGroupId)
     assertEquals(null, viewModel.uiState.value.inviteCode)
   }
 
@@ -1357,6 +1355,9 @@ class GameManagementViewModelTest {
             gameMasterId = "gm-2",
             participantIds = listOf("gm-2", PLAYER.uid),
         )
+
+    /** [GM] is a member but not its Game Master. */
+    val GM_PLAYED_GROUP = PLAYER_GROUP.copy(participantIds = PLAYER_GROUP.participantIds + GM.uid)
 
     /** [PLAYER] is not a member yet. */
     val JOINABLE_GROUP =
