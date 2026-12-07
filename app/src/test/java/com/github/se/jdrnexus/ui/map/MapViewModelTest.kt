@@ -277,13 +277,23 @@ class MapViewModelTest {
   }
 
   @Test
-  fun anOwnSessionThatHasStartedIsHidden() = runTest {
+  fun anOwnSessionThatHasStartedIsHiddenAndNotCentredOn() = runTest {
     // The repository checks the start time only when it emits; the Map checks it again.
     sessions.saveNextSession(ownSession())
-    val viewModel = memberViewModel(now = { OWN_START.plusMinutes(1) })
+    val viewModel =
+        memberViewModel(
+            FakeMapRepository(listOf(laterPublicGame)),
+            now = { OWN_START.plusMinutes(1) },
+        )
     runCurrent()
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
 
-    assertTrue(viewModel.uiState.value.games.isEmpty())
+    assertEquals(listOf("public"), viewModel.uiState.value.games.map { it.id })
+    assertEquals(
+        MapCamera(MapCoordinates(47.0, 6.63), MapViewModel.CITY_ZOOM),
+        viewModel.uiState.value.camera,
+    )
   }
 
   @Test
@@ -361,29 +371,6 @@ class MapViewModelTest {
   }
 
   @Test
-  fun theMapIgnoresASessionThatHasStarted() = runTest {
-    // The own session has started by the Map's clock; the public one is still to come.
-    sessions.saveNextSession(ownSession())
-    val viewModel =
-        createViewModel(
-            FakeMapRepository(listOf(laterPublicGame)),
-            sessions = sessions,
-            groups = groups,
-            auth = auth,
-            now = { OWN_START.plusMinutes(1) },
-        )
-    runCurrent()
-    viewModel.loadNearbyGames()
-    advanceUntilIdle()
-
-    assertEquals(listOf("public"), viewModel.uiState.value.games.map { it.id })
-    assertEquals(
-        MapCamera(MapCoordinates(47.0, 6.63), MapViewModel.CITY_ZOOM),
-        viewModel.uiState.value.camera,
-    )
-  }
-
-  @Test
   fun withNoSessionTheCameraStaysUnset() = runTest {
     val viewModel = createViewModel()
 
@@ -391,6 +378,8 @@ class MapViewModelTest {
     advanceUntilIdle()
 
     assertTrue(viewModel.uiState.value.games.isEmpty())
+    // The load ran and found nothing.
+    assertEquals(MapStatusType.EMPTY, viewModel.uiState.value.status?.type)
     assertNull(viewModel.uiState.value.camera)
   }
 
