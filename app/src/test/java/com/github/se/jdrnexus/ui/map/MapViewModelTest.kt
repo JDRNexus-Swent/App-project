@@ -24,6 +24,7 @@ import java.time.LocalDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -326,6 +327,13 @@ class MapViewModelTest {
   /** A public listing that starts a day after the own session, away from it (latitude 47.0). */
   private val laterPublicGame = game("public", dateTime = OWN_START.plusDays(1), latitude = 47.0)
 
+  /** Own sessions that arrive only when the test emits them, after the public listings. */
+  private val lateOwnSessions = MutableSharedFlow<List<PlannedSession>>(replay = 1)
+  private val lateSessions =
+      object : PlannedSessionRepository by sessions {
+        override fun observeNextSessions(groupIds: List<String>) = lateOwnSessions
+      }
+
   @Test
   fun theMapOpensOnTheSessionThatStartsFirstWhateverTheOrder() = runTest {
     val repository =
@@ -387,14 +395,23 @@ class MapViewModelTest {
   }
 
   @Test
-  fun anEarlierOwnSessionArrivingLaterMovesTheCamera() = runTest {
-    val viewModel = loadedMemberViewModel(FakeMapRepository(listOf(laterPublicGame)))
+  fun anEarlierOwnSessionArrivingAfterThePublicListingsMovesTheCamera() = runTest {
+    val viewModel =
+        createViewModel(
+            FakeMapRepository(listOf(laterPublicGame)),
+            sessions = lateSessions,
+            groups = groups,
+            auth = auth,
+            now = { NOW },
+        )
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
     assertEquals(
         MapCamera(MapCoordinates(47.0, 6.63), MapViewModel.CITY_ZOOM),
         viewModel.uiState.value.camera,
     )
 
-    sessions.saveNextSession(ownSession())
+    lateOwnSessions.emit(listOf(ownSession()))
     runCurrent()
 
     assertEquals(listOf(OWN_ID, "public"), viewModel.uiState.value.games.map { it.id })
@@ -465,18 +482,38 @@ class MapViewModelTest {
   }
 
   @Test
-  fun aLateOwnSessionDoesNotMoveTheCameraAwayFromASelectedGame() = runTest {
-    val viewModel = loadedMemberViewModel(FakeMapRepository(listOf(laterPublicGame)))
-    viewModel.selectGame("public")
-    val selectedCamera = MapCamera(MapCoordinates(47.0, 6.63), MapViewModel.GAME_ZOOM)
+  fun aLatePublicListingDoesNotMoveTheCameraAwayFromASelectedGame() = runTest {
+    sessions.saveNextSession(ownSession())
+    val viewModel =
+        memberViewModel(
+            FakeMapRepository(
+                listOf(game("public", dateTime = OWN_START.minusDays(1), latitude = 47.0))
+            )
+        )
+    runCurrent()
+    viewModel.selectGame(OWN_ID)
+    val selectedCamera = MapCamera(MapCoordinates(46.0, 6.0), MapViewModel.GAME_ZOOM)
     assertEquals(selectedCamera, viewModel.uiState.value.camera)
+
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+
+    assertEquals(listOf(OWN_ID, "public"), viewModel.uiState.value.games.map { it.id })
+    assertEquals(OWN_ID, viewModel.uiState.value.selectedGame?.id)
+    assertEquals(selectedCamera, viewModel.uiState.value.camera)
+  }
+
+  @Test
+  fun aSessionPlannedOnceBothSourcesAnsweredDoesNotMoveTheCamera() = runTest {
+    val viewModel = loadedMemberViewModel(FakeMapRepository(listOf(laterPublicGame)))
+    val publicCamera = MapCamera(MapCoordinates(47.0, 6.63), MapViewModel.CITY_ZOOM)
+    assertEquals(publicCamera, viewModel.uiState.value.camera)
 
     sessions.saveNextSession(ownSession())
     runCurrent()
 
     assertEquals(listOf(OWN_ID, "public"), viewModel.uiState.value.games.map { it.id })
-    assertEquals("public", viewModel.uiState.value.selectedGame?.id)
-    assertEquals(selectedCamera, viewModel.uiState.value.camera)
+    assertEquals(publicCamera, viewModel.uiState.value.camera)
   }
 
   // ==========================================
