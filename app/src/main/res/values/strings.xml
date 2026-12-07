@@ -433,4 +433,11 @@
     <string name="home_groups_error_title">Couldn\'t load your groups</string>
     <string name="home_groups_error_message">Check your connection, then try again.</string>
     <string name="home_groups_error_retry">Retry</string>
+    <string name="near_you_location_off">Turn on location sharing in the Map to see adventures near you</string>
+    <string name="near_you_open_map">Open the Map</string>
+    <string name="near_you_empty">No adventures within 5 km</string>
+    <string name="near_you_offline">Adventures near you need a connection.</string>
+    <string name="near_you_error_location">Couldn\'t get your location</string>
+    <string name="near_you_error_load">Couldn\'t load adventures near you</string>
+    <string name="near_you_retry">Retry</string>
 </resources>
