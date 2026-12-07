@@ -589,7 +589,9 @@ class PersonalSpaceScreenTests {
     var openedDocument: JDRFile? = null
     setScreen(onDocumentClicked = { openedDocument = it })
 
-    composeTestRule.onNodeWithText("Elara Moonwhisper").performClick()
+    // Tap the name itself, as a user does: the card's centre may be on its edit and delete
+    // buttons.
+    composeTestRule.onNodeWithText("Elara Moonwhisper", useUnmergedTree = true).performClick()
 
     assertEquals("elara-moonwhisper", openedDocument?.id)
     assertEquals(DocumentType.CHARACTER, openedDocument?.type)

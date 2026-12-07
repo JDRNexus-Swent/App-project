@@ -102,7 +102,9 @@ class CharacterEditionE2ETest {
     waitForText("CHARACTER SHEET") // collect file from firestore
     composeRule.onNodeWithText("1 items").assertIsDisplayed()
 
-    composeRule.onNodeWithText(SEEDED_NAME).performClick()
+    // Tap the name itself, as a user does: the card's centre may be on its edit and delete
+    // buttons.
+    composeRule.onNodeWithText(SEEDED_NAME, useUnmergedTree = true).performClick()
     waitForTag(C.Tag.edit_character_list)
 
     // name modification
@@ -137,7 +139,7 @@ class CharacterEditionE2ETest {
     )
 
     // Reopening the character shows the edited name.
-    composeRule.onNodeWithText("CHARACTER SHEET").performClick()
+    composeRule.onNodeWithText("CHARACTER SHEET", useUnmergedTree = true).performClick()
     waitForTag(C.Tag.edit_character_list)
     composeRule
         .onNode(hasTestTag(C.Tag.edit_character_name) and hasText(EDITED_NAME))

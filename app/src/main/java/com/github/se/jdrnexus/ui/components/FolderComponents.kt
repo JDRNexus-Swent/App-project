@@ -36,10 +36,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
+import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
 
@@ -87,6 +92,52 @@ fun FolderCard(
 }
 
 /**
+ * Shows [content] with the height of a [FolderCard] that has its edit and delete buttons and a
+ * one-line description, measured on this device, with its font size, at the width the cards get:
+ * the available width minus [horizontalPadding] on each side. A list passes it to its file cards so
+ * they are as tall as its folder cards. The folder card used for the measure is never shown and has
+ * no semantics.
+ */
+@Composable
+fun FolderCardHeight(
+    horizontalPadding: Dp,
+    modifier: Modifier = Modifier,
+    content: @Composable (folderCardHeight: Dp) -> Unit,
+) {
+  SubcomposeLayout(modifier) { constraints ->
+    val cardWidth = (constraints.maxWidth - 2 * horizontalPadding.roundToPx()).coerceAtLeast(0)
+    val folderCardHeight =
+        subcompose(MeasuredSlot.FOLDER_CARD) {
+              Box(Modifier.clearAndSetSemantics {}) {
+                FolderCard(folder = MEASURED_FOLDER, onOpen = {}, onEdit = {}, onRemove = {})
+              }
+            }
+            .maxOfOrNull { it.measure(Constraints.fixedWidth(cardWidth)).height }
+            ?.toDp() ?: 0.dp
+    val placeables =
+        subcompose(MeasuredSlot.CONTENT) { content(folderCardHeight) }
+            .map { it.measure(constraints) }
+    layout(
+        placeables.maxOfOrNull { it.width } ?: constraints.minWidth,
+        placeables.maxOfOrNull { it.height } ?: constraints.minHeight,
+    ) {
+      placeables.forEach { it.place(0, 0) }
+    }
+  }
+}
+
+private enum class MeasuredSlot {
+  FOLDER_CARD,
+  CONTENT,
+}
+
+/**
+ * A folder with a name and no description, as most folders are: the one [FolderCardHeight]
+ * measures.
+ */
+private val MEASURED_FOLDER = JDRFile(name = "Folder", type = DocumentType.FOLDER)
+
+/**
  * The layout shared by workspace cards: every Group Workspace card, folders ([FolderCard]) and
  * files alike, and the Personal Space folder cards. It shows an icon in a lighter square, the type
  * label, title and description, the allowed actions ([ItemActions]) and, for a folder, the open
@@ -124,8 +175,8 @@ internal fun WorkspaceItemCard(
     ) {
       // Icon inside a lighter square
       Surface(
-          modifier = Modifier.size(62.dp),
-          shape = RoundedCornerShape(13.dp),
+          modifier = Modifier.size(ItemIconSize.WORKSPACE.box),
+          shape = RoundedCornerShape(ItemIconSize.WORKSPACE.corner),
           color = colors.background,
       ) {
         Box(contentAlignment = Alignment.Center) {
@@ -133,7 +184,7 @@ internal fun WorkspaceItemCard(
               imageVector = icon,
               contentDescription = null,
               tint = colors.primary,
-              modifier = Modifier.size(30.dp),
+              modifier = Modifier.size(ItemIconSize.WORKSPACE.icon),
           )
         }
       }

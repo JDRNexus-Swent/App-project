@@ -971,7 +971,9 @@ class MainActivityNavigationTest {
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
     waitForText(loreFile.name)
-    composeTestRule.onNodeWithText(loreFile.name).performClick()
+    // Tap the name itself, as a user does: the card's centre may be on its edit and delete
+    // buttons.
+    composeTestRule.onNodeWithText(loreFile.name, useUnmergedTree = true).performClick()
     waitForTag(EditFileLoreTestTags.LIST)
     composeTestRule.onNodeWithTag(EditFileLoreTestTags.BACK).performClick()
 
@@ -992,7 +994,7 @@ class MainActivityNavigationTest {
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
     waitForText(image.name)
-    composeTestRule.onNodeWithText(image.name).performClick()
+    composeTestRule.onNodeWithText(image.name, useUnmergedTree = true).performClick()
     composeTestRule.waitForIdle()
 
     composeTestRule.onAllNodesWithText(PERSONAL_SPACE_TITLE).assertCountEquals(1)

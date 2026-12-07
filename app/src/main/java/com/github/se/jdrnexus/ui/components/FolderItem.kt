@@ -7,9 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.se.jdrnexus.model.workspace.DocumentType
@@ -42,6 +42,12 @@ import com.github.se.jdrnexus.model.workspace.isContainer
  * @param description The line under the name, hidden when blank. By default a folder's content, and
  *   nothing for a file: a file's content is its saved JSON (character, lore) or a storage path
  *   (image), never text to show.
+ * @param actions Buttons shown under the name, such as [ItemActions], as on the folder cards, or
+ *   null for none. The card grows to fit them.
+ * @param iconSize Size of the icon and its square: [ItemIconSize.LIST] in plain lists such as the
+ *   search results, [ItemIconSize.WORKSPACE] next to folder cards, so both icons match.
+ * @param minHeight Smallest height of the card, for example a folder card's height measured with
+ *   [FolderCardHeight], so that files and folders are the same size in one list.
  */
 @Composable
 fun FolderItem(
@@ -55,21 +61,29 @@ fun FolderItem(
     secondaryText: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     borderColor: Color = MaterialTheme.colorScheme.outline,
     accentColor: Color = MaterialTheme.colorScheme.primary,
+    actions: (@Composable () -> Unit)? = null,
+    iconSize: ItemIconSize = ItemIconSize.LIST,
+    minHeight: Dp = 96.dp,
 ) {
   Card(
       onClick = onFolderClicked,
-      modifier = modifier.fillMaxWidth().height(96.dp),
+      modifier = modifier.fillMaxWidth().heightIn(min = minHeight),
       shape = RoundedCornerShape(12.dp),
       colors = CardDefaults.cardColors(containerColor = cardColor),
       border = BorderStroke(1.dp, borderColor),
   ) {
     Row(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 15.dp),
+        modifier =
+            Modifier.fillMaxWidth()
+                .heightIn(min = minHeight)
+                .padding(horizontal = 15.dp, vertical = if (actions != null) 12.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
       Box(
           modifier =
-              Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(iconBackground),
+              Modifier.size(iconSize.box)
+                  .clip(RoundedCornerShape(iconSize.corner))
+                  .background(iconBackground),
           contentAlignment = Alignment.Center,
       ) {
         Icon(
@@ -90,7 +104,7 @@ fun FolderItem(
                   DocumentType.IMAGE -> "Text document"
                 },
             tint = accentColor,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(iconSize.icon),
         )
       }
       Column(modifier = Modifier.weight(1f).padding(start = 14.dp, end = 10.dp)) {
@@ -126,6 +140,7 @@ fun FolderItem(
               modifier = Modifier.padding(top = 3.dp),
           )
         }
+        actions?.let { Box(modifier = Modifier.padding(top = 4.dp)) { it() } }
       }
 
       if (folder.isContainer()) {
@@ -138,4 +153,16 @@ fun FolderItem(
       }
     }
   }
+}
+
+/**
+ * Size of an item's icon: the [box] square holding it, with rounded [corner]s, and the [icon]
+ * itself.
+ */
+enum class ItemIconSize(val box: Dp, val corner: Dp, val icon: Dp) {
+  /** Plain file lists, such as the search results. */
+  LIST(48.dp, 10.dp, 24.dp),
+
+  /** Workspace cards: folder cards, and file cards shown next to them. */
+  WORKSPACE(62.dp, 13.dp, 30.dp),
 }
