@@ -58,8 +58,11 @@ import com.github.se.jdrnexus.ui.profile.ProfileButton
  * landscape layout is used. [groupLoadState] decides what replaces the group sections:
  * [GroupLoadState.Empty] shows a card offering Campaigns (through [onGroupManagementClick]) instead
  * of Upcoming sessions and Recent groups, [GroupLoadState.Error] shows a card whose button calls
- * [onRetryGroups]; every other state shows the slots. Near you and the tools are never replaced.
- * While a sign-out is pending the tools, the tabs and the no-group button do nothing.
+ * [onRetryGroups]; every other state, [GroupLoadState.Success] by default, shows the slots. In the
+ * two card states [upcomingSessions] and [recentGroups] are not shown. Near you and the tools are
+ * never replaced. While a sign-out is pending the top bar buttons, the tabs, the tools and the
+ * no-group button do nothing; the retry button stays enabled because it navigates nowhere.
+ * [onPersonalSpaceClick] serves the Files tab of the bottom bar.
  */
 @Composable
 fun HomeScreen(
@@ -169,10 +172,11 @@ fun HomeScreen(
           )
         },
     ) { contentPadding ->
-      // Upcoming sessions, or the card that replaces it and Recent groups for a user without
-      // groups.
+      // True when Recent groups may show: the user has groups and loading them did not fail.
       val showGroupSections =
           groupLoadState != GroupLoadState.Empty && groupLoadState !is GroupLoadState.Error
+      // The no-group card, the load-error card or the Upcoming sessions section, by
+      // [groupLoadState].
       val upcoming: @Composable (Boolean) -> Unit = { landscape ->
         when (groupLoadState) {
           GroupLoadState.Empty ->

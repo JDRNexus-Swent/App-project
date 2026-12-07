@@ -1258,17 +1258,9 @@ class MainActivityNavigationTest {
   @Test
   fun homeWithoutGroupsOpensCampaignsFromTheNoGroupButton() {
     val repository = FakeAuthRepository(initialUser = FakeAuthRepository.TEST_USER)
-    val gameManagementViewModel =
-        GameManagementViewModel(
-            FakeGroupRepository(),
-            repository,
-            FakeConnectivityRepository(),
-            FakePlannedSessionRepository(),
-        )
     composeTestRule.setContent {
       JDRNexusApp(
           authViewModel = AuthViewModel(repository),
-          gameManagementViewModel = gameManagementViewModel,
           authRepository = repository,
           groupRepository = FakeGroupRepository(),
           workspaceRepository = NavigationWorkspaceRepository(),

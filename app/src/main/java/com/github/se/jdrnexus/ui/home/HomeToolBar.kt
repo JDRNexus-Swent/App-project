@@ -34,10 +34,10 @@ import com.github.se.jdrnexus.resources.C
 
 /**
  * The labelled Dice and Soundboard buttons of Home. In portrait ([landscape] false) they share one
- * full-width row meant to sit below the scrolling content; in landscape they are stacked in a
- * [LANDSCAPE_TOOL_COLUMN_WIDTH] wide column that scrolls when its content, for example under a
- * large font, is taller than the space it has. Both buttons are disabled together when [enabled] is
- * false; [onDiceClick] and [onSoundboardClick] run when the matching button is tapped.
+ * full-width row meant to sit below the scrolling content; in landscape they are stacked in a 96dp
+ * wide column that scrolls when its content, for example under a large font, is taller than the
+ * height [modifier] gives it. Both buttons are disabled together when [enabled] is false;
+ * [onDiceClick] and [onSoundboardClick] run when the matching button is tapped.
  */
 @Composable
 internal fun HomeToolBar(

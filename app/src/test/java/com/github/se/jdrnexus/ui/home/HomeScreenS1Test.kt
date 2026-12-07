@@ -566,6 +566,9 @@ class HomeScreenS1Test {
   fun portraitOrdersSectionsAndKeepsToolBarFixedWhileScrolling() {
     setHomeInWindow(LandscapeTestSizes.PORTRAIT_PHONE)
 
+    composeTestRule.onNodeWithTag(C.Tag.home_section_upcoming).assertTextEquals("Upcoming sessions")
+    composeTestRule.onNodeWithTag(C.Tag.home_section_near_you).assertTextEquals("Near you")
+    composeTestRule.onNodeWithTag(C.Tag.home_section_recent).assertTextEquals("Recent groups")
     val toolBar = bounds(C.Tag.home_tool_bar)
     val upcoming = bounds(UPCOMING_SLOT)
     assertTrue("Near you is not below Upcoming", upcoming.bottom <= bounds(NEAR_SLOT).top)
@@ -601,6 +604,7 @@ class HomeScreenS1Test {
     assertTrue("Upcoming is not left of Near you", upcoming.right <= near.left)
     assertTrue("Near you is not left of the tools", near.right <= dice.left)
     assertTrue("Recent groups is not below Near you", near.bottom <= bounds(RECENT_SLOT).top)
+    assertTrue("Recent groups is not in the middle", upcoming.right <= bounds(RECENT_SLOT).left)
     assertTrue("Dice is not above Soundboard", dice.bottom <= soundboard.top)
     assertTrue("the tools are under the top bar", dice.top >= bounds(C.Tag.shared_top_bar).bottom)
     assertTrue(
@@ -695,6 +699,11 @@ class HomeScreenS1Test {
     }
     loadState = GroupLoadState.Empty
     composeTestRule.onNodeWithTag(C.Tag.home_no_group).assertExists()
+    assertAbsent(UPCOMING_SLOT)
+    loadState = GroupLoadState.Success
+    composeTestRule.waitForIdle()
+    assertAbsent(C.Tag.home_no_group)
+    composeTestRule.onNodeWithTag(UPCOMING_SLOT).assertExists()
   }
 
   @Test

@@ -308,7 +308,8 @@ fun JDRNexusApp(
   val activeConnectivityRepository =
       connectivityRepository
           ?: remember(context) { ConnectivityRepositoryProvider.repository(context) }
-  // Home and Campaigns each build their own GameManagementViewModel from this one factory.
+  // Factory of the GameManagementViewModel that Home and Campaigns each create when no
+  // gameManagementViewModel is injected.
   val gameManagementViewModelFactory = viewModelFactory {
     initializer {
       GameManagementViewModel(
