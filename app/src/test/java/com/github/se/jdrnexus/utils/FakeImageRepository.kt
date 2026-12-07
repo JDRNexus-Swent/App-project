@@ -4,6 +4,7 @@ package com.github.se.jdrnexus.utils
 import android.net.Uri
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.model.image.ImageException
+import com.github.se.jdrnexus.model.image.ImageLink
 import com.github.se.jdrnexus.model.image.ImageRepository
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
@@ -20,7 +21,8 @@ import kotlinx.coroutines.CompletableDeferred
  * @param failure When set, every upload fails with this error after reporting its progress.
  * @param progressSteps Fractions reported to `onProgress` before the upload waits on [gate].
  * @param gate When set, an upload suspends on it after its progress, until it is completed.
- * @param workspaceRepository Where a successful upload creates its image file, like the real one.
+ * @param workspaceRepository Where a successful upload creates its image file and where `getImage`
+ *   reads it, like the real one.
  * @param downloadFailure When set, a download link request for an image fails with this error.
  * @param downloadGate When set, a download link request for an image suspends on it until
  *   completed.
@@ -85,6 +87,20 @@ class FakeImageRepository(
       return Result.failure(ImageException(it))
     }
     return Result.success(linkFor(file))
+  }
+
+  /**
+   * Like the real repository, reads the file through the workspace repository given to this fake: a
+   * missing file is [ImageError.NOT_FOUND], a failed read [ImageError.UNKNOWN] (the fake workspace
+   * repositories fail with plain exceptions), then answers like [getDownloadUrl].
+   */
+  override suspend fun getImage(fileId: String): Result<ImageLink> {
+    val read = checkNotNull(workspaceRepository) { "getImage reads through a workspaceRepository" }
+    val file =
+        read.getFile(fileId).getOrElse {
+          return Result.failure(ImageException(ImageError.UNKNOWN, it))
+        } ?: return Result.failure(ImageException(ImageError.NOT_FOUND))
+    return getDownloadUrl(file).map { ImageLink(file.name, it) }
   }
 
   override suspend fun deleteImage(fileId: String): Result<Unit> = error("Not used")

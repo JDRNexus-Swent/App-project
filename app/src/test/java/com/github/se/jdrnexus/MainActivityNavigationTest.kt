@@ -100,6 +100,7 @@ import com.github.se.jdrnexus.utils.NavigationGameSessionRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.RecordingProfileViewModel
+import com.github.se.jdrnexus.utils.downloadUrlOf
 import com.github.se.jdrnexus.utils.effect
 import com.github.se.jdrnexus.utils.plannedSession
 import com.github.se.jdrnexus.utils.tapInOneFrame
@@ -992,13 +993,12 @@ class MainActivityNavigationTest {
             type = DocumentType.IMAGE,
             content = "images/user-1/image-1",
         )
-    // A link to a missing local file: Coil fails at once, without network, and the viewer shows its
-    // error.
-    val imageRepository = FakeImageRepository(linkFor = { "file:///missing/${it.id}.png" })
+    // A link to a missing local file: the image file is read and gets its link, then Coil fails at
+    // once, without network, and the viewer shows the error of a picture that cannot be opened.
     showAuthenticatedApp(
         personalFolder = folder,
         extraFiles = listOf(image),
-        imageRepository = imageRepository,
+        imageLinkFor = { "file:///missing/${it.id}.png" },
     )
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
@@ -1008,7 +1008,10 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithText(image.name).performClick()
 
     waitForTag(C.Tag.image_viewer_error)
-    assertEquals(listOf(image.id), imageRepository.downloadRequests.map { it.id })
+    val unknownError =
+        ApplicationProvider.getApplicationContext<Context>()
+            .getString(R.string.image_viewer_error_unknown)
+    composeTestRule.onNodeWithText(unknownError).assertIsDisplayed()
     composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).assertDoesNotExist()
 
     Espresso.pressBack()
@@ -2275,7 +2278,7 @@ class MainActivityNavigationTest {
       documentSearchViewModel: DocumentSearchInterfaceVM? = null,
       personalFolder: JDRFile? = null,
       extraFiles: List<JDRFile> = emptyList(),
-      imageRepository: FakeImageRepository = FakeImageRepository(),
+      imageLinkFor: (JDRFile) -> String = ::downloadUrlOf,
   ): JDRFile {
     val repository = FakeAuthRepository()
     val loreFile =
@@ -2314,7 +2317,11 @@ class MainActivityNavigationTest {
           groupSearchViewModel = documentSearchViewModel,
           notificationViewModel = FakeNotificationViewModel(),
           connectivityRepository = FakeConnectivityRepository(),
-          imageRepository = imageRepository,
+          imageRepository =
+              FakeImageRepository(
+                  workspaceRepository = workspaceRepository,
+                  linkFor = imageLinkFor,
+              ),
       )
     }
     composeTestRule.onNodeWithTag(C.Tag.sign_in_email).performTextInput("hero@example.com")

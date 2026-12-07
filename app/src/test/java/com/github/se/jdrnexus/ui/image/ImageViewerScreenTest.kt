@@ -42,6 +42,7 @@ class ImageViewerScreenTest {
           type = DocumentType.IMAGE,
           content = "images/user-1/image-1",
       )
+  private val workspace = NavigationWorkspaceRepository(listOf(image))
   private var backs = 0
 
   /** A small PNG on disk, so Coil opens it without network. */
@@ -55,8 +56,7 @@ class ImageViewerScreenTest {
   }
 
   private fun showViewer(imageRepository: FakeImageRepository, fileId: String = image.id) {
-    val viewModel =
-        ImageViewerViewModel(fileId, NavigationWorkspaceRepository(listOf(image)), imageRepository)
+    val viewModel = ImageViewerViewModel(fileId, imageRepository)
     composeTestRule.setContent { ImageViewerScreen(viewModel, onBack = { backs++ }) }
   }
 
@@ -69,7 +69,13 @@ class ImageViewerScreenTest {
   @Test
   fun showsLoadingThenThePictureTitledWithTheFileName() {
     val gate = CompletableDeferred<Unit>()
-    showViewer(FakeImageRepository(downloadGate = gate, linkFor = { pictureLink }))
+    showViewer(
+        FakeImageRepository(
+            workspaceRepository = workspace,
+            downloadGate = gate,
+            linkFor = { pictureLink },
+        )
+    )
 
     composeTestRule.onNodeWithTag(C.Tag.image_viewer_loading).assertIsDisplayed()
     composeTestRule
@@ -89,7 +95,11 @@ class ImageViewerScreenTest {
   @Test
   fun errorShowsItsMessageAndRetryLoadsThePicture() {
     val imageRepository =
-        FakeImageRepository(downloadFailure = ImageError.NETWORK, linkFor = { pictureLink })
+        FakeImageRepository(
+            workspaceRepository = workspace,
+            downloadFailure = ImageError.NETWORK,
+            linkFor = { pictureLink },
+        )
     showViewer(imageRepository)
 
     waitForTag(C.Tag.image_viewer_error)
@@ -106,7 +116,7 @@ class ImageViewerScreenTest {
 
   @Test
   fun missingFileShowsTheNotFoundMessage() {
-    showViewer(FakeImageRepository(), fileId = "deleted")
+    showViewer(FakeImageRepository(workspaceRepository = workspace), fileId = "deleted")
 
     waitForTag(C.Tag.image_viewer_error)
     composeTestRule
@@ -117,7 +127,7 @@ class ImageViewerScreenTest {
   @Test
   fun pictureThatCannotBeOpenedShowsTheUnknownError() {
     val missing = Uri.fromFile(File(context.cacheDir, "missing.png")).toString()
-    showViewer(FakeImageRepository(linkFor = { missing }))
+    showViewer(FakeImageRepository(workspaceRepository = workspace, linkFor = { missing }))
 
     waitForTag(C.Tag.image_viewer_error)
     composeTestRule
@@ -127,7 +137,7 @@ class ImageViewerScreenTest {
 
   @Test
   fun backButtonLeaves() {
-    showViewer(FakeImageRepository(linkFor = { pictureLink }))
+    showViewer(FakeImageRepository(workspaceRepository = workspace, linkFor = { pictureLink }))
 
     composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
 

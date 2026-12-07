@@ -972,7 +972,6 @@ fun JDRNexusApp(
                         initializer {
                           ImageViewerViewModel(
                               fileId = fileId,
-                              workspaceRepository = activeWorkspaceRepository,
                               imageRepository =
                                   imageRepository ?: ImageRepositoryProvider.repository,
                           )

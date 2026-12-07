@@ -4,7 +4,6 @@ package com.github.se.jdrnexus.ui.image
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
-import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.utils.FakeImageRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
@@ -30,12 +29,11 @@ class ImageViewerViewModelTest {
           type = DocumentType.IMAGE,
           content = "images/user-1/image-1",
       )
-  private val imageRepository = FakeImageRepository()
+  private val lore = image.copy(id = "lore-1", type = DocumentType.TEXT)
+  private val imageRepository =
+      FakeImageRepository(workspaceRepository = NavigationWorkspaceRepository(listOf(image, lore)))
 
-  private fun viewModel(
-      fileId: String = image.id,
-      workspaceRepository: WorkspaceRepository = NavigationWorkspaceRepository(listOf(image)),
-  ) = ImageViewerViewModel(fileId, workspaceRepository, imageRepository)
+  private fun viewModel(fileId: String = image.id) = ImageViewerViewModel(fileId, imageRepository)
 
   @Test
   fun loadsTheNameAndDownloadLinkOfTheImage() = runTest {
@@ -60,26 +58,8 @@ class ImageViewerViewModelTest {
   }
 
   @Test
-  fun failedFileReadIsUnknown() = runTest {
-    val failing =
-        object : WorkspaceRepository by NavigationWorkspaceRepository() {
-          override suspend fun getFile(fileId: String): Result<JDRFile?> =
-              Result.failure(IllegalStateException("offline"))
-        }
-    val viewModel = viewModel(workspaceRepository = failing)
-    advanceUntilIdle()
-
-    assertEquals(ImageViewerUiState.Error(ImageError.UNKNOWN), viewModel.uiState.value)
-  }
-
-  @Test
   fun fileThatIsNotAnImageIsRefused() = runTest {
-    val lore = image.copy(id = "lore-1", type = DocumentType.TEXT)
-    val viewModel =
-        viewModel(
-            fileId = lore.id,
-            workspaceRepository = NavigationWorkspaceRepository(listOf(lore)),
-        )
+    val viewModel = viewModel(fileId = lore.id)
     advanceUntilIdle()
 
     assertEquals(ImageViewerUiState.Error(ImageError.NOT_AN_IMAGE), viewModel.uiState.value)

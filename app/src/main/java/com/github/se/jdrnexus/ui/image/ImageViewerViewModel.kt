@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.model.image.ImageRepository
 import com.github.se.jdrnexus.model.image.toImageError
-import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,15 +24,13 @@ sealed interface ImageViewerUiState {
 }
 
 /**
- * Loads the image file [fileId] for [ImageViewerScreen]: reads the file through
- * [WorkspaceRepository.getFile], then its download link through [ImageRepository.getDownloadUrl],
- * which refuses a file that is not an image. A missing file is [ImageError.NOT_FOUND]; any other
- * failure keeps the [ImageError] of the repository. Created per navigation entry, so the loaded
+ * Loads the image file [fileId] for [ImageViewerScreen] through [ImageRepository.getImage]: its
+ * name and a download link to its picture. A failure keeps the [ImageError] of the repository (for
+ * example [ImageError.NOT_FOUND] for a deleted file). Created per navigation entry, so the loaded
  * state survives rotation.
  */
 class ImageViewerViewModel(
     private val fileId: String,
-    private val workspaceRepository: WorkspaceRepository,
     private val imageRepository: ImageRepository,
 ) : ViewModel() {
   private val _uiState = MutableStateFlow<ImageViewerUiState>(ImageViewerUiState.Loading)
@@ -67,21 +64,10 @@ class ImageViewerViewModel(
     _uiState.value = ImageViewerUiState.Loading
     viewModelScope.launch {
       _uiState.value =
-          workspaceRepository
-              .getFile(fileId)
+          imageRepository
+              .getImage(fileId)
               .fold(
-                  onSuccess = { file ->
-                    if (file == null) {
-                      ImageViewerUiState.Error(ImageError.NOT_FOUND)
-                    } else {
-                      imageRepository
-                          .getDownloadUrl(file)
-                          .fold(
-                              onSuccess = { ImageViewerUiState.Ready(file.name, it) },
-                              onFailure = { ImageViewerUiState.Error(it.toImageError()) },
-                          )
-                    }
-                  },
+                  onSuccess = { ImageViewerUiState.Ready(it.name, it.url) },
                   onFailure = { ImageViewerUiState.Error(it.toImageError()) },
               )
     }
