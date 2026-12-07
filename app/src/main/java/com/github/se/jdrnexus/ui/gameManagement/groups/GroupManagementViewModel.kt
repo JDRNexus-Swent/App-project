@@ -110,7 +110,9 @@ class GroupManagementViewModel(
 
   override fun openDescriptionEditor() {
     val group = currentGroup ?: return
-    if (!_uiState.value.canManage) return
+    val state = _uiState.value
+    // Checked here, not only by the disabled button: two taps in one frame both arrive.
+    if (!state.canManage || state.isWorking) return
     _uiState.update { it.copy(descriptionDraft = group.description) }
   }
 
