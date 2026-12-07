@@ -482,6 +482,23 @@ class GroupManagementViewModelTest {
   }
 
   @Test
+  fun theEditorDoesNotOpenWhileARemovalRuns() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    groups.gate = gate
+    val viewModel = viewModel()
+    advanceUntilIdle()
+
+    viewModel.removeMember("p1")
+    runCurrent()
+    viewModel.openDescriptionEditor()
+
+    assertTrue(viewModel.state.isWorking)
+    assertNull(viewModel.state.descriptionDraft)
+    gate.complete(Unit)
+    advanceUntilIdle()
+  }
+
+  @Test
   fun aPlayerCannotEditTheDescription() = runTest {
     val viewModel = viewModel(AuthUser("p1", null, "Bob"))
     advanceUntilIdle()

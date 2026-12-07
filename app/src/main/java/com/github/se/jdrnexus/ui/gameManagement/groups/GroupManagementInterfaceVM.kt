@@ -87,7 +87,7 @@ interface GroupManagementInterfaceVM {
 
   /**
    * Opens the edit dialog with the group's current description. Ignored when the user is not the
-   * Game Master.
+   * Game Master or while another action runs.
    */
   fun openDescriptionEditor()
 
