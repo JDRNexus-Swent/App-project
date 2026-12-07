@@ -154,6 +154,11 @@ object C {
     const val map_selected_game_own = "map_selected_game_own"
     const val map_selected_game_distance = "map_selected_game_distance"
     const val map_view_game_details = "map_view_game_details"
+    const val game_details_dialog = "game_details_dialog"
+    const val game_details_close = "game_details_close"
+    const val game_details_place = "game_details_place"
+    const val game_details_description = "game_details_description"
+    const val game_details_member = "game_details_member"
 
     const val dice_offline_screen = "dice_offline_screen"
     const val dice_offline_close = "dice_offline_close"
@@ -354,6 +359,9 @@ object C {
 
     /** Tag of the button removing the player [uid] on the group management screen. */
     fun groupManagementRemove(uid: String) = "group_management_remove_$uid"
+
+    /** The info button of the group [groupId]'s card on the Campaigns screen. */
+    fun campaignGroupDetails(groupId: String) = "campaign_group_details_$groupId"
 
     const val soundboard_loading = "soundboard_loading"
     const val soundboard_error = "soundboard_error"

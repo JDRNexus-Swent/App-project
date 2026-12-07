@@ -213,6 +213,8 @@ fun GameManagementScreen(
  *   none.
  * @param renderDialogsAsWindow whether dialogs open in their own window; tests render them inline.
  * @param onGroupDescriptionChanged called when the description is edited in the create dialog.
+ * @param onShowGroupDetails called with a group's id by the info button of its card.
+ * @param onDismissGroupDetails called when the group details popup is closed.
  */
 @Composable
 internal fun GameManagementScreenContent(
@@ -237,6 +239,8 @@ internal fun GameManagementScreenContent(
     profilePictureUrl: String = "",
     renderDialogsAsWindow: Boolean = true,
     onGroupDescriptionChanged: (String) -> Unit = {},
+    onShowGroupDetails: (String) -> Unit = {},
+    onDismissGroupDetails: () -> Unit = {},
 ) {
   val colors = gameManagementColors()
   var inviteGroupId by rememberSaveable { mutableStateOf<String?>(null) }

@@ -351,6 +351,45 @@ class GameManagementScreenTest {
   }
 
   @Test
+  fun theInfoButtonOfACardOpensItsGroupDetails() {
+    val shown = mutableListOf<String>()
+    setContent(
+        uiState = stateFor(CampaignGroup(id = "group", name = "Moonfall", gameMasterId = "gm")),
+        onShowGroupDetails = { shown += it },
+    )
+
+    composeTestRule.onNodeWithTag(C.Tag.campaignGroupDetails("group")).performClick()
+
+    assertEquals(listOf("group"), shown)
+  }
+
+  @Test
+  fun theGroupDetailsPopupShowsTheGroupNameAndDescription() {
+    var dismissals = 0
+    val group =
+        CampaignGroup(
+            id = "group",
+            name = "Moonfall",
+            description = "A drowned city.",
+            gameMasterId = "gm",
+        )
+    setContent(
+        uiState = stateFor(group).copy(detailsGroupId = "group"),
+        onDismissGroupDetails = { dismissals++ },
+    )
+
+    composeTestRule.onNodeWithTag(C.Tag.game_details_dialog).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.game_details_description)
+        .assertTextEquals("A drowned city.")
+    composeTestRule.onAllNodesWithTag(C.Tag.game_details_place).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.game_details_member).assertCountEquals(0)
+    composeTestRule.onNodeWithTag(C.Tag.game_details_close).performClick()
+
+    assertEquals(1, dismissals)
+  }
+
+  @Test
   fun createDialogShowsFailureAndAllowsRetry() {
     var attempts = 0
     setContent(
@@ -558,6 +597,8 @@ class GameManagementScreenTest {
       isOnline: MutableState<Boolean> = mutableStateOf(true),
       onProfileClick: (() -> Unit)? = null,
       profilePictureUrl: String = "",
+      onShowGroupDetails: (String) -> Unit = {},
+      onDismissGroupDetails: () -> Unit = {},
   ) {
     if (uiState.isCreateDialogOpen) {
       composeTestRule.mainClock.autoAdvance = false
@@ -574,6 +615,8 @@ class GameManagementScreenTest {
             onGroupDescriptionChanged = { text ->
               currentUiState.value = currentUiState.value.copy(groupDescription = text)
             },
+            onShowGroupDetails = onShowGroupDetails,
+            onDismissGroupDetails = onDismissGroupDetails,
             onCreateGroup = onCreateGroup,
             onDismissCreateDialog = onDismissCreateDialog,
             onRetryLoad = onRetryLoad,

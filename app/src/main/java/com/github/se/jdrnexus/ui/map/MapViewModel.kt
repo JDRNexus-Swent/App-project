@@ -133,6 +133,8 @@ class MapViewModel(
     }
   }
 
+  override fun onDetailsOpenChange(open: Boolean) {}
+
   override fun onLocationPermissionResult(granted: Boolean) {
     if (!granted) {
       // A denial is not a new location request: a games load or city search still in flight keeps

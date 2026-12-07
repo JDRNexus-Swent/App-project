@@ -34,6 +34,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -337,6 +338,37 @@ class GameManagementViewModelTest {
         listOf(UserGroup(updatedGroup, GroupRole.GAME_MASTER)),
         viewModel.uiState.value.groups,
     )
+  }
+
+  @Test
+  fun groupDetailsOpenForAGroupAndClose() = runTest {
+    val user = AuthUser("player-1", null, null)
+    val groups = MutableStateFlow(listOf(CampaignGroup(id = "one", gameMasterId = "gm")))
+    val viewModel = createViewModel(FakeGroupRepository { groups }, FakeAuthRepository(user))
+    advanceUntilIdle()
+
+    viewModel.openGroupDetails("one")
+    assertEquals("one", viewModel.uiState.value.detailsGroupId)
+
+    viewModel.closeGroupDetails()
+    assertNull(viewModel.uiState.value.detailsGroupId)
+  }
+
+  @Test
+  fun groupDetailsCloseWhenTheGroupIsGone() = runTest {
+    val user = AuthUser("player-1", null, null)
+    val groups = MutableStateFlow(listOf(CampaignGroup(id = "one", gameMasterId = "gm")))
+    val viewModel = createViewModel(FakeGroupRepository { groups }, FakeAuthRepository(user))
+    advanceUntilIdle()
+
+    viewModel.openGroupDetails("unknown")
+    assertNull(viewModel.uiState.value.detailsGroupId)
+
+    viewModel.openGroupDetails("one")
+    groups.value = emptyList()
+    advanceUntilIdle()
+
+    assertNull(viewModel.uiState.value.detailsGroupId)
   }
 
   @Test

@@ -124,6 +124,8 @@ data class GameManagementUiState(
     val groupName: String = "",
     /** The description typed in the create-group dialog. */
     val groupDescription: String = "",
+    /** The group whose details popup is open, or null when it is closed. */
+    val detailsGroupId: String? = null,
     /** Each group's next session, by group id; a group without one is absent. */
     val nextSessions: Map<String, PlannedSession> = emptyMap(),
 ) {
@@ -270,6 +272,12 @@ class GameManagementViewModel(
     if (_uiState.value.isCreatingGroup) return
     _uiState.update { it.copy(isCreateDialogOpen = false, groupName = "", groupDescription = "") }
   }
+
+  /** Opens the details popup of the group [groupId]. */
+  fun openGroupDetails(groupId: String) {}
+
+  /** Closes the group details popup. */
+  fun closeGroupDetails() {}
 
   /** Clears a success message after the screen has displayed it. */
   fun dismissSuccessMessage() {

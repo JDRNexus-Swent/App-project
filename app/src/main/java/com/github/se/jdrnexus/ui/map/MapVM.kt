@@ -25,6 +25,10 @@ data class MapGameUiModel(
      * Whether this is the next session of one of the user's groups rather than a public listing.
      */
     val isOwnGroup: Boolean = false,
+    /** The group's description; "" when it has none. */
+    val description: String = "",
+    /** The name of the session's place; "" when it is not known. */
+    val placeName: String = "",
 )
 
 /**
@@ -95,6 +99,8 @@ data class MapUiState(
     val loadingOperations: Set<MapOperation> = emptySet(),
     /** Message shown over the map, or null when there is none. */
     val status: MapStatus? = null,
+    /** Whether the details popup of [selectedGame] is open; never true without a selected game. */
+    val isDetailsOpen: Boolean = false,
 ) {
   /** Whether any map request is active. */
   val isLoading: Boolean
@@ -132,4 +138,10 @@ interface MapVM {
 
   /** Stores [filters] and applies them to the loaded games at once. */
   fun onFiltersChange(filters: MapFilters)
+
+  /**
+   * Opens or closes the details popup of the selected game. Opening is ignored when no game is
+   * selected.
+   */
+  fun onDetailsOpenChange(open: Boolean)
 }
