@@ -262,7 +262,8 @@ private fun GameScreenPlayerContent(
                       Modifier.fillMaxWidth()
                           .padding(vertical = 32.dp)
                           .testTag(
-                              if (error == null) C.Tag.game_player_empty else C.Tag.game_player_error
+                              if (error == null) C.Tag.game_player_empty
+                              else C.Tag.game_player_error
                           ),
                   color =
                       if (error == null) MaterialTheme.colorScheme.onSurface

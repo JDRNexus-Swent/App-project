@@ -81,9 +81,7 @@ internal fun LazyListScope.playerCharacterSection(
         modifier = Modifier.testTag(C.Tag.game_player_character_name),
     )
   }
-  item {
-    PlayerVitality(sheet.hp, uiState.hpError, onHpChanged)
-  }
+  item { PlayerVitality(sheet.hp, uiState.hpError, onHpChanged) }
   item {
     Text(
         stringResource(R.string.game_player_stats),
@@ -95,9 +93,7 @@ internal fun LazyListScope.playerCharacterSection(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      stats.forEach { stat ->
-        PlayerStatTile(stat, onOpenDice, Modifier.weight(1f))
-      }
+      stats.forEach { stat -> PlayerStatTile(stat, onOpenDice, Modifier.weight(1f)) }
       repeat(statColumns - stats.size) { Spacer(Modifier.weight(1f)) }
     }
   }

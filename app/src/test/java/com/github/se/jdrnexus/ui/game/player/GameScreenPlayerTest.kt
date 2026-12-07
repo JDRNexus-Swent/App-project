@@ -126,9 +126,7 @@ class GameScreenPlayerTest {
     composeTestRule.onNodeWithText("13.0").assertIsDisplayed()
     roll.performClick()
 
-    composeTestRule
-        .onNodeWithTag(C.Tag.game_player_list)
-        .performScrollToNode(hasText("Quickstep"))
+    composeTestRule.onNodeWithTag(C.Tag.game_player_list).performScrollToNode(hasText("Quickstep"))
     composeTestRule.onNodeWithText("Quickstep").assertIsDisplayed()
     composeTestRule.onNodeWithText("Move with sudden speed.").assertIsDisplayed()
     composeTestRule
@@ -196,7 +194,10 @@ class GameScreenPlayerTest {
 
     composeTestRule.onNodeWithTag(C.Tag.game_player_back).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.game_player_workspace).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).assertIsDisplayed().assertIsSelected()
+    composeTestRule
+        .onNodeWithTag(C.Tag.bottomTab("campaigns"))
+        .assertIsDisplayed()
+        .assertIsSelected()
   }
 
   @Test
