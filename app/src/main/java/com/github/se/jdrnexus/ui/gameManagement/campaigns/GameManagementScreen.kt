@@ -754,11 +754,10 @@ internal fun CampaignGroupCard(
           overflow = TextOverflow.Ellipsis,
           modifier = Modifier.padding(top = 7.dp).campaignCardHighlight(null, highlighted, colors),
       )
-      val details = group.description.takeIf(String::isNotBlank) ?: "Campaign system not set"
       val memberCount = group.participantIds.size
       val members = if (memberCount == 1) "1 member" else "$memberCount members"
       Text(
-          text = "$details · $members",
+          text = members,
           color = colors.secondaryText,
           fontSize = 10.sp,
           maxLines = 1,

@@ -293,7 +293,7 @@ class GameManagementScreenTest {
   }
 
   @Test
-  fun successfulMultipleGroupsShowPluralAndFallbackDetails() {
+  fun successfulMultipleGroupsShowPluralMemberCounts() {
     setContent(
         uiState =
             stateFor(
@@ -313,10 +313,7 @@ class GameManagementScreenTest {
     )
 
     composeTestRule.onNodeWithText("2 groups · Your next chapter, together.").assertIsDisplayed()
-    composeTestRule
-        .onNodeWithText("Campaign system not set · 1 member")
-        .performScrollTo()
-        .assertIsDisplayed()
+    composeTestRule.onNodeWithText("1 member").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText("Player").performScrollTo().assertIsDisplayed()
   }
 

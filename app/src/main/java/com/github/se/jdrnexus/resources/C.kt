@@ -178,7 +178,6 @@ object C {
     const val plan_session_date = "plan_session_date"
     const val plan_session_time = "plan_session_time"
     const val plan_session_place = "plan_session_place"
-    const val plan_session_game_system = "plan_session_game_system"
     const val plan_session_seats = "plan_session_seats"
     const val plan_session_show_on_map = "plan_session_show_on_map"
     const val plan_session_save = "plan_session_save"

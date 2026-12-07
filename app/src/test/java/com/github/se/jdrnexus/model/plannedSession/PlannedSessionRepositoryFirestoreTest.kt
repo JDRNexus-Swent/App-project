@@ -65,7 +65,6 @@ class PlannedSessionRepositoryFirestoreTest {
           placeName = "Lausanne",
           latitude = 46.52,
           longitude = 6.63,
-          gameSystem = "Pathfinder",
           freeSeats = 2,
           showOnMap = true,
       )
@@ -77,7 +76,6 @@ class PlannedSessionRepositoryFirestoreTest {
           "dateTime" to Timestamp(Instant.parse("2026-11-05T18:30:00Z").epochSecond, 0),
           "placeName" to "Lausanne",
           "coordinates" to GeoPoint(46.52, 6.63),
-          "gameSystem" to "Pathfinder",
           "freeSeats" to 2L,
           "showOnMap" to true,
           "groupName" to GROUP_NAME,
@@ -169,7 +167,7 @@ class PlannedSessionRepositoryFirestoreTest {
             "dateTime",
             "title",
             "gameMasterName",
-            "gameSystem",
+            "description",
             "availableSeats",
             "placeName",
         ),
@@ -286,7 +284,6 @@ class PlannedSessionRepositoryFirestoreTest {
             "dateTime" to "tomorrow",
             "coordinates" to "Lausanne",
             "placeName" to 42L,
-            "gameSystem" to 42L,
             "freeSeats" to "two",
             "showOnMap" to "yes",
         )

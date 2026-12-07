@@ -92,7 +92,6 @@ class MapViewModelTest {
           placeName = "Le Barbare, Lausanne",
           latitude = 46.0,
           longitude = 6.0,
-          gameSystem = "D&D 5e",
           freeSeats = 0,
           showOnMap = false,
       )

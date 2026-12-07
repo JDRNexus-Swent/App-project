@@ -46,7 +46,6 @@ class PlanSessionScreenTest {
           date = LocalDate.of(2026, 12, 5),
           time = LocalTime.of(20, 0),
           placeName = "Lausanne gare",
-          gameSystem = "D&D 5e",
           freeSeats = 3,
           showOnMap = true,
       )
@@ -75,7 +74,6 @@ class PlanSessionScreenTest {
             LocalTime.of(20, 0).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
         )
     composeTestRule.onNodeWithTag(C.Tag.plan_session_place).assertTextContains("Lausanne gare")
-    composeTestRule.onNodeWithTag(C.Tag.plan_session_game_system).assertTextContains("D&D 5e")
     composeTestRule.onNodeWithTag(C.Tag.plan_session_seats).assertTextContains("3")
     composeTestRule.onAllNodesWithTag(C.Tag.plan_session_cancel).assertCountEquals(0)
   }
@@ -105,7 +103,6 @@ class PlanSessionScreenTest {
     setContent()
 
     composeTestRule.onNodeWithTag(C.Tag.plan_session_place).performTextInput("Bern")
-    composeTestRule.onNodeWithTag(C.Tag.plan_session_game_system).performTextInput("Pathfinder")
     composeTestRule.onNodeWithTag(C.Tag.plan_session_seats).performTextReplacement("4")
     composeTestRule.onNodeWithTag(C.Tag.plan_session_show_on_map).performClick()
     composeTestRule.onNodeWithTag(C.Tag.plan_session_date).performClick()
@@ -114,7 +111,6 @@ class PlanSessionScreenTest {
     assertEquals(
         listOf(
             "place(Bern)",
-            "gameSystem(Pathfinder)",
             "seats(4)",
             "showOnMap(true)",
             "openDialog(DATE)",
@@ -162,7 +158,6 @@ class PlanSessionScreenTest {
                     PlanSessionFieldError.DATE_MISSING,
                     PlanSessionFieldError.TIME_MISSING,
                     PlanSessionFieldError.PLACE_BLANK,
-                    PlanSessionFieldError.GAME_SYSTEM_BLANK,
                     PlanSessionFieldError.SEATS_MISSING,
                 ),
         )
@@ -171,7 +166,6 @@ class PlanSessionScreenTest {
     composeTestRule.onNodeWithText("Choose a date.").assertIsDisplayed()
     composeTestRule.onNodeWithText("Choose a time.").assertIsDisplayed()
     composeTestRule.onNodeWithText("Enter a place.").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Enter a game system.").assertIsDisplayed()
     composeTestRule.onNodeWithText("Enter the number of free seats.").assertIsDisplayed()
   }
 
@@ -431,11 +425,6 @@ class PlanSessionScreenTest {
     override fun onPlaceNameChange(text: String) {
       calls += "place($text)"
       uiState.value = uiState.value.copy(placeName = text)
-    }
-
-    override fun onGameSystemChange(text: String) {
-      calls += "gameSystem($text)"
-      uiState.value = uiState.value.copy(gameSystem = text)
     }
 
     override fun onFreeSeatsChange(text: String) {
