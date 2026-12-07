@@ -1,6 +1,7 @@
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: OpenAI Codex
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
 import androidx.lifecycle.ViewModel
@@ -15,6 +16,7 @@ import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.InvitationCodes
 import com.github.se.jdrnexus.model.group.InvitationError
 import com.github.se.jdrnexus.model.group.InvitationException
+import com.github.se.jdrnexus.model.group.RecentGroupsRepository
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
@@ -124,7 +126,13 @@ data class GameManagementUiState(
     val groupName: String = "",
     /** Each group's next session, by group id; a group without one is absent. */
     val nextSessions: Map<String, PlannedSession> = emptyMap(),
+    /** Ids of the groups the user opened, newest first; null until the repository answered. */
+    val recentGroupIds: List<String>? = null,
 ) {
+  /** The groups Home lists as recent. */
+  val recentGroups: List<UserGroup>
+    get() = emptyList()
+
   /** Compatibility state consumed by the Game Management screen. */
   val isCreatingGroup: Boolean
     get() = createState == GroupActionState.Loading
@@ -161,6 +169,7 @@ class GameManagementViewModel(
     private val authRepository: AuthRepository,
     private val connectivityRepository: ConnectivityRepository,
     private val plannedSessionRepository: PlannedSessionRepository,
+    private val recentGroupsRepository: RecentGroupsRepository,
 ) : ViewModel(), GroupInvitationVM {
 
   private val _uiState = MutableStateFlow(GameManagementUiState())
@@ -233,6 +242,9 @@ class GameManagementViewModel(
       observeGroups(userId)
     }
   }
+
+  /** Records that the user opened [groupId]. */
+  fun openGroup(groupId: String) = Unit
 
   /** Opens a fresh create-group dialog and clears the previous result. */
   fun openCreateDialog() {

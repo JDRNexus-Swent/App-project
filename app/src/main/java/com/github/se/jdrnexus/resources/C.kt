@@ -160,6 +160,18 @@ object C {
     /** Header of Home's Recent groups section, drawn by the layout. */
     const val home_section_recent = "home_section_recent"
 
+    /** Placeholder Home's Recent groups section shows while the groups load. */
+    const val recent_groups_loading = "recent_groups_loading"
+
+    /** Row of the group [groupId] in Home's Recent groups section. */
+    fun recentGroupRow(groupId: String) = "recent_group_row_$groupId"
+
+    /** "Manage" button of the group [groupId] in Home's Recent groups section. */
+    fun recentGroupManage(groupId: String) = "recent_group_manage_$groupId"
+
+    /** Border that marks the card of the group [groupId] on Campaigns after Home opened it. */
+    fun groupFocusBorder(groupId: String) = "group_focus_border_$groupId"
+
     /** Card Home shows instead of Upcoming and Recent when the user has no group. */
     const val home_no_group = "home_no_group"
 

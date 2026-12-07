@@ -85,7 +85,7 @@ fun HomeScreen(
     onRetryGroups: () -> Unit = {},
     upcomingSessions: (@Composable (landscape: Boolean) -> Unit)? = null,
     nearYou: (@Composable () -> Unit)? = null,
-    recentGroups: (@Composable () -> Unit)? = null,
+    recentGroups: (@Composable (enabled: Boolean) -> Unit)? = null,
 ) {
 
   val uiState by viewModel.uiState.collectAsState()
@@ -201,7 +201,7 @@ fun HomeScreen(
       val recent: @Composable () -> Unit = {
         if (showGroupSections) {
           recentGroups?.let {
-            HomeSection(R.string.home_section_recent, C.Tag.home_section_recent, it)
+            HomeSection(R.string.home_section_recent, C.Tag.home_section_recent) { it(true) }
           }
         }
       }

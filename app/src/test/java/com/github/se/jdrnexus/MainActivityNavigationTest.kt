@@ -48,6 +48,7 @@ import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.dice.DiceRollResult
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.group.RecentGroupsRepository
 import com.github.se.jdrnexus.model.map.MapGame
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapRepository
@@ -93,12 +94,15 @@ import com.github.se.jdrnexus.utils.FakeDiceRepository
 import com.github.se.jdrnexus.utils.FakeNotificationViewModel
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeProfileRepository
+import com.github.se.jdrnexus.utils.FakeRecentGroupsRepository
+import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import com.github.se.jdrnexus.utils.LOADED_PROFILE
 import com.github.se.jdrnexus.utils.LOADED_PROFILE_STATE
 import com.github.se.jdrnexus.utils.NavigationGameSessionRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.RecordingProfileViewModel
+import com.github.se.jdrnexus.utils.bounds
 import com.github.se.jdrnexus.utils.effect
 import com.github.se.jdrnexus.utils.plannedSession
 import com.github.se.jdrnexus.utils.tapInOneFrame
@@ -1225,6 +1229,7 @@ class MainActivityNavigationTest {
             repository,
             FakeConnectivityRepository(),
             FakePlannedSessionRepository(),
+            FakeRecentGroupsRepository(),
         )
     val personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, repository)
     val editFileViewModel = EditFileViewModel(workspaceRepository)
@@ -1837,6 +1842,86 @@ class MainActivityNavigationTest {
     assertEquals("group-1", groupRepository.deletedGroupId)
   }
 
+  // ==========================================
+  // RECENT GROUPS ON HOME
+  // ==========================================
+
+  private val manyGroups =
+      (1..12).map {
+        CampaignGroup(
+            id = "g$it",
+            name = "Camp %02d".format(it),
+            gameMasterId = "user-1",
+            participantIds = listOf("user-1"),
+        )
+      }
+
+  /** Opens Home with [recent] as the groups "user-1" opened, over the twelve [manyGroups]. */
+  private fun showHomeWithRecentGroups(
+      recent: Map<String, List<String>> = mapOf("user-1" to listOf("g11", "g10", "g9"))
+  ) {
+    showApp(
+        groupRepository = FakeUserGroupsRepository(mapOf("user-1" to manyGroups)),
+        recentGroupsRepository = FakeRecentGroupsRepository(recent),
+    )
+    signIn()
+    waitForTag(C.Tag.recentGroupRow("g11"))
+  }
+
+  private fun manageFromHome(groupId: String) {
+    composeTestRule.onNodeWithTag(C.Tag.recentGroupManage(groupId)).performClick()
+    waitForTag(C.Tag.play_button)
+  }
+
+  @Test
+  fun manageOpensCampaignsOnThatGroupsHighlightedCard() {
+    showHomeWithRecentGroups()
+
+    manageFromHome("g10")
+
+    waitForTag(C.Tag.groupFocusBorder("g10"))
+    composeTestRule.onNodeWithText("Camp 10").assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Camp 09").assertCountEquals(0)
+    composeTestRule.onAllNodesWithText("Camp 01").assertCountEquals(0)
+  }
+
+  @Test
+  fun homeListsTheRecentGroupsOfTheSignedInAccountOnly() {
+    showHomeWithRecentGroups(mapOf("user-1" to listOf("g11"), "someone-else" to listOf("g12")))
+
+    // The opened group first, then the others in the Campaigns order.
+    composeTestRule.onNodeWithTag(C.Tag.recentGroupRow("g1")).assertExists()
+    composeTestRule.onNodeWithTag(C.Tag.recentGroupRow("g2")).assertExists()
+    composeTestRule.onAllNodesWithTag(C.Tag.recentGroupRow("g12")).assertCountEquals(0)
+  }
+
+  @Test
+  fun backFromManageReturnsToHomeWithTheGroupFirst() {
+    showHomeWithRecentGroups()
+    manageFromHome("g9")
+
+    Espresso.pressBack()
+
+    waitForTag(C.Tag.home_title)
+    waitForTag(C.Tag.recentGroupRow("g9"))
+    assertTrue(
+        composeTestRule.bounds(C.Tag.recentGroupRow("g9")).top <
+            composeTestRule.bounds(C.Tag.recentGroupRow("g11")).top
+    )
+  }
+
+  @Test
+  fun campaignsTabAfterManageOpensAtTheTopWithoutHighlight() {
+    showHomeWithRecentGroups()
+    manageFromHome("g10")
+    waitForTag(C.Tag.groupFocusBorder("g10"))
+
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
+
+    waitForTagToDisappear(C.Tag.groupFocusBorder("g10"))
+    composeTestRule.onNodeWithText("Camp 01").assertIsDisplayed()
+  }
+
   @Test
   fun aPlayerOpensTheGroupMembersAndBackReturnsToCampaigns() {
     openGroupManagement(groupRepository("gm-1"))
@@ -2078,7 +2163,7 @@ class MainActivityNavigationTest {
 
   private fun showApp(
       repository: AuthRepository = FakeAuthRepository(),
-      groupRepository: NavigationGroupRepository? = null,
+      groupRepository: GroupRepository? = null,
       workspaceRepository: NavigationWorkspaceRepository = NavigationWorkspaceRepository(),
       gameSessionRepository: NavigationGameSessionRepository? = null,
       diceRepository: FakeDiceRepository = FakeDiceRepository(),
@@ -2091,6 +2176,7 @@ class MainActivityNavigationTest {
       profileRepository: FakeProfileRepository = FakeProfileRepository(),
       soundboardEditViewModelFactory: ViewModelProvider.Factory? = null,
       plannedSessionRepository: FakePlannedSessionRepository = FakePlannedSessionRepository(),
+      recentGroupsRepository: RecentGroupsRepository = FakeRecentGroupsRepository(),
   ) {
     val context = ApplicationProvider.getApplicationContext<Context>()
     if (FirebaseApp.getApps(context).isEmpty()) {
@@ -2122,6 +2208,7 @@ class MainActivityNavigationTest {
             profileRepository = profileRepository,
             soundboardEditViewModelFactory = soundboardEditViewModelFactory,
             plannedSessionRepository = plannedSessionRepository,
+            recentGroupsRepository = recentGroupsRepository,
         )
       }
     }
@@ -2278,6 +2365,7 @@ class MainActivityNavigationTest {
             repository,
             FakeConnectivityRepository(),
             FakePlannedSessionRepository(),
+            FakeRecentGroupsRepository(),
         )
     val editFileViewModel = EditFileViewModel(workspaceRepository)
     composeTestRule.setContent {

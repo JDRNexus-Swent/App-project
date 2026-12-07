@@ -1,11 +1,11 @@
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -15,7 +15,9 @@ import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -23,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -513,6 +516,165 @@ class GameManagementScreenTest {
     assertEquals("group" to expectedRole, played)
   }
 
+  // ==========================================
+  // FOCUS ON A GROUP (opened from Home)
+  // ==========================================
+
+  private val manyGroups = (1..12).map { campGroup(it) }
+
+  private fun campGroup(number: Int) =
+      CampaignGroup(id = "g$number", name = "Camp %02d".format(number), gameMasterId = "user-1")
+
+  /** The name of the card of group number [number]. */
+  private fun card(number: Int) = composeTestRule.onNodeWithText("Camp %02d".format(number))
+
+  private fun focusBorder(number: Int) =
+      composeTestRule.onNodeWithTag(C.Tag.groupFocusBorder("g$number"))
+
+  /** Shows the groups with the focus on "g9", on a paused clock so that frames are counted. */
+  private fun setFocusedContent(
+      uiState: GameManagementUiState = stateFor(*manyGroups.toTypedArray()),
+      isOnline: Boolean = true,
+      holder: MutableState<GameManagementUiState> = mutableStateOf(uiState),
+      focusGroupId: String? = "g9",
+  ) {
+    composeTestRule.mainClock.autoAdvance = false
+    setContent(
+        uiState = uiState,
+        isOnline = mutableStateOf(isOnline),
+        uiStateHolder = holder,
+        focusGroupId = focusGroupId,
+    )
+    composeTestRule.mainClock.advanceTimeBy(FRAME_MILLIS)
+  }
+
+  /** The card of group 9 is the first one shown and the one above it is not composed. */
+  private fun assertJumpedToNine() {
+    card(9).assertIsDisplayed()
+    card(8).assertDoesNotExist()
+  }
+
+  @Test
+  fun focusedGroupIsJumpedIntoViewWithoutAnimation() {
+    setFocusedContent()
+
+    // One frame is enough: an animated scroll would still be moving.
+    assertJumpedToNine()
+  }
+
+  @Test
+  fun focusCountsTheOfflineHint() {
+    setFocusedContent(isOnline = false)
+
+    composeTestRule.onNodeWithText("Needs a connection").assertExists()
+    assertJumpedToNine()
+  }
+
+  @Test
+  fun focusCountsTheSuccessBanner() {
+    setFocusedContent(
+        uiState =
+            stateFor(*manyGroups.toTypedArray())
+                .copy(createState = GroupActionState.Success("g1", "Group created"))
+    )
+
+    composeTestRule.onNodeWithText("Group created").assertExists()
+    assertJumpedToNine()
+  }
+
+  @Test
+  fun focusWaitsWhileLoadingAndErrorThenJumpsOnSuccess() {
+    val holder = mutableStateOf(GameManagementUiState(loadState = GroupLoadState.Loading))
+    setFocusedContent(holder = holder)
+    card(9).assertDoesNotExist()
+
+    holder.value = GameManagementUiState(loadState = GroupLoadState.Error("offline"))
+    composeTestRule.mainClock.advanceTimeBy(FRAME_MILLIS)
+    card(9).assertDoesNotExist()
+
+    holder.value = stateFor(*manyGroups.toTypedArray())
+    composeTestRule.mainClock.advanceTimeBy(FRAME_MILLIS)
+
+    assertJumpedToNine()
+  }
+
+  @Test
+  fun unknownFocusedGroupLeavesTheListAtTheTop() {
+    setFocusedContent(focusGroupId = "missing")
+
+    card(1).assertIsDisplayed()
+    composeTestRule.onAllNodesWithTag(C.Tag.groupFocusBorder("missing")).assertCountEquals(0)
+  }
+
+  @Test
+  fun focusIsConsumedEvenWhenTheGroupWasNotThere() {
+    val withoutNine = stateFor(*(manyGroups - campGroup(9)).toTypedArray())
+    val holder = mutableStateOf(withoutNine)
+    setFocusedContent(holder = holder)
+    card(1).assertIsDisplayed()
+
+    holder.value = stateFor(*manyGroups.toTypedArray())
+    composeTestRule.mainClock.advanceTimeBy(FRAME_MILLIS)
+
+    // Group 9 is in the list now, but the focus was already used up.
+    card(1).assertIsDisplayed()
+    card(9).assertDoesNotExist()
+  }
+
+  @Test
+  fun focusIsNotReplayedAfterRecreation() {
+    val restoration = StateRestorationTester(composeTestRule)
+    restoration.setContent {
+      SampleAppTheme(darkTheme = false) {
+        GameManagementScreenContent(
+            uiState = stateFor(*manyGroups.toTypedArray()),
+            onCreateGroupClick = {},
+            onGroupNameChanged = {},
+            onCreateGroup = {},
+            onDismissCreateDialog = {},
+            onRetryLoad = {},
+            onDismissSuccess = {},
+            onEnterWorkspace = {},
+            onPlay = { _, _ -> },
+            onManageGroup = {},
+            onPlanSession = {},
+            invitationVM = RecordingInvitationVM(),
+            onTabSelected = {},
+            renderDialogsAsWindow = false,
+            focusGroupId = "g9",
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    assertJumpedToNine()
+    composeTestRule.onNode(hasScrollAction()).performScrollToIndex(0)
+    card(1).assertExists().assertIsDisplayed()
+
+    restoration.emulateSavedInstanceStateRestore()
+    composeTestRule.waitForIdle()
+
+    card(1).assertIsDisplayed()
+  }
+
+  @Test
+  fun highlightStaysTwoSecondsThenDisappears() {
+    setFocusedContent()
+
+    focusBorder(9).assertExists()
+    composeTestRule.mainClock.advanceTimeBy(1_800)
+    focusBorder(9).assertExists()
+    composeTestRule.mainClock.advanceTimeBy(400)
+    focusBorder(9).assertDoesNotExist()
+  }
+
+  @Test
+  fun onlyTheFocusedCardIsBordered() {
+    setFocusedContent()
+
+    focusBorder(9).assertExists()
+    focusBorder(10).assertDoesNotExist()
+  }
+
   private fun setContent(
       uiState: GameManagementUiState,
       onEnterWorkspace: (String) -> Unit = {},
@@ -528,13 +690,16 @@ class GameManagementScreenTest {
       isOnline: MutableState<Boolean> = mutableStateOf(true),
       onProfileClick: (() -> Unit)? = null,
       profilePictureUrl: String = "",
+      focusGroupId: String? = null,
+      // The state the screen shows; a test changes its value to emit a new state.
+      uiStateHolder: MutableState<GameManagementUiState> = mutableStateOf(uiState),
   ) {
     if (uiState.isCreateDialogOpen) {
       composeTestRule.mainClock.autoAdvance = false
     }
     composeTestRule.setContent {
       SampleAppTheme(darkTheme = false) {
-        val currentUiState = remember { mutableStateOf(uiState) }
+        val currentUiState = uiStateHolder
         GameManagementScreenContent(
             uiState = currentUiState.value,
             onCreateGroupClick = {},
@@ -557,6 +722,7 @@ class GameManagementScreenTest {
             onProfileClick = onProfileClick,
             profilePictureUrl = profilePictureUrl,
             renderDialogsAsWindow = false,
+            focusGroupId = focusGroupId,
         )
       }
     }
@@ -584,6 +750,9 @@ class GameManagementScreenTest {
       )
 
   private companion object {
+    /** One frame of the paused test clock, in milliseconds. */
+    const val FRAME_MILLIS = 100L
+
     val SESSION_DATE_TIME: LocalDateTime = LocalDateTime.of(2026, 12, 5, 20, 0)
 
     /** How the card writes [SESSION_DATE_TIME]: the localized date and time. */

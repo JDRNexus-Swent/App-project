@@ -58,6 +58,8 @@ import com.github.se.jdrnexus.model.game.GameSessionRepository
 import com.github.se.jdrnexus.model.game.GameSessionRepositoryFirestore
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.GroupRepositoryFirestore
+import com.github.se.jdrnexus.model.group.RecentGroupsRepository
+import com.github.se.jdrnexus.model.group.RecentGroupsRepositoryProvider
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
 import com.github.se.jdrnexus.model.notification.Notification
 import com.github.se.jdrnexus.model.notification.NotificationRepositoryProvider
@@ -280,6 +282,7 @@ fun JDRNexusApp(
     profileRepository: ProfileRepository? = null,
     soundboardEditViewModelFactory: ViewModelProvider.Factory? = null,
     plannedSessionRepository: PlannedSessionRepository? = null,
+    recentGroupsRepository: RecentGroupsRepository? = null,
 ) {
   val activeAuthViewModel = authViewModel ?: viewModel(factory = AuthViewModel.Factory)
   val activeAuthRepository = authRepository ?: AuthRepositoryFirebase()
@@ -308,6 +311,9 @@ fun JDRNexusApp(
   val activeConnectivityRepository =
       connectivityRepository
           ?: remember(context) { ConnectivityRepositoryProvider.repository(context) }
+  val activeRecentGroupsRepository =
+      recentGroupsRepository
+          ?: remember(context) { RecentGroupsRepositoryProvider.repository(context) }
   // Factory of the GameManagementViewModel that Home and Campaigns each create when no
   // gameManagementViewModel is injected.
   val gameManagementViewModelFactory = viewModelFactory {
@@ -317,6 +323,7 @@ fun JDRNexusApp(
           authRepository = activeAuthRepository,
           connectivityRepository = activeConnectivityRepository,
           plannedSessionRepository = activePlannedSessionRepository,
+          recentGroupsRepository = activeRecentGroupsRepository,
       )
     }
   }
