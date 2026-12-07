@@ -97,8 +97,11 @@ class EditFileLoreTest {
     composeTestRule.onNodeWithText("New section").assertIsDisplayed()
 
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_title).performTextReplacement("  ")
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_description).performTextReplacement("A draft")
-    val draftControls = listOf(C.Tag.edit_lore_new_section_description, C.Tag.edit_lore_confirm_add_section)
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_lore_new_section_description)
+        .performTextReplacement("A draft")
+    val draftControls =
+        listOf(C.Tag.edit_lore_new_section_description, C.Tag.edit_lore_confirm_add_section)
     val offsets = verticalOffsets(C.Tag.edit_lore_new_section_title, draftControls)
     composeTestRule
         .onNodeWithTag(C.Tag.edit_lore_confirm_add_section)
@@ -112,7 +115,9 @@ class EditFileLoreTest {
             useUnmergedTree = true,
         )
         .assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_description).assertTextContains("A draft")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_lore_new_section_description)
+        .assertTextContains("A draft")
     assertEquals(offsets, verticalOffsets(C.Tag.edit_lore_new_section_title, draftControls))
     composeTestRule.runOnIdle {
       assertEquals(listOf("  "), viewModel.titleEdits)
@@ -242,13 +247,19 @@ class EditFileLoreTest {
     }
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
 
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_title).performTextReplacement("Geography")
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_description).performTextReplacement("Mountains")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_lore_new_section_title)
+        .performTextReplacement("Geography")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_lore_new_section_description)
+        .performTextReplacement("Mountains")
     restorationTester.emulateSavedInstanceStateRestore()
 
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_title).assertTextContains("Geography")
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_description).assertTextContains("Mountains")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_lore_new_section_description)
+        .assertTextContains("Mountains")
   }
 
   /** Loads [file] from an in-memory repository and waits for editable content. */
