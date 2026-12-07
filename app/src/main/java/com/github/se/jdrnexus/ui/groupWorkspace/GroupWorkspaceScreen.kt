@@ -65,20 +65,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.filerepresentation.characterSheetSummary
+import com.github.se.jdrnexus.model.sheet.characterSheetSummary
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.EditItemDialog
+import com.github.se.jdrnexus.ui.components.FolderCard
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
+import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.OfflineBanner
+import com.github.se.jdrnexus.ui.components.OperationButtonContent
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
-import com.github.se.jdrnexus.ui.personalSpace.LoadState
+import com.github.se.jdrnexus.ui.components.WorkspaceItemCard
+import com.github.se.jdrnexus.ui.components.color
+import com.github.se.jdrnexus.ui.components.workspaceFieldColors
 import kotlin.collections.emptyList
 import kotlinx.coroutines.launch
 
@@ -744,7 +751,7 @@ fun WorkspaceHeader(
     Spacer(Modifier.height(8.dp))
 
     Text(
-        text = stringResource(R.string.workspace_item_count, itemCount),
+        text = pluralStringResource(R.plurals.workspace_item_count, itemCount, itemCount),
         style = MaterialTheme.typography.bodyMedium,
         color = color().tertiary,
     )

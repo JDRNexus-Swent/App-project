@@ -9,6 +9,7 @@ import com.github.se.jdrnexus.model.connectivity.OfflineException
 import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.dice.DiceLogic
 import com.github.se.jdrnexus.model.dice.DiceRepository
+import com.github.se.jdrnexus.model.dice.DiceType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

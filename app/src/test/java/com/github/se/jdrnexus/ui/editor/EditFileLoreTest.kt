@@ -18,7 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.jdrnexus.model.filerepresentation.LoreFile
+import com.github.se.jdrnexus.model.sheet.LoreFile
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
@@ -60,12 +60,12 @@ class EditFileLoreTest {
         }
       }
     }
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("save")
 
     composeTestRule.runOnIdle { isOnline = false }
 
     composeTestRule.onNodeWithTag(C.Tag.offline_banner, useUnmergedTree = true).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.BACK).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_back).assertIsDisplayed()
 
     composeTestRule.runOnIdle { isOnline = true }
 
@@ -78,20 +78,20 @@ class EditFileLoreTest {
     composeTestRule.setContent {
       SampleAppTheme { EditFileLore(viewModel = viewModel, onBack = {}, onSaved = {}) }
     }
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).performScrollToKey("add-section")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
 
-    composeTestRule.onNodeWithTag(C.Tag.add_section_title).performTextReplacement("  ")
-    composeTestRule.onNodeWithTag(C.Tag.add_section_description).performTextReplacement("A draft")
-    composeTestRule.onNodeWithTag(C.Tag.confirm_add_section).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_title).performTextReplacement("  ")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_description).performTextReplacement("A draft")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_confirm_add_section).performClick()
 
     composeTestRule
         .onNode(
             hasText("Section title cannot be empty.") and
-                hasAnyAncestor(hasTestTag(C.Tag.add_section_title)),
+                hasAnyAncestor(hasTestTag(C.Tag.edit_lore_new_section_title)),
             useUnmergedTree = true,
         )
         .assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.add_section_description).assertTextContains("A draft")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_description).assertTextContains("A draft")
     composeTestRule.runOnIdle {
       assertEquals(listOf("  "), viewModel.titleEdits)
       assertEquals(listOf("A draft"), viewModel.descriptionEdits)
@@ -107,15 +107,15 @@ class EditFileLoreTest {
     restorationTester.setContent {
       SampleAppTheme { EditFileLore(viewModel = viewModel, onBack = {}, onSaved = {}) }
     }
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).performScrollToKey("add-section")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
 
-    composeTestRule.onNodeWithTag(C.Tag.add_section_title).performTextReplacement("Geography")
-    composeTestRule.onNodeWithTag(C.Tag.add_section_description).performTextReplacement("Mountains")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_title).performTextReplacement("Geography")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_description).performTextReplacement("Mountains")
     restorationTester.emulateSavedInstanceStateRestore()
 
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).performScrollToKey("add-section")
-    composeTestRule.onNodeWithTag(C.Tag.add_section_title).assertTextContains("Geography")
-    composeTestRule.onNodeWithTag(C.Tag.add_section_description).assertTextContains("Mountains")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_title).assertTextContains("Geography")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_description).assertTextContains("Mountains")
   }
 
   /** Loads [file] from an in-memory repository and waits for editable content. */
