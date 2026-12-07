@@ -124,13 +124,8 @@ object C {
 
     const val home_title = "home_title"
     const val home_logout = "home_logout"
-    const val home_quick_tools = "home_quicktools"
     const val home_personal_space_button = "home_to_pspace"
-    const val home_personal_space_icon = "home_personal_space_icon"
-    const val home_dice_button = "home_to_dice"
-    const val home_dice_icon = "home_dice_icon"
     const val home_soundboard_button = "home_to_soundboard"
-    const val home_soundboard_icon = "home_soundboard_icon"
 
     /** The scrolling column holding the whole sign-in form. */
     const val sign_in_scroll_container = "sign_in_scroll_container"

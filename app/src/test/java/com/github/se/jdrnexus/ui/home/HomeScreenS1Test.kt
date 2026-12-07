@@ -70,15 +70,15 @@ class HomeScreenS1Test {
       }
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TestTags.TITLE).assertIsDisplayed()
   }
 
   @Test
   fun displaysTitleQuicktoolsAndSharedBottomBar() {
     composeTestRule.setContent { SampleAppTheme { HomeScreen(createViewModel()) } }
 
-    composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.home_quick_tools).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TestTags.TITLE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TestTags.QUICKTOOLS).assertIsDisplayed()
     composeTestRule.onNodeWithText("More features coming soon").assertIsDisplayed()
     composeTestRule
         .onNodeWithTag(com.github.se.jdrnexus.resources.C.Tag.shared_bottom_bar)
@@ -101,12 +101,12 @@ class HomeScreenS1Test {
       }
     }
 
-    listOf(C.Tag.home_dice_button, C.Tag.home_soundboard_button).forEachIndexed { index, tag ->
+    TestTags.BUTTONS.forEachIndexed { index, tag ->
       val button = composeTestRule.onNodeWithTag(tag)
       button.assertIsDisplayed()
       composeTestRule
           .onNodeWithTag(
-              listOf(C.Tag.home_dice_icon, C.Tag.home_soundboard_icon)[index],
+              listOf(TestTags.DICE_ICON, TestTags.SOUNDBOARD_ICON)[index],
               useUnmergedTree = true,
           )
           .assertIsDisplayed()
@@ -208,13 +208,13 @@ class HomeScreenS1Test {
     val viewModel = AuthViewModel(repository)
     composeTestRule.setContent { SampleAppTheme { HomeScreen(viewModel) } }
 
-    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+    composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
     composeTestRule.waitUntil(5_000) { repository.signOutCalls == 1 }
-    composeTestRule.onNodeWithTag(C.Tag.home_logout).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(TestTags.LOGOUT).assertIsNotEnabled()
     listOf("home", "campaigns", "files", "map").forEach { tab ->
       composeTestRule.onNodeWithTag(C.Tag.bottomTab(tab)).assertIsNotEnabled()
     }
-    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+    composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
     Assert.assertEquals(1, repository.signOutCalls)
 
     signOutResult.complete(AuthResult.Success(Unit))
@@ -232,9 +232,9 @@ class HomeScreenS1Test {
       SampleAppTheme { HomeScreen(viewModel, onLogout = { loggedOut = true }) }
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+    composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(C.Tag.home_logout).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(TestTags.LOGOUT).assertIsNotEnabled()
     check.complete(Unit)
 
     composeTestRule.waitUntil(SIGN_OUT_TIMEOUT_MS) {
@@ -258,13 +258,13 @@ class HomeScreenS1Test {
     composeTestRule.setContent {
       SampleAppTheme { HomeScreen(viewModel, onLogout = { loggedOut = true }) }
     }
-    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+    composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
     composeTestRule.waitUntil(SIGN_OUT_TIMEOUT_MS) { viewModel.uiState.value.isSignOutWarningShown }
 
     composeTestRule.onNodeWithTag(C.Tag.sign_out_unsynced_cancel).performClick()
 
     composeTestRule.onAllNodesWithTag(C.Tag.sign_out_unsynced_dialog).assertCountEquals(0)
-    composeTestRule.onNodeWithTag(C.Tag.home_logout).assertIsEnabled()
+    composeTestRule.onNodeWithTag(TestTags.LOGOUT).assertIsEnabled()
     Assert.assertEquals(0, repository.signOutCalls)
     Assert.assertFalse(loggedOut)
   }
@@ -279,7 +279,7 @@ class HomeScreenS1Test {
     composeTestRule.setContent {
       SampleAppTheme { HomeScreen(viewModel, onLogout = { loggedOut = true }) }
     }
-    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+    composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
     composeTestRule.waitUntil(SIGN_OUT_TIMEOUT_MS) { viewModel.uiState.value.isSignOutWarningShown }
 
     composeTestRule.onNodeWithTag(C.Tag.sign_out_unsynced_confirm).performClick()
@@ -300,7 +300,7 @@ class HomeScreenS1Test {
     composeTestRule.setContent {
       SampleAppTheme { HomeScreen(viewModel, onLogout = { logouts++ }) }
     }
-    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+    composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
     composeTestRule.waitUntil(SIGN_OUT_TIMEOUT_MS) { viewModel.uiState.value.isSignOutWarningShown }
 
     composeTestRule.onNodeWithTag(C.Tag.sign_out_unsynced_confirm).performClick()
@@ -321,7 +321,7 @@ class HomeScreenS1Test {
       SampleAppTheme { HomeScreen(viewModel, onLogout = { loggedOut = true }) }
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+    composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
     composeTestRule.waitForIdle()
     Assert.assertEquals(1, repository.signOutCalls)
     composeTestRule.onAllNodesWithTag(C.Tag.sign_out_unsynced_dialog).assertCountEquals(0)
@@ -337,10 +337,8 @@ class HomeScreenS1Test {
       SampleAppTheme { HomeScreen(createViewModel(), onPersonalSpaceClick = { clicked = true }) }
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.home_personal_space_button).performClick()
-    composeTestRule
-        .onNodeWithTag(C.Tag.home_personal_space_icon, useUnmergedTree = true)
-        .assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TestTags.PSPACEBUTTON).performClick()
+    composeTestRule.onNodeWithTag(TestTags.PSPACE_ICON, useUnmergedTree = true).assertIsDisplayed()
     composeTestRule.onNodeWithText("Personal Space").assertIsNotDisplayed()
 
     Assert.assertTrue(clicked)
@@ -397,7 +395,7 @@ class HomeScreenS1Test {
       SampleAppTheme { HomeScreen(viewModel, onNotificationsClick = { notificationClicks++ }) }
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+    composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
     composeTestRule.waitUntil(SIGN_OUT_TIMEOUT_MS) { repository.signOutCalls == 1 }
     composeTestRule.onNodeWithTag(C.Tag.notification_bell).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.notification_bell).performClick()
@@ -448,7 +446,7 @@ class HomeScreenS1Test {
       SampleAppTheme { HomeScreen(viewModel, onProfileClick = { profileClicks++ }) }
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+    composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
     composeTestRule.waitUntil(SIGN_OUT_TIMEOUT_MS) { repository.signOutCalls == 1 }
     composeTestRule.onNodeWithTag(C.Tag.open_profile).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.open_profile).performClick()
@@ -489,7 +487,7 @@ class HomeScreenS1Test {
       )
       assertTrue(
           "the label is not above the buttons at $size",
-          bounds(C.Tag.home_quick_tools).bottom <= last.top,
+          bounds(TestTags.QUICKTOOLS).bottom <= last.top,
       )
     }
   }
@@ -516,7 +514,7 @@ class HomeScreenS1Test {
         "the Quicktools block does not scroll in a ${VERY_SHORT_SIZE.height} high window",
         composeTestRule.anythingScrollsVertically(),
     )
-    composeTestRule.onNodeWithTag(C.Tag.home_quick_tools).performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag(TestTags.QUICKTOOLS).performScrollTo().assertIsDisplayed()
   }
 
   /** The Quicktools block takes at most half of the width left after the padding and the gap. */
@@ -547,7 +545,7 @@ class HomeScreenS1Test {
       screenSize = size
       composeTestRule.waitForIdle()
 
-      listOf(C.Tag.open_profile, C.Tag.notification_bell, C.Tag.home_logout).forEach {
+      listOf(C.Tag.open_profile, C.Tag.notification_bell, TestTags.LOGOUT).forEach {
         composeTestRule.onNodeWithTag(it).assertIsDisplayed()
       }
       // 16dp inset plus the 4dp the top bar already keeps around its items.
@@ -560,7 +558,7 @@ class HomeScreenS1Test {
       assertEquals(
           "Log out is not 20dp from the right edge at $size",
           20f,
-          (size.width - bounds(C.Tag.home_logout).right).value,
+          (size.width - bounds(TestTags.LOGOUT).right).value,
           0.5f,
       )
     }
@@ -590,7 +588,7 @@ class HomeScreenS1Test {
       assertEquals(
           "Log out is not 4dp from the right edge at $size",
           4f,
-          (size.width - bounds(C.Tag.home_logout).right).value,
+          (size.width - bounds(TestTags.LOGOUT).right).value,
           0.5f,
       )
     }
@@ -647,7 +645,7 @@ class HomeScreenS1Test {
     setHomeInWindow(LandscapeTestSizes.SPLIT_SCREEN)
 
     val placeholder = placeholderBounds()
-    val label = bounds(C.Tag.home_quick_tools)
+    val label = bounds(TestTags.QUICKTOOLS)
     val first = bounds(QUICKTOOL_BUTTONS.first())
     val last = bounds(QUICKTOOL_BUTTONS.last())
     assertTrue("the placeholder is not above the label", placeholder.bottom <= label.top)
@@ -676,14 +674,14 @@ class HomeScreenS1Test {
       }
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+    composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
     composeTestRule.waitUntil(SIGN_OUT_TIMEOUT_MS) { repository.signOutCalls == 1 }
     QUICKTOOL_BUTTONS.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
     screenSize = LandscapeTestSizes.PHONE
     composeTestRule.waitForIdle()
 
     QUICKTOOL_BUTTONS.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
-    composeTestRule.onNodeWithTag(C.Tag.home_dice_button).performClick()
+    composeTestRule.onNodeWithTag(TestTags.DICEBUTTON).performClick()
     assertEquals(0, diceClicks)
     signOutResult.complete(AuthResult.Success(Unit))
   }
@@ -708,12 +706,12 @@ class HomeScreenS1Test {
       }
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+    composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
     composeTestRule.waitUntil(SIGN_OUT_TIMEOUT_MS) { repository.signOutCalls == 1 }
     restorationTester.emulateSavedInstanceStateRestore()
 
     QUICKTOOL_BUTTONS.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
-    composeTestRule.onNodeWithTag(C.Tag.home_dice_button).performClick()
+    composeTestRule.onNodeWithTag(TestTags.DICEBUTTON).performClick()
     assertEquals(0, diceClicks)
     signOutResult.complete(AuthResult.Success(Unit))
   }
@@ -820,11 +818,7 @@ class HomeScreenS1Test {
 
     /** The three Quicktools buttons, in display order. */
     val QUICKTOOL_BUTTONS =
-        listOf(
-            C.Tag.home_dice_button,
-            C.Tag.home_soundboard_button,
-            C.Tag.home_personal_space_button,
-        )
+        listOf(TestTags.DICEBUTTON, TestTags.SOUNDBOARDBUTTON, TestTags.PSPACEBUTTON)
 
     /** Phones in landscape from the largest to the smallest, then a tablet. */
     val LANDSCAPE_SIZES =

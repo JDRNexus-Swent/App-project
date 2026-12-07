@@ -544,7 +544,7 @@ class SignInScreenTest {
     showSignIn()
 
     composeTestRule
-        .onNodeWithTag(C.Tag.sign_in_scroll_container)
+        .onNodeWithTag("sign_in_scroll_container")
         .performScrollToNode(hasTestTag(C.Tag.sign_in_sign_up))
 
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).assertIsDisplayed()

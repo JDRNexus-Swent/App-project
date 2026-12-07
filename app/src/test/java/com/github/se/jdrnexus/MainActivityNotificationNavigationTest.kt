@@ -27,6 +27,7 @@ import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.CAMPAIGNS_HELP_TOPIC
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementTestTags
+import com.github.se.jdrnexus.ui.home.TestTags
 import com.github.se.jdrnexus.utils.FakeNotificationViewModel
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
@@ -105,7 +106,7 @@ class MainActivityNotificationNavigationTest {
     }
     composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
 
-    waitForTag(C.Tag.home_title)
+    waitForTag(TestTags.TITLE)
     assertBadge("1")
   }
 
@@ -115,7 +116,7 @@ class MainActivityNotificationNavigationTest {
 
     composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
 
-    waitForTag(C.Tag.home_title)
+    waitForTag(TestTags.TITLE)
     composeTestRule.onAllNodesWithTag(C.Tag.notification_list).assertCountEquals(0)
   }
 
@@ -125,7 +126,7 @@ class MainActivityNotificationNavigationTest {
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
 
-    waitForTag(C.Tag.home_title)
+    waitForTag(TestTags.TITLE)
     composeTestRule.onAllNodesWithTag(C.Tag.notification_list).assertCountEquals(0)
   }
 
@@ -216,7 +217,7 @@ class MainActivityNotificationNavigationTest {
           plannedSessionRepository = FakePlannedSessionRepository(),
       )
     }
-    waitForTag(C.Tag.home_title)
+    waitForTag(TestTags.TITLE)
   }
 
   private fun openNotifications(viewModel: FakeNotificationViewModel) {
