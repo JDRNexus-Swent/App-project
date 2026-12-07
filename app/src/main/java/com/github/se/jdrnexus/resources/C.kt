@@ -172,6 +172,21 @@ object C {
     /** Retry button of the group-load error card. */
     const val home_groups_retry = "home_groups_retry"
 
+    /** Placeholder Home's Upcoming sessions section shows while it loads. */
+    const val home_upcoming_loading = "home_upcoming_loading"
+
+    /** Slim card Home's Upcoming sessions section shows when no session is planned. */
+    const val home_upcoming_empty = "home_upcoming_empty"
+
+    /** The swipeable row of Upcoming sessions cards. */
+    const val home_upcoming_pager = "home_upcoming_pager"
+
+    /** Tag of the Upcoming sessions card at [index] (0 for the soonest session). */
+    fun homeUpcomingCard(index: Int) = "home_upcoming_card_$index"
+
+    /** Picture of an Upcoming sessions card. */
+    const val home_upcoming_image = "home_upcoming_image"
+
     /** The scrolling column holding the whole sign-in form. */
     const val sign_in_scroll_container = "sign_in_scroll_container"
     const val sign_in_email = "auth_sign_in_email"

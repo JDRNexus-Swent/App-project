@@ -1,6 +1,7 @@
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: OpenAI Codex
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
 import androidx.lifecycle.ViewModel
@@ -124,6 +125,12 @@ data class GameManagementUiState(
     val groupName: String = "",
     /** Each group's next session, by group id; a group without one is absent. */
     val nextSessions: Map<String, PlannedSession> = emptyMap(),
+    /**
+     * Whether [nextSessions] has been filled since the groups were last requested, even by an empty
+     * list. False while the groups are loading or their sessions have not answered yet, so a
+     * screen can tell "no session" from "not loaded yet".
+     */
+    val nextSessionsLoaded: Boolean = false,
 ) {
   /** Compatibility state consumed by the Game Management screen. */
   val isCreatingGroup: Boolean

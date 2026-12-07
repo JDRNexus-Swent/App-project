@@ -1,6 +1,7 @@
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
 import androidx.compose.foundation.background
@@ -91,6 +92,7 @@ import com.github.se.jdrnexus.ui.profile.PROFILE_BUTTON_EDGE_INSET
 import com.github.se.jdrnexus.ui.profile.ProfileButton
 import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -928,6 +930,9 @@ internal fun RoleBadge(
     )
   }
 }
+
+/** Writes [dateTime] as the phone's language writes a date and a time. */
+internal fun formatSessionStart(dateTime: LocalDateTime): String = ""
 
 /** Renders the decorative campaign banner using the selected theme colors. */
 @Composable

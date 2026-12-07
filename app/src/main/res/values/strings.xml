@@ -433,4 +433,6 @@
     <string name="home_groups_error_title">Couldn\'t load your groups</string>
     <string name="home_groups_error_message">Check your connection, then try again.</string>
     <string name="home_groups_error_retry">Retry</string>
+    <string name="home_upcoming_loading">Loading your sessions…</string>
+    <string name="home_upcoming_empty">No session planned</string>
 </resources>
