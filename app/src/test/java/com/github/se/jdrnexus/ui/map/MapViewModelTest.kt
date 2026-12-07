@@ -386,6 +386,19 @@ class MapViewModelTest {
   }
 
   @Test
+  fun turningOnOpenSeatsAppliesAtOnce() = runTest {
+    val repository =
+        FakeMapRepository(games = listOf(game("open", seats = 2), game("full", seats = 0)))
+    val viewModel = createViewModel(repository, FakeMapLocationRepository())
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
+
+    assertEquals(listOf("open"), viewModel.uiState.value.games.map(MapGameUiModel::id))
+  }
+
+  @Test
   fun searchingCityTrimsQueryAndLoadsGamesAroundItsCoordinates() = runTest {
     val city = MapLocation(46.52, 6.63, "Lausanne")
     val locations = FakeMapLocationRepository(city = city)
