@@ -21,7 +21,10 @@ package com.github.se.jdrnexus.resources
 object C {
   object Tag {
     const val game_player_back = "game_player_back"
+    const val game_player_list = "game_player_list"
+    const val game_player_title = "game_player_title"
     const val game_player_current_hp = "game_player_current_hp"
+    const val game_player_hp_progress = "game_player_hp_progress"
     const val game_player_hp_decrease = "game_player_hp_decrease"
     const val game_player_hp_increase = "game_player_hp_increase"
     const val game_player_save = "game_player_save"

@@ -5,20 +5,24 @@ package com.github.se.jdrnexus.ui.game.player
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,11 +37,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
@@ -52,7 +58,16 @@ import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.game.ActivityFeed
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 
-/** Displays the player's turn and character sheet, saving pending edits before navigating away. */
+/**
+ * Displays the player's turn and character sheet, saving pending edits before navigating away.
+ *
+ * @param groupId Campaign whose player session is displayed.
+ * @param viewModel Supplies session state and handles edits, saves, and navigation requests.
+ * @param onBack Called when navigation back is ready.
+ * @param onOpenDice Opens dice with the modifier of the selected stat.
+ * @param onOpenGroupWorkspace Opens the current group's workspace.
+ * @param onTabSelected Opens a destination from the shared bottom bar.
+ */
 @Composable
 fun GameScreenPlayer(
     groupId: String,
@@ -159,24 +174,42 @@ private fun GameScreenPlayerContent(
     onTabSelected: (String) -> Unit,
 ) {
   val character = uiState.character
+  val title =
+      uiState.groupName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.game_player_title)
 
   Scaffold(
       contentColor = MaterialTheme.colorScheme.onSurface,
       topBar = {
         Column {
           AppTopBar(
-              title = stringResource(R.string.game_player_title),
+              title = title,
+              titleContent = {
+                Text(
+                    title,
+                    modifier = Modifier.testTag(C.Tag.game_player_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+              },
               onBack = onBack,
               backTestTag = C.Tag.game_player_back,
               trailingContent = {
-                IconButton(
+                OutlinedButton(
                     onClick = { uiState.groupId?.let(onOpenGroupWorkspace) },
                     enabled = uiState.groupId != null,
                     modifier = Modifier.testTag(C.Tag.game_player_workspace),
+                    shape = MaterialTheme.shapes.medium,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                 ) {
                   Icon(
                       Icons.Outlined.Folder,
-                      contentDescription = stringResource(R.string.game_player_workspace),
+                      contentDescription = null,
+                      modifier = Modifier.size(18.dp),
+                  )
+                  Text(
+                      stringResource(R.string.game_player_workspace),
+                      modifier = Modifier.padding(start = 6.dp),
                   )
                 }
               },
@@ -186,60 +219,78 @@ private fun GameScreenPlayerContent(
       },
       bottomBar = { ScreenBottomBar(selectedTab, onTabSelected) },
   ) { contentPadding ->
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().imePadding().padding(contentPadding),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    BoxWithConstraints(
+        modifier =
+            Modifier.fillMaxSize()
+                .padding(contentPadding)
+                .consumeWindowInsets(contentPadding)
+                .imePadding(),
+        contentAlignment = Alignment.TopCenter,
     ) {
-      when {
-        uiState.isLoading -> {
-          item {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-              CircularProgressIndicator(modifier = Modifier.testTag(C.Tag.game_player_loading))
-              Text(stringResource(R.string.game_player_loading))
+      val contentWidth = maxWidth.coerceAtMost(640.dp)
+      val horizontalPadding = 16.dp
+      val minStatWidth = 104.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+      val statColumns =
+          ((contentWidth - horizontalPadding * 2 + 8.dp) / (minStatWidth + 8.dp))
+              .toInt()
+              .coerceIn(1, 3)
+      LazyColumn(
+          modifier =
+              Modifier.widthIn(max = contentWidth).fillMaxSize().testTag(C.Tag.game_player_list),
+          contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 12.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        when {
+          uiState.isLoading -> {
+            item {
+              Column(
+                  modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  verticalArrangement = Arrangement.spacedBy(12.dp),
+              ) {
+                CircularProgressIndicator(modifier = Modifier.testTag(C.Tag.game_player_loading))
+                Text(stringResource(R.string.game_player_loading))
+              }
             }
           }
-        }
-        character == null -> {
-          val error = uiState.error
-          item {
-            Text(
-                text = error ?: stringResource(R.string.game_player_empty),
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .padding(vertical = 32.dp)
-                        .testTag(
-                            if (error == null) C.Tag.game_player_empty else C.Tag.game_player_error
-                        ),
-                color =
-                    if (error == null) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.error,
+          character == null -> {
+            val error = uiState.error
+            item {
+              Text(
+                  text = error ?: stringResource(R.string.game_player_empty),
+                  modifier =
+                      Modifier.fillMaxWidth()
+                          .padding(vertical = 32.dp)
+                          .testTag(
+                              if (error == null) C.Tag.game_player_empty else C.Tag.game_player_error
+                          ),
+                  color =
+                      if (error == null) MaterialTheme.colorScheme.onSurface
+                      else MaterialTheme.colorScheme.error,
+              )
+            }
+          }
+          else -> {
+            playerCharacterSection(
+                sheet = character.character,
+                statColumns = statColumns,
+                uiState = uiState,
+                saveSucceeded = saveSucceeded,
+                onHpChanged = onHpChanged,
+                onSave = onSave,
+                onOpenDice = onOpenDice,
             )
           }
         }
-        else -> {
-          playerCharacterSection(
-              sheet = character.character,
-              uiState = uiState,
-              saveSucceeded = saveSucceeded,
-              onHpChanged = onHpChanged,
-              onSave = onSave,
-              onOpenDice = onOpenDice,
+        // Outside the `when`: the feed shows whatever state the character sheet is in.
+        item {
+          Text(
+              stringResource(R.string.game_activity_title),
+              style = MaterialTheme.typography.titleMedium,
           )
         }
+        item { ActivityFeed(uiState.activityFeed, loadFailed = uiState.activityFeedFailed) }
       }
-      // Outside the `when`: the feed shows whatever state the character sheet is in.
-      item {
-        Text(
-            stringResource(R.string.game_activity_title),
-            style = MaterialTheme.typography.titleMedium,
-        )
-      }
-      item { ActivityFeed(uiState.activityFeed, loadFailed = uiState.activityFeedFailed) }
     }
   }
 }
@@ -294,6 +345,7 @@ private fun GameScreenPlayerPreview() {
         uiState =
             GamePlayerUiState(
                 groupId = "preview-group",
+                groupName = "Tides of the Black Depths",
                 character = character,
             ),
         saveSucceeded = false,

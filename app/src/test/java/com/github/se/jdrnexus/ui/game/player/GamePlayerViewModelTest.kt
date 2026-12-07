@@ -221,6 +221,24 @@ class GamePlayerViewModelTest {
       }
 
   @Test
+  fun campaignNameFollowsTheObservedGroupWithNoCharacterSheet() = runTest {
+    val campaign = group.copy(name = "The Sunken Crown")
+    val groups = FakeGroupRepository(campaign)
+    val viewModel = createViewModel(GroupFilesWorkspaceRepository(emptyList()), groups)
+
+    viewModel.loadSession(campaign.id)
+    assertNull(viewModel.uiState.value.groupName)
+    runCurrent()
+    assertEquals("The Sunken Crown", viewModel.uiState.value.groupName)
+    assertNull(viewModel.uiState.value.character)
+
+    groups.emit(campaign.copy(name = "The Hollow Crown"))
+    runCurrent()
+
+    assertEquals("The Hollow Crown", viewModel.uiState.value.groupName)
+  }
+
+  @Test
   fun loadsOwnCharacterFromTheWholeGroupTree() = runTest {
     val workspace =
         GroupFilesWorkspaceRepository(
@@ -303,17 +321,24 @@ class GamePlayerViewModelTest {
 
   @Test
   fun signingBackInClearsTheSignedOutErrorAndLoadsTheCharacter() = runTest {
-    val auth = FakeAuthRepository(user = null)
+    val campaign = group.copy(name = "The Sunken Crown")
+    val auth = FakeAuthRepository(player)
     val workspace = GroupFilesWorkspaceRepository(listOf(characterFile("own", player.uid)))
-    val viewModel = createViewModel(workspace, auth = auth)
-    viewModel.loadSession(group.id)
-    advanceUntilIdle()
+    val viewModel = createViewModel(workspace, groups = FakeGroupRepository(campaign), auth = auth)
+    viewModel.loadSession(campaign.id)
+    runCurrent()
+    assertEquals("The Sunken Crown", viewModel.uiState.value.groupName)
+
+    auth.authState.value = null
+    runCurrent()
     assertEquals(SIGNED_OUT_ERROR, viewModel.uiState.value.error)
+    assertNull(viewModel.uiState.value.groupName)
 
     auth.authState.value = player
-    advanceUntilIdle()
+    runCurrent()
 
     assertNull(viewModel.uiState.value.error)
+    assertEquals("The Sunken Crown", viewModel.uiState.value.groupName)
     assertEquals("own", viewModel.uiState.value.character!!.file.id)
   }
 
@@ -849,10 +874,15 @@ class GamePlayerViewModelTest {
 
   private class FakeGroupRepository(vararg groups: CampaignGroup?) :
       GroupRepository by UnusedGroupRepository {
-    private val groupsById = groups.filterNotNull().associateBy { it.id }
+    private val groupFlows =
+        groups.filterNotNull().associate { it.id to MutableStateFlow<CampaignGroup?>(it) }
+
+    fun emit(group: CampaignGroup) {
+      groupFlows.getValue(group.id).value = group
+    }
 
     override fun getGroupFlow(groupId: String): Flow<CampaignGroup?> =
-        MutableStateFlow(groupsById[groupId])
+        groupFlows[groupId] ?: MutableStateFlow(null)
   }
 
   private class FakeAuthRepository(user: AuthUser?) : AuthRepository {
