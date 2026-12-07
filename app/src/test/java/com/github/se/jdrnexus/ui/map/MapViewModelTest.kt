@@ -516,6 +516,34 @@ class MapViewModelTest {
     assertEquals(publicCamera, viewModel.uiState.value.camera)
   }
 
+  @Test
+  fun aRetryAfterAFailedFirstLoadStillMovesTheCamera() = runTest {
+    sessions.saveNextSession(ownSession())
+    val repository =
+        FakeMapRepository(
+            listOf(game("public", dateTime = OWN_START.minusDays(1), latitude = 47.0)),
+            failure = IOException("offline"),
+        )
+    val viewModel = memberViewModel(repository)
+    runCurrent()
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+    assertEquals(
+        MapCamera(MapCoordinates(46.0, 6.0), MapViewModel.CITY_ZOOM),
+        viewModel.uiState.value.camera,
+    )
+
+    repository.failure = null
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+
+    assertEquals(listOf(OWN_ID, "public"), viewModel.uiState.value.games.map { it.id })
+    assertEquals(
+        MapCamera(MapCoordinates(47.0, 6.63), MapViewModel.CITY_ZOOM),
+        viewModel.uiState.value.camera,
+    )
+  }
+
   // ==========================================
   // PUBLIC LISTINGS
   // ==========================================

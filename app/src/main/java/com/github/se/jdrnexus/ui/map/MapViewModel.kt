@@ -60,9 +60,12 @@ class MapViewModel(
   /** The next sessions of the signed-in user's groups, as last emitted. */
   private var ownSessions: List<PlannedSession> = emptyList()
   private var hasLoadedGames = false
+  /** True once the own sessions have been emitted at least once. */
+  private var hasReceivedOwnSessions = false
   /**
-   * True while the camera follows the earliest visible session: no city search, device location or
-   * game selection has moved it yet.
+   * True while the camera follows the earliest visible session: until both the own sessions and the
+   * public listings have answered once, with no city search, device location or game selection
+   * moving it first.
    */
   private var cameraFollowsEarliestSession = true
   private var gamesJob: Job? = null
@@ -73,6 +76,7 @@ class MapViewModel(
     viewModelScope.launch {
       observeOwnSessions().collect { sessions ->
         ownSessions = sessions
+        hasReceivedOwnSessions = true
         _uiState.update { it.withAllGames() }
         centreOnEarliestGameIfAutomatic()
       }
@@ -204,13 +208,19 @@ class MapViewModel(
   /**
    * Points the camera at the visible game that starts first, while [cameraFollowsEarliestSession].
    * Called whenever the own sessions or the public listings arrive, so whichever source answers
-   * last can still bring an earlier session. [MapUiState.games] holds no own session that has
-   * started, and the loaded public listings held none when they loaded.
+   * first can be corrected by the other. Once both have answered, a later change (a session
+   * planned, cancelled or started) no longer moves the camera away from where the user looks.
+   * [MapUiState.games] holds no own session that has started, and the loaded public listings held
+   * none when they loaded.
    */
   private fun centreOnEarliestGameIfAutomatic() {
     if (!cameraFollowsEarliestSession) return
-    val earliest = _uiState.value.games.minByOrNull { it.dateTime } ?: return
-    _uiState.update { it.copy(camera = MapCamera(earliest.coordinates, CITY_ZOOM)) }
+    _uiState.value.games
+        .minByOrNull { it.dateTime }
+        ?.let { earliest ->
+          _uiState.update { it.copy(camera = MapCamera(earliest.coordinates, CITY_ZOOM)) }
+        }
+    if (hasReceivedOwnSessions && hasLoadedGames) cameraFollowsEarliestSession = false
   }
 
   /**
