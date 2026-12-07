@@ -43,8 +43,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
-import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
+import com.github.se.jdrnexus.model.sheet.CharacterAction
+import com.github.se.jdrnexus.model.sheet.CharacterStat
 import com.github.se.jdrnexus.resources.C
 
 /**

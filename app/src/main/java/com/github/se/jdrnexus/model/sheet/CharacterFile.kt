@@ -1,5 +1,6 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-package com.github.se.jdrnexus.model.filerepresentation
+package com.github.se.jdrnexus.model.sheet
 
 /** Character data with independently identified stats and actions. */
 data class CharacterFile(

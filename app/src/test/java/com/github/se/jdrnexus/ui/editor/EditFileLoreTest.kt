@@ -29,8 +29,8 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.jdrnexus.model.filerepresentation.LoreFile
-import com.github.se.jdrnexus.model.filerepresentation.LoreSection
+import com.github.se.jdrnexus.model.sheet.LoreFile
+import com.github.se.jdrnexus.model.sheet.LoreSection
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
@@ -75,12 +75,12 @@ class EditFileLoreTest {
         }
       }
     }
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("save")
 
     composeTestRule.runOnIdle { isOnline = false }
 
     composeTestRule.onNodeWithTag(C.Tag.offline_banner, useUnmergedTree = true).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.BACK).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_back).assertIsDisplayed()
 
     composeTestRule.runOnIdle { isOnline = true }
 
@@ -93,27 +93,27 @@ class EditFileLoreTest {
     composeTestRule.setContent {
       SampleAppTheme { EditFileLore(viewModel = viewModel, onBack = {}, onSaved = {}) }
     }
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).performScrollToKey("add-section")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
     composeTestRule.onNodeWithText("New section").assertIsDisplayed()
 
-    composeTestRule.onNodeWithTag(C.Tag.add_section_title).performTextReplacement("  ")
-    composeTestRule.onNodeWithTag(C.Tag.add_section_description).performTextReplacement("A draft")
-    val draftControls = listOf(C.Tag.add_section_description, C.Tag.confirm_add_section)
-    val offsets = verticalOffsets(C.Tag.add_section_title, draftControls)
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_title).performTextReplacement("  ")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_description).performTextReplacement("A draft")
+    val draftControls = listOf(C.Tag.edit_lore_new_section_description, C.Tag.edit_lore_confirm_add_section)
+    val offsets = verticalOffsets(C.Tag.edit_lore_new_section_title, draftControls)
     composeTestRule
-        .onNodeWithTag(C.Tag.confirm_add_section)
+        .onNodeWithTag(C.Tag.edit_lore_confirm_add_section)
         .assertTextContains("Confirm new section")
         .performClick()
 
     composeTestRule
         .onNode(
             hasText("Section title cannot be empty.") and
-                hasAnyAncestor(hasTestTag(C.Tag.add_section_title)),
+                hasAnyAncestor(hasTestTag(C.Tag.edit_lore_new_section_title)),
             useUnmergedTree = true,
         )
         .assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.add_section_description).assertTextContains("A draft")
-    assertEquals(offsets, verticalOffsets(C.Tag.add_section_title, draftControls))
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_description).assertTextContains("A draft")
+    assertEquals(offsets, verticalOffsets(C.Tag.edit_lore_new_section_title, draftControls))
     composeTestRule.runOnIdle {
       assertEquals(listOf("  "), viewModel.titleEdits)
       assertEquals(listOf("A draft"), viewModel.descriptionEdits)
@@ -134,8 +134,8 @@ class EditFileLoreTest {
 
     val existingBackground =
         titleSupportingBackground(C.Tag.editLoreSectionTitle(section.sectionID))
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).performScrollToKey("add-section")
-    val newBackground = titleSupportingBackground(C.Tag.add_section_title)
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
+    val newBackground = titleSupportingBackground(C.Tag.edit_lore_new_section_title)
 
     assertEquals(LightColorScheme.background, existingBackground)
     assertTrue(newBackground.luminance() < existingBackground.luminance())
@@ -190,7 +190,7 @@ class EditFileLoreTest {
     composeTestRule.setContent {
       SampleAppTheme { EditFileLore(viewModel = viewModel, onBack = {}, onSaved = { saved++ }) }
     }
-    val list = composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST)
+    val list = composeTestRule.onNodeWithTag(C.Tag.edit_lore_list)
     val save = composeTestRule.onNodeWithTag(C.Tag.edit_lore_save)
     list.performScrollToKey("save")
     save.assertIsEnabled().performClick()
@@ -240,15 +240,15 @@ class EditFileLoreTest {
     restorationTester.setContent {
       SampleAppTheme { EditFileLore(viewModel = viewModel, onBack = {}, onSaved = {}) }
     }
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).performScrollToKey("add-section")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
 
-    composeTestRule.onNodeWithTag(C.Tag.add_section_title).performTextReplacement("Geography")
-    composeTestRule.onNodeWithTag(C.Tag.add_section_description).performTextReplacement("Mountains")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_title).performTextReplacement("Geography")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_description).performTextReplacement("Mountains")
     restorationTester.emulateSavedInstanceStateRestore()
 
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).performScrollToKey("add-section")
-    composeTestRule.onNodeWithTag(C.Tag.add_section_title).assertTextContains("Geography")
-    composeTestRule.onNodeWithTag(C.Tag.add_section_description).assertTextContains("Mountains")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_title).assertTextContains("Geography")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_description).assertTextContains("Mountains")
   }
 
   /** Loads [file] from an in-memory repository and waits for editable content. */

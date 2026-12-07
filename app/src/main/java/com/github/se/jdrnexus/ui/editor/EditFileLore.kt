@@ -37,15 +37,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.filerepresentation.LoreSection
+import com.github.se.jdrnexus.model.sheet.LoreSection
 import com.github.se.jdrnexus.resources.C
-
-/** Test tags exposed by the lore editor for UI tests. */
-object EditFileLoreTestTags {
-  const val LIST = "edit_lore_list"
-  const val SECTIONS_LIST = "edit_lore_sections"
-  const val BACK = "edit_lore_back"
-}
 
 /**
  * Displays an editor for a lore file, including its title, sections, validation messages, and save
@@ -70,7 +63,7 @@ fun EditFileLore(
       loadingMessage = stringResource(R.string.edit_lore_loading),
       hasContent = state.lore != null,
       screenTitle = stringResource(R.string.edit_lore_title),
-      backTestTag = EditFileLoreTestTags.BACK,
+      backTestTag = C.Tag.edit_lore_back,
       error = state.error,
       emptyMessage = stringResource(R.string.edit_lore_empty),
       onBack = onBack,
@@ -84,7 +77,7 @@ fun EditFileLore(
             Modifier.fillMaxSize()
                 .imePadding()
                 .padding(horizontal = 12.dp, vertical = 8.dp)
-                .testTag(EditFileLoreTestTags.LIST),
+                .testTag(C.Tag.edit_lore_list),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       item(key = "lore-title") {
@@ -101,7 +94,7 @@ fun EditFileLore(
         EditFileSectionHeading(
             title = stringResource(R.string.edit_lore_sections_title),
             count = lore.sections.size,
-            modifier = Modifier.fillMaxWidth().testTag(EditFileLoreTestTags.SECTIONS_LIST),
+            modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_lore_sections),
             singularCountLabel = stringResource(R.string.edit_lore_section_singular),
             pluralCountLabel = stringResource(R.string.edit_lore_section_plural),
         )
@@ -135,14 +128,14 @@ fun EditFileLore(
             LoreSectionTitleField(
                 value = state.newSectionTitle,
                 onValueChange = viewModel::onAddLoreSectionTitleChange,
-                modifier = Modifier.fillMaxWidth().testTag(C.Tag.add_section_title),
+                modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_lore_new_section_title),
                 error = newSectionTitleError,
                 enabled = enabled,
             )
             OutlinedTextField(
                 value = state.newSectionDescription,
                 onValueChange = viewModel::onAddLoreSectionDescriptionChange,
-                modifier = Modifier.fillMaxWidth().testTag(C.Tag.add_section_description),
+                modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_lore_new_section_description),
                 label = { Text(stringResource(R.string.edit_lore_content_label)) },
                 minLines = 2,
                 enabled = enabled,
@@ -150,7 +143,7 @@ fun EditFileLore(
             OutlinedButton(
                 onClick = viewModel::addLoreSection,
                 enabled = enabled,
-                modifier = Modifier.fillMaxWidth().testTag(C.Tag.confirm_add_section),
+                modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_lore_confirm_add_section),
                 shape = RoundedCornerShape(8.dp),
             ) {
               Icon(Icons.Default.Check, contentDescription = null)

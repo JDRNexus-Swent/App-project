@@ -41,9 +41,11 @@ import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
-import com.github.se.jdrnexus.ui.personalSpace.LoadState
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.FolderCardAction
+import com.github.se.jdrnexus.utils.assertSharedFolderCard
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
