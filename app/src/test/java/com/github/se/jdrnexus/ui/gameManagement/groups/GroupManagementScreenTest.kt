@@ -302,6 +302,7 @@ class GroupManagementScreenTest {
           onBack = { backs++ },
           onGroupDeleted = { groupDeletedCalls++ },
           onTabSelected = { tabs += it },
+          renderDialogsAsWindow = false,
       )
     }
   }

@@ -19,8 +19,9 @@ data class CampaignGroup(
     // might be interesting to add longitude latitude here when we will do the map
 ) {
   /**
-   * Converts the [CampaignGroup] object into a Map for safe Firestore updates. The [id] is
-   * deliberately excluded to prevent accidental overwrites of the document's reference key.
+   * The fields the Game Master may update: its name and description, as a Map for Firestore. The
+   * [id] (the document's key), [gameMasterId] and [participantIds] are left out, so an update never
+   * overwrites a member added or removed since the group was read.
    *
    * @return A map containing the updatable fields of the campaign group.
    */
@@ -28,8 +29,6 @@ data class CampaignGroup(
     return mapOf(
         "name" to name,
         "description" to description,
-        "gameMasterId" to gameMasterId,
-        "participantIds" to participantIds,
     )
   }
 

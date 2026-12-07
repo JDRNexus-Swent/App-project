@@ -335,6 +335,8 @@ object C {
     const val group_management_cancel = "group_management_cancel"
     const val group_management_retry = "group_management_retry"
     const val group_management_edit_description = "group_management_edit_description"
+    const val group_management_description_dialog = "group_management_description_dialog"
+    const val group_management_description_close = "group_management_description_close"
     const val group_management_description_field = "group_management_description_field"
     const val group_management_description_save = "group_management_description_save"
     const val group_management_description_cancel = "group_management_description_cancel"

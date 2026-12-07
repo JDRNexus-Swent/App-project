@@ -31,11 +31,12 @@ interface GroupRepository {
   suspend fun createGroup(group: CampaignGroup): Result<Unit>
 
   /**
-   * Updates an existing campaign group in the database. This is used when a Game Master changes the
-   * group's settings, name, or metadata, triggering real-time sync.
+   * Updates the name and description of an existing campaign group: only those fields of [group]
+   * are written, so its members are never overwritten. Used when the Game Master edits the group.
    *
-   * The group's root folder is renamed in the same batch, so both names always match. Fails if the
-   * group or its root folder does not exist.
+   * In the same transaction the group's root folder is renamed and, when the group has a map
+   * listing, the listing gets the new name and description, so they always match the group. Fails
+   * if the group or its root folder does not exist.
    *
    * @param group The updated [CampaignGroup] object.
    * @return A [Result] indicating success or failure.

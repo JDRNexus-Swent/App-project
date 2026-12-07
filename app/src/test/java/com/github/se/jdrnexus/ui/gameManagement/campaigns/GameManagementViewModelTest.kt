@@ -538,6 +538,20 @@ class GameManagementViewModelTest {
   }
 
   @Test
+  fun aCancelledDescriptionIsGoneWhenTheDialogReopens() = runTest {
+    val viewModel =
+        createViewModel(FakeGroupRepository { flowOf(emptyList()) }, FakeAuthRepository())
+    advanceUntilIdle()
+
+    viewModel.openCreateDialog()
+    viewModel.onGroupDescriptionChanged("A drowned city.")
+    viewModel.closeCreateDialog()
+    viewModel.openCreateDialog()
+
+    assertEquals("", viewModel.uiState.value.groupDescription)
+  }
+
+  @Test
   fun createDialogCannotCloseWhileGroupWriteIsPending() = runTest {
     val createGate = CompletableDeferred<Unit>()
     val repository = FakeGroupRepository(createGate = createGate, groups = { flowOf(emptyList()) })

@@ -377,8 +377,8 @@ internal fun JoinGroupDialog(
 }
 
 /**
- * The card, serif title and close button shared by the invite and join dialogs. The close button
- * and, in a window, back or a tap outside always close the dialog.
+ * The card, serif title and close button shared by the invite, join and description dialogs. The
+ * close button and, in a window, back or a tap outside call [onDismiss].
  *
  * @param tag test tag of the card.
  * @param closeTag test tag of the close button.
@@ -386,7 +386,7 @@ internal fun JoinGroupDialog(
  * @param content the dialog's body, placed under the title.
  */
 @Composable
-private fun GameManagementDialogFrame(
+internal fun GameManagementDialogFrame(
     title: String,
     tag: String,
     closeTag: String,
@@ -433,11 +433,9 @@ private fun GameManagementDialogFrame(
   }
 }
 
-/**
- * Text field colours of the join dialog's code field, so typed text stays readable in both themes.
- */
+/** Text field colours of the Campaigns dialogs, so typed text stays readable in both themes. */
 @Composable
-private fun gameManagementFieldColors(colors: GameManagementColors): TextFieldColors =
+internal fun gameManagementFieldColors(colors: GameManagementColors): TextFieldColors =
     OutlinedTextFieldDefaults.colors(
         focusedContainerColor = colors.raised,
         unfocusedContainerColor = colors.raised,

@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Login
@@ -85,6 +87,7 @@ import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupManagementScreen
 import com.github.se.jdrnexus.ui.gameManagement.groups.InviteDialog
 import com.github.se.jdrnexus.ui.gameManagement.groups.JoinGroupDialog
+import com.github.se.jdrnexus.ui.gameManagement.groups.gameManagementFieldColors
 import com.github.se.jdrnexus.ui.help.HelpSheet
 import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.profile.PROFILE_BUTTON_EDGE_INSET
@@ -173,6 +176,7 @@ fun GameManagementScreen(
       uiState = uiState,
       onCreateGroupClick = gameManagementViewModel::openCreateDialog,
       onGroupNameChanged = gameManagementViewModel::onGroupNameChanged,
+      onGroupDescriptionChanged = gameManagementViewModel::onGroupDescriptionChanged,
       onCreateGroup = { gameManagementViewModel.createGroup(uiState.groupName) },
       onDismissCreateDialog = gameManagementViewModel::closeCreateDialog,
       onRetryLoad = gameManagementViewModel::loadGroups,
@@ -402,6 +406,7 @@ internal fun GameManagementScreenContent(
         isOnline = isOnline,
         renderAsWindow = renderDialogsAsWindow,
         onNameChanged = onGroupNameChanged,
+        onDescriptionChanged = onGroupDescriptionChanged,
         onCreate = onCreateGroup,
         onDismiss = onDismissCreateDialog,
     )
@@ -1052,8 +1057,9 @@ private fun OutlinedActionButton(
 }
 
 /**
- * Collects the required group name and reports validation, progress, and creation errors. While
- * [isOnline] is false, "Create group" is disabled and a "Needs a connection" line explains why.
+ * Collects the required group name and the optional description, and reports validation, progress,
+ * and creation errors. While [isOnline] is false, "Create group" is disabled and a "Needs a
+ * connection" line explains why.
  */
 @Composable
 private fun CreateGroupDialog(
@@ -1062,6 +1068,7 @@ private fun CreateGroupDialog(
     isOnline: Boolean,
     renderAsWindow: Boolean,
     onNameChanged: (String) -> Unit,
+    onDescriptionChanged: (String) -> Unit,
     onCreate: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1069,6 +1076,7 @@ private fun CreateGroupDialog(
   val nameIsEmpty = uiState.groupName.isBlank()
   val showRequiredError = nameTouched && nameIsEmpty
   val isFailure = uiState.createError.isNotEmpty() && !nameIsEmpty
+  val fieldColors = gameManagementFieldColors(colors)
   val dialogContent: @Composable () -> Unit = {
     Column(
         modifier =
@@ -1076,6 +1084,8 @@ private fun CreateGroupDialog(
                 .clip(RoundedCornerShape(18.dp))
                 .background(colors.card)
                 .border(1.dp, colors.outline, RoundedCornerShape(18.dp))
+                // Scrolls when the screen is too short for both fields, e.g. in landscape.
+                .verticalScroll(rememberScrollState())
                 .padding(18.dp)
                 .testTag(GameManagementTestTags.CREATE_GROUP_DIALOG),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1123,18 +1133,35 @@ private fun CreateGroupDialog(
               Text("Choose a name your party will recognize.", color = colors.secondaryText)
             }
           },
-          colors =
-              androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                  focusedContainerColor = colors.raised,
-                  unfocusedContainerColor = colors.raised,
-                  disabledContainerColor = colors.raised,
-                  focusedBorderColor = colors.accent,
-                  unfocusedBorderColor = colors.outline,
-                  focusedTextColor = colors.text,
-                  unfocusedTextColor = colors.text,
-                  cursorColor = colors.accent,
-              ),
+          colors = fieldColors,
           modifier = Modifier.fillMaxWidth().testTag(GameManagementTestTags.GROUP_NAME_FIELD),
+      )
+      Text(
+          stringResource(R.string.create_group_description_title),
+          color = colors.text,
+          fontSize = 11.sp,
+      )
+      OutlinedTextField(
+          value = uiState.groupDescription,
+          onValueChange = onDescriptionChanged,
+          enabled = !uiState.isCreatingGroup,
+          placeholder = { Text(stringResource(R.string.create_group_description_placeholder)) },
+          minLines = 2,
+          maxLines = 4,
+          shape = RoundedCornerShape(10.dp),
+          keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+          supportingText = {
+            Text(
+                stringResource(
+                    R.string.group_description_counter,
+                    uiState.groupDescription.length,
+                    CampaignGroup.MAX_DESCRIPTION_LENGTH,
+                ),
+                color = colors.secondaryText,
+            )
+          },
+          colors = fieldColors,
+          modifier = Modifier.fillMaxWidth().testTag(C.Tag.create_group_description),
       )
       if (uiState.isCreatingGroup) {
         Text("Creating your group. Please wait...", color = colors.secondaryText, fontSize = 11.sp)

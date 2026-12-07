@@ -23,8 +23,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Lets any member of the group [groupId] see its members, and its Game Master remove a player or
- * delete the group.
+ * Lets any member of the group [groupId] see its members, and its Game Master remove a player, edit
+ * the group's description or delete the group.
  *
  * The members come from [GroupRepository.getGroupFlow], so the list follows every change while the
  * screen is open. Each member is named and pictured by their profile
@@ -58,6 +58,9 @@ class GroupManagementViewModel(
   )
 
   private val profiles = MutableStateFlow(ProfileReadState())
+
+  /** The group as last read; the description editor starts from it and saves a copy of it. */
+  private var currentGroup: CampaignGroup? = null
 
   /** The collection of the group; it ends at the first error, and only [retry] starts another. */
   private var groupJob: Job? = null
@@ -105,13 +108,39 @@ class GroupManagementViewModel(
         }
       }
 
-  override fun openDescriptionEditor() {}
+  override fun openDescriptionEditor() {
+    val group = currentGroup ?: return
+    if (!_uiState.value.canManage) return
+    _uiState.update { it.copy(descriptionDraft = group.description) }
+  }
 
-  override fun onDescriptionChange(text: String) {}
+  override fun onDescriptionChange(text: String) {
+    _uiState.update { state ->
+      state.descriptionDraft?.let {
+        state.copy(descriptionDraft = text.take(CampaignGroup.MAX_DESCRIPTION_LENGTH))
+      } ?: state
+    }
+  }
 
-  override fun closeDescriptionEditor() {}
+  override fun closeDescriptionEditor() {
+    if (_uiState.value.isWorking) return
+    _uiState.update {
+      it.copy(
+          descriptionDraft = null,
+          error = it.error.takeIf { error -> error != GroupManagementError.EDIT_FAILED },
+      )
+    }
+  }
 
-  override fun saveDescription() {}
+  override fun saveDescription() {
+    val group = currentGroup ?: return
+    val description = _uiState.value.descriptionDraft?.trim() ?: return
+    runAction(GroupManagementError.EDIT_FAILED) {
+      groupRepository.updateGroup(group.copy(description = description)).onSuccess {
+        _uiState.update { it.copy(descriptionDraft = null) }
+      }
+    }
+  }
 
   /**
    * Reads the profiles of the [memberIds] not found yet. The members of a read still running are
@@ -140,6 +169,7 @@ class GroupManagementViewModel(
       _uiState.update { it.copy(isLoading = false, isGroupDeleted = true) }
       return
     }
+    currentGroup = group
     val gameMaster = group.gameMasterId
     fun member(uid: String): GroupMember {
       val profile = profiles.found[uid]

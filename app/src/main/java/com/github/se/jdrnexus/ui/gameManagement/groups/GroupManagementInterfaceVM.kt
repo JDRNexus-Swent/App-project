@@ -48,7 +48,8 @@ enum class GroupManagementError {
  * @property members The Game Master first, then the players.
  * @property isLoading True until the group and its members' profiles are read for the first time.
  * @property canManage True when the signed-in user is the Game Master of the group.
- * @property isWorking True while a removal or the deletion of the group is running.
+ * @property isWorking True while a removal, the deletion of the group or the saving of its
+ *   description is running.
  * @property error The last failure, cleared when the next action starts.
  * @property isGroupDeleted True once the group no longer exists; the screen then leaves.
  * @property descriptionDraft The description being edited, or null when the edit dialog is closed.

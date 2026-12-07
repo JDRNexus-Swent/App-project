@@ -242,6 +242,7 @@ class GameManagementViewModel(
       it.copy(
           isCreateDialogOpen = true,
           groupName = "",
+          groupDescription = "",
           createState = GroupActionState.Idle,
       )
     }
@@ -260,12 +261,14 @@ class GameManagementViewModel(
   }
 
   /** Updates the dialog description, cut to [CampaignGroup.MAX_DESCRIPTION_LENGTH]. */
-  fun onGroupDescriptionChanged(text: String) {}
+  fun onGroupDescriptionChanged(text: String) {
+    _uiState.update { it.copy(groupDescription = text.take(CampaignGroup.MAX_DESCRIPTION_LENGTH)) }
+  }
 
   /** Closes the dialog unless a group creation request is still in progress. */
   fun closeCreateDialog() {
     if (_uiState.value.isCreatingGroup) return
-    _uiState.update { it.copy(isCreateDialogOpen = false, groupName = "") }
+    _uiState.update { it.copy(isCreateDialogOpen = false, groupName = "", groupDescription = "") }
   }
 
   /** Clears a success message after the screen has displayed it. */
@@ -348,6 +351,7 @@ class GameManagementViewModel(
     if (_uiState.value.createState == GroupActionState.Loading) return
     val userId = currentUserId
     val cleanName = name.trim()
+    val description = _uiState.value.groupDescription.trim()
     val error =
         when {
           userId == null -> "You must be signed in to create a group."
@@ -369,6 +373,7 @@ class GameManagementViewModel(
                   CampaignGroup(
                       id = newGroupId,
                       name = cleanName,
+                      description = description,
                       gameMasterId = requireNotNull(userId),
                       participantIds = listOf(userId),
                   )
@@ -381,6 +386,7 @@ class GameManagementViewModel(
               createState = GroupActionState.Success(group.id, "${group.name} was created."),
               isCreateDialogOpen = false,
               groupName = "",
+              groupDescription = "",
           )
         }
       } catch (cancellation: CancellationException) {
