@@ -70,7 +70,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.filerepresentation.characterSheetSummary
+import com.github.se.jdrnexus.model.sheet.characterSheetSummary
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
