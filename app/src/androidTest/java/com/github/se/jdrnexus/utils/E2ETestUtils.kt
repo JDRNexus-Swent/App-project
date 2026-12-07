@@ -39,7 +39,8 @@ fun ComposeTestRule.signUpNewUser(
     password: String = E2E_PASSWORD,
 ) {
   waitForTag(C.Tag.sign_in_sign_up)
-  onNodeWithTag("sign_in_scroll_container").performScrollToNode(hasTestTag(C.Tag.sign_in_sign_up))
+  onNodeWithTag(C.Tag.sign_in_scroll_container)
+      .performScrollToNode(hasTestTag(C.Tag.sign_in_sign_up))
   onNodeWithTag(C.Tag.sign_in_sign_up).performClick()
 
   waitForTag(C.Tag.sign_up_username)

@@ -24,7 +24,6 @@ import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.ui.home.TestTags
 import com.github.se.jdrnexus.utils.signUpNewUser
 import com.github.se.jdrnexus.utils.waitForTag
 import com.github.se.jdrnexus.utils.waitForText
@@ -94,11 +93,11 @@ class CharacterEditionE2ETest {
   @Test
   fun new_user_can_edit_a_prefilled_character_from_personal_space() {
     signUpNewUser()
-    composeRule.waitForTag(TestTags.TITLE)
+    composeRule.waitForTag(C.Tag.home_title)
 
     val fileId = seedCharacter()
 
-    composeRule.onNodeWithTag(TestTags.PSPACEBUTTON).performClick()
+    composeRule.onNodeWithTag(C.Tag.home_personal_space_button).performClick()
     composeRule.waitForText("CHARACTER SHEET") // collect file from firestore
     composeRule.onNodeWithText("1 items").assertIsDisplayed()
 
@@ -171,8 +170,8 @@ class CharacterEditionE2ETest {
   }
 
   private fun openPersonalSpace() {
-    composeRule.waitForTag(TestTags.TITLE)
-    composeRule.onNodeWithTag(TestTags.PSPACEBUTTON).performClick()
+    composeRule.waitForTag(C.Tag.home_title)
+    composeRule.onNodeWithTag(C.Tag.home_personal_space_button).performClick()
     waitForContentDescription("Add item")
   }
 

@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -31,7 +32,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.github.se.jdrnexus.MainActivity
 import com.github.se.jdrnexus.model.soundboard.SoundboardRepositoryProvider
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.ui.home.TestTags
+import com.github.se.jdrnexus.utils.E2E_TIMEOUT_MS
 import com.github.se.jdrnexus.utils.signUpNewUser
 import com.github.se.jdrnexus.utils.waitForTag
 import com.github.se.jdrnexus.utils.waitForText
@@ -45,6 +46,7 @@ import kotlinx.coroutines.withTimeout
 import org.hamcrest.Matchers.allOf
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Rule
@@ -82,6 +84,18 @@ class SoundboardE2ETest {
     private const val TRACK_NAME = "e2e_ambience"
 
     private const val BOARD_NAME = "E2E tavern"
+
+    /** Length of the test mp3, in seconds; the position wraps back to 0 at this value. */
+    private const val TRACK_LENGTH_S = 20
+
+    /** How long the test keeps Home on screen while the music should go on playing. */
+    private const val HOME_STAY_MS = 6_000L
+
+    /**
+     * Least progress, in seconds, the position must show after [HOME_STAY_MS] on Home. One second
+     * below the stay: the shown time is rounded down to the second, so it can lag by under one.
+     */
+    private const val MIN_ADVANCE_ON_HOME_S = 5
 
     @BeforeClass @JvmStatic fun configureFirebaseEmulators() = TestFirebaseEmulators.configure()
   }
@@ -135,10 +149,10 @@ class SoundboardE2ETest {
     // Unique per run, so two runs never collide on the Auth emulator (TESTING.md §5).
     val suffix = UUID.randomUUID().toString().take(8)
     composeRule.signUpNewUser("e2e_sound_$suffix", "e2e_sound_$suffix@example.com")
-    composeRule.waitForTag(TestTags.TITLE)
+    composeRule.waitForTag(C.Tag.home_title)
 
     // Home → empty soundboard → editor.
-    composeRule.onNodeWithTag(TestTags.SOUNDBOARDBUTTON).performClick()
+    composeRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
     composeRule.waitForTag(C.Tag.soundboard_empty)
     composeRule.onNodeWithTag(C.Tag.soundboard_edit).performClick()
     composeRule.waitForTag(C.Tag.soundboard_edit_content)
@@ -170,12 +184,23 @@ class SoundboardE2ETest {
     composeRule.onNodeWithText(TRACK_NAME).assertIsDisplayed()
 
     // Back to Home: the soundboard's ViewModel belongs to Home's back stack entry, so the music
-    // keeps playing; reopening the soundboard shows it still playing and still advancing.
+    // keeps playing while Home is shown. The position read on return proves it: a player paused on
+    // leaving and resumed on return would show about the position it had when leaving.
+    val positionBeforeLeavingS = elapsedSeconds()
     composeRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
-    composeRule.waitForTag(TestTags.TITLE)
+    composeRule.waitForTag(C.Tag.home_title)
     composeRule.onNodeWithTag(C.Tag.soundboard_content).assertDoesNotExist()
-    composeRule.onNodeWithTag(TestTags.SOUNDBOARDBUTTON).performClick()
+    stayOnHome()
+    composeRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
     composeRule.waitForTag(C.Tag.soundboard_content)
+    scrollSoundboardTo(C.Tag.soundboard_elapsed)
+    val positionAfterReturnS = elapsedSeconds()
+    // The track loops, so the position may have wrapped past its end back to the start.
+    val advancedS = (positionAfterReturnS - positionBeforeLeavingS).mod(TRACK_LENGTH_S)
+    assertTrue(
+        "Playback advanced only ${advancedS}s while Home was shown for ${HOME_STAY_MS}ms",
+        advancedS >= MIN_ADVANCE_ON_HOME_S,
+    )
     scrollSoundboardTo(C.Tag.soundboard_play_pause)
     // A wait, not a one-shot check: if the track is looping back to the start, the button briefly
     // shows the preparing spinner. A new ViewModel or a stopped player never shows Pause.
@@ -221,6 +246,32 @@ class SoundboardE2ETest {
     composeRule.waitForTag(C.Tag.soundboard_elapsed, PLAYBACK_TIMEOUT_MS)
     val first = elapsedText()
     composeRule.waitUntil(PLAYBACK_TIMEOUT_MS) { elapsedText().let { it != null && it != first } }
+  }
+
+  /**
+   * Keeps Home on screen for [HOME_STAY_MS], failing if anything else replaces it. Here the time
+   * passing is what the test checks, so this waits on the clock rather than on a UI change.
+   */
+  private fun stayOnHome() {
+    val end = SystemClock.elapsedRealtime() + HOME_STAY_MS
+    composeRule.waitUntil(HOME_STAY_MS + E2E_TIMEOUT_MS) {
+      assertTrue(
+          "Home left the screen",
+          composeRule.onAllNodesWithTag(C.Tag.home_title).fetchSemanticsNodes().isNotEmpty(),
+      )
+      SystemClock.elapsedRealtime() >= end
+    }
+  }
+
+  /**
+   * The playback position shown by the soundboard, in whole seconds. The text reads like "00:05 /
+   * 00:20": the position, then the track's length.
+   */
+  private fun elapsedSeconds(): Int {
+    val shown = requireNotNull(elapsedText()) { "The soundboard shows no playback time" }
+    return shown.substringBefore(" / ").split(":").fold(0) { total, part ->
+      total * 60 + part.trim().toInt()
+    }
   }
 
   private fun elapsedText(): String? =

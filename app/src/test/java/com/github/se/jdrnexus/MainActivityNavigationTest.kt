@@ -79,7 +79,6 @@ import com.github.se.jdrnexus.ui.editor.EditFileLoreTestTags
 import com.github.se.jdrnexus.ui.editor.EditFileViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementTestTags
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewModel
-import com.github.se.jdrnexus.ui.home.TestTags
 import com.github.se.jdrnexus.ui.personalSpace.PersonalSpaceViewModel
 import com.github.se.jdrnexus.ui.search.DocumentSearchInterfaceVM
 import com.github.se.jdrnexus.ui.search.DocumentSearchResult
@@ -135,12 +134,12 @@ class MainActivityNavigationTest {
   fun startsAtSignInAndReturnsFromSignUp() {
     showApp()
 
-    scrollToTag(SIGN_IN_SCROLL_CONTAINER, C.Tag.sign_in_sign_up)
+    scrollToTag(C.Tag.sign_in_scroll_container, C.Tag.sign_in_sign_up)
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).assertIsDisplayed().performClick()
     scrollToTag(C.Tag.sign_up_scroll_container, C.Tag.sign_up_sign_in)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).performClick()
-    scrollToTag(SIGN_IN_SCROLL_CONTAINER, C.Tag.sign_in_sign_up)
+    scrollToTag(C.Tag.sign_in_scroll_container, C.Tag.sign_in_sign_up)
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).assertIsNotDisplayed()
   }
@@ -150,7 +149,7 @@ class MainActivityNavigationTest {
     showApp(FakeAuthRepository(initialUser = null), groupRepository = groupRepository())
 
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).assertIsDisplayed()
-    composeTestRule.onAllNodesWithTag(TestTags.TITLE).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.home_title).assertCountEquals(0)
     composeTestRule.onAllNodesWithTag(C.Tag.session_loading).assertCountEquals(0)
   }
 
@@ -161,7 +160,7 @@ class MainActivityNavigationTest {
         groupRepository = groupRepository(),
     )
 
-    composeTestRule.onNodeWithTag(TestTags.TITLE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
     composeTestRule.onAllNodesWithTag(C.Tag.sign_in_submit).assertCountEquals(0)
   }
 
@@ -174,7 +173,7 @@ class MainActivityNavigationTest {
     composeTestRule.onAllNodesWithTag(C.Tag.sign_in_submit).assertCountEquals(0)
 
     composeTestRule.runOnIdle { authState.tryEmit(FakeAuthRepository.TEST_USER) }
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
 
     composeTestRule.onAllNodesWithTag(C.Tag.session_loading).assertCountEquals(0)
     composeTestRule.onAllNodesWithTag(C.Tag.sign_in_submit).assertCountEquals(0)
@@ -184,7 +183,7 @@ class MainActivityNavigationTest {
   fun sessionEndingOnAnotherScreenReturnsToSignIn() {
     val repository = FakeAuthRepository(initialUser = FakeAuthRepository.TEST_USER)
     showApp(repository, groupRepository = groupRepository())
-    composeTestRule.onNodeWithTag(TestTags.DICEBUTTON).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.home_dice_button).performClick()
     waitForTag(C.Tag.dice_offline_screen)
 
     composeTestRule.runOnIdle { repository.endSession() }
@@ -194,7 +193,7 @@ class MainActivityNavigationTest {
     composeTestRule.waitForIdle()
 
     composeTestRule.onAllNodesWithTag(C.Tag.dice_offline_screen).assertCountEquals(0)
-    composeTestRule.onAllNodesWithTag(TestTags.TITLE).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.home_title).assertCountEquals(0)
   }
 
   @Test
@@ -208,7 +207,7 @@ class MainActivityNavigationTest {
     showApp(repository, groupRepository = groupRepository(), authViewModel = viewModel)
     waitForTag(C.Tag.sign_in_submit)
 
-    composeTestRule.onAllNodesWithTag(TestTags.TITLE).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.home_title).assertCountEquals(0)
     assertEquals(false, viewModel.sessionEnded.value)
   }
 
@@ -218,9 +217,9 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_in_email).performTextInput("hero@example.com")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_password).performTextInput("secret1")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
-    waitForTag(TestTags.LOGOUT)
+    waitForTag(C.Tag.home_logout)
 
-    composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
     waitForTag(C.Tag.sign_in_email)
 
     composeTestRule.onNodeWithTag(C.Tag.sign_in_email).assert(hasEditableText(""))
@@ -234,7 +233,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_in_email).performTextInput("hero@example.com")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_password).performTextInput("secret1")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
 
     composeTestRule.onNodeWithTag(C.Tag.offline_banner, useUnmergedTree = true).assertIsDisplayed()
 
@@ -250,7 +249,7 @@ class MainActivityNavigationTest {
   @Test
   fun rapidSignUpTapsDoNotStackScreensOrLeaveNavigationBlank() {
     showApp()
-    scrollToTag(SIGN_IN_SCROLL_CONTAINER, C.Tag.sign_in_sign_up)
+    scrollToTag(C.Tag.sign_in_scroll_container, C.Tag.sign_in_sign_up)
 
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).performTouchInput {
       repeat(10) { click() }
@@ -285,17 +284,17 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_in_password).performTextInput("secret1")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
 
-    waitForTag(TestTags.TITLE)
-    composeTestRule.onNodeWithTag(TestTags.TITLE).assertIsDisplayed()
+    waitForTag(C.Tag.home_title)
+    composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).assertIsNotDisplayed()
     assertEquals(1, repository.signInCalls)
     assertEquals(FakeAuthRepository.TEST_USER, repository.currentUser)
 
-    composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
     waitForTag(C.Tag.sign_in_sign_up)
-    scrollToTag(SIGN_IN_SCROLL_CONTAINER, C.Tag.sign_in_sign_up)
+    scrollToTag(C.Tag.sign_in_scroll_container, C.Tag.sign_in_sign_up)
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(TestTags.TITLE).assertIsNotDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsNotDisplayed()
     assertEquals(null, repository.currentUser)
   }
 
@@ -305,15 +304,15 @@ class MainActivityNavigationTest {
     showApp(repository)
 
     assertEquals(null, repository.currentUser)
-    scrollToTag(SIGN_IN_SCROLL_CONTAINER, C.Tag.sign_in_sign_up)
+    scrollToTag(C.Tag.sign_in_scroll_container, C.Tag.sign_in_sign_up)
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).performClick()
     composeTestRule.onNodeWithTag(C.Tag.sign_up_username).performTextInput("Ranger")
     composeTestRule.onNodeWithTag(C.Tag.sign_up_email).performTextInput("hero@example.com")
     composeTestRule.onNodeWithTag(C.Tag.sign_up_password).performTextInput("secret1")
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
-    waitForTag(TestTags.TITLE)
-    composeTestRule.onNodeWithTag(TestTags.TITLE).assertIsDisplayed()
+    waitForTag(C.Tag.home_title)
+    composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).assertIsNotDisplayed()
     assertEquals(1, repository.signUpCalls)
     assertEquals(FakeAuthRepository.TEST_USER, repository.currentUser)
@@ -331,14 +330,14 @@ class MainActivityNavigationTest {
 
     assertEquals(0, repository.signInCalls)
     assertEquals(null, repository.currentUser)
-    composeTestRule.onAllNodesWithTag(TestTags.TITLE).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.home_title).assertCountEquals(0)
   }
 
   @Test
   fun systemBackFromSignUpNeverShowsSignUpErrorsOnSignIn() {
     val repository = FakeAuthRepository().apply { signUpResult = CompletableDeferred() }
     showApp(repository)
-    scrollToTag(SIGN_IN_SCROLL_CONTAINER, C.Tag.sign_in_sign_up)
+    scrollToTag(C.Tag.sign_in_scroll_container, C.Tag.sign_in_sign_up)
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).performClick()
     composeTestRule.onNodeWithTag(C.Tag.sign_up_username).performTextInput("Ranger")
     composeTestRule.onNodeWithTag(C.Tag.sign_up_email).performTextInput("hero@example.com")
@@ -365,15 +364,15 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_in_email).performTextInput("hero@example.com")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_password).performTextInput("secret1")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
 
-    composeTestRule.onNodeWithTag(TestTags.DICEBUTTON).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.home_dice_button).performClick()
     waitForTag(C.Tag.dice_offline_screen)
     composeTestRule.onNodeWithTag(C.Tag.dice_offline_screen).assertIsDisplayed()
     rollTheDice()
     composeTestRule.onNodeWithTag(C.Tag.dice_offline_close).performClick()
 
-    composeTestRule.onNodeWithTag(TestTags.TITLE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.dice_offline_screen).assertIsNotDisplayed()
     assertEquals(emptyList<Pair<String, DiceRollResult>>(), diceRepository.savedRolls)
   }
@@ -388,7 +387,7 @@ class MainActivityNavigationTest {
 
     composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
 
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
     composeTestRule.onAllNodesWithTag(C.Tag.profile_username).assertCountEquals(0)
   }
 
@@ -398,7 +397,7 @@ class MainActivityNavigationTest {
 
     Espresso.pressBack()
 
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
     composeTestRule.onAllNodesWithTag(C.Tag.profile_username).assertCountEquals(0)
   }
 
@@ -408,7 +407,7 @@ class MainActivityNavigationTest {
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
 
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
     composeTestRule.onAllNodesWithTag(C.Tag.profile_username).assertCountEquals(0)
   }
 
@@ -468,7 +467,7 @@ class MainActivityNavigationTest {
         composeTestRule.onNodeWithTag(C.Tag.open_profile).performClick()
         waitForTag(C.Tag.profile_username)
         composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
-        waitForTag(TestTags.TITLE)
+        waitForTag(C.Tag.home_title)
         composeTestRule.waitForIdle()
       }
 
@@ -493,7 +492,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
 
     // One back leaves the profile: a second profile entry would still be on screen.
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
     composeTestRule.onAllNodesWithTag(C.Tag.profile_username).assertCountEquals(0)
   }
 
@@ -523,7 +522,7 @@ class MainActivityNavigationTest {
         profileRepository = profiles,
     )
     signIn()
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
     composeTestRule.waitForIdle()
     composeTestRule
         .onAllNodesWithTag(C.Tag.open_profile_picture, useUnmergedTree = true)
@@ -534,7 +533,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.open_profile).performClick()
     waitForTag(C.Tag.profile_username)
     composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
     composeTestRule.waitUntil(5_000) {
       composeTestRule
           .onAllNodesWithTag(C.Tag.open_profile_picture, useUnmergedTree = true)
@@ -561,8 +560,8 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_in_email).performTextInput("hero@example.com")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_password).performTextInput("secret1")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
-    waitForTag(TestTags.TITLE)
-    composeTestRule.onNodeWithTag(TestTags.DICEBUTTON).performClick()
+    waitForTag(C.Tag.home_title)
+    composeTestRule.onNodeWithTag(C.Tag.home_dice_button).performClick()
     waitForTag(C.Tag.dice_offline_close)
 
     composeTestRule.onNodeWithTag(C.Tag.dice_offline_close).performTouchInput {
@@ -570,7 +569,7 @@ class MainActivityNavigationTest {
       click()
     }
 
-    composeTestRule.onNodeWithTag(TestTags.TITLE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
   }
 
   @Test
@@ -582,20 +581,20 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_in_email).performTextInput("hero@example.com")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_password).performTextInput("secret1")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
 
-    composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
-    composeTestRule.onNodeWithTag(TestTags.DICEBUTTON).assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(TestTags.SOUNDBOARDBUTTON).assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(TestTags.PSPACEBUTTON).assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(TestTags.DICEBUTTON).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.home_dice_button).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.home_personal_space_button).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.home_dice_button).performClick()
     composeTestRule.onAllNodesWithTag(C.Tag.dice_offline_screen).assertCountEquals(0)
     repository.signOutResult?.complete(AuthResult.Success(Unit))
 
     waitForTag(C.Tag.sign_in_sign_up)
-    scrollToTag(SIGN_IN_SCROLL_CONTAINER, C.Tag.sign_in_sign_up)
+    scrollToTag(C.Tag.sign_in_scroll_container, C.Tag.sign_in_sign_up)
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(TestTags.TITLE).assertIsNotDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsNotDisplayed()
     assertEquals(null, repository.currentUser)
   }
 
@@ -622,16 +621,16 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_in_email).performTextInput("hero@example.com")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_password).performTextInput("secret1")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
 
-    composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
     composeTestRule.waitUntil(5_000) {
       viewModel.uiState.value.status is AuthStatus.Error &&
-          composeTestRule.onAllNodesWithTag(TestTags.LOGOUT).fetchSemanticsNodes().isNotEmpty()
+          composeTestRule.onAllNodesWithTag(C.Tag.home_logout).fetchSemanticsNodes().isNotEmpty()
     }
 
-    composeTestRule.onNodeWithTag(TestTags.TITLE).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(TestTags.DICEBUTTON).assertIsDisplayed().performClick()
+    composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.home_dice_button).assertIsDisplayed().performClick()
     composeTestRule.onNodeWithTag(C.Tag.dice_offline_screen).assertIsDisplayed()
   }
 
@@ -645,7 +644,7 @@ class MainActivityNavigationTest {
     waitForTag(GameManagementTestTags.CREATE_GROUP_BUTTON)
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
 
-    composeTestRule.onNodeWithTag(TestTags.TITLE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
     composeTestRule
         .onAllNodesWithTag(GameManagementTestTags.CREATE_GROUP_BUTTON)
         .assertCountEquals(0)
@@ -665,7 +664,7 @@ class MainActivityNavigationTest {
     // Ends on Files: on Campaigns, back would first close the help sheet it opens by itself.
     Espresso.pressBack()
 
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
     composeTestRule
         .onAllNodesWithTag(GameManagementTestTags.CREATE_GROUP_BUTTON)
         .assertCountEquals(0)
@@ -757,7 +756,7 @@ class MainActivityNavigationTest {
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
 
-    composeTestRule.onNodeWithTag(TestTags.TITLE).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
   }
 
   @Test
@@ -995,7 +994,7 @@ class MainActivityNavigationTest {
       composeTestRule.onNodeWithTag(C.Tag.sign_in_email).performTextInput("hero@example.com")
       composeTestRule.onNodeWithTag(C.Tag.sign_in_password).performTextInput("secret1")
       composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
-      waitForTag(TestTags.TITLE)
+      waitForTag(C.Tag.home_title)
 
       composeTestRule.onNodeWithTag(C.Tag.bottomTab("map")).performClick()
 
@@ -1003,8 +1002,8 @@ class MainActivityNavigationTest {
       composeTestRule.onNodeWithTag(C.Tag.map_screen).assertIsDisplayed()
 
       composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
-      waitForTag(TestTags.TITLE)
-      composeTestRule.onNodeWithTag(TestTags.TITLE).assertIsDisplayed()
+      waitForTag(C.Tag.home_title)
+      composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
     } finally {
       MapRepositoryProvider.mapRepository = defaultMapRepository
     }
@@ -1090,7 +1089,7 @@ class MainActivityNavigationTest {
     // Home removes Campaigns from the back stack, so coming back creates a new help ViewModel,
     // which reads the record again.
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
     waitForTag(C.Tag.help_button)
     composeTestRule.waitForIdle()
@@ -1333,7 +1332,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_in_email).performTextInput("hero@example.com")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_password).performTextInput("secret1")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
     composeTestRule.onNodeWithTag(C.Tag.search_open).performClick()
     composeTestRule.onNodeWithTag(C.Tag.search_query).performTextInput("Dragon")
@@ -1542,11 +1541,11 @@ class MainActivityNavigationTest {
     showApp()
     signIn()
 
-    composeTestRule.onNodeWithTag(TestTags.SOUNDBOARDBUTTON).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
     waitForTag(C.Tag.soundboard_loading)
     Espresso.pressBack()
 
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
     composeTestRule.onAllNodesWithTag(C.Tag.soundboard_loading).assertCountEquals(0)
   }
 
@@ -1556,10 +1555,10 @@ class MainActivityNavigationTest {
     signIn()
 
     repeat(2) {
-      composeTestRule.onNodeWithTag(TestTags.SOUNDBOARDBUTTON).performClick()
+      composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
       waitForTag(C.Tag.soundboard_loading)
       Espresso.pressBack()
-      waitForTag(TestTags.TITLE)
+      waitForTag(C.Tag.home_title)
     }
 
     composeTestRule.runOnIdle {
@@ -1572,12 +1571,12 @@ class MainActivityNavigationTest {
   fun soundboardStopsAtLogout() {
     showApp()
     signIn()
-    composeTestRule.onNodeWithTag(TestTags.SOUNDBOARDBUTTON).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
     waitForTag(C.Tag.soundboard_loading)
     Espresso.pressBack()
-    waitForTag(TestTags.LOGOUT)
+    waitForTag(C.Tag.home_logout)
 
-    composeTestRule.onNodeWithTag(TestTags.LOGOUT).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
 
     waitForTag(C.Tag.sign_in_email)
     composeTestRule.runOnIdle { assertTrue(soundboardViewModels.single().cleared) }
@@ -1588,7 +1587,7 @@ class MainActivityNavigationTest {
     // Exercise both default ViewModel factories against the empty local database.
     showApp(soundboardViewModelFactory = null)
     signIn()
-    composeTestRule.onNodeWithTag(TestTags.SOUNDBOARDBUTTON).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
     waitForTag(C.Tag.soundboard_empty)
 
     composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).assertIsDisplayed().performClick()
@@ -1674,7 +1673,7 @@ class MainActivityNavigationTest {
     waitForTag(C.Tag.soundboard_edit_discard_confirm)
     composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_discard_confirm).performClick()
 
-    waitForTag(TestTags.SOUNDBOARDBUTTON)
+    waitForTag(C.Tag.home_soundboard_button)
     composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertDoesNotExist()
     assertEquals(emptyList<Soundboard>(), repository.boards.value)
   }
@@ -1690,7 +1689,7 @@ class MainActivityNavigationTest {
     waitForText(PERSONAL_SPACE_TITLE)
     Espresso.pressBack()
 
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
     composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertDoesNotExist()
   }
 
@@ -1700,7 +1699,7 @@ class MainActivityNavigationTest {
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
 
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
     composeTestRule.onAllNodesWithTag(C.Tag.soundboard_loading).assertCountEquals(0)
   }
 
@@ -1718,7 +1717,7 @@ class MainActivityNavigationTest {
     showApp(groupRepository = groupRepository())
     signIn()
 
-    composeTestRule.onNodeWithTag(TestTags.SOUNDBOARDBUTTON).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
     waitForTag(C.Tag.soundboard_loading)
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
 
@@ -1919,7 +1918,7 @@ class MainActivityNavigationTest {
   @Test
   fun gameMasterHomeTabReturnsHome() =
       assertGameTabOpens("user-1", C.Tag.game_gm_start_combat, C.Tag.bottomTab("home")) {
-        waitForTag(TestTags.TITLE)
+        waitForTag(C.Tag.home_title)
       }
 
   @Test
@@ -1941,7 +1940,7 @@ class MainActivityNavigationTest {
           C.Tag.game_player_back,
           C.Tag.bottomTab("home"),
       ) {
-        waitForTag(TestTags.TITLE)
+        waitForTag(C.Tag.home_title)
       }
 
   @Test
@@ -2117,14 +2116,14 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_in_email).performTextInput("hero@example.com")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_password).performTextInput("secret1")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
   }
 
   /** Shows the app, signs in and opens the soundboard with Home's mic button. */
   private fun openSoundboardFromHome() {
     showApp()
     signIn()
-    composeTestRule.onNodeWithTag(TestTags.SOUNDBOARDBUTTON).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
     waitForTag(C.Tag.soundboard_loading)
   }
 
@@ -2153,7 +2152,7 @@ class MainActivityNavigationTest {
             },
     )
     signIn()
-    composeTestRule.onNodeWithTag(TestTags.SOUNDBOARDBUTTON).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
     return repository
   }
 
@@ -2283,7 +2282,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_in_email).performTextInput("hero@example.com")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_password).performTextInput("secret1")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
     personalSpaceViewModel.fetchItems("")
     return loreFile
   }
@@ -2423,7 +2422,6 @@ class MainActivityNavigationTest {
   }
 
   private companion object {
-    const val SIGN_IN_SCROLL_CONTAINER = "sign_in_scroll_container"
     const val PICTURE_URL = "https://example.com/alice.png"
     const val PERSONAL_SPACE_TITLE = "My Space"
 

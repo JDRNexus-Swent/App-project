@@ -25,7 +25,6 @@ import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.CAMPAIGNS_HELP_TOPIC
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementTestTags
-import com.github.se.jdrnexus.ui.home.TestTags
 import com.github.se.jdrnexus.utils.signUpNewUser
 import com.github.se.jdrnexus.utils.waitForTag
 import com.github.se.jdrnexus.utils.waitForText
@@ -151,20 +150,20 @@ class CampaignGroupWorkspaceE2ETest {
 
     // Register a unique emulator account as setup for the required sign-in flow.
     composeRule.signUpNewUser(username, email, PASSWORD)
-    composeRule.waitForTag(TestTags.TITLE)
-    composeRule.onNodeWithTag(TestTags.LOGOUT).performClick()
+    composeRule.waitForTag(C.Tag.home_title)
+    composeRule.onNodeWithTag(C.Tag.home_logout).performClick()
     composeRule.waitForTag(C.Tag.sign_in_submit)
 
     // Verify that the user can sign in through the existing authentication UI.
     composeRule.onNodeWithTag(C.Tag.sign_in_email).performTextReplacement(email)
     composeRule.onNodeWithTag(C.Tag.sign_in_password).performTextReplacement(PASSWORD)
     composeRule
-        .onNodeWithTag("sign_in_scroll_container")
+        .onNodeWithTag(C.Tag.sign_in_scroll_container)
         .performScrollToNode(hasTestTag(C.Tag.sign_in_submit))
     composeRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
-    composeRule.waitForTag(TestTags.TITLE)
+    composeRule.waitForTag(C.Tag.home_title)
     assertEquals(email, FirebaseAuth.getInstance().currentUser?.email)
-    composeRule.onNodeWithTag(TestTags.TITLE).assertIsDisplayed()
+    composeRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
 
     // Seed one isolated personal file for the workspace add-file UI to offer.
     val fileId = seedPersonalFile(fileName)
