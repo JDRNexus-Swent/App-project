@@ -177,9 +177,6 @@
     <string name="map_search_city_label">Search a city</string>
     <string name="map_search_city_description">Search city</string>
     <string name="map_show_filters_description">Show filters</string>
-    <string name="map_game_system_label">Game system</string>
-    <string name="map_game_system_any">Any</string>
-    <string name="map_apply_filters">Apply</string>
     <string name="map_open_seats_only">Only games with open seats</string>
     <string name="map_use_device_location_description">Use device location</string>
     <string name="map_retry">Retry</string>

@@ -18,7 +18,6 @@ data class MapGameUiModel(
     val coordinates: MapCoordinates,
     val title: String,
     val gameMasterName: String,
-    val gameSystem: String,
     val dateTime: LocalDateTime,
     val availableSeats: Int,
     val distanceKm: Double? = null,
@@ -28,9 +27,11 @@ data class MapGameUiModel(
     val isOwnGroup: Boolean = false,
 )
 
-/** Filters selected in the map screen. */
+/**
+ * Filters selected in the map screen; [MapVM.onFiltersChange] applies them to the visible games at
+ * once.
+ */
 data class MapFilters(
-    val gameSystem: String? = null,
     val onlyGamesWithAvailableSeats: Boolean = false,
 )
 
@@ -69,7 +70,7 @@ data class MapStatus(
 
 /** Immutable state consumed by the map screen. */
 data class MapUiState(
-    /** Games loaded for the map that match [appliedFilters]. */
+    /** Games loaded for the map that match [filters]. */
     val games: List<MapGameUiModel> = emptyList(),
     /** The selected game, or null if none is selected or it no longer matches the filters. */
     val selectedGame: MapGameUiModel? = null,
@@ -86,10 +87,8 @@ data class MapUiState(
     val camera: MapCamera? = null,
     /** Text currently typed in the city search field. */
     val cityQuery: String = "",
-    /** Filter values currently shown in the filter controls. */
+    /** Filters applied to [games] and shown in the filter controls. */
     val filters: MapFilters = MapFilters(),
-    /** Filters applied to [games]; [filters] can be edited before applying them. */
-    val appliedFilters: MapFilters = MapFilters(),
     /** Whether the filter controls are shown below the city search. */
     val filtersExpanded: Boolean = false,
     /** Operations currently in progress. */
@@ -131,9 +130,6 @@ interface MapVM {
   /** Shows or hides the filter controls; does not change the filters themselves. */
   fun onFiltersExpandedChange(expanded: Boolean)
 
-  /** Updates filter controls without changing the visible games until [applyFilters] is called. */
+  /** Stores [filters] and applies them to the loaded games at once. */
   fun onFiltersChange(filters: MapFilters)
-
-  /** Applies the current filter values to the loaded games. */
-  fun applyFilters()
 }
