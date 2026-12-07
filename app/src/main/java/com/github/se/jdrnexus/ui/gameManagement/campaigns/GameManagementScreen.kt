@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -79,6 +80,7 @@ import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.components.GameDetailsDialog
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
@@ -177,6 +179,8 @@ fun GameManagementScreen(
       onCreateGroupClick = gameManagementViewModel::openCreateDialog,
       onGroupNameChanged = gameManagementViewModel::onGroupNameChanged,
       onGroupDescriptionChanged = gameManagementViewModel::onGroupDescriptionChanged,
+      onShowGroupDetails = gameManagementViewModel::openGroupDetails,
+      onDismissGroupDetails = gameManagementViewModel::closeGroupDetails,
       onCreateGroup = { gameManagementViewModel.createGroup(uiState.groupName) },
       onDismissCreateDialog = gameManagementViewModel::closeCreateDialog,
       onRetryLoad = gameManagementViewModel::loadGroups,
@@ -358,6 +362,7 @@ internal fun GameManagementScreenContent(
                     // group's dialog then would show the first group's code under its name.
                     // Codes live on the server, so inviting also needs a connection.
                     inviteEnabled = isOnline && uiState.invitationState != InvitationState.Loading,
+                    onShowDetails = { onShowGroupDetails(userGroup.group.id) },
                 )
               }
             }
@@ -402,6 +407,18 @@ internal fun GameManagementScreenContent(
         onDismiss = { isJoinDialogOpen = false },
     )
   }
+
+  uiState.groups
+      .firstOrNull { it.group.id == uiState.detailsGroupId }
+      ?.let { userGroup ->
+        GameDetailsDialog(
+            title = userGroup.group.name,
+            description = userGroup.group.description,
+            placeLine = null,
+            isMember = false,
+            onDismiss = onDismissGroupDetails,
+        )
+      }
 
   if (uiState.isCreateDialogOpen) {
     CreateGroupDialog(
@@ -714,6 +731,8 @@ internal fun JoinGroupButton(
  *   button, "Plan session", or "Edit session" while [nextSession] is set.
  * @param highlighted the parts the Campaigns help points at: they are outlined and the rest of the
  *   card is faded. Empty on the Campaigns screen, where the card is drawn as is.
+ * @param onShowDetails opens the group's details popup, from the info button next to the member
+ *   count.
  */
 @Composable
 internal fun CampaignGroupCard(
@@ -727,6 +746,7 @@ internal fun CampaignGroupCard(
     onPlanSession: () -> Unit,
     onInvite: () -> Unit,
     inviteEnabled: Boolean,
+    onShowDetails: () -> Unit,
     highlighted: Set<CampaignCardElement> = emptySet(),
 ) {
   Column(
@@ -767,16 +787,31 @@ internal fun CampaignGroupCard(
       )
       val memberCount = group.participantIds.size
       val members = if (memberCount == 1) "1 member" else "$memberCount members"
-      Text(
-          text = members,
-          color = colors.secondaryText,
-          fontSize = 10.sp,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
+      Row(
+          verticalAlignment = Alignment.CenterVertically,
           modifier =
-              Modifier.padding(top = 4.dp, bottom = if (nextSession == null) 10.dp else 4.dp)
+              Modifier.padding(bottom = if (nextSession == null) 6.dp else 0.dp)
                   .campaignCardHighlight(null, highlighted, colors),
-      )
+      ) {
+        Text(
+            text = members,
+            color = colors.secondaryText,
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        IconButton(
+            onClick = onShowDetails,
+            modifier = Modifier.testTag(C.Tag.campaignGroupDetails(group.id)),
+        ) {
+          Icon(
+              Icons.Outlined.Info,
+              contentDescription = stringResource(R.string.campaign_group_details),
+              tint = colors.secondaryText,
+              modifier = Modifier.size(16.dp),
+          )
+        }
+      }
       if (nextSession != null) {
         // The phone's language decides how the date and the time are joined.
         val startText =

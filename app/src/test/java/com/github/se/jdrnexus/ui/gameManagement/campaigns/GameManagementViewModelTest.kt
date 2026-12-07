@@ -372,6 +372,24 @@ class GameManagementViewModelTest {
   }
 
   @Test
+  fun groupDetailsCloseWhenTheGroupsFailToLoad() = runTest {
+    val user = AuthUser("player-1", null, null)
+    val groups = MutableStateFlow(listOf(CampaignGroup(id = "one", gameMasterId = "gm")))
+    var failure: Exception? = null
+    val repository = FakeGroupRepository { groups.map { failure?.let { throw it } ?: it } }
+    val viewModel = createViewModel(repository, FakeAuthRepository(user))
+    advanceUntilIdle()
+
+    viewModel.openGroupDetails("one")
+    failure = Exception("offline")
+    groups.value = listOf(CampaignGroup(id = "one", name = "Renamed", gameMasterId = "gm"))
+    advanceUntilIdle()
+
+    assertTrue(viewModel.uiState.value.loadState is GroupLoadState.Error)
+    assertNull(viewModel.uiState.value.detailsGroupId)
+  }
+
+  @Test
   fun exposesFailureAndRetryStartsANewSubscription() = runTest {
     val requests = mutableListOf<String>()
     val repository = FakeGroupRepository { uid ->

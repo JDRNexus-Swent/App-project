@@ -273,11 +273,18 @@ class GameManagementViewModel(
     _uiState.update { it.copy(isCreateDialogOpen = false, groupName = "", groupDescription = "") }
   }
 
-  /** Opens the details popup of the group [groupId]. */
-  fun openGroupDetails(groupId: String) {}
+  /** Opens the details popup of the group [groupId]; ignored when it is not one of the user's. */
+  fun openGroupDetails(groupId: String) {
+    _uiState.update { state ->
+      if (state.groups.any { it.group.id == groupId }) state.copy(detailsGroupId = groupId)
+      else state
+    }
+  }
 
   /** Closes the group details popup. */
-  fun closeGroupDetails() {}
+  fun closeGroupDetails() {
+    _uiState.update { it.copy(detailsGroupId = null) }
+  }
 
   /** Clears a success message after the screen has displayed it. */
   fun dismissSuccessMessage() {
@@ -302,7 +309,14 @@ class GameManagementViewModel(
         groupRepository.getUserGroups(userId).collect { groups ->
           currentCoroutineContext().ensureActive()
           val groupState = groups.toUiState(userId)
-          _uiState.update { it.copy(groups = groupState.groups, loadState = groupState.loadState) }
+          _uiState.update {
+            it.copy(
+                groups = groupState.groups,
+                loadState = groupState.loadState,
+                // The details popup closes when its group is gone (deleted, or the user left it).
+                detailsGroupId = it.detailsGroupId?.takeIf { id -> groups.any { g -> g.id == id } },
+            )
+          }
           groupIds.value = groups.map { it.id }
         }
       } catch (cancellation: CancellationException) {
@@ -310,7 +324,13 @@ class GameManagementViewModel(
       } catch (failure: Exception) {
         currentCoroutineContext().ensureActive()
         val message = failure.message?.takeIf(String::isNotBlank) ?: "Unable to load groups."
-        _uiState.update { it.copy(groups = emptyList(), loadState = GroupLoadState.Error(message)) }
+        _uiState.update {
+          it.copy(
+              groups = emptyList(),
+              loadState = GroupLoadState.Error(message),
+              detailsGroupId = null,
+          )
+        }
         groupIds.value = emptyList()
       }
     }

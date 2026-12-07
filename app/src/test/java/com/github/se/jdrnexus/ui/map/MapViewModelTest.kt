@@ -1159,6 +1159,30 @@ class MapViewModelTest {
     assertEquals("Le Barbare, Lausanne", own.placeName)
   }
 
+  @Test
+  fun aDescriptionEditedWhileTheMapIsOpenShowsAtOnce() = runTest {
+    sessions.saveNextSession(ownSession())
+    val groupsWithDescription =
+        FakeUserGroupsRepository(
+            mapOf(MEMBER.uid to listOf(CampaignGroup(id = OWN_ID, description = "Our tale.")))
+        )
+    val viewModel =
+        createViewModel(
+            sessions = sessions,
+            groups = groupsWithDescription,
+            auth = auth,
+            now = { NOW },
+        )
+    runCurrent()
+
+    // Same group ids: only the description changes, so the sessions are not read again.
+    groupsWithDescription.groupsOf.value =
+        mapOf(MEMBER.uid to listOf(CampaignGroup(id = OWN_ID, description = "A new chapter.")))
+    runCurrent()
+
+    assertEquals("A new chapter.", viewModel.uiState.value.games.single().description)
+  }
+
   /** Drops consecutive duplicates, so the test checks transitions rather than emission count. */
   private fun List<Boolean>.distinctUntilChangedValues(): List<Boolean> =
       filterIndexed { index, value ->
