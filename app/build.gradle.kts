@@ -167,6 +167,8 @@ dependencies {
   testImplementation(libs.org.json)
   globalTestImplementation(libs.androidx.junit)
   globalTestImplementation(libs.androidx.espresso.core)
+  // Answers the system file picker in end-to-end tests (SoundboardE2ETest).
+  androidTestImplementation(libs.androidx.espresso.intents)
 
   // ------------- Jetpack Compose ------------------
   val composeBom = platform(libs.compose.bom)

@@ -115,7 +115,7 @@ fun SignInScreen(
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .padding(24.dp)
-                .testTag("sign_in_scroll_container"),
+                .testTag(C.Tag.sign_in_scroll_container),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
 

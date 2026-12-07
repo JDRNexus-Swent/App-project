@@ -8,6 +8,7 @@ import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.TooManyDocumentsException
 import com.github.se.jdrnexus.model.profile.UserProfile
+import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeProfileRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
@@ -16,6 +17,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -42,8 +44,10 @@ class GroupManagementViewModelTest {
   // No member has a saved profile unless a test adds one.
   private val profiles = FakeProfileRepository()
 
-  private fun viewModel(user: AuthUser? = gameMaster) =
-      GroupManagementViewModel(group.id, groups, FakeAuthRepository(user), profiles)
+  private fun viewModel(
+      user: AuthUser? = gameMaster,
+      connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
+  ) = GroupManagementViewModel(group.id, groups, FakeAuthRepository(user), profiles, connectivity)
 
   private fun profile(uid: String, username: String, pictureUrl: String = "") =
       UserProfile(userId = uid, username = username, pictureUrl = pictureUrl)
@@ -230,6 +234,68 @@ class GroupManagementViewModelTest {
     assertEquals(GroupManagementError.TOO_MANY_DOCUMENTS, viewModel.state.error)
     assertFalse(viewModel.state.isWorking)
     assertFalse(viewModel.state.isGroupDeleted)
+  }
+
+  @Test
+  fun anOfflineRemovalMakesNoRequestAndReportsTheMissingConnection() = runTest {
+    val viewModel = viewModel(connectivity = FakeConnectivityRepository(isOnline = false))
+    advanceUntilIdle()
+
+    viewModel.removeMember("p1")
+    advanceUntilIdle()
+
+    assertEquals(emptyList<String>(), groups.removed)
+    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
+    assertFalse(viewModel.state.isWorking)
+    assertEquals(listOf("gm", "p1", "p2"), viewModel.state.members.map { it.uid })
+  }
+
+  @Test
+  fun anOfflineDeletionMakesNoRequestAndKeepsTheGroup() = runTest {
+    val viewModel = viewModel(connectivity = FakeConnectivityRepository(isOnline = false))
+    advanceUntilIdle()
+
+    viewModel.deleteGroup()
+    advanceUntilIdle()
+
+    assertEquals(0, groups.deleteCalls)
+    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
+    assertFalse(viewModel.state.isWorking)
+    assertFalse(viewModel.state.isGroupDeleted)
+  }
+
+  @Test
+  fun losingTheConnectionDuringADeletionStopsItInsteadOfWorkingForever() = runTest {
+    val connectivity = FakeConnectivityRepository(isOnline = true)
+    val viewModel = viewModel(connectivity = connectivity)
+    advanceUntilIdle()
+    // Offline, Firestore never answers: the deletion would wait forever.
+    groups.gate = CompletableDeferred()
+    viewModel.deleteGroup()
+    runCurrent()
+    assertTrue(viewModel.state.isWorking)
+
+    connectivity.online.value = false
+    runCurrent()
+
+    assertEquals(1, groups.deleteCalls)
+    assertFalse(viewModel.state.isWorking)
+    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
+    assertFalse(viewModel.state.isGroupDeleted)
+  }
+
+  @Test
+  fun isOnlineFollowsTheConnection() = runTest {
+    val connectivity = FakeConnectivityRepository(isOnline = true)
+    val viewModel = viewModel(connectivity = connectivity)
+    backgroundScope.launch { viewModel.isOnline.collect {} }
+    runCurrent()
+    assertTrue(viewModel.isOnline.value)
+
+    connectivity.online.value = false
+    runCurrent()
+
+    assertFalse(viewModel.isOnline.value)
   }
 
   @Test

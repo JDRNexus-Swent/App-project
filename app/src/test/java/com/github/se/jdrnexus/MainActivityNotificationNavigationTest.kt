@@ -26,8 +26,6 @@ import com.github.se.jdrnexus.model.notification.NotificationType
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.CAMPAIGNS_HELP_TOPIC
-import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementTestTags
-import com.github.se.jdrnexus.ui.home.TestTags
 import com.github.se.jdrnexus.utils.FakeNotificationViewModel
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
@@ -106,7 +104,7 @@ class MainActivityNotificationNavigationTest {
     }
     composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
 
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
     assertBadge("1")
   }
 
@@ -116,7 +114,7 @@ class MainActivityNotificationNavigationTest {
 
     composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
 
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
     composeTestRule.onAllNodesWithTag(C.Tag.notification_list).assertCountEquals(0)
   }
 
@@ -126,7 +124,7 @@ class MainActivityNotificationNavigationTest {
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
 
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
     composeTestRule.onAllNodesWithTag(C.Tag.notification_list).assertCountEquals(0)
   }
 
@@ -168,7 +166,7 @@ class MainActivityNotificationNavigationTest {
 
     composeTestRule.onNodeWithTag(C.Tag.notificationItem(ID)).performClick()
 
-    waitForTag(GameManagementTestTags.CREATE_GROUP_BUTTON)
+    waitForTag(C.Tag.game_management_create_group)
     assertEquals(listOf(ID), viewModel.markedAsRead)
     Espresso.pressBack()
     waitForTag(C.Tag.notification_list)
@@ -217,7 +215,7 @@ class MainActivityNotificationNavigationTest {
           plannedSessionRepository = FakePlannedSessionRepository(),
       )
     }
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
   }
 
   private fun openNotifications(viewModel: FakeNotificationViewModel) {
