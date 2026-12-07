@@ -39,6 +39,7 @@ import com.github.se.jdrnexus.utils.waitForText
 import com.google.firebase.auth.FirebaseAuth
 import java.io.File
 import java.util.UUID
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
@@ -92,10 +93,11 @@ class SoundboardE2ETest {
     private const val HOME_STAY_MS = 6_000L
 
     /**
-     * Least progress, in seconds, the position must show after [HOME_STAY_MS] on Home. One second
-     * below the stay: the shown time is rounded down to the second, so it can lag by under one.
+     * Largest gap, in seconds, allowed between the position shown on return and the one expected
+     * from the real time spent away. Each reading is rounded down to the second and refreshed every
+     * 250 ms, so each can be off by up to about 1.25 s.
      */
-    private const val MIN_ADVANCE_ON_HOME_S = 5
+    private const val POSITION_TOLERANCE_S = 2
 
     @BeforeClass @JvmStatic fun configureFirebaseEmulators() = TestFirebaseEmulators.configure()
   }
@@ -184,9 +186,11 @@ class SoundboardE2ETest {
     composeRule.onNodeWithText(TRACK_NAME).assertIsDisplayed()
 
     // Back to Home: the soundboard's ViewModel belongs to Home's back stack entry, so the music
-    // keeps playing while Home is shown. The position read on return proves it: a player paused on
-    // leaving and resumed on return would show about the position it had when leaving.
+    // keeps playing while Home is shown. The position read on return proves it: it must match the
+    // real time spent away. A player paused on leaving and resumed on return would show about the
+    // position it had when leaving; one restarted on return would show the start of the track.
     val positionBeforeLeavingS = elapsedSeconds()
+    val leftAtMs = SystemClock.elapsedRealtime()
     composeRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
     composeRule.waitForTag(C.Tag.home_title)
     composeRule.onNodeWithTag(C.Tag.soundboard_content).assertDoesNotExist()
@@ -195,11 +199,14 @@ class SoundboardE2ETest {
     composeRule.waitForTag(C.Tag.soundboard_content)
     scrollSoundboardTo(C.Tag.soundboard_elapsed)
     val positionAfterReturnS = elapsedSeconds()
-    // The track loops, so the position may have wrapped past its end back to the start.
-    val advancedS = (positionAfterReturnS - positionBeforeLeavingS).mod(TRACK_LENGTH_S)
+    val awayS = ((SystemClock.elapsedRealtime() - leftAtMs) / 1000.0).roundToInt()
+    // The track loops, so the expected position wraps back to 0 at the end of the track, however
+    // long the device took to navigate.
+    val expectedPositionS = (positionBeforeLeavingS + awayS).mod(TRACK_LENGTH_S)
     assertTrue(
-        "Playback advanced only ${advancedS}s while Home was shown for ${HOME_STAY_MS}ms",
-        advancedS >= MIN_ADVANCE_ON_HOME_S,
+        "Position ${positionAfterReturnS}s on return, expected about ${expectedPositionS}s " +
+            "(${positionBeforeLeavingS}s when leaving, ${awayS}s away)",
+        loopDistanceS(positionAfterReturnS, expectedPositionS) <= POSITION_TOLERANCE_S,
     )
     scrollSoundboardTo(C.Tag.soundboard_play_pause)
     // A wait, not a one-shot check: if the track is looping back to the start, the button briefly
@@ -272,6 +279,15 @@ class SoundboardE2ETest {
     return shown.substringBefore(" / ").split(":").fold(0) { total, part ->
       total * 60 + part.trim().toInt()
     }
+  }
+
+  /**
+   * Distance in seconds between two positions of the looping track, the short way round: 19 s and 0
+   * s are 1 s apart.
+   */
+  private fun loopDistanceS(a: Int, b: Int): Int {
+    val forward = (a - b).mod(TRACK_LENGTH_S)
+    return minOf(forward, TRACK_LENGTH_S - forward)
   }
 
   private fun elapsedText(): String? =
