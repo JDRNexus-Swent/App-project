@@ -1374,6 +1374,9 @@ class GroupWorkspaceScreenInstrumentedTest {
         gameMasterId: String,
     ): Result<String> = Result.success("NEWINV")
 
+    override suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit> =
+        error("Not used")
+
     override suspend fun joinGroupWithCode(code: String, userId: String): Result<CampaignGroup> =
         Result.success(group)
   }

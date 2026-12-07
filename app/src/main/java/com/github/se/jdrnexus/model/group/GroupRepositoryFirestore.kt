@@ -372,6 +372,9 @@ class GroupRepositoryFirestore(private val firestore: FirebaseFirestore) : Group
         getGroup(groupId).getOrElse { throw InvitationException(InvitationError.NETWORK) }
       }
 
+  override suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit> =
+      Result.success(Unit)
+
   private suspend fun <T> invitationRequest(
       onPermissionDenied: InvitationError,
       block: suspend () -> T,
