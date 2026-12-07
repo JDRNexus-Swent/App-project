@@ -56,16 +56,20 @@ import com.github.se.jdrnexus.ui.notification.NotificationBell
 import com.github.se.jdrnexus.ui.profile.PROFILE_BUTTON_EDGE_INSET
 import com.github.se.jdrnexus.ui.profile.ProfileButton
 
+/**
+ * Home's test tags. The ones the end-to-end tests use come from `C.Tag`, so both name the same
+ * node.
+ */
 object TestTags {
-  const val TITLE = "home_title"
+  const val TITLE = C.Tag.home_title
   const val QUICKTOOLS = "home_quicktools"
-  const val PSPACEBUTTON = "home_to_pspace"
+  const val PSPACEBUTTON = C.Tag.home_personal_space_button
   const val DICEBUTTON = "home_to_dice"
   const val DICE_ICON = "home_dice_icon"
-  const val SOUNDBOARDBUTTON = "home_to_soundboard"
+  const val SOUNDBOARDBUTTON = C.Tag.home_soundboard_button
   const val SOUNDBOARD_ICON = "home_soundboard_icon"
   const val PSPACE_ICON = "home_personal_space_icon"
-  const val LOGOUT = "home_logout"
+  const val LOGOUT = C.Tag.home_logout
   val BUTTONS = listOf(DICEBUTTON, SOUNDBOARDBUTTON)
 }
 
