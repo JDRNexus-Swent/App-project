@@ -62,6 +62,18 @@ object C {
     const val add_section_title = "add_section_title"
     const val add_section_description = "add_section_description"
     const val confirm_add_section = "confirm_add_section"
+    const val edit_lore_title = "edit_lore_title"
+    const val edit_lore_error = "edit_lore_error"
+    const val edit_lore_save = "edit_lore_save"
+
+    /** Tag of the title field of the lore section with [sectionId]. */
+    fun editLoreSectionTitle(sectionId: String) = "section_title_$sectionId"
+
+    /** Tag of the content field of the lore section with [sectionId]. */
+    fun editLoreSectionDescription(sectionId: String) = "section_description_$sectionId"
+
+    /** Tag of the remove button of the lore section with [sectionId]. */
+    fun editLoreRemoveSection(sectionId: String) = "remove_section_$sectionId"
 
     /** Tag of the name field of the character stat with [statId]. */
     fun editCharacterStatName(statId: String) = "stat_name_$statId"

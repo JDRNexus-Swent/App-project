@@ -410,10 +410,18 @@ class EditFileViewModel(
       try {
         repository.updateFile(updatedFile.toEdit()).getOrThrow()
         _uiState.update { current ->
+          // Stay in the editor if the user typed into the lore draft while the write was pending.
+          val loreDraftUnchanged =
+              file.type != DocumentType.TEXT ||
+                  (current.newSectionTitle == state.newSectionTitle &&
+                      current.newSectionDescription == state.newSectionDescription)
           current.copy(
               file = updatedFile,
               isSaving = false,
-              isSaved = current.character == state.character && current.lore == state.lore,
+              isSaved =
+                  current.character == state.character &&
+                      current.lore == state.lore &&
+                      loreDraftUnchanged,
               error = null,
           )
         }

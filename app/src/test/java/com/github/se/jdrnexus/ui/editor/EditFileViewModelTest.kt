@@ -783,6 +783,7 @@ class EditFileViewModelTest {
     val reopened = loadedViewModel(repository.updatedFiles.single())
 
     assertTrue(viewModel.uiState.value.isSaved)
+    assertEquals("Unconfirmed description", viewModel.uiState.value.newSectionDescription)
     assertEquals("The Atlas", reopened.uiState.value.lore!!.title)
     assertEquals(
         listOf("Origins", "The King"),
@@ -1311,6 +1312,37 @@ class EditFileViewModelTest {
     assertEquals("Edited Hero", viewModel.uiState.value.character?.name)
     assertFalse(viewModel.uiState.value.isSaved)
     assertFalse(viewModel.uiState.value.isSaving)
+  }
+
+  @Test
+  fun changingEitherLoreDraftFieldDuringSaveKeepsTheEditorUnsaved() = runTest {
+    val file = JDRFile(id = "lore", type = DocumentType.TEXT, content = loreJson)
+    val edits = listOf("New title" to "Draft content", "Draft title" to "New content")
+
+    edits.forEach { (title, description) ->
+      val saveGate = CompletableDeferred<Unit>()
+      val repository = FakeRepository(file, updateFileGate = saveGate)
+      val viewModel = loadedViewModel(file, repository)
+      viewModel.updateLoreTitle("The Atlas")
+      viewModel.onAddLoreSectionTitleChange("Draft title")
+      viewModel.onAddLoreSectionDescriptionChange("Draft content")
+
+      viewModel.saveJDRfile()
+      runCurrent()
+      assertTrue(viewModel.uiState.value.isSaving)
+      viewModel.onAddLoreSectionTitleChange(title)
+      viewModel.onAddLoreSectionDescriptionChange(description)
+      saveGate.complete(Unit)
+      runCurrent()
+
+      val state = viewModel.uiState.value
+      assertFalse(state.isSaving)
+      assertFalse("Should keep the editor open for '$title' and '$description'", state.isSaved)
+      assertEquals(title, state.newSectionTitle)
+      assertEquals(description, state.newSectionDescription)
+      assertEquals("The Atlas", repository.updatedFiles.single().name)
+      assertEquals(repository.updatedFiles.single(), state.file)
+    }
   }
 
   @Test
