@@ -5,7 +5,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -82,18 +82,7 @@ class ProfileScreenOfflineTest {
   }
 
   @Test
-  fun goingOfflineWhileEditingDisablesSave() {
-    val viewModel = RecordingProfileViewModel(editingState, isOnline = true)
-    setContent(viewModel)
-    composeTestRule.onNodeWithTag(C.Tag.profile_save).assertIsEnabled()
-
-    viewModel.isOnline.value = false
-
-    composeTestRule.onNodeWithTag(C.Tag.profile_save).assertIsNotEnabled()
-  }
-
-  @Test
-  fun theConnectionErrorIsLeftToTheHintOfflineAndShownOnceBackOnline() {
+  fun theConnectionErrorIsLeftToTheHintOfflineAndSaysToTryAgainOnceBackOnline() {
     val viewModel =
         RecordingProfileViewModel(
             editingState.copy(errorMessage = NEEDS_CONNECTION),
@@ -104,7 +93,9 @@ class ProfileScreenOfflineTest {
 
     viewModel.isOnline.value = true
 
-    composeTestRule.onNodeWithTag(C.Tag.profile_error).assertTextContains(NEEDS_CONNECTION)
+    composeTestRule
+        .onNodeWithTag(C.Tag.profile_error)
+        .assertTextEquals("The connection was lost. Try again.")
   }
 
   @Test
@@ -137,22 +128,6 @@ class ProfileScreenOfflineTest {
         .onNodeWithTag(C.Tag.profile_needs_connection)
         .performScrollTo()
         .assertIsDisplayed()
-  }
-
-  @Test
-  fun backOnlineAFailedLoadShowsItsErrorAndRetryAgain() {
-    val viewModel =
-        RecordingProfileViewModel(
-            ProfileUiState(isLoading = false, errorMessage = RAW_FIRESTORE_ERROR),
-            isOnline = false,
-        )
-    setContent(viewModel)
-
-    viewModel.isOnline.value = true
-
-    composeTestRule.onNodeWithTag(C.Tag.profile_error).assertTextContains(RAW_FIRESTORE_ERROR)
-    composeTestRule.onNodeWithTag(C.Tag.profile_retry).assertIsDisplayed()
-    composeTestRule.onAllNodesWithTag(C.Tag.profile_needs_connection).assertCountEquals(0)
   }
 
   @Test

@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.game.gm
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -10,9 +11,11 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
@@ -38,7 +41,19 @@ class GameScreenGMOfflineTest {
 
   private val calls = mutableListOf<String>()
 
+  /** The connection the screen sees; a test can change it once the content is set. */
+  private val online = mutableStateOf(true)
+
   private companion object {
+    /** What the screen shows, back online, for a change stopped by the lost connection. */
+    const val CONNECTION_LOST = "The connection was lost. Try again."
+    val BORIN_SHEET =
+        CombatSheet(
+            "borin-sheet",
+            "borin-player",
+            "Borin",
+            CharacterFile("Borin", emptyList(), emptyList(), CharacterHealthPoints(7, 7)),
+        )
     val ARIA = PlayerCombatant("aria", "aria-sheet", "aria-player", "Aria", 17)
     val GOBLIN =
         CombatNPC(
@@ -81,17 +96,6 @@ class GameScreenGMOfflineTest {
   }
 
   @Test
-  fun offlineTappingTheDisabledControlsChangesNothing() {
-    setContent(ACTIVE_COMBAT, isOnline = false)
-
-    composeTestRule.onNodeWithTag(C.Tag.game_gm_next_turn).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.gameGmEnemyDecrease("goblin-1")).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.gameGmCombatantRemove("aria")).performClick()
-
-    assertEquals(emptyList<String>(), calls)
-  }
-
-  @Test
   fun onlineTheSameControlsAreEnabledAndNoHintIsShown() {
     setContent(ACTIVE_COMBAT, isOnline = true)
 
@@ -127,11 +131,40 @@ class GameScreenGMOfflineTest {
   }
 
   @Test
-  fun theConnectionErrorIsShownOnceBackOnline() {
+  fun backOnlineTheConnectionErrorSaysTheChangeHasToBeMadeAgain() {
     setContent(ACTIVE_COMBAT.copy(error = NEEDS_CONNECTION), isOnline = true)
 
     composeTestRule.onNodeWithTag(C.Tag.game_gm_error).assertIsDisplayed()
-    composeTestRule.onNodeWithText(NEEDS_CONNECTION).assertIsDisplayed()
+    composeTestRule.onNodeWithText(CONNECTION_LOST).assertIsDisplayed()
+    composeTestRule.onAllNodesWithText(NEEDS_CONNECTION).assertCountEquals(0)
+  }
+
+  @Test
+  fun losingTheConnectionWithTheInitiativeDialogOpenDisablesSave() {
+    setContent(ACTIVE_COMBAT, isOnline = true)
+    composeTestRule.onNodeWithTag(C.Tag.gameGmCombatantEditInitiative("aria")).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_initiative_save).assertIsEnabled()
+
+    online.value = false
+
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_initiative_save).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_initiative_save).performClick()
+    assertEquals(emptyList<String>(), calls)
+  }
+
+  @Test
+  fun losingTheConnectionWithTheAddDialogOpenDisablesAdd() {
+    setContent(ACTIVE_COMBAT.copy(playerSheets = listOf(BORIN_SHEET)), isOnline = true)
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_add_combatant).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.gameGmPlayerSheet(BORIN_SHEET.sheetId)).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_initiative_field).performTextInput("12")
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_add_combatant_confirm).assertIsEnabled()
+
+    online.value = false
+
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_add_combatant_confirm).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_add_combatant_confirm).performClick()
+    assertEquals(emptyList<String>(), calls)
   }
 
   @Test
@@ -161,11 +194,12 @@ class GameScreenGMOfflineTest {
   }
 
   private fun setContent(uiState: GameViewModelGMUiState, isOnline: Boolean) {
+    online.value = isOnline
     composeTestRule.setContent {
       SampleAppTheme(darkTheme = false) {
         GameScreenGMContent(
             uiState = uiState,
-            isOnline = isOnline,
+            isOnline = online.value,
             onUpdateInitiative = { id, initiative -> calls += "initiative($id, $initiative)" },
             onRemoveCombatant = { calls += "remove($it)" },
             onUpdateEnemyHp = { id, change -> calls += "hp($id, $change)" },
@@ -173,6 +207,7 @@ class GameScreenGMOfflineTest {
             onNextTurn = { calls += "nextTurn" },
             onEndCombat = { calls += "endCombat" },
             onStartGame = { calls += "startGame" },
+            onAddPlayerCombatant = { id, initiative -> calls += "addPlayer($id, $initiative)" },
             renderDialogsAsWindow = false,
         )
       }

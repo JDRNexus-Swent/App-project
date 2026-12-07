@@ -305,14 +305,20 @@ internal fun GameScreenGMContent(
             }
           }
         }
-        // Offline, the "Needs a connection" lines already say why a change was not saved.
+        // Offline, the "Needs a connection" lines already say why a change was not saved. Back
+        // online, the change stopped by the lost connection has to be made again: the error says
+        // so.
         if (uiState.error.isNotBlank() && !(uiState.error == NEEDS_CONNECTION && !isOnline)) {
           item {
             Column(
                 modifier = Modifier.fillMaxWidth().testTag(C.Tag.game_gm_error),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-              Text(uiState.error, color = MaterialTheme.colorScheme.error)
+              Text(
+                  if (uiState.error == NEEDS_CONNECTION) stringResource(R.string.connection_lost)
+                  else uiState.error,
+                  color = MaterialTheme.colorScheme.error,
+              )
               TextButton(onClick = onRetry) { Text(stringResource(R.string.game_gm_retry)) }
             }
           }
@@ -356,6 +362,7 @@ internal fun GameScreenGMContent(
         enemySheets = uiState.enemySheets,
         playerSheetIdsInCombat =
             uiState.combatants.filterIsInstance<PlayerCombatant>().map { it.sheetId }.toSet(),
+        isOnline = isOnline,
         renderAsWindow = renderDialogsAsWindow,
         onDismiss = { showAddCombatantDialog = false },
         onAddPlayer = { sheetId, initiative ->
@@ -371,6 +378,7 @@ internal fun GameScreenGMContent(
   initiativeCombatant?.let { combatant ->
     InitiativeDialog(
         combatant = combatant,
+        isOnline = isOnline,
         renderAsWindow = renderDialogsAsWindow,
         onDismiss = { initiativeCombatantId = null },
         onSave = { initiative ->

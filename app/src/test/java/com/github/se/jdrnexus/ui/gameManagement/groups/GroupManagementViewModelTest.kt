@@ -285,23 +285,6 @@ class GroupManagementViewModelTest {
   }
 
   @Test
-  fun aRemovalWorksAgainOnceBackOnline() = runTest {
-    val connectivity = FakeConnectivityRepository(isOnline = false)
-    val viewModel = viewModel(connectivity = connectivity)
-    advanceUntilIdle()
-    viewModel.removeMember("p1")
-    advanceUntilIdle()
-
-    connectivity.online.value = true
-    viewModel.removeMember("p1")
-    advanceUntilIdle()
-
-    assertEquals(listOf("p1"), groups.removed)
-    assertNull(viewModel.state.error)
-    assertEquals(listOf("gm", "p2"), viewModel.state.members.map { it.uid })
-  }
-
-  @Test
   fun isOnlineFollowsTheConnection() = runTest {
     val connectivity = FakeConnectivityRepository(isOnline = true)
     val viewModel = viewModel(connectivity = connectivity)

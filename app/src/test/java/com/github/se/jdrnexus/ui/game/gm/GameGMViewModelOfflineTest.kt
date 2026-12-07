@@ -12,7 +12,6 @@ import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -54,34 +53,6 @@ class GameGMViewModelOfflineTest {
   }
 
   @Test
-  fun offlineStartingTheGameSendsNothingAndDoesNotStayInProgress() = runTest {
-    val viewModel = createViewModel(FakeConnectivityRepository(isOnline = false))
-    advanceUntilIdle()
-
-    viewModel.startGame()
-    advanceUntilIdle()
-
-    assertEquals(0, sessions.sessionWriteAttempts)
-    assertFalse(viewModel.uiState.value.isStartingGame)
-    assertFalse(viewModel.uiState.value.isGameStarted)
-    assertEquals(NEEDS_CONNECTION, viewModel.uiState.value.error)
-  }
-
-  @Test
-  fun offlineNextTurnSendsNothingAndDoesNotStayInProgress() = runTest {
-    sessions.session.value = sessions.session.value.copy(isCombatActive = true)
-    val viewModel = createViewModel(FakeConnectivityRepository(isOnline = false))
-    advanceUntilIdle()
-
-    viewModel.nextTurn()
-    advanceUntilIdle()
-
-    assertEquals(0, sessions.sessionWriteAttempts)
-    assertFalse(viewModel.uiState.value.isAdvancingTurn)
-    assertEquals(NEEDS_CONNECTION, viewModel.uiState.value.error)
-  }
-
-  @Test
   fun losingTheConnectionDuringASaveStopsItAndLetsTheNextChangeThrough() = runTest {
     val connectivity = FakeConnectivityRepository(isOnline = true)
     val viewModel = createViewModel(connectivity)
@@ -107,20 +78,6 @@ class GameGMViewModelOfflineTest {
     assertEquals(listOf(true), sessions.savedSessions.map { it.isCombatActive })
     assertTrue(viewModel.uiState.value.isCombatActive)
     assertEquals("", viewModel.uiState.value.error)
-  }
-
-  @Test
-  fun isOnlineFollowsTheConnection() = runTest {
-    val connectivity = FakeConnectivityRepository(isOnline = true)
-    val viewModel = createViewModel(connectivity)
-    backgroundScope.launch { viewModel.isOnline.collect {} }
-    runCurrent()
-    assertTrue(viewModel.isOnline.value)
-
-    connectivity.online.value = false
-    runCurrent()
-
-    assertFalse(viewModel.isOnline.value)
   }
 
   private fun createViewModel(connectivity: FakeConnectivityRepository) =

@@ -39,7 +39,8 @@ enum class GroupManagementError {
 
   /**
    * Removing a player or deleting the group was refused, or stopped, because the device is offline.
-   * The group is unchanged, unless the connection dropped after the change reached the server.
+   * The group is unchanged, unless the connection dropped once the change was committed locally:
+   * Firestore then applies it when the connection comes back.
    */
   NEEDS_CONNECTION,
 }

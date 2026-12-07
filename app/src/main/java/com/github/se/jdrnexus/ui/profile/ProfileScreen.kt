@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.github.se.jdrnexus.R
+import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.profile.ProfileStats
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
@@ -200,12 +201,14 @@ private fun ProfileContent(
         CircularProgressIndicator(Modifier.testTag(C.Tag.profile_loading))
       } else {
         // Offline, any error comes from the missing connection (the load needs the server): the
-        // "Needs a connection" line says so instead of Firestore's raw message.
+        // "Needs a connection" line says so instead of Firestore's raw message. Back online, a save
+        // stopped by the lost connection has to be made again: the error says so.
         state.errorMessage
             ?.takeIf { isOnline }
             ?.let { error ->
               Text(
-                  error,
+                  if (error == NEEDS_CONNECTION) stringResource(R.string.connection_lost)
+                  else error,
                   Modifier.testTag(C.Tag.profile_error),
                   color = colors.error,
               )
