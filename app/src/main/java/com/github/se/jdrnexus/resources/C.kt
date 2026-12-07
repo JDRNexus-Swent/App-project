@@ -88,6 +88,7 @@ object C {
     const val offline_banner = "offline_banner"
     const val needs_connection = "needs_connection"
     const val create_group_needs_connection = "create_group_needs_connection"
+    const val create_group_description = "create_group_description"
     const val join_needs_connection = "join_needs_connection"
     const val invite_needs_connection = "invite_needs_connection"
     const val workspace_dialog_needs_connection = "workspace_dialog_needs_connection"
@@ -333,6 +334,10 @@ object C {
     const val group_management_confirm = "group_management_confirm"
     const val group_management_cancel = "group_management_cancel"
     const val group_management_retry = "group_management_retry"
+    const val group_management_edit_description = "group_management_edit_description"
+    const val group_management_description_field = "group_management_description_field"
+    const val group_management_description_save = "group_management_description_save"
+    const val group_management_description_cancel = "group_management_description_cancel"
 
     /** Tag of the row of the group member [uid] on the group management screen. */
     fun groupManagementMember(uid: String) = "group_management_member_$uid"

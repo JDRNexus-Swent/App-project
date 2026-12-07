@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.plannedSession
 
+import com.github.se.jdrnexus.model.group.CampaignGroup
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.Flow
 
@@ -60,10 +61,10 @@ data class PlannedSession(
     const val MAX_TEXT_LENGTH = 100
 
     /**
-     * Longest group description copied to the listing, in characters. The `map_sessions` rule
-     * applies the same limit.
+     * Longest group description copied to the listing, in characters: the group's own limit. The
+     * `map_sessions` rule applies the same limit.
      */
-    const val MAX_DESCRIPTION_LENGTH = 500
+    const val MAX_DESCRIPTION_LENGTH = CampaignGroup.MAX_DESCRIPTION_LENGTH
 
     /** Longest place name, in characters. The `map_sessions` rule applies the same limit. */
     const val MAX_PLACE_LENGTH = 200

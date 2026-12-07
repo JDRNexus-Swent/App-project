@@ -333,6 +333,7 @@
     <string name="group_management_remove_failed">Couldn\'t remove the player. Try again.</string>
     <string name="group_management_delete_failed">Couldn\'t delete the group. Try again.</string>
     <string name="group_management_too_many_documents">Too many shared documents to update at once. Remove some of them from the group, then try again. Nothing was changed.</string>
+    <string name="group_management_edit_failed">Couldn\'t save the description. Try again.</string>
 
     <!-- Soundboard screen -->
     <string name="soundboard_title">Soundboard</string>

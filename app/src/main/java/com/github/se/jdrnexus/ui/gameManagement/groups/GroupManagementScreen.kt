@@ -292,4 +292,5 @@ private fun GroupManagementError.messageId(): Int =
       GroupManagementError.REMOVE_FAILED -> R.string.group_management_remove_failed
       GroupManagementError.DELETE_FAILED -> R.string.group_management_delete_failed
       GroupManagementError.TOO_MANY_DOCUMENTS -> R.string.group_management_too_many_documents
+      GroupManagementError.EDIT_FAILED -> R.string.group_management_edit_failed
     }

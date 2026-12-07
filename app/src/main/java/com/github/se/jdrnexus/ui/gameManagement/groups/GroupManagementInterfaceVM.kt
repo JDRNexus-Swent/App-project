@@ -36,6 +36,9 @@ enum class GroupManagementError {
    * The group is unchanged.
    */
   TOO_MANY_DOCUMENTS,
+
+  /** Saving the description failed; the group is unchanged. */
+  EDIT_FAILED,
 }
 
 /**
@@ -48,6 +51,7 @@ enum class GroupManagementError {
  * @property isWorking True while a removal or the deletion of the group is running.
  * @property error The last failure, cleared when the next action starts.
  * @property isGroupDeleted True once the group no longer exists; the screen then leaves.
+ * @property descriptionDraft The description being edited, or null when the edit dialog is closed.
  */
 data class GroupManagementUiState(
     val groupName: String = "",
@@ -57,6 +61,7 @@ data class GroupManagementUiState(
     val isWorking: Boolean = false,
     val error: GroupManagementError? = null,
     val isGroupDeleted: Boolean = false,
+    val descriptionDraft: String? = null,
 )
 
 /** What the group management screen needs from its ViewModel. */
@@ -78,4 +83,25 @@ interface GroupManagementInterfaceVM {
    * Ignored while the group is still followed.
    */
   fun retry()
+
+  /**
+   * Opens the edit dialog with the group's current description. Ignored when the user is not the
+   * Game Master.
+   */
+  fun openDescriptionEditor()
+
+  /** Replaces the description being edited by [text], cut to the maximum length. */
+  fun onDescriptionChange(text: String)
+
+  /**
+   * Closes the edit dialog and clears a failed save ([GroupManagementError.EDIT_FAILED]). Ignored
+   * while the description is being saved.
+   */
+  fun closeDescriptionEditor()
+
+  /**
+   * Saves the description being edited, trimmed. On success the dialog closes; on failure it stays
+   * open with the text and [GroupManagementError.EDIT_FAILED]. Ignored while another action runs.
+   */
+  fun saveDescription()
 }

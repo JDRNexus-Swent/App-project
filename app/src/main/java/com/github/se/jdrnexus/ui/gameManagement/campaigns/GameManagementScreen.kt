@@ -208,6 +208,7 @@ fun GameManagementScreen(
  * @param profilePictureUrl the signed-in user's picture shown by the profile button; empty for
  *   none.
  * @param renderDialogsAsWindow whether dialogs open in their own window; tests render them inline.
+ * @param onGroupDescriptionChanged called when the description is edited in the create dialog.
  */
 @Composable
 internal fun GameManagementScreenContent(
@@ -231,6 +232,7 @@ internal fun GameManagementScreenContent(
     onProfileClick: (() -> Unit)? = null,
     profilePictureUrl: String = "",
     renderDialogsAsWindow: Boolean = true,
+    onGroupDescriptionChanged: (String) -> Unit = {},
 ) {
   val colors = gameManagementColors()
   var inviteGroupId by rememberSaveable { mutableStateOf<String?>(null) }

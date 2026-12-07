@@ -122,6 +122,8 @@ data class GameManagementUiState(
     val joinState: JoinState = JoinState.Idle,
     val isCreateDialogOpen: Boolean = false,
     val groupName: String = "",
+    /** The description typed in the create-group dialog. */
+    val groupDescription: String = "",
     /** Each group's next session, by group id; a group without one is absent. */
     val nextSessions: Map<String, PlannedSession> = emptyMap(),
 ) {
@@ -256,6 +258,9 @@ class GameManagementViewModel(
       )
     }
   }
+
+  /** Updates the dialog description, cut to [CampaignGroup.MAX_DESCRIPTION_LENGTH]. */
+  fun onGroupDescriptionChanged(text: String) {}
 
   /** Closes the dialog unless a group creation request is still in progress. */
   fun closeCreateDialog() {

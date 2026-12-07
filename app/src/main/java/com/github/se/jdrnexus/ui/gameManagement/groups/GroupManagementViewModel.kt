@@ -105,6 +105,14 @@ class GroupManagementViewModel(
         }
       }
 
+  override fun openDescriptionEditor() {}
+
+  override fun onDescriptionChange(text: String) {}
+
+  override fun closeDescriptionEditor() {}
+
+  override fun saveDescription() {}
+
   /**
    * Reads the profiles of the [memberIds] not found yet. The members of a read still running are
    * not found yet, so they are read again with the new ones. Each read only adds to [profiles], so

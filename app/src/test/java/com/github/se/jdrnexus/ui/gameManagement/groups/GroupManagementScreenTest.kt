@@ -5,7 +5,9 @@ package com.github.se.jdrnexus.ui.gameManagement.groups
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
@@ -242,6 +245,53 @@ class GroupManagementScreenTest {
     assertEquals(1, groupDeletedCalls)
   }
 
+  // ========================================== description
+
+  @Test
+  fun onlyTheGameMasterSeesEditDescription() {
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_edit_description).performClick()
+    assertEquals(1, viewModel.editorOpenings)
+
+    viewModel.uiState.value = managed.copy(canManage = false)
+    composeTestRule.onAllNodesWithTag(C.Tag.group_management_edit_description).assertCountEquals(0)
+  }
+
+  @Test
+  fun theEditDialogShowsTheDraftAndForwardsItsActions() {
+    viewModel.uiState.value = managed.copy(descriptionDraft = "Old")
+    setContent()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.group_management_description_field)
+        .assertTextContains("Old")
+    composeTestRule.onNodeWithText("3/500").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.group_management_description_field)
+        .performTextReplacement("New")
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_save).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_cancel).performClick()
+
+    assertEquals(listOf("New"), viewModel.descriptionChanges)
+    assertEquals(1, viewModel.saves)
+    assertEquals(1, viewModel.editorClosings)
+  }
+
+  @Test
+  fun whileSavingTheDialogIsDisabledAndAFailureIsShownInIt() {
+    viewModel.uiState.value = managed.copy(descriptionDraft = "New", isWorking = true)
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_save).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_cancel).assertIsNotEnabled()
+
+    viewModel.uiState.value =
+        managed.copy(descriptionDraft = "New", error = GroupManagementError.EDIT_FAILED)
+    composeTestRule.onNodeWithText("Couldn't save the description. Try again.").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_save).assertIsEnabled()
+  }
+
   private fun setContent() = composeTestRule.setContent { Screen() }
 
   @Composable
@@ -273,6 +323,27 @@ class GroupManagementScreenTest {
 
     override fun retry() {
       retries++
+    }
+
+    var editorOpenings = 0
+    val descriptionChanges = mutableListOf<String>()
+    var editorClosings = 0
+    var saves = 0
+
+    override fun openDescriptionEditor() {
+      editorOpenings++
+    }
+
+    override fun onDescriptionChange(text: String) {
+      descriptionChanges += text
+    }
+
+    override fun closeDescriptionEditor() {
+      editorClosings++
+    }
+
+    override fun saveDescription() {
+      saves++
     }
   }
 }

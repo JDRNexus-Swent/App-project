@@ -9,11 +9,13 @@ import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
 import com.github.se.jdrnexus.utils.waitFor
 import com.google.android.gms.tasks.Tasks
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.EventListener
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.GeoPoint
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
@@ -77,6 +79,7 @@ class GroupRepositoryFirestoreTest {
           "documents",
           "users",
           "invitations",
+          "map_sessions",
       )
     }
   }
@@ -225,6 +228,85 @@ class GroupRepositoryFirestoreTest {
     assertEquals("Old Name", repository.getGroup(group.id).getOrNull()?.name)
   }
 
+  /** A valid map listing, as the session save writes it, titled [title]. */
+  private fun listingOf(title: String) =
+      mapOf(
+          "coordinates" to GeoPoint(46.52, 6.57),
+          "geohash" to "u0k8",
+          "dateTime" to Timestamp.now(),
+          "title" to title,
+          "gameMasterName" to "Alice",
+          "description" to "",
+          "availableSeats" to 3L,
+          "placeName" to "EPFL",
+      )
+
+  /** The group's listing on the map gets its new name and description in the same update. */
+  @Test
+  fun updateGroupSetsTheListingTitleAndDescription() = runBlocking {
+    val group =
+        CampaignGroup(
+            id = UUID.randomUUID().toString(),
+            name = "Old Name",
+            gameMasterId = GM_ID,
+            participantIds = listOf(GM_ID),
+        )
+    repository.createGroup(group)
+    FirebaseEmulatorTestUtils.writeBypassingRules(
+        firestore,
+        "map_sessions/${group.id}",
+        listingOf("Old Name"),
+    )
+
+    val result = repository.updateGroup(group.copy(name = "New Name", description = "New Desc"))
+
+    assertTrue("updateGroup should succeed", result.isSuccess)
+    val listing = firestore.collection("map_sessions").document(group.id).get().await()
+    assertEquals("New Name", listing.getString("title"))
+    assertEquals("New Desc", listing.getString("description"))
+    assertEquals(3L, listing.getLong("availableSeats"))
+  }
+
+  /** A group without a planned session gets no listing from an update. */
+  @Test
+  fun updateGroupCreatesNoListingWhenThereIsNone() = runBlocking {
+    val group =
+        CampaignGroup(
+            id = UUID.randomUUID().toString(),
+            name = "Old Name",
+            gameMasterId = GM_ID,
+            participantIds = listOf(GM_ID),
+        )
+    repository.createGroup(group)
+
+    val result = repository.updateGroup(group.copy(description = "New Desc"))
+
+    assertTrue("updateGroup should succeed", result.isSuccess)
+    assertFalse(firestore.collection("map_sessions").document(group.id).get().await().exists())
+  }
+
+  /** The update writes only the name and description: a player added meanwhile stays. */
+  @Test
+  fun updateGroupKeepsParticipantsAddedMeanwhile() = runBlocking {
+    val group =
+        CampaignGroup(
+            id = UUID.randomUUID().toString(),
+            name = "Old Name",
+            gameMasterId = GM_ID,
+            participantIds = listOf(GM_ID),
+        )
+    repository.createGroup(group)
+    assertTrue(repository.addUserToGroup(group.id, "player1").isSuccess)
+
+    // [group] still has the member list read before the player was added.
+    val result = repository.updateGroup(group.copy(description = "New Desc"))
+
+    assertTrue("updateGroup should succeed", result.isSuccess)
+    val stored = repository.getGroup(group.id).getOrNull()
+    assertEquals(listOf(GM_ID, "player1"), stored?.participantIds)
+    assertEquals("New Desc", stored?.description)
+  }
+
   private class BatchMocks(
       val firestore: FirebaseFirestore,
       val groupDoc: DocumentReference,
@@ -284,22 +366,6 @@ class GroupRepositoryFirestoreTest {
       )
     }
     verify(exactly = 1) { mocks.batch.set(mocks.userDoc, any(), any<SetOptions>()) }
-    verify(exactly = 1) { mocks.batch.commit() }
-    confirmVerified(mocks.batch)
-  }
-
-  /** The group update and the root rename go into one batch with a single commit. */
-  @Test
-  fun testUpdateGroup_updatesGroupAndRootInOneBatch() = runBlocking {
-    val group = CampaignGroup(id = "g1", name = "New Name", gameMasterId = "gm1")
-    val mocks = buildBatchMocks(group.id, group.gameMasterId)
-    every { mocks.batch.update(any(), any()) } returns mocks.batch
-
-    val result = GroupRepositoryFirestore(mocks.firestore).updateGroup(group)
-
-    assertTrue(result.isSuccess)
-    verify(exactly = 1) { mocks.batch.update(mocks.groupDoc, group.toMap()) }
-    verify(exactly = 1) { mocks.batch.update(mocks.rootDoc, mapOf("name" to "New Name")) }
     verify(exactly = 1) { mocks.batch.commit() }
     confirmVerified(mocks.batch)
   }

@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.group
 
 /**
@@ -30,5 +31,13 @@ data class CampaignGroup(
         "gameMasterId" to gameMasterId,
         "participantIds" to participantIds,
     )
+  }
+
+  companion object {
+    /**
+     * Longest description, in characters. The `campaign_groups` and `map_sessions` rules in
+     * `firestore.rules` apply the same limit.
+     */
+    const val MAX_DESCRIPTION_LENGTH = 500
   }
 }
