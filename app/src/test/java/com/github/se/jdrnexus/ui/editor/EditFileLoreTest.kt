@@ -81,7 +81,9 @@ class EditFileLoreTest {
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
 
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_title).performTextReplacement("  ")
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_description).performTextReplacement("A draft")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_lore_new_section_description)
+        .performTextReplacement("A draft")
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_confirm_add_section).performClick()
 
     composeTestRule
@@ -91,7 +93,9 @@ class EditFileLoreTest {
             useUnmergedTree = true,
         )
         .assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_description).assertTextContains("A draft")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_lore_new_section_description)
+        .assertTextContains("A draft")
     composeTestRule.runOnIdle {
       assertEquals(listOf("  "), viewModel.titleEdits)
       assertEquals(listOf("A draft"), viewModel.descriptionEdits)
@@ -109,13 +113,19 @@ class EditFileLoreTest {
     }
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
 
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_title).performTextReplacement("Geography")
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_description).performTextReplacement("Mountains")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_lore_new_section_title)
+        .performTextReplacement("Geography")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_lore_new_section_description)
+        .performTextReplacement("Mountains")
     restorationTester.emulateSavedInstanceStateRestore()
 
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_title).assertTextContains("Geography")
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_description).assertTextContains("Mountains")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_lore_new_section_description)
+        .assertTextContains("Mountains")
   }
 
   /** Loads [file] from an in-memory repository and waits for editable content. */
