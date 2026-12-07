@@ -7,13 +7,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthRepositoryFirebase
-import com.github.se.jdrnexus.model.filerepresentation.DEFAULT_CHARACTER_NAME
-import com.github.se.jdrnexus.model.filerepresentation.DEFAULT_LORE_NAME
-import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.model.image.ImageRepository
 import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
 import com.github.se.jdrnexus.model.image.toImageError
+import com.github.se.jdrnexus.model.sheet.DEFAULT_CHARACTER_NAME
+import com.github.se.jdrnexus.model.sheet.DEFAULT_LORE_NAME
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
@@ -21,6 +21,8 @@ import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.isContainer
 import com.github.se.jdrnexus.model.workspace.toEdit
+import com.github.se.jdrnexus.ui.components.ItemErrors
+import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.image.ImageUploadState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -38,17 +40,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 // ============ Some useful data classes ============
-
-/** Backend state of the current fetch. Exactly one of these at a time. */
-sealed interface LoadState {
-  data object Loading : LoadState
-
-  data object SignedOut : LoadState
-
-  data object Success : LoadState
-
-  data class Error(val message: String) : LoadState
-}
 
 /**
  * UI state of the Personal Space screen.

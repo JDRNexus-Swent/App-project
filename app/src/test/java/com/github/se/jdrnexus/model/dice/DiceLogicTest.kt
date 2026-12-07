@@ -1,7 +1,7 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: AI Agent
 package com.github.se.jdrnexus.model.dice
 
-import com.github.se.jdrnexus.ui.dice.DiceType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

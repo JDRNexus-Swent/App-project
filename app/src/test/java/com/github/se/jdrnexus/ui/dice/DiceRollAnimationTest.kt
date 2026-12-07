@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.dice
 
+import com.github.se.jdrnexus.model.dice.DiceType
 import dev.romainguy.kotlin.math.slerp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

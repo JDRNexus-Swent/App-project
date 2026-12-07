@@ -1,8 +1,8 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
-package com.github.se.jdrnexus.model.filerepresentation
+package com.github.se.jdrnexus.model.sheet
 
-import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileCodecException
-import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileCodecException
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
