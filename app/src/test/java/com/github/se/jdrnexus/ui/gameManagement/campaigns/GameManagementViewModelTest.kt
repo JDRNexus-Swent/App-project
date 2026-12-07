@@ -157,6 +157,16 @@ class GameManagementViewModelTest {
   }
 
   @Test
+  fun aUserWithoutGroupsHasTheirNextSessionsLoaded() = runTest {
+    val viewModel =
+        createViewModel(FakeGroupRepository { flowOf(emptyList()) }, FakeAuthRepository(GM))
+    advanceUntilIdle()
+
+    assertEquals(GroupLoadState.Empty, viewModel.uiState.value.loadState)
+    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+  }
+
+  @Test
   fun nextSessionsCountAsLoadedWhenTheSessionsFlowFails() = runTest {
     val sessions = FakePlannedSessionRepository(now = sessionClock)
     sessions.observeFailure = PlannedSessionError.PERMISSION_DENIED

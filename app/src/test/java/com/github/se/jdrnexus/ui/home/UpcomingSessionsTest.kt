@@ -14,8 +14,8 @@ import java.time.LocalDateTime
 import java.util.Locale
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UpcomingSessionsTest {
@@ -105,10 +105,19 @@ class UpcomingSessionsTest {
   }
 
   @Test
-  fun aPlayerRoleGivesANonGameMasterItem() {
-    val result = sessionsOf(state(listOf(group("a")), listOf(plannedSession("a", at(10)))))
+  fun eachItemKeepsItsOwnRole() {
+    val result =
+        sessionsOf(
+            state(
+                listOf(
+                    group("a", role = GroupRole.GAME_MASTER),
+                    group("b", role = GroupRole.PLAYER),
+                ),
+                listOf(plannedSession("a", at(10)), plannedSession("b", at(11))),
+            )
+        )
 
-    assertFalse(result.single().isGameMaster)
+    assertEquals(listOf(true, false), result.map { it.isGameMaster })
   }
 
   @Test
@@ -209,7 +218,8 @@ class UpcomingSessionsTest {
     Locale.setDefault(Locale.US)
     val english = formatSessionStart(LocalDateTime.of(2026, 12, 5, 20, 0))
 
-    assertEquals("5 déc. 2026, 20:00", french)
+    // The separator between date and time ("," or a space) depends on the JDK's locale data.
+    assertTrue(french.startsWith("5 déc. 2026") && french.endsWith("20:00"))
     assertNotEquals(french, english)
   }
 }

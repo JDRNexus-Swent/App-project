@@ -127,8 +127,8 @@ data class GameManagementUiState(
     val nextSessions: Map<String, PlannedSession> = emptyMap(),
     /**
      * Whether [nextSessions] has been filled since the groups were last requested, even by an empty
-     * list. False while the groups are loading or their sessions have not answered yet, so a
-     * screen can tell "no session" from "not loaded yet".
+     * list. False while the groups are loading or their sessions have not answered yet, so a screen
+     * can tell "no session" from "not loaded yet".
      */
     val nextSessionsLoaded: Boolean = false,
 ) {
@@ -282,7 +282,12 @@ class GameManagementViewModel(
   private fun observeGroups(userId: String) {
     groupsJob?.cancel()
     _uiState.update {
-      it.copy(groups = emptyList(), nextSessions = emptyMap(), loadState = GroupLoadState.Loading)
+      it.copy(
+          groups = emptyList(),
+          nextSessions = emptyMap(),
+          nextSessionsLoaded = false,
+          loadState = GroupLoadState.Loading,
+      )
     }
     groupsJob = viewModelScope.launch {
       // The ids of the listed groups, for the sessions child; null until the first emission.
@@ -309,9 +314,10 @@ class GameManagementViewModel(
 
   /**
    * Keeps [GameManagementUiState.nextSessions] in step with the groups in [groupIds], through
-   * [PlannedSessionRepository.observeNextSessions]. When that flow fails, the sessions are cleared
-   * and the groups stay; the next change of the group ids (for example, the group the user was
-   * removed from leaving the list) subscribes again.
+   * [PlannedSessionRepository.observeNextSessions]. The first emission, empty or not, sets
+   * [GameManagementUiState.nextSessionsLoaded]. When that flow fails, the sessions are cleared,
+   * count as loaded, and the groups stay; the next change of the group ids (for example, the group
+   * the user was removed from leaving the list) subscribes again.
    */
   @OptIn(ExperimentalCoroutinesApi::class)
   private suspend fun observeNextSessions(groupIds: Flow<List<String>?>) {
@@ -322,7 +328,9 @@ class GameManagementViewModel(
           plannedSessionRepository.observeNextSessions(ids).catch { emit(emptyList()) }
         }
         .collect { sessions ->
-          _uiState.update { it.copy(nextSessions = sessions.associateBy { it.groupId }) }
+          _uiState.update {
+            it.copy(nextSessions = sessions.associateBy { it.groupId }, nextSessionsLoaded = true)
+          }
         }
   }
 

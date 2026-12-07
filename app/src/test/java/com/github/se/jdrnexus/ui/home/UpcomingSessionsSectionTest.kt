@@ -3,6 +3,7 @@ package com.github.se.jdrnexus.ui.home
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -85,10 +86,13 @@ class UpcomingSessionsSectionTest {
   }
 
   @Test
-  fun aPlayerCardShowsThePlayerBadge() {
-    show(UpcomingSessionsState.Sessions(listOf(session(1))))
+  fun eachCardShowsItsOwnRoleBadge() {
+    show(UpcomingSessionsState.Sessions(listOf(session(1, isGameMaster = true), session(2))))
 
-    composeTestRule.onNodeWithText("Player").assertIsDisplayed()
+    composeTestRule.onNodeWithText("GameMaster").assertExists()
+    composeTestRule.onNodeWithText("Player").assertExists()
+    composeTestRule.onNodeWithText("Campaign 2").assertExists()
+    composeTestRule.onNodeWithText("Place 2").assertExists()
   }
 
   @Test
@@ -131,5 +135,15 @@ class UpcomingSessionsSectionTest {
     card(0).assertIsDisplayed()
     composeTestRule.onNodeWithText("Campaign 1").assertIsDisplayed()
     assertTrue(composeTestRule.bounds(C.Tag.homeUpcomingCard(0)).width < 332.dp)
+    // The picture sits beside the text, not above it.
+    val name =
+        composeTestRule
+            .onNodeWithText("Campaign 1", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+    val firstImage =
+        composeTestRule
+            .onAllNodesWithTag(C.Tag.home_upcoming_image, useUnmergedTree = true)[0]
+            .getUnclippedBoundsInRoot()
+    assertTrue(firstImage.right <= name.left)
   }
 }

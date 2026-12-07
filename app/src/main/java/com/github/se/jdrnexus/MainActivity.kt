@@ -98,6 +98,8 @@ import com.github.se.jdrnexus.ui.gameManagement.sessions.PlanSessionViewModel
 import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceScreen
 import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceViewModel
 import com.github.se.jdrnexus.ui.home.HomeScreen
+import com.github.se.jdrnexus.ui.home.UpcomingSessionsSection
+import com.github.se.jdrnexus.ui.home.toUpcomingSessionsState
 import com.github.se.jdrnexus.ui.map.MapScreen
 import com.github.se.jdrnexus.ui.map.MapViewModel
 import com.github.se.jdrnexus.ui.notification.NotificationDestination
@@ -485,6 +487,9 @@ fun JDRNexusApp(
               viewModel = activeAuthViewModel,
               groupLoadState = gameManagementState.loadState,
               onRetryGroups = homeGameManagementViewModel::loadGroups,
+              upcomingSessions = { landscape ->
+                UpcomingSessionsSection(gameManagementState.toUpcomingSessionsState(), landscape)
+              },
               onPersonalSpaceClick = onPersonalSpaceClicked,
               onDiceClick = onDiceClicked,
               onSoundboardClick = { navigation.navigate(AllRoutes.Soundboard.name) },
