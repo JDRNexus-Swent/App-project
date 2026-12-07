@@ -274,6 +274,25 @@ class GameManagementScreenTest {
   }
 
   @Test
+  fun groupCardShowsOnlyItsMemberCount() {
+    setContent(
+        uiState =
+            stateFor(
+                CampaignGroup(
+                    id = "first",
+                    name = "First campaign",
+                    description = "Pathfinder 2e",
+                    gameMasterId = "user-1",
+                    participantIds = listOf("user-1", "another-user"),
+                )
+            )
+    )
+
+    composeTestRule.onNodeWithText("2 members").performScrollTo().assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Pathfinder 2e", substring = true).assertCountEquals(0)
+  }
+
+  @Test
   fun successfulMultipleGroupsShowPluralAndFallbackDetails() {
     setContent(
         uiState =

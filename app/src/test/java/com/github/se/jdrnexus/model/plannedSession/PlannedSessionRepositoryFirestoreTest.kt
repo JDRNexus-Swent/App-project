@@ -376,6 +376,23 @@ class PlannedSessionRepositoryFirestoreTest {
   }
 
   @Test
+  fun savingCopiesTheGroupDescriptionIntoTheListingShortenedToTheMaximumLength() = runBlocking {
+    FirebaseEmulatorTestUtils.writeGroupBypassingRules(
+        gm,
+        groupId,
+        GM_ID,
+        listOf(GM_ID, PLAYER_ID),
+        GROUP_NAME,
+        description = "d".repeat(600),
+    )
+
+    assertEquals(Result.success(Unit), repository.saveNextSession(session))
+
+    assertEquals("d".repeat(500), storedListing()?.get("description"))
+    assertEquals(false, storedSession()?.containsKey("description"))
+  }
+
+  @Test
   fun observeNextSessionsOfNoGroupEmitsAnEmptyList() = runBlocking {
     assertEquals(emptyList<PlannedSession>(), repository.observeNextSessions(emptyList()).first())
   }

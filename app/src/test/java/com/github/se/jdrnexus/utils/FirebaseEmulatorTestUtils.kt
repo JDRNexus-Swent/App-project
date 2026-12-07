@@ -259,7 +259,8 @@ object FirebaseEmulatorTestUtils {
    * Writes the group `campaign_groups/[id]`, bypassing the security rules. For test setup only.
    * [inviteCode] is written when given (CampaignGroup has no such field, so the group is written as
    * a map). With [withRoot], the group's root document ([groupRootOf]) is written too, in
-   * `documents`: the class must then clear that collection in its tear down.
+   * `documents`: the class must then clear that collection in its tear down. [description] is the
+   * group's description.
    */
   suspend fun writeGroupBypassingRules(
       firestore: FirebaseFirestore,
@@ -269,12 +270,13 @@ object FirebaseEmulatorTestUtils {
       name: String = "The Sunken Crown",
       inviteCode: String? = null,
       withRoot: Boolean = false,
+      description: String = "",
   ) {
     val group =
         mapOf(
             "id" to id,
             "name" to name,
-            "description" to "",
+            "description" to description,
             "gameMasterId" to gameMasterId,
             "participantIds" to participantIds,
         ) + listOfNotNull(inviteCode?.let { "inviteCode" to it })

@@ -159,6 +159,19 @@ class MapSessionsAndDefaultRulesTest {
   }
 
   @Test
+  fun aListingWithADescriptionUpTo500CharactersIsAccepted() = runBlocking {
+    val gm = signInAsGameMaster()
+    val listing = gm.collection("map_sessions").document(SESSION_ID)
+    val withDescription = SESSION - "gameSystem" + ("description" to "d".repeat(500))
+
+    listing.set(withDescription).await()
+
+    FirebaseEmulatorTestUtils.assertPermissionDenied("description above 500") {
+      listing.set(withDescription + ("description" to "d".repeat(501))).await()
+    }
+  }
+
+  @Test
   fun aListingThatDoesNotMatchTheShapeIsDenied() = runBlocking {
     val gm = signInAsGameMaster()
 

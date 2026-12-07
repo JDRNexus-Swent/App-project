@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -77,6 +78,14 @@ class PlanSessionScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.plan_session_game_system).assertTextContains("D&D 5e")
     composeTestRule.onNodeWithTag(C.Tag.plan_session_seats).assertTextContains("3")
     composeTestRule.onAllNodesWithTag(C.Tag.plan_session_cancel).assertCountEquals(0)
+  }
+
+  @Test
+  fun theFormHasNoGameSystemField() {
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_place).assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Game system").assertCountEquals(0)
   }
 
   @Test
