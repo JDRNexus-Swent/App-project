@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.resources.C
@@ -400,6 +402,27 @@ class GameManagementScreenTest {
   }
 
   @Test
+  fun profileButtonKeepsAGapWithTheScreenEdge() {
+    setContent(uiState = stateFor(), onProfileClick = {})
+
+    // The 4dp the top bar keeps around its items, plus PROFILE_BUTTON_EDGE_INSET.
+    composeTestRule.onNodeWithTag(C.Tag.open_profile).assertLeftPositionInRootIsEqualTo(12.dp)
+  }
+
+  @Test
+  fun profileButtonShowsTheProfilePicture() {
+    setContent(
+        uiState = stateFor(),
+        onProfileClick = {},
+        profilePictureUrl = "https://example.com/alice.png",
+    )
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.open_profile_picture, useUnmergedTree = true)
+        .assertIsDisplayed()
+  }
+
+  @Test
   fun profileButtonIsHiddenWithoutProfileCallback() {
     setContent(uiState = stateFor())
 
@@ -506,6 +529,7 @@ class GameManagementScreenTest {
       onHelpClick: () -> Unit = {},
       isOnline: MutableState<Boolean> = mutableStateOf(true),
       onProfileClick: (() -> Unit)? = null,
+      profilePictureUrl: String = "",
   ) {
     if (uiState.isCreateDialogOpen) {
       composeTestRule.mainClock.autoAdvance = false
@@ -533,6 +557,7 @@ class GameManagementScreenTest {
             showHelp = showHelp,
             onHelpClick = onHelpClick,
             onProfileClick = onProfileClick,
+            profilePictureUrl = profilePictureUrl,
             renderDialogsAsWindow = false,
         )
       }

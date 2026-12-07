@@ -95,6 +95,7 @@ import com.github.se.jdrnexus.utils.FakeDiceRepository
 import com.github.se.jdrnexus.utils.FakeNotificationViewModel
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeProfileRepository
+import com.github.se.jdrnexus.utils.LOADED_PROFILE
 import com.github.se.jdrnexus.utils.LOADED_PROFILE_STATE
 import com.github.se.jdrnexus.utils.NavigationGameSessionRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
@@ -514,6 +515,45 @@ class MainActivityNavigationTest {
   }
 
   @Test
+  fun homeAndCampaignsReadTheProfilePictureAgainOnEachVisit() {
+    val profiles = FakeProfileRepository()
+    showApp(
+        groupRepository = groupRepository(),
+        profileViewModel = RecordingProfileViewModel(LOADED_PROFILE_STATE),
+        profileRepository = profiles,
+    )
+    signIn()
+    waitForTag(TestTags.TITLE)
+    composeTestRule.waitForIdle()
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.open_profile_picture, useUnmergedTree = true)
+        .assertCountEquals(0)
+
+    // A picture chosen on the profile screen shows once the user is back on Home.
+    profiles.profileResult = Result.success(LOADED_PROFILE.copy(pictureUrl = PICTURE_URL))
+    composeTestRule.onNodeWithTag(C.Tag.open_profile).performClick()
+    waitForTag(C.Tag.profile_username)
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+    waitForTag(TestTags.TITLE)
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule
+          .onAllNodesWithTag(C.Tag.open_profile_picture, useUnmergedTree = true)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+    val readsBeforeCampaigns = profiles.profileRequests.size
+
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
+    waitForTag(C.Tag.play_button)
+    composeTestRule.waitForIdle()
+
+    assertTrue(profiles.profileRequests.size > readsBeforeCampaigns)
+    composeTestRule
+        .onNodeWithTag(C.Tag.open_profile_picture, useUnmergedTree = true)
+        .assertIsDisplayed()
+  }
+
+  @Test
   fun rapidCloseClicksDoNotRemoveHomeFromTheBackStack() {
     val repository = FakeAuthRepository()
     showApp(repository)
@@ -609,6 +649,49 @@ class MainActivityNavigationTest {
     composeTestRule
         .onAllNodesWithTag(GameManagementTestTags.CREATE_GROUP_BUTTON)
         .assertCountEquals(0)
+  }
+
+  // A tab reopens its screen on top of Home, so switching tabs never piles screens up.
+  @Test
+  fun switchingTabsNeverStacksScreensAndBackReturnsHome() {
+    showAuthenticatedApp()
+
+    repeat(2) {
+      composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
+      waitForTag(GameManagementTestTags.CREATE_GROUP_BUTTON)
+      composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+      waitForText(PERSONAL_SPACE_TITLE)
+    }
+    // Ends on Files: on Campaigns, back would first close the help sheet it opens by itself.
+    Espresso.pressBack()
+
+    waitForTag(TestTags.TITLE)
+    composeTestRule
+        .onAllNodesWithTag(GameManagementTestTags.CREATE_GROUP_BUTTON)
+        .assertCountEquals(0)
+    composeTestRule.onAllNodesWithText(PERSONAL_SPACE_TITLE).assertCountEquals(0)
+  }
+
+  // #211: the Files tab inside a personal folder shows the personal space root again.
+  @Test
+  fun filesTabInsideAFolderShowsThePersonalSpaceRoot() {
+    val folder =
+        JDRFile(id = "atlas", name = "Atlas", ownerId = "user-1", type = DocumentType.FOLDER)
+    // No injected ViewModel: JDRNexusApp creates one for each Files entry.
+    showApp(workspaceRepository = NavigationWorkspaceRepository(listOf(folder)))
+    signIn()
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+    waitForText(folder.name)
+    composeTestRule.onNodeWithText(folder.name).performClick()
+    // Inside the folder, its name is both the top bar title and the heading.
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithText(folder.name).fetchSemanticsNodes().size == 2
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+
+    waitForText(PERSONAL_SPACE_TITLE)
+    composeTestRule.onAllNodesWithText(folder.name).assertCountEquals(1)
   }
 
   @Test
@@ -1597,7 +1680,7 @@ class MainActivityNavigationTest {
   }
 
   @Test
-  fun editorFilesTabReplacesTheCleanEditorOnTheBackStack() {
+  fun editorFilesTabClosesTheCleanEditorAndBackReturnsHome() {
     openPlaybackWithSoundboards()
     waitForTag(C.Tag.soundboard_empty)
     composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).performClick()
@@ -1607,7 +1690,7 @@ class MainActivityNavigationTest {
     waitForText(PERSONAL_SPACE_TITLE)
     Espresso.pressBack()
 
-    waitForTag(C.Tag.soundboard_empty)
+    waitForTag(TestTags.TITLE)
     composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertDoesNotExist()
   }
 
@@ -2341,6 +2424,7 @@ class MainActivityNavigationTest {
 
   private companion object {
     const val SIGN_IN_SCROLL_CONTAINER = "sign_in_scroll_container"
+    const val PICTURE_URL = "https://example.com/alice.png"
     const val PERSONAL_SPACE_TITLE = "My Space"
 
     /**

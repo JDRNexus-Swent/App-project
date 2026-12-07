@@ -119,13 +119,14 @@ object C {
     const val profile_leave_stay = "profile_leave_stay"
     /** Button opening the profile screen, in the top bar of Home and of Campaigns. */
     const val open_profile = "open_profile"
+    /** The user's picture inside the profile button, shown when they have one. */
+    const val open_profile_picture = "open_profile_picture"
 
     const val sign_in_email = "auth_sign_in_email"
     const val sign_in_password = "auth_sign_in_password"
     const val sign_in_password_visibility = "auth_sign_in_password_visibility"
     const val sign_in_submit = "auth_sign_in_submit"
     const val sign_in_google = "auth_sign_in_google"
-    const val sign_in_forgot_password = "auth_sign_in_forgot_password"
     const val sign_in_sign_up = "auth_sign_in_sign_up"
     const val sign_up_username = "auth_sign_up_username"
     const val sign_up_email = "auth_sign_up_email"

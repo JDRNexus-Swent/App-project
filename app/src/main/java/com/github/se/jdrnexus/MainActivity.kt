@@ -106,6 +106,7 @@ import com.github.se.jdrnexus.ui.notification.NotificationViewModelInterface
 import com.github.se.jdrnexus.ui.notification.destination
 import com.github.se.jdrnexus.ui.personalSpace.PersonalSpaceScreen
 import com.github.se.jdrnexus.ui.personalSpace.PersonalSpaceViewModel
+import com.github.se.jdrnexus.ui.profile.ProfilePictureViewModel
 import com.github.se.jdrnexus.ui.profile.ProfileScreen
 import com.github.se.jdrnexus.ui.profile.ProfileViewModel
 import com.github.se.jdrnexus.ui.profile.ProfileViewModelInterface
@@ -336,6 +337,19 @@ fun JDRNexusApp(
                     }
                   }
           )
+  // Shared by Home and Campaigns, whose top bar profile button shows the signed-in user's picture.
+  val activeProfilePictureViewModel =
+      viewModel<ProfilePictureViewModel>(
+          factory =
+              viewModelFactory {
+                initializer {
+                  ProfilePictureViewModel(
+                      profileRepository = profileRepository ?: ProfileRepositoryProvider.repository,
+                      authRepository = activeAuthRepository,
+                  )
+                }
+              }
+      )
   val openDocument: (JDRFile, String?) -> Unit = { document, groupId ->
     activeEditFileViewModel.loadFile(document.id, groupId)
     when (document.type) {
@@ -357,6 +371,11 @@ fun JDRNexusApp(
       null -> Unit
     }
   }
+  // Builds the Files screen's PersonalSpaceViewModel with the app's repositories. viewModel() in
+  // the PersoSpace route scopes it to that entry, so a tab reopening Files starts at the root.
+  val personalSpaceViewModelFactory = viewModelFactory {
+    initializer { PersonalSpaceViewModel(activeWorkspaceRepository, activeAuthRepository) }
+  }
   // Shared by the group workspace and its search, which reuses the workspace's ViewModel.
   val groupWorkspaceViewModelFactory: (String) -> ViewModelProvider.Factory = { groupId ->
     viewModelFactory {
@@ -369,14 +388,6 @@ fun JDRNexusApp(
             connectivityRepository = activeConnectivityRepository,
         )
       }
-    }
-  }
-  val onGameTabSelected: (String) -> Unit = { tab ->
-    when (tab) {
-      "Home" -> navigation.popBackStack(AllRoutes.Home.name, inclusive = false)
-      "Campaigns" -> navigation.popBackStack(AllRoutes.GroupManagement.name, inclusive = false)
-      "Files" -> navigation.navigate(AllRoutes.PersoSpace.name)
-      "Map" -> navigation.navigate(AllRoutes.Map.name)
     }
   }
 
@@ -462,6 +473,7 @@ fun JDRNexusApp(
               onMapClick = onMapClicked,
               onProfileClick = openProfile,
               unreadNotificationCount = notificationState.unreadCount,
+              profilePictureUrl = rememberProfilePictureUrl(activeProfilePictureViewModel),
               onNotificationsClick = {
                 navigation.navigate(AllRoutes.Notifications.name) { launchSingleTop = true }
               },
@@ -473,14 +485,7 @@ fun JDRNexusApp(
               viewModel = activeNotificationViewModel,
               onBack = { navigation.popBackStack() },
               onOpenNotification = openNotification,
-              onTabSelected = { tab ->
-                when (tab) {
-                  "Home" -> navigation.popBackStack(AllRoutes.Home.name, false)
-                  "Campaigns" -> navigation.navigate(AllRoutes.GroupManagement.name)
-                  "Files" -> navigation.navigate(AllRoutes.PersoSpace.name)
-                  "Map" -> navigation.navigate(AllRoutes.Map.name)
-                }
-              },
+              onTabSelected = navigation::navigateToTab,
           )
         }
 
@@ -506,17 +511,11 @@ fun JDRNexusApp(
         composable(route = AllRoutes.PersoSpace.name) {
           PersonalSpaceScreen(
               onBackButton = { navigation.popBackStack() },
-              personalSpaceViewModel = personalSpaceViewModel ?: viewModel(),
+              personalSpaceViewModel =
+                  personalSpaceViewModel ?: viewModel(factory = personalSpaceViewModelFactory),
               onDocumentClicked = { document -> openDocument(document, null) },
               onCreateFile = { file -> openDocument(file, null) },
-              onTabSelected = { tab ->
-                when (tab) {
-                  "Home" -> navigation.popBackStack(AllRoutes.Home.name, false)
-                  "Campaigns" -> navigation.navigate(AllRoutes.GroupManagement.name)
-                  "Files" -> Unit
-                  "Map" -> navigation.navigate(AllRoutes.Map.name)
-                }
-              },
+              onTabSelected = navigation::navigateToTab,
               onSearchClicked = { navigation.navigate(AllRoutes.Search.name) },
           )
         }
@@ -529,7 +528,8 @@ fun JDRNexusApp(
               }
           // Null when the search was not opened from the Personal Space.
           val workspaceViewModel = personalSpaceEntry?.let {
-            personalSpaceViewModel ?: viewModel<PersonalSpaceViewModel>(it)
+            personalSpaceViewModel
+                ?: viewModel<PersonalSpaceViewModel>(it, factory = personalSpaceViewModelFactory)
           }
           DocumentSearchScreen(
               onBack = { navigation.popBackStack() },
@@ -605,6 +605,7 @@ fun JDRNexusApp(
                   )
           GameManagementScreen(
               gameManagementViewModel = activeGameManagementViewModel,
+              profilePictureUrl = rememberProfilePictureUrl(activeProfilePictureViewModel),
               onEnterWorkspace = { groupId ->
                 navigation.navigate(GroupWorkspaceRoute.createRoute(groupId)) {
                   launchSingleTop = true
@@ -629,14 +630,7 @@ fun JDRNexusApp(
                 }
               },
               onProfileClick = openProfile,
-              onTabSelected = { tab ->
-                when (tab) {
-                  "Home" -> navigation.popBackStack(AllRoutes.Home.name, inclusive = false)
-                  "Campaigns" -> Unit
-                  "Files" -> navigation.navigate(AllRoutes.PersoSpace.name)
-                  "Map" -> navigation.navigate(AllRoutes.Map.name)
-                }
-              },
+              onTabSelected = navigation::navigateToTab,
           )
         }
 
@@ -663,7 +657,7 @@ fun JDRNexusApp(
               onGroupDeleted = {
                 navigation.popBackStack(AllRoutes.GroupManagement.name, inclusive = false)
               },
-              onTabSelected = onGameTabSelected,
+              onTabSelected = navigation::navigateToTab,
           )
         }
 
@@ -690,7 +684,7 @@ fun JDRNexusApp(
               onBack = { navigation.popBackStack() },
               // Pops this route only, so a second call (after a rotation) cannot leave Campaigns.
               onDone = { navigation.popBackStack(PlanSessionRoute.route, inclusive = true) },
-              onTabSelected = onGameTabSelected,
+              onTabSelected = navigation::navigateToTab,
           )
         }
 
@@ -724,7 +718,7 @@ fun JDRNexusApp(
               viewModel = gameViewModel,
               groupName = groupName,
               onBack = { navigation.popBackStack() },
-              onTabSelected = onGameTabSelected,
+              onTabSelected = navigation::navigateToTab,
               onDiceClick = {
                 navigation.navigate(GroupDiceRoute.createRoute(groupId)) { launchSingleTop = true }
               },
@@ -760,7 +754,7 @@ fun JDRNexusApp(
               onOpenGroupWorkspace = { id ->
                 navigation.navigate(GroupWorkspaceRoute.createRoute(id)) { launchSingleTop = true }
               },
-              onTabSelected = onGameTabSelected,
+              onTabSelected = navigation::navigateToTab,
           )
         }
 
@@ -780,14 +774,7 @@ fun JDRNexusApp(
               onBack = { navController.popBackStack() },
               onItemClicked = { file, _ -> openDocument(file, groupId) },
               onFileCreated = { file -> openDocument(file, groupId) },
-              onTabSelected = { tab ->
-                when (tab) {
-                  "Home" -> navigation.popBackStack(AllRoutes.Home.name, false)
-                  "Campaigns" -> navigation.popBackStack(AllRoutes.GroupManagement.name, false)
-                  "Files" -> navigation.navigate(AllRoutes.PersoSpace.name)
-                  "Map" -> navigation.navigate(AllRoutes.Map.name)
-                }
-              },
+              onTabSelected = navigation::navigateToTab,
               onSearchClicked = {
                 navigation.navigate(GroupDocumentSearchRoute.createRoute(groupId))
               },
@@ -872,14 +859,7 @@ fun JDRNexusApp(
                               plannedSessionRepository = activePlannedSessionRepository,
                           )
                   ),
-              onTabSelected = { tab ->
-                when (tab) {
-                  "Home" -> navigation.popBackStack(AllRoutes.Home.name, false)
-                  "Campaigns" -> navigation.navigate(AllRoutes.GroupManagement.name)
-                  "Files" -> navigation.navigate(AllRoutes.PersoSpace.name)
-                  "Map" -> Unit
-                }
-              },
+              onTabSelected = navigation::navigateToTab,
               // No game details screen yet.
               onViewGameDetails = { showComingSoon(context, "Game details") },
           )
@@ -920,14 +900,7 @@ fun JDRNexusApp(
               onEdit = { soundboardId ->
                 navigation.navigate(SoundboardEditRoute.createRoute(soundboardId))
               },
-              onTabSelected = { tab ->
-                when (tab) {
-                  "Home" -> navigation.popBackStack(AllRoutes.Home.name, inclusive = false)
-                  // Opened from Home, Campaigns is not on the stack, so popping would do nothing.
-                  "Campaigns" -> navigation.navigate(AllRoutes.GroupManagement.name)
-                  else -> onGameTabSelected(tab)
-                }
-              },
+              onTabSelected = navigation::navigateToTab,
           )
         }
 
@@ -962,25 +935,7 @@ fun JDRNexusApp(
               soundboardId =
                   backStackEntry.arguments?.getString(SoundboardEditRoute.soundboardIdArgument),
               onDone = { navigation.popBackStack() },
-              onTabSelected = { tab ->
-                val route =
-                    when (tab) {
-                      "Home" -> AllRoutes.Home
-                      "Campaigns" -> AllRoutes.GroupManagement
-                      "Files" -> AllRoutes.PersoSpace
-                      "Map" -> AllRoutes.Map
-                      else -> null
-                    }
-                when (route) {
-                  AllRoutes.Home -> navigation.popBackStack(route.name)
-                  null -> Unit
-                  else -> {
-                    navigation.navigate(route.name) {
-                      popUpTo(backStackEntry.destination.id) { inclusive = true }
-                    }
-                  }
-                }
-              },
+              onTabSelected = navigation::navigateToTab,
           )
         }
 
@@ -1013,14 +968,7 @@ fun JDRNexusApp(
           ProfileScreen(
               viewModel = activeProfileViewModel,
               onBack = { navigation.popBackStack() },
-              onTabSelected = { tab ->
-                when (tab) {
-                  "Home" -> navigation.popBackStack(AllRoutes.Home.name, inclusive = false)
-                  "Campaigns" -> navigation.navigate(AllRoutes.GroupManagement.name)
-                  "Files" -> navigation.navigate(AllRoutes.PersoSpace.name)
-                  "Map" -> navigation.navigate(AllRoutes.Map.name)
-                }
-              },
+              onTabSelected = navigation::navigateToTab,
           )
         }
       }
@@ -1068,4 +1016,15 @@ private fun NavHostController.replaceSearchWith(
     popUpTo(searchEntry.destination.id) { inclusive = true }
     launchSingleTop = true
   }
+}
+
+/**
+ * Returns the signed-in user's profile picture URL held by [viewModel], and asks it to read the
+ * picture again each time the calling screen enters the composition. Home and Campaigns call it, so
+ * a picture changed on the profile screen shows when the user comes back to them.
+ */
+@Composable
+private fun rememberProfilePictureUrl(viewModel: ProfilePictureViewModel): String {
+  LaunchedEffect(viewModel) { viewModel.refresh() }
+  return viewModel.pictureUrl.collectAsState().value
 }

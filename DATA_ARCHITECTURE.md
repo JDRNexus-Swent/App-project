@@ -73,7 +73,7 @@ A Game Master shares a short code; a signed-in user who knows it adds themselves
 | `campaign_groups/{groupId}.inviteCode` | The group's current code. |
 | `invitations/{code}/redemptions/{uid}` | `{ groupId }`. The "ticket" written by a user when they join with the code. |
 
-- **The code** has 8 characters drawn from a `SecureRandom`, from the alphabet `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no `0/O`, `1/I`, nor `L`). User input is normalized (trimmed, uppercased) and accepted with 6 to 8 characters. Generation and validation live in `InvitationCodes` (pure, tested without the emulator).
+- **The code** has 6 characters drawn from a `SecureRandom`, from the alphabet `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no `0/O`, `1/I`, nor `L`). User input is normalized (trimmed, uppercased) and accepted with 6 to 8 characters (codes of 8 characters were generated before the length became 6). Generation and validation live in `InvitationCodes` (pure, tested without the emulator).
 - **`inviteCode` is not part of `CampaignGroup`.** Only `GroupRepositoryFirestore` reads and writes it. It is absent until the first `createInvitation`, and never `null` or `""`. `updateGroup` writes `toMap()`, which never contains it, so it is not overwritten. `createGroup` writes the whole object, so it must only be used for new groups.
 - **One valid code per group.** The group points to its invitation (`inviteCode`) and the invitation points to its group (`groupId`). The rules refuse a pointer without its target and a target without its pointer (see below).
 
