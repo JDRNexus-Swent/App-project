@@ -9,10 +9,6 @@ import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.connectivity.isOnlineIn
-import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
-import com.github.se.jdrnexus.model.filerepresentation.characterSheetSummary
-import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileCodecException
-import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.game.GameActivityEntry
 import com.github.se.jdrnexus.model.game.GameCombatNPC
 import com.github.se.jdrnexus.model.game.GameCombatant
@@ -29,6 +25,10 @@ import com.github.se.jdrnexus.model.game.withNextTurn
 import com.github.se.jdrnexus.model.game.withoutCombatant
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
+import com.github.se.jdrnexus.model.sheet.characterSheetSummary
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileCodecException
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.GroupFile
 import com.github.se.jdrnexus.model.workspace.JDRFile

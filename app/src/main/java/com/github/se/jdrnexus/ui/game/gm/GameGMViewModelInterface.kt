@@ -3,8 +3,8 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.game.gm
 
-import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
-import com.github.se.jdrnexus.model.filerepresentation.LoreFile
+import com.github.se.jdrnexus.model.sheet.CharacterFile
+import com.github.se.jdrnexus.model.sheet.LoreFile
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.ui.game.ActivityItem
 import kotlinx.coroutines.flow.StateFlow

@@ -7,8 +7,6 @@ import android.util.Log
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,8 +24,9 @@ import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.CAMPAIGNS_HELP_TOPIC
-import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementTestTags
-import com.github.se.jdrnexus.ui.home.TestTags
+import com.github.se.jdrnexus.utils.signUpNewUser
+import com.github.se.jdrnexus.utils.waitForTag
+import com.github.se.jdrnexus.utils.waitForText
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import java.util.UUID
@@ -49,7 +48,6 @@ class CampaignGroupWorkspaceE2ETest {
 
   companion object {
     private const val PASSWORD = "Passw0rd123"
-    private const val TIMEOUT_MS = 40_000L
 
     @BeforeClass @JvmStatic fun configureFirebaseEmulators() = TestFirebaseEmulators.configure()
   }
@@ -150,34 +148,34 @@ class CampaignGroupWorkspaceE2ETest {
     val fileName = "E2E notes $suffix"
 
     // Register a unique emulator account as setup for the required sign-in flow.
-    signUpNewUser(username, email)
-    waitForTag(TestTags.TITLE)
-    composeRule.onNodeWithTag(TestTags.LOGOUT).performClick()
-    waitForTag(C.Tag.sign_in_submit)
+    composeRule.signUpNewUser(username, email, PASSWORD)
+    composeRule.waitForTag(C.Tag.home_title)
+    composeRule.onNodeWithTag(C.Tag.home_logout).performClick()
+    composeRule.waitForTag(C.Tag.sign_in_submit)
 
     // Verify that the user can sign in through the existing authentication UI.
     composeRule.onNodeWithTag(C.Tag.sign_in_email).performTextReplacement(email)
     composeRule.onNodeWithTag(C.Tag.sign_in_password).performTextReplacement(PASSWORD)
     composeRule
-        .onNodeWithTag("sign_in_scroll_container")
+        .onNodeWithTag(C.Tag.sign_in_scroll_container)
         .performScrollToNode(hasTestTag(C.Tag.sign_in_submit))
     composeRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
-    waitForTag(TestTags.TITLE)
+    composeRule.waitForTag(C.Tag.home_title)
     assertEquals(email, FirebaseAuth.getInstance().currentUser?.email)
-    composeRule.onNodeWithTag(TestTags.TITLE).assertIsDisplayed()
+    composeRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
 
     // Seed one isolated personal file for the workspace add-file UI to offer.
     val fileId = seedPersonalFile(fileName)
 
     // Verify that the user can create a campaign group from the application UI.
     composeRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
-    waitForTag(GameManagementTestTags.CREATE_GROUP_BUTTON)
-    composeRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_BUTTON).performClick()
-    composeRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_DIALOG).assertIsDisplayed()
-    composeRule.onNodeWithTag(GameManagementTestTags.GROUP_NAME_FIELD).performTextInput(groupName)
-    composeRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_CONFIRM).performClick()
+    composeRule.waitForTag(C.Tag.game_management_create_group)
+    composeRule.onNodeWithTag(C.Tag.game_management_create_group).performClick()
+    composeRule.onNodeWithTag(C.Tag.game_management_create_group_dialog).assertIsDisplayed()
+    composeRule.onNodeWithTag(C.Tag.game_management_group_name).performTextInput(groupName)
+    composeRule.onNodeWithTag(C.Tag.game_management_create_group_confirm).performClick()
 
-    waitForText(groupName)
+    composeRule.waitForText(groupName)
     composeRule.onNodeWithText(groupName).assertIsDisplayed()
     val groupId = findCreatedGroupId(groupName)
     runBlocking {
@@ -194,17 +192,17 @@ class CampaignGroupWorkspaceE2ETest {
 
     // Verify that the newly created campaign group opens its workspace.
     composeRule.onNodeWithTag(C.Tag.enter_workspace_button).performScrollTo().performClick()
-    waitForTag(C.Tag.workspace_actions_fab)
+    composeRule.waitForTag(C.Tag.workspace_actions_fab)
     composeRule.onNodeWithTag(C.Tag.workspace_actions_fab).assertIsDisplayed()
 
     // Verify that the user can add the personal file through the workspace UI.
     composeRule.onNodeWithTag(C.Tag.workspace_actions_fab).performClick()
     composeRule.onNodeWithTag(C.Tag.workspace_add_file).performClick()
     composeRule.onNodeWithTag(C.Tag.workspace_add_files_dialog).assertIsDisplayed()
-    waitForText(fileName)
+    composeRule.waitForText(fileName)
     composeRule.onNodeWithText(fileName).assertIsDisplayed().performClick()
 
-    waitForTag(C.Tag.workspaceItem(fileId))
+    composeRule.waitForTag(C.Tag.workspaceItem(fileId))
     composeRule.onNodeWithTag(C.Tag.workspaceItem(fileId)).assertIsDisplayed()
     // Verify that the visible workspace file has the expected persisted Firestore metadata.
     runBlocking {
@@ -232,22 +230,6 @@ class CampaignGroupWorkspaceE2ETest {
       chunk.forEach { batch.delete(it.reference) }
       batch.commit().await()
     }
-  }
-
-  private fun signUpNewUser(username: String, email: String) {
-    waitForTag(C.Tag.sign_in_sign_up)
-    composeRule
-        .onNodeWithTag("sign_in_scroll_container")
-        .performScrollToNode(hasTestTag(C.Tag.sign_in_sign_up))
-    composeRule.onNodeWithTag(C.Tag.sign_in_sign_up).performClick()
-    waitForTag(C.Tag.sign_up_username)
-    composeRule.onNodeWithTag(C.Tag.sign_up_username).performTextInput(username)
-    composeRule.onNodeWithTag(C.Tag.sign_up_email).performTextInput(email)
-    composeRule.onNodeWithTag(C.Tag.sign_up_password).performTextInput(PASSWORD)
-    composeRule
-        .onNodeWithTag(C.Tag.sign_up_scroll_container)
-        .performScrollToNode(hasTestTag(C.Tag.sign_up_submit))
-    composeRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
   }
 
   private fun seedPersonalFile(fileName: String): String {
@@ -285,14 +267,4 @@ class CampaignGroupWorkspaceE2ETest {
           .id
     }
   }
-
-  private fun waitForTag(tag: String, timeout: Long = TIMEOUT_MS) =
-      composeRule.waitUntil(timeout) {
-        composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
-      }
-
-  private fun waitForText(text: String, timeout: Long = TIMEOUT_MS) =
-      composeRule.waitUntil(timeout) {
-        composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
-      }
 }

@@ -24,8 +24,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
-import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.group.CampaignGroup
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.Placement
@@ -359,6 +359,21 @@ class GroupWorkspaceScreenTest {
 
   private fun cardPixels(id: String): IntArray =
       composeTestRule.onNodeWithTag(C.Tag.workspaceItem(id)).captureToImage().toPixelMap().buffer
+
+  @Test
+  fun headerCountsOneItemInTheSingularAndSeveralInThePlural() {
+    composeTestRule.setContent {
+      SampleAppTheme {
+        Column {
+          WorkspaceHeader(groupName = "One", itemCount = 1, onBack = {}, roleLabel = null)
+          WorkspaceHeader(groupName = "Two", itemCount = 2, onBack = {}, roleLabel = null)
+        }
+      }
+    }
+
+    composeTestRule.onAllNodesWithText("1 item · Shared group workspace").assertCountEquals(1)
+    composeTestRule.onAllNodesWithText("2 items · Shared group workspace").assertCountEquals(1)
+  }
 
   @Test
   fun actionsMenuLabelsTheSharingActionShareAndOpensTheSharingDialog() {

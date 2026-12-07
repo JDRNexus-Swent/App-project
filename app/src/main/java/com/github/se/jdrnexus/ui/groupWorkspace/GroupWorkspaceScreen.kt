@@ -65,12 +65,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.filerepresentation.characterSheetSummary
+import com.github.se.jdrnexus.model.sheet.characterSheetSummary
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
@@ -750,7 +751,7 @@ fun WorkspaceHeader(
     Spacer(Modifier.height(8.dp))
 
     Text(
-        text = stringResource(R.string.workspace_item_count, itemCount),
+        text = pluralStringResource(R.plurals.workspace_item_count, itemCount, itemCount),
         style = MaterialTheme.typography.bodyMedium,
         color = color().tertiary,
     )
