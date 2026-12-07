@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.home
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,10 +94,16 @@ private fun SessionPager(
     modifier: Modifier,
 ) {
   val pagerState = rememberPagerState(pageCount = { items.size })
+  // The peek is on the right until the last card is reached, then on the left, so that the last
+  // card ends at the pager's right edge instead of stopping short of it.
+  val onLast = items.size > 1 && pagerState.currentPage == items.lastIndex
+  val endPeek by
+      animateDpAsState(if (items.size > 1 && !onLast) NEXT_CARD_PEEK else 0.dp, label = "endPeek")
+  val startPeek by animateDpAsState(if (onLast) NEXT_CARD_PEEK else 0.dp, label = "startPeek")
   HorizontalPager(
       state = pagerState,
       modifier = modifier.fillMaxWidth().testTag(C.Tag.home_upcoming_pager),
-      contentPadding = PaddingValues(end = if (items.size > 1) NEXT_CARD_PEEK else 0.dp),
+      contentPadding = PaddingValues(start = startPeek, end = endPeek),
       pageSpacing = CARD_SPACING,
       // The pager is as tall as the tallest card it composes; composing all of them keeps the
       // height the same on every page, as the help sheet's pager does.

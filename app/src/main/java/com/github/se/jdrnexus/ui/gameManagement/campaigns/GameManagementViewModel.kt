@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -324,6 +325,7 @@ class GameManagementViewModel(
     groupIds
         .filterNotNull()
         .distinctUntilChanged()
+        .onEach { _uiState.update { it.copy(nextSessionsLoaded = false) } }
         .flatMapLatest { ids ->
           plannedSessionRepository.observeNextSessions(ids).catch { emit(emptyList()) }
         }

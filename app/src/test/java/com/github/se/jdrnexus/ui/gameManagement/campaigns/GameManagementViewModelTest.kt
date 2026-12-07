@@ -157,6 +157,28 @@ class GameManagementViewModelTest {
   }
 
   @Test
+  fun nextSessionsAreNotLoadedWhenTheGroupsChange() = runTest {
+    val groups = MutableStateFlow(listOf(GM_GROUP))
+    val sessions = GatedSessions(FakePlannedSessionRepository(now = sessionClock))
+    sessions.gate.complete(Unit)
+    val viewModel =
+        createViewModel(FakeGroupRepository { groups }, FakeAuthRepository(GM), sessions = sessions)
+    advanceUntilIdle()
+    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+
+    sessions.gate = CompletableDeferred()
+    groups.value = listOf(GM_GROUP, CampaignGroup(id = "new", gameMasterId = GM.uid))
+    runCurrent()
+
+    assertFalse(viewModel.uiState.value.nextSessionsLoaded)
+
+    sessions.gate.complete(Unit)
+    runCurrent()
+
+    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+  }
+
+  @Test
   fun aUserWithoutGroupsHasTheirNextSessionsLoaded() = runTest {
     val viewModel =
         createViewModel(FakeGroupRepository { flowOf(emptyList()) }, FakeAuthRepository(GM))

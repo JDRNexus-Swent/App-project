@@ -8,6 +8,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -115,6 +117,17 @@ class UpcomingSessionsSectionTest {
     assertTrue(first.width < pager.width)
     assertTrue(second.left < pager.right)
     assertTrue(second.right > pager.right)
+  }
+
+  @Test
+  fun lastCardEndsAtThePagersRightEdge() {
+    show(UpcomingSessionsState.Sessions(listOf(session(1), session(2))))
+
+    composeTestRule.onNodeWithTag(C.Tag.home_upcoming_pager).performTouchInput { swipeLeft() }
+    composeTestRule.waitForIdle()
+
+    val pager = composeTestRule.bounds(C.Tag.home_upcoming_pager)
+    assertEquals(pager.right, composeTestRule.bounds(C.Tag.homeUpcomingCard(1)).right)
   }
 
   @Test
