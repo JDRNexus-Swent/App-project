@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +53,7 @@ import com.github.se.jdrnexus.ui.authentication.AuthViewModel
 import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.components.useLandscapeLayout
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.GroupLoadState
 import com.github.se.jdrnexus.ui.notification.NotificationBell
 import com.github.se.jdrnexus.ui.profile.PROFILE_BUTTON_EDGE_INSET
 import com.github.se.jdrnexus.ui.profile.ProfileButton
@@ -73,6 +75,11 @@ fun HomeScreen(
     onProfileClick: (() -> Unit)? = null,
     // URL of the signed-in user's profile picture, shown by the profile button; empty for none.
     profilePictureUrl: String = "",
+    groupLoadState: GroupLoadState = GroupLoadState.Success,
+    onRetryGroups: () -> Unit = {},
+    upcomingSessions: (@Composable (landscape: Boolean) -> Unit)? = null,
+    nearYou: (@Composable () -> Unit)? = null,
+    recentGroups: (@Composable () -> Unit)? = null,
 ) {
 
   val uiState by viewModel.uiState.collectAsState()

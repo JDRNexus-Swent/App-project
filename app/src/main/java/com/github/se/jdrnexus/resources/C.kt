@@ -1,5 +1,6 @@
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.resources
 
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
@@ -151,6 +152,30 @@ object C {
     const val home_dice_icon = "home_dice_icon"
     const val home_personal_space_icon = "home_personal_space_icon"
     const val home_quick_tools = "home_quicktools"
+
+    /** The bar holding the Dice and Soundboard buttons. */
+    const val home_tool_bar = "home_tool_bar"
+
+    /** Header of Home's Upcoming sessions section, drawn by the layout. */
+    const val home_section_upcoming = "home_section_upcoming"
+
+    /** Header of Home's Near you section, drawn by the layout. */
+    const val home_section_near_you = "home_section_near_you"
+
+    /** Header of Home's Recent groups section, drawn by the layout. */
+    const val home_section_recent = "home_section_recent"
+
+    /** Card Home shows instead of Upcoming and Recent when the user has no group. */
+    const val home_no_group = "home_no_group"
+
+    /** Button of the no-group card; opens Campaigns. */
+    const val home_no_group_button = "home_no_group_button"
+
+    /** Card Home shows instead of Upcoming and Recent when the groups failed to load. */
+    const val home_groups_error = "home_groups_error"
+
+    /** Retry button of the group-load error card. */
+    const val home_groups_retry = "home_groups_retry"
 
     /** The scrolling column holding the whole sign-in form. */
     const val sign_in_scroll_container = "sign_in_scroll_container"
