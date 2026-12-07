@@ -52,11 +52,13 @@ class ImageViewerViewModel(
 
   /**
    * Call when the picture could not be downloaded from the link of [ImageViewerUiState.Ready]:
-   * shows [ImageError.UNKNOWN], from which [retry] asks for a new link.
+   * shows [ImageError.NETWORK] if [isNetwork], else [ImageError.UNKNOWN]; [retry] then asks for a
+   * new link.
    */
-  fun onImageLoadFailed() {
+  fun onImageLoadFailed(isNetwork: Boolean) {
     if (_uiState.value is ImageViewerUiState.Ready) {
-      _uiState.value = ImageViewerUiState.Error(ImageError.UNKNOWN)
+      _uiState.value =
+          ImageViewerUiState.Error(if (isNetwork) ImageError.NETWORK else ImageError.UNKNOWN)
     }
   }
 

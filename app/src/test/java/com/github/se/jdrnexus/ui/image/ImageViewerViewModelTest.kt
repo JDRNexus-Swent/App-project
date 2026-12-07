@@ -114,30 +114,32 @@ class ImageViewerViewModelTest {
   }
 
   @Test
-  fun pictureThatFailsToDownloadShowsAnErrorThatRetryClears() = runTest {
+  fun pictureThatFailsToDownloadShowsItsCauseAndRetryClearsIt() = runTest {
     val viewModel = viewModel()
     advanceUntilIdle()
 
-    viewModel.onImageLoadFailed()
-    assertEquals(ImageViewerUiState.Error(ImageError.UNKNOWN), viewModel.uiState.value)
+    for ((isNetwork, error) in listOf(true to ImageError.NETWORK, false to ImageError.UNKNOWN)) {
+      viewModel.onImageLoadFailed(isNetwork)
+      assertEquals(ImageViewerUiState.Error(error), viewModel.uiState.value)
 
-    viewModel.retry()
-    advanceUntilIdle()
-    assertEquals(
-        ImageViewerUiState.Ready(image.name, downloadUrlOf(image)),
-        viewModel.uiState.value,
-    )
+      viewModel.retry()
+      advanceUntilIdle()
+      assertEquals(
+          ImageViewerUiState.Ready(image.name, downloadUrlOf(image)),
+          viewModel.uiState.value,
+      )
+    }
   }
 
   @Test
   fun pictureFailureOutsideReadyChangesNothing() = runTest {
     imageRepository.downloadFailure = ImageError.NETWORK
     val viewModel = viewModel()
-    viewModel.onImageLoadFailed()
+    viewModel.onImageLoadFailed(isNetwork = false)
     assertEquals(ImageViewerUiState.Loading, viewModel.uiState.value)
 
     advanceUntilIdle()
-    viewModel.onImageLoadFailed()
+    viewModel.onImageLoadFailed(isNetwork = false)
     assertEquals(ImageViewerUiState.Error(ImageError.NETWORK), viewModel.uiState.value)
   }
 }

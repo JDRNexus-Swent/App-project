@@ -14,14 +14,14 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.image.ImageError
-import com.github.se.jdrnexus.model.workspace.DocumentType
-import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.utils.FakeImageRepository
-import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import java.io.File
-import kotlinx.coroutines.CompletableDeferred
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.net.UnknownHostException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,16 +34,9 @@ class ImageViewerScreenTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private val context = ApplicationProvider.getApplicationContext<Context>()
-  private val image =
-      JDRFile(
-          id = "image-1",
-          name = "Kingdom Map",
-          ownerId = "user-1",
-          type = DocumentType.IMAGE,
-          content = "images/user-1/image-1",
-      )
-  private val workspace = NavigationWorkspaceRepository(listOf(image))
   private var backs = 0
+  private var retries = 0
+  private val imageFailures = mutableListOf<Boolean>()
 
   /** A small PNG on disk, so Coil opens it without network. */
   private val pictureLink: String by lazy {
@@ -55,93 +48,91 @@ class ImageViewerScreenTest {
     Uri.fromFile(file).toString()
   }
 
-  private fun showViewer(imageRepository: FakeImageRepository, fileId: String = image.id) {
-    val viewModel = ImageViewerViewModel(fileId, imageRepository)
-    composeTestRule.setContent { ImageViewerScreen(viewModel, onBack = { backs++ }) }
+  private fun showViewer(state: ImageViewerUiState) {
+    composeTestRule.setContent {
+      ImageViewerContent(
+          state = state,
+          onBack = { backs++ },
+          onRetry = { retries++ },
+          onImageLoadFailed = { imageFailures += it },
+      )
+    }
   }
 
-  private fun waitForTag(tag: String) {
+  private fun waitForTag(tag: String, present: Boolean = true) {
     composeTestRule.waitUntil(5_000) {
-      composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+      composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() == present
     }
   }
 
   @Test
-  fun showsLoadingThenThePictureTitledWithTheFileName() {
-    val gate = CompletableDeferred<Unit>()
-    showViewer(
-        FakeImageRepository(
-            workspaceRepository = workspace,
-            downloadGate = gate,
-            linkFor = { pictureLink },
-        )
-    )
+  fun loadingShowsTheIndicatorUnderTheDefaultTitle() {
+    showViewer(ImageViewerUiState.Loading)
 
     composeTestRule.onNodeWithTag(C.Tag.image_viewer_loading).assertIsDisplayed()
     composeTestRule
         .onNodeWithText(context.getString(R.string.image_default_name))
         .assertIsDisplayed()
-
-    gate.complete(Unit)
-    waitForTag(C.Tag.image_viewer_picture)
-    composeTestRule.onNodeWithText(image.name).assertIsDisplayed()
-    // The indicator goes once Coil has drawn the picture.
-    composeTestRule.waitUntil(5_000) {
-      composeTestRule.onAllNodesWithTag(C.Tag.image_viewer_loading).fetchSemanticsNodes().isEmpty()
-    }
-    composeTestRule.onNodeWithTag(C.Tag.image_viewer_error).assertDoesNotExist()
   }
 
   @Test
-  fun errorShowsItsMessageAndRetryLoadsThePicture() {
-    val imageRepository =
-        FakeImageRepository(
-            workspaceRepository = workspace,
-            downloadFailure = ImageError.NETWORK,
-            linkFor = { pictureLink },
-        )
-    showViewer(imageRepository)
+  fun readyShowsThePictureTitledWithTheFileName() {
+    showViewer(ImageViewerUiState.Ready("Kingdom Map", pictureLink))
 
-    waitForTag(C.Tag.image_viewer_error)
+    composeTestRule.onNodeWithTag(C.Tag.image_viewer_picture).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Kingdom Map").assertIsDisplayed()
+    // The indicator goes once Coil has drawn the picture.
+    waitForTag(C.Tag.image_viewer_loading, present = false)
+    composeTestRule.onNodeWithTag(C.Tag.image_viewer_error).assertDoesNotExist()
+    assertEquals(emptyList<Boolean>(), imageFailures)
+  }
+
+  @Test
+  fun errorShowsItsMessageAndRetryAsksAgain() {
+    showViewer(ImageViewerUiState.Error(ImageError.NETWORK))
+
     composeTestRule
         .onNodeWithText(context.getString(R.string.image_viewer_error_network))
         .assertIsDisplayed()
-
-    imageRepository.downloadFailure = null
     composeTestRule.onNodeWithTag(C.Tag.image_viewer_retry).performClick()
 
-    waitForTag(C.Tag.image_viewer_picture)
-    composeTestRule.onNodeWithTag(C.Tag.image_viewer_error).assertDoesNotExist()
+    assertEquals(1, retries)
   }
 
   @Test
-  fun missingFileShowsTheNotFoundMessage() {
-    showViewer(FakeImageRepository(workspaceRepository = workspace), fileId = "deleted")
-
-    waitForTag(C.Tag.image_viewer_error)
-    composeTestRule
-        .onNodeWithText(context.getString(R.string.image_viewer_error_not_found))
-        .assertIsDisplayed()
-  }
-
-  @Test
-  fun pictureThatCannotBeOpenedShowsTheUnknownError() {
+  fun pictureThatCannotBeOpenedIsReportedAsNotANetworkFailure() {
     val missing = Uri.fromFile(File(context.cacheDir, "missing.png")).toString()
-    showViewer(FakeImageRepository(workspaceRepository = workspace, linkFor = { missing }))
+    showViewer(ImageViewerUiState.Ready("Kingdom Map", missing))
 
-    waitForTag(C.Tag.image_viewer_error)
-    composeTestRule
-        .onNodeWithText(context.getString(R.string.image_viewer_error_unknown))
-        .assertIsDisplayed()
+    composeTestRule.waitUntil(5_000) { imageFailures.isNotEmpty() }
+    assertEquals(listOf(false), imageFailures)
+  }
+
+  @Test
+  fun pictureThatCannotBeReachedIsReportedAsANetworkFailure() {
+    // Nothing listens on port 1: the download fails with a connection error, without internet.
+    showViewer(ImageViewerUiState.Ready("Kingdom Map", "http://127.0.0.1:1/map.png"))
+
+    composeTestRule.waitUntil(5_000) { imageFailures.isNotEmpty() }
+    assertEquals(listOf(true), imageFailures)
   }
 
   @Test
   fun backButtonLeaves() {
-    showViewer(FakeImageRepository(workspaceRepository = workspace, linkFor = { pictureLink }))
+    showViewer(ImageViewerUiState.Loading)
 
     composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
 
     assertEquals(1, backs)
+  }
+
+  @Test
+  fun onlyConnectionFailuresAreNetworkFailures() {
+    assertTrue(UnknownHostException("offline").isNetworkFailure())
+    assertTrue(IOException("connection reset").isNetworkFailure())
+    assertFalse(FileNotFoundException("missing.png").isNetworkFailure())
+    // Coil reports an HTTP error answer (an expired link) as a RuntimeException.
+    assertFalse(RuntimeException("HTTP 403").isNetworkFailure())
   }
 
   @Test

@@ -3,6 +3,7 @@ package com.github.se.jdrnexus.ui.image
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -20,6 +21,15 @@ class ZoomBoundsTest {
     assertEquals(2f, zoomedScale(1f, 2f))
     assertEquals(MIN_ZOOM, zoomedScale(1f, 0.5f))
     assertEquals(MAX_ZOOM, zoomedScale(4f, 2f))
+  }
+
+  @Test
+  fun pinchKeepsThePointUnderTheFingersInPlace() {
+    // Doubling the zoom at 200 px right of the centre moves the picture 200 px left, so the point
+    // that was under the fingers (200 px from the centre at 1×, 400 px at 2×) stays at x = 700.
+    assertOffset(Offset(-200f, 0f), zoomedOffset(Offset.Zero, 2f, Offset(700f, 1000f), box))
+    // At the centre, only the existing offset is scaled.
+    assertOffset(Offset(200f, 100f), zoomedOffset(Offset(100f, 50f), 2f, box.center, box))
   }
 
   @Test

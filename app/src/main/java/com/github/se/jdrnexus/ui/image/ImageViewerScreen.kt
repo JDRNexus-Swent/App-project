@@ -39,12 +39,12 @@ import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
+import java.io.FileNotFoundException
+import java.io.IOException
 
 /**
- * Shows one image file full screen, as loaded by [viewModel]: a loading indicator, the picture, or
- * an error with a retry button. The picture is fitted to the screen; pinching zooms it (from
- * [MIN_ZOOM] to [MAX_ZOOM]) and dragging moves it, without its edges ever entering the screen. Zoom
- * and position are not kept across rotation: the picture is fitted to the new screen again.
+ * Shows one image file full screen, as loaded by [viewModel]; the display itself is
+ * [ImageViewerContent].
  *
  * @param viewModel Loads the image file and its download link.
  * @param onBack Called by the top bar's back button; system back is left to the navigation.
@@ -52,6 +52,33 @@ import com.github.se.jdrnexus.ui.components.AppTopBar
 @Composable
 fun ImageViewerScreen(viewModel: ImageViewerViewModel, onBack: () -> Unit) {
   val state by viewModel.uiState.collectAsState()
+  ImageViewerContent(
+      state = state,
+      onBack = onBack,
+      onRetry = viewModel::retry,
+      onImageLoadFailed = viewModel::onImageLoadFailed,
+  )
+}
+
+/**
+ * The image viewer for [state]: a loading indicator, the picture, or an error with a retry button.
+ * The picture is fitted to the screen; pinching zooms it (from [MIN_ZOOM] to [MAX_ZOOM]) around the
+ * fingers and dragging moves it, without its edges ever entering the screen. Zoom and position are
+ * not kept across rotation: the picture is fitted to the new screen again.
+ *
+ * @param state What to show.
+ * @param onBack Called by the top bar's back button.
+ * @param onRetry Called by the retry button of the error.
+ * @param onImageLoadFailed Called when the picture of a [ImageViewerUiState.Ready] cannot be
+ *   downloaded, with whether the failure came from the network.
+ */
+@Composable
+internal fun ImageViewerContent(
+    state: ImageViewerUiState,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onImageLoadFailed: (isNetwork: Boolean) -> Unit,
+) {
   Scaffold(
       topBar = {
         AppTopBar(
@@ -66,19 +93,23 @@ fun ImageViewerScreen(viewModel: ImageViewerViewModel, onBack: () -> Unit) {
         modifier = Modifier.fillMaxSize().padding(padding),
         contentAlignment = Alignment.Center,
     ) {
-      when (val current = state) {
+      when (state) {
         ImageViewerUiState.Loading -> LoadingIndicator()
-        is ImageViewerUiState.Error -> ViewerError(current.error, onRetry = viewModel::retry)
+        is ImageViewerUiState.Error -> ViewerError(state.error, onRetry = onRetry)
         is ImageViewerUiState.Ready ->
-            ZoomableImage(
-                url = current.url,
-                name = current.name,
-                onFailed = viewModel::onImageLoadFailed,
-            )
+            ZoomableImage(url = state.url, name = state.name, onFailed = onImageLoadFailed)
       }
     }
   }
 }
+
+/**
+ * Whether Coil failed to download a picture because of the connection. Coil reports transport
+ * failures as [IOException]; an HTTP error answer and a missing local file are not network
+ * problems.
+ */
+internal fun Throwable.isNetworkFailure(): Boolean =
+    this is IOException && this !is FileNotFoundException
 
 /** Text shown by the image viewer when it cannot show the picture because of this error. */
 @get:StringRes
@@ -123,18 +154,21 @@ private fun ViewerError(error: ImageError, onRetry: () -> Unit) {
 
 /**
  * The picture at [url], fitted to the available space, with pinch-to-zoom and drag. A loading
- * indicator shows until the picture is drawn; [onFailed] is called if it cannot be downloaded.
+ * indicator shows until the picture is drawn; [onFailed] is called if it cannot be downloaded, with
+ * whether the network caused it.
  */
 @Composable
-private fun ZoomableImage(url: String, name: String, onFailed: () -> Unit) {
+private fun ZoomableImage(url: String, name: String, onFailed: (isNetwork: Boolean) -> Unit) {
   var boxSize by remember { mutableStateOf(Size.Zero) }
   var imageSize by remember(url) { mutableStateOf(Size.Unspecified) }
   var isLoading by remember(url) { mutableStateOf(true) }
   var scale by remember(url) { mutableFloatStateOf(MIN_ZOOM) }
   var offset by remember(url) { mutableStateOf(Offset.Zero) }
-  val transformState = rememberTransformableState { zoomChange, panChange, _ ->
-    scale = zoomedScale(scale, zoomChange)
-    offset = boundedOffset(offset + panChange, scale, fittedSize(imageSize, boxSize), boxSize)
+  val transformState = rememberTransformableState { centroid, zoomChange, panChange, _ ->
+    val newScale = zoomedScale(scale, zoomChange)
+    val moved = zoomedOffset(offset, newScale / scale, centroid, boxSize) + panChange
+    offset = boundedOffset(moved, newScale, fittedSize(imageSize, boxSize), boxSize)
+    scale = newScale
   }
   Box(
       modifier =
@@ -161,7 +195,8 @@ private fun ZoomableImage(url: String, name: String, onFailed: () -> Unit) {
               imageSize = painterState.painter.intrinsicSize
               isLoading = false
             }
-            is AsyncImagePainter.State.Error -> onFailed()
+            is AsyncImagePainter.State.Error ->
+                onFailed(painterState.result.throwable.isNetworkFailure())
             else -> Unit
           }
         },
