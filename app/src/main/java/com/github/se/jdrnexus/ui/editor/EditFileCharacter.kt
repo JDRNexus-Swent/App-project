@@ -18,7 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -213,7 +213,7 @@ fun EditFileCharacter(
                 modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_character_confirm_add_stat),
                 shape = RoundedCornerShape(8.dp),
             ) {
-              Icon(Icons.Default.Add, contentDescription = null)
+              Icon(Icons.Default.Check, contentDescription = null)
               Text(
                   stringResource(R.string.edit_character_add_stat),
                   modifier = Modifier.padding(start = 6.dp),
@@ -285,7 +285,7 @@ fun EditFileCharacter(
                 modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_character_confirm_add_action),
                 shape = RoundedCornerShape(8.dp),
             ) {
-              Icon(Icons.Default.Add, contentDescription = null)
+              Icon(Icons.Default.Check, contentDescription = null)
               Text(
                   stringResource(R.string.edit_character_add_action),
                   modifier = Modifier.padding(start = 6.dp),

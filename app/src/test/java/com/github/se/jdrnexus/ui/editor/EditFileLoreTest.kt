@@ -100,7 +100,10 @@ class EditFileLoreTest {
     composeTestRule.onNodeWithTag(C.Tag.add_section_description).performTextReplacement("A draft")
     val draftControls = listOf(C.Tag.add_section_description, C.Tag.confirm_add_section)
     val offsets = verticalOffsets(C.Tag.add_section_title, draftControls)
-    composeTestRule.onNodeWithTag(C.Tag.confirm_add_section).performClick()
+    composeTestRule
+        .onNodeWithTag(C.Tag.confirm_add_section)
+        .assertTextContains("Confirm new section")
+        .performClick()
 
     composeTestRule
         .onNode(
