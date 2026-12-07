@@ -405,14 +405,14 @@ class PersonalSpaceScreenTests {
         id = "ashen-realms",
         name = "The Ashen Realms",
         description = "8 files · World lore & maps",
-        actions = setOf(FolderCardAction.EDIT),
+        actions = setOf(FolderCardAction.EDIT, FolderCardAction.REMOVE),
     )
     scrollToItem(hasTestTag(C.Tag.workspaceItem("silver-covenant")))
     composeTestRule.assertSharedFolderCard(
         id = "silver-covenant",
         name = "The Silver Covenant",
         description = "4 files · Allies & adversaries",
-        actions = setOf(FolderCardAction.EDIT),
+        actions = setOf(FolderCardAction.EDIT, FolderCardAction.REMOVE),
     )
 
     scrollToItem(hasText("Elara Moonwhisper"))
@@ -728,29 +728,40 @@ class PersonalSpaceScreenTests {
   }
 
   @Test
-  fun onlyFoldersShowTheRenameAction() {
+  fun foldersAndDocumentsShowTheEditAndDeleteActions() {
     renamableScreen()
 
     scrollToItem(hasTestTag(C.Tag.workspaceItem("ashen-realms")))
     composeTestRule.onNodeWithTag(C.Tag.workspaceEdit("ashen-realms")).assertIsDisplayed()
     scrollToItem(hasTestTag(C.Tag.workspaceItem("silver-covenant")))
     composeTestRule.onNodeWithTag(C.Tag.workspaceEdit("silver-covenant")).assertIsDisplayed()
-    // Bring each document on screen first, so its missing action is checked on a composed row.
+    // A sheet and a text open in their editor from the edit button, under their name.
     scrollToItem(hasText("Elara Moonwhisper"))
-    composeTestRule.onAllNodesWithTag(C.Tag.workspaceEdit("elara-moonwhisper")).assertCountEquals(0)
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspaceEdit("elara-moonwhisper"), useUnmergedTree = true)
+        .assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspaceRemove("elara-moonwhisper"), useUnmergedTree = true)
+        .assertIsDisplayed()
     scrollToItem(hasText("The Sunken Citadel"))
-    composeTestRule.onAllNodesWithTag(C.Tag.workspaceEdit("sunken-citadel")).assertCountEquals(0)
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspaceEdit("sunken-citadel"), useUnmergedTree = true)
+        .assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspaceRemove("sunken-citadel"), useUnmergedTree = true)
+        .assertIsDisplayed()
   }
 
-  // Same folder card as the Group Workspace, with only the actions the Personal Space offers.
+  // Same folder card as the Group Workspace, with the actions the Personal Space offers: rename and
+  // delete.
   @Test
-  fun foldersUseTheSharedFolderCardWithOnlyTheRenameAction() {
+  fun foldersUseTheSharedFolderCardWithRenameAndDelete() {
     setScreen(viewModel(listOf(JDRFile(id = "maps", name = "Maps", type = DocumentType.FOLDER))))
 
     composeTestRule.assertSharedFolderCard(
         id = "maps",
         name = "Maps",
-        actions = setOf(FolderCardAction.EDIT),
+        actions = setOf(FolderCardAction.EDIT, FolderCardAction.REMOVE),
     )
   }
 
