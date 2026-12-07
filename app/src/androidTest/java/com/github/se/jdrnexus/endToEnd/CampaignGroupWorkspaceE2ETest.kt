@@ -24,7 +24,6 @@ import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.CAMPAIGNS_HELP_TOPIC
-import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementTestTags
 import com.github.se.jdrnexus.utils.signUpNewUser
 import com.github.se.jdrnexus.utils.waitForTag
 import com.github.se.jdrnexus.utils.waitForText
@@ -170,11 +169,11 @@ class CampaignGroupWorkspaceE2ETest {
 
     // Verify that the user can create a campaign group from the application UI.
     composeRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
-    composeRule.waitForTag(GameManagementTestTags.CREATE_GROUP_BUTTON)
-    composeRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_BUTTON).performClick()
-    composeRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_DIALOG).assertIsDisplayed()
-    composeRule.onNodeWithTag(GameManagementTestTags.GROUP_NAME_FIELD).performTextInput(groupName)
-    composeRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_CONFIRM).performClick()
+    composeRule.waitForTag(C.Tag.game_management_create_group)
+    composeRule.onNodeWithTag(C.Tag.game_management_create_group).performClick()
+    composeRule.onNodeWithTag(C.Tag.game_management_create_group_dialog).assertIsDisplayed()
+    composeRule.onNodeWithTag(C.Tag.game_management_group_name).performTextInput(groupName)
+    composeRule.onNodeWithTag(C.Tag.game_management_create_group_confirm).performClick()
 
     composeRule.waitForText(groupName)
     composeRule.onNodeWithText(groupName).assertIsDisplayed()
