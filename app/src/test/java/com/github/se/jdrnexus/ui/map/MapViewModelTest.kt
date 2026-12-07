@@ -405,6 +405,31 @@ class MapViewModelTest {
   }
 
   @Test
+  fun anEarlierPublicListingArrivingLaterMovesTheCamera() = runTest {
+    sessions.saveNextSession(ownSession())
+    val viewModel =
+        memberViewModel(
+            FakeMapRepository(
+                listOf(game("public", dateTime = OWN_START.minusDays(1), latitude = 47.0))
+            )
+        )
+    runCurrent()
+    assertEquals(
+        MapCamera(MapCoordinates(46.0, 6.0), MapViewModel.CITY_ZOOM),
+        viewModel.uiState.value.camera,
+    )
+
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+
+    assertEquals(listOf(OWN_ID, "public"), viewModel.uiState.value.games.map { it.id })
+    assertEquals(
+        MapCamera(MapCoordinates(47.0, 6.63), MapViewModel.CITY_ZOOM),
+        viewModel.uiState.value.camera,
+    )
+  }
+
+  @Test
   fun aLateOwnSessionDoesNotMoveTheCameraAwayFromASearchedCity() = runTest {
     val city = MapLocation(47.37, 8.54, "Zurich")
     val viewModel = memberViewModel(locations = FakeMapLocationRepository(city = city))
