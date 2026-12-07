@@ -36,6 +36,20 @@ interface ImageRepository {
    * `WorkspaceRepository.deleteFile`, which would leave the picture in Storage.
    */
   suspend fun deleteImage(fileId: String): Result<Unit>
+
+  /**
+   * Deletes the item [fileId] of any type with `WorkspaceRepository.deleteFile`: a folder with its
+   * content in its owner's personal space, leaving every group it is in, while the items of other
+   * members stay in the groups. Then deletes the pictures of the image files it deleted, so none is
+   * left in Storage.
+   *
+   * The records go first, so no record ever points to a missing picture. Unlike the other
+   * operations, a failure is the one `WorkspaceRepository.deleteFile` returns (for example "Too
+   * many items to delete at once"), and then nothing is deleted. A picture that cannot be deleted
+   * within 10 seconds (offline, or refused) is logged and stays in Storage, where only its owner
+   * can read it: the call still succeeds, since the item is gone.
+   */
+  suspend fun deleteItemAndPictures(fileId: String): Result<Unit>
 }
 
 /** Why an image operation failed. */

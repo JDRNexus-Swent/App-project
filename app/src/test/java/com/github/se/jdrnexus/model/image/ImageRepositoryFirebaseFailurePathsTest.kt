@@ -196,4 +196,61 @@ class ImageRepositoryFirebaseFailurePathsTest {
 
     assertEquals(ImageError.UNKNOWN, errorOf(repository.deleteImage("map")))
   }
+
+  // ---- deleteItemAndPictures
+
+  /** Storage answers the delete of the stored image's picture with [answer]. */
+  private fun givenImageItemWhosePictureDeleteAnswers(answer: Task<Void>) {
+    coEvery { workspace.getFile("map") } returns Result.success(stored)
+    coEvery { workspace.deleteFile("map") } returns Result.success(Unit)
+    every { picture.delete() } returns answer
+  }
+
+  @Test
+  fun refusedItemDeleteKeepsThePicturesAndReturnsItsError() = runTest {
+    coEvery { workspace.getFile("map") } returns Result.success(stored)
+    coEvery { workspace.deleteFile("map") } returns
+        Result.failure(IllegalStateException("Too many items to delete at once (maximum 500)."))
+
+    val result = repository.deleteItemAndPictures("map")
+
+    assertEquals(
+        "Too many items to delete at once (maximum 500).",
+        result.exceptionOrNull()?.message,
+    )
+    verify(exactly = 0) { picture.delete() }
+  }
+
+  @Test
+  fun pictureDeleteWithoutAnswerStillDeletesTheItemAfter10Seconds() =
+      runTest(timeout = 5.seconds) {
+        // Offline, Storage never answers: the item is gone, so the call returns after 10 s.
+        givenImageItemWhosePictureDeleteAnswers(TaskCompletionSource<Void>().task)
+
+        val result = repository.deleteItemAndPictures("map")
+
+        assertEquals(Result.success(Unit), result)
+        assertEquals(10_000L, currentTime)
+        coVerify { workspace.deleteFile("map") }
+      }
+
+  @Test
+  fun refusedPictureDeleteStillReportsTheDeletedItem() = runTest {
+    givenImageItemWhosePictureDeleteAnswers(Tasks.forException(storageFailure(403)))
+
+    val result = repository.deleteItemAndPictures("map")
+
+    assertEquals(Result.success(Unit), result)
+    verify { picture.delete() }
+  }
+
+  @Test
+  fun missingItemDeletesNothing() = runTest {
+    coEvery { workspace.getFile("map") } returns Result.success(null)
+
+    val result = repository.deleteItemAndPictures("map")
+
+    assertEquals("Item not found.", result.exceptionOrNull()?.message)
+    coVerify(exactly = 0) { workspace.deleteFile(any()) }
+  }
 }

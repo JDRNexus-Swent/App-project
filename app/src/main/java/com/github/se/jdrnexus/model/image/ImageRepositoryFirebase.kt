@@ -4,10 +4,13 @@ package com.github.se.jdrnexus.model.image
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.Log
 import com.github.se.jdrnexus.model.firestore.safeFirestoreRequest
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
+import com.github.se.jdrnexus.model.workspace.isContainer
+import com.github.se.jdrnexus.model.workspace.subtreeOf
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageException
@@ -17,6 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -66,11 +70,7 @@ class ImageRepositoryFirebase(
       // must not stay without its record. A failed clean-up is ignored so that the original error
       // is the one reported, and it is cut short offline, where the SDK would retry for 2 minutes
       // before the error reaches the user.
-      if (mayHaveStoredPicture) {
-        withContext(NonCancellable) {
-          withTimeoutOrNull(CLEANUP_LIMIT_MS) { safeFirestoreRequest { picture.delete().await() } }
-        }
-      }
+      if (mayHaveStoredPicture) deletePictureWithinLimit(picture)
       throw e
     }
     imageFile
@@ -94,6 +94,66 @@ class ImageRepositoryFirebase(
     }
     workspaceRepository.deleteFile(fileId).getOrThrow()
   }
+
+  override suspend fun deleteItemAndPictures(fileId: String): Result<Unit> = safeFirestoreRequest {
+    val item =
+        workspaceRepository.getFile(fileId).getOrThrow()
+            ?: throw IllegalArgumentException("Item not found.")
+    val pictures = picturesDeletedWith(item)
+    workspaceRepository.deleteFile(fileId).getOrThrow()
+    // The item is gone: its pictures are only clean-up, so their failures are logged, not returned.
+    coroutineScope {
+      pictures
+          .map { path ->
+            async {
+              if (deletePictureWithinLimit(storage.reference.child(path)) != true) {
+                Log.w(TAG, "The picture $path stays in Storage after its file was deleted")
+              }
+            }
+          }
+          .awaitAll()
+    }
+  }
+
+  /**
+   * The Storage paths of the pictures that `WorkspaceRepository.deleteFile` deletes with [item]:
+   * its own, or for a folder those of the image files in its subtree of its owner's personal space.
+   */
+  private suspend fun picturesDeletedWith(item: JDRFile): List<String> {
+    val deleted =
+        if (item.isContainer()) {
+          // One read of the owner's space, instead of one per folder.
+          val byFolder =
+              workspaceRepository.fetchAllPersonalFiles(item.ownerId).groupBy {
+                it.personalParentId
+              }
+          subtreeOf(item) { byFolder[it.id].orEmpty() }
+        } else {
+          listOf(item)
+        }
+    return deleted
+        .filter { it.type == DocumentType.IMAGE && it.content.isNotBlank() }
+        .map { it.content }
+  }
+
+  /**
+   * Deletes [picture], giving up after [CLEANUP_LIMIT_MS] (offline, the SDK would retry for 2
+   * minutes), even if the caller is cancelled meanwhile. Returns true once deleted or already gone,
+   * false if refused, and null after the time limit.
+   */
+  private suspend fun deletePictureWithinLimit(picture: StorageReference): Boolean? =
+      withContext(NonCancellable) {
+        withTimeoutOrNull(CLEANUP_LIMIT_MS) {
+          safeFirestoreRequest { picture.delete().await() }
+              .fold(
+                  { true },
+                  {
+                    it is StorageException &&
+                        it.errorCode == StorageException.ERROR_OBJECT_NOT_FOUND
+                  },
+              )
+        }
+      }
 
   private fun requireImage(file: JDRFile) {
     if (file.type != DocumentType.IMAGE) throw ImageException(ImageError.NOT_AN_IMAGE)
@@ -177,6 +237,7 @@ class ImageRepositoryFirebase(
       }
 
   private companion object {
+    const val TAG = "ImageRepository"
     val IMAGE_TYPES = setOf("image/jpeg", "image/png", "image/webp")
     // The same limit as the Storage rule (<=).
     const val MAX_BYTES = 10L * 1024 * 1024

@@ -46,6 +46,7 @@ class ImageRepositoryFirebaseTest {
   private val run = UUID.randomUUID().toString()
   private val ownerId = "image-repo-owner"
   private val fileId = "$run-image"
+  private val folderId = "$run-folder"
   private val owner = repositoryAs(ownerId)
   private val picked = mutableListOf<Uri>()
   private val png =
@@ -62,6 +63,9 @@ class ImageRepositoryFirebaseTest {
     picked.forEach { resolver.delete(it, null, null) }
     runCatching { storedPicture().delete().awaitWithTimeout() }
     runCatching { storedRecordReference().delete().awaitWithTimeout() }
+    runCatching {
+      firestoreAs(ownerId).collection("documents").document(folderId).delete().awaitWithTimeout()
+    }
   }
 
   private fun repositoryAs(uid: String) =
@@ -215,5 +219,58 @@ class ImageRepositoryFirebaseTest {
     assertEquals(ImageError.NOT_AN_IMAGE, errorOf(timed { owner.getDownloadUrl(text) }))
     assertEquals(ImageError.NOT_AN_IMAGE, errorOf(timed { owner.deleteImage(fileId) }))
     assertEquals(text, storedRecord())
+  }
+
+  // ---- deleteItemAndPictures, the Personal Space delete
+
+  private suspend fun createFolder() = timed {
+    WorkspaceRepositoryFirestore(firestoreAs(ownerId))
+        .createFile(
+            JDRFile(id = folderId, name = "Maps", ownerId = ownerId, type = DocumentType.FOLDER),
+            waitForServer = true,
+        )
+  }
+
+  @Test
+  fun deletingAFolderRemovesThePicturesOfTheImagesInIt() = runBlocking {
+    createFolder().getOrThrow()
+    upload(imageFile(parentId = folderId)).getOrThrow()
+
+    timed { owner.deleteItemAndPictures(folderId) }.getOrThrow()
+
+    assertEquals(StorageException.ERROR_OBJECT_NOT_FOUND, storageErrorCode { storedBytes() })
+    assertNull(storedRecord())
+    assertNull(
+        firestoreAs(ownerId)
+            .collection("documents")
+            .document(folderId)
+            .get()
+            .awaitWithTimeout()
+            .toObject(JDRFile::class.java)
+    )
+  }
+
+  @Test
+  fun deletingAnImageItemRemovesItsPicture() = runBlocking {
+    upload().getOrThrow()
+
+    timed { owner.deleteItemAndPictures(fileId) }.getOrThrow()
+
+    assertEquals(StorageException.ERROR_OBJECT_NOT_FOUND, storageErrorCode { storedBytes() })
+    assertNull(storedRecord())
+  }
+
+  @Test
+  fun deletingAFolderKeepsThePicturesOfImagesOutsideIt() = runBlocking {
+    createFolder().getOrThrow()
+    upload().getOrThrow()
+
+    timed { owner.deleteItemAndPictures(folderId) }.getOrThrow()
+
+    assertArrayEquals(png, storedBytes())
+    assertEquals(
+        imageFile().copy(type = DocumentType.IMAGE, content = "images/$ownerId/$fileId"),
+        storedRecord(),
+    )
   }
 }
