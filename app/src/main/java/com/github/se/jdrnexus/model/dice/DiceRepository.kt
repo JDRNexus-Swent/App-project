@@ -2,7 +2,6 @@
 package com.github.se.jdrnexus.model.dice
 
 import com.github.se.jdrnexus.model.authentication.AuthUser
-import com.github.se.jdrnexus.ui.dice.DiceRollResult
 import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.ServerTimestamp
 import java.util.Date

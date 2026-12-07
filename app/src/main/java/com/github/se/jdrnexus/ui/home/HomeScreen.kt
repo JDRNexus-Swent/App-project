@@ -45,7 +45,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.authentication.AuthStatus
@@ -72,7 +71,7 @@ object TestTags {
 
 @Composable
 fun HomeScreen(
-    viewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory),
+    viewModel: AuthViewModel,
     modifier: Modifier = Modifier,
     onLogout: () -> Unit = {},
     onPersonalSpaceClick: () -> Unit = {},
