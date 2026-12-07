@@ -122,7 +122,8 @@ class NearYouViewModelTest {
 
   @Test
   fun fullSessionsAreHidden() = runTest {
-    val viewModel = viewModel(FakeMapRepository(listOf(game("full", 1.0, seats = 0), game("open", 2.0))))
+    val viewModel =
+        viewModel(FakeMapRepository(listOf(game("full", 1.0, seats = 0), game("open", 2.0))))
     grantAndLoad(viewModel)
 
     assertEquals(listOf("open"), viewModel.ids())

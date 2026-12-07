@@ -977,6 +977,25 @@ class MainActivityNavigationTest {
   }
 
   @Test
+  fun nearYouWithoutLocationPermissionOpensTheMapFromHome() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    if (FirebaseApp.getApps(context).isEmpty()) checkNotNull(FirebaseApp.initializeApp(context))
+    val defaultMapRepository = MapRepositoryProvider.mapRepository
+    MapRepositoryProvider.mapRepository = NoGamesMapRepository()
+    try {
+      showApp()
+      signIn()
+      waitForTag(C.Tag.near_you_location_off)
+
+      composeTestRule.onNodeWithTag(C.Tag.near_you_open_map).performClick()
+
+      waitForTag(C.Tag.map_screen)
+    } finally {
+      MapRepositoryProvider.mapRepository = defaultMapRepository
+    }
+  }
+
+  @Test
   fun mapTabOpensMapScreen() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     if (FirebaseApp.getApps(context).isEmpty()) checkNotNull(FirebaseApp.initializeApp(context))

@@ -98,6 +98,8 @@ import com.github.se.jdrnexus.ui.gameManagement.sessions.PlanSessionViewModel
 import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceScreen
 import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceViewModel
 import com.github.se.jdrnexus.ui.home.HomeScreen
+import com.github.se.jdrnexus.ui.home.NearYouSection
+import com.github.se.jdrnexus.ui.home.NearYouViewModel
 import com.github.se.jdrnexus.ui.map.MapScreen
 import com.github.se.jdrnexus.ui.map.MapViewModel
 import com.github.se.jdrnexus.ui.notification.NotificationDestination
@@ -481,10 +483,23 @@ fun JDRNexusApp(
               gameManagementViewModel ?: viewModel(factory = gameManagementViewModelFactory)
           val gameManagementState by
               homeGameManagementViewModel.uiState.collectAsStateWithLifecycle()
+          val nearYouViewModel =
+              viewModel<NearYouViewModel>(
+                  factory = NearYouViewModel.factory(activeConnectivityRepository)
+              )
+          val nearYouState by nearYouViewModel.uiState.collectAsStateWithLifecycle()
           HomeScreen(
               viewModel = activeAuthViewModel,
               groupLoadState = gameManagementState.loadState,
               onRetryGroups = homeGameManagementViewModel::loadGroups,
+              nearYou = {
+                NearYouSection(
+                    state = nearYouState,
+                    onLocationPermissionChecked = nearYouViewModel::onLocationPermissionChecked,
+                    onOpenMap = onMapClicked,
+                    onRetry = nearYouViewModel::retry,
+                )
+              },
               onPersonalSpaceClick = onPersonalSpaceClicked,
               onDiceClick = onDiceClicked,
               onSoundboardClick = { navigation.navigate(AllRoutes.Soundboard.name) },

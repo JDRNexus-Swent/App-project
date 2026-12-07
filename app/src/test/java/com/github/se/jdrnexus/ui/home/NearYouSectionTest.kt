@@ -129,7 +129,8 @@ class NearYouSectionTest {
   }
 
   private fun grant(vararg permissions: String) {
-    shadowOf(ApplicationProvider.getApplicationContext<Application>()).grantPermissions(*permissions)
+    shadowOf(ApplicationProvider.getApplicationContext<Application>())
+        .grantPermissions(*permissions)
   }
 
   @Test
