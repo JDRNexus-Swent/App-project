@@ -76,6 +76,8 @@ import com.github.se.jdrnexus.model.sheet.characterSheetSummary
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.ConfirmItemDialog
+import com.github.se.jdrnexus.ui.components.ConfirmItemDialogTags
 import com.github.se.jdrnexus.ui.components.EditItemDialog
 import com.github.se.jdrnexus.ui.components.FolderCard
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
@@ -535,71 +537,37 @@ fun GroupWorkspaceScreen(
     uiState.items
         .firstOrNull { it.id == itemId }
         ?.let { file ->
-          AlertDialog(
-              modifier = Modifier.testTag(C.Tag.workspace_remove_item_dialog),
-              containerColor = color().surface,
-              onDismissRequest = {
-                if (!uiState.isOperationInProgress) {
-                  itemToRemoveId = null
-                  gwViewModel.clearError()
-                }
-              },
-              title = {
-                Text(stringResource(R.string.workspace_remove_title), color = color().tertiary)
-              },
-              text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                  if (uiState.errorMessage.isNotBlank()) {
-                    Text(
-                        text = uiState.errorMessage,
-                        color = MaterialTheme.colorScheme.error,
-                    )
+          ConfirmItemDialog(
+              title = stringResource(R.string.workspace_remove_title),
+              message = stringResource(R.string.workspace_remove_message, file.name),
+              confirmLabel = stringResource(R.string.workspace_remove),
+              errorMessage = uiState.errorMessage,
+              isInProgress = uiState.isOperationInProgress,
+              confirmEnabled = actionsEnabled,
+              isOnline = isOnline,
+              tags =
+                  ConfirmItemDialogTags(
+                      dialog = C.Tag.workspace_remove_item_dialog,
+                      message = C.Tag.workspace_remove_item_message,
+                      confirm = C.Tag.workspace_remove_item_confirm,
+                      progress = C.Tag.workspace_remove_item_progress,
+                      cancel = C.Tag.workspace_remove_item_cancel,
+                  ),
+              onConfirm = {
+                gwViewModel.clearError()
+
+                scope.launch {
+                  val job = gwViewModel.removeItem(file)
+                  job.join()
+
+                  if (gwViewModel.uiState.value.errorMessage.isEmpty()) {
+                    itemToRemoveId = null
                   }
-                  Text(
-                      stringResource(R.string.workspace_remove_message, file.name),
-                      color = color().onSecondary,
-                  )
-                  NeedsConnectionHint(
-                      isOnline = isOnline,
-                      tag = C.Tag.workspace_dialog_needs_connection,
-                  )
                 }
               },
-              confirmButton = {
-                TextButton(
-                    modifier = Modifier.testTag(C.Tag.workspace_remove_item_confirm),
-                    enabled = actionsEnabled,
-                    onClick = {
-                      gwViewModel.clearError()
-
-                      scope.launch {
-                        val job = gwViewModel.removeItem(file)
-                        job.join()
-
-                        if (gwViewModel.uiState.value.errorMessage.isEmpty()) {
-                          itemToRemoveId = null
-                        }
-                      }
-                    },
-                ) {
-                  OperationButtonContent(
-                      isInProgress = uiState.isOperationInProgress,
-                      progressTag = C.Tag.workspace_remove_item_progress,
-                      label = stringResource(R.string.workspace_remove),
-                  )
-                }
-              },
-              dismissButton = {
-                TextButton(
-                    modifier = Modifier.testTag(C.Tag.workspace_remove_item_cancel),
-                    enabled = !uiState.isOperationInProgress,
-                    onClick = {
-                      itemToRemoveId = null
-                      gwViewModel.clearError()
-                    },
-                ) {
-                  Text(stringResource(R.string.workspace_cancel), color = color().primary)
-                }
+              onCancel = {
+                itemToRemoveId = null
+                gwViewModel.clearError()
               },
           )
         }
