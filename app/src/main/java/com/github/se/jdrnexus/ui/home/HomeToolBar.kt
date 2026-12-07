@@ -2,13 +2,11 @@
 package com.github.se.jdrnexus.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,7 +40,7 @@ import com.github.se.jdrnexus.resources.C
  * false; [onDiceClick] and [onSoundboardClick] run when the matching button is tapped.
  */
 @Composable
-fun HomeToolBar(
+internal fun HomeToolBar(
     landscape: Boolean,
     enabled: Boolean,
     onDiceClick: () -> Unit,
@@ -72,20 +70,18 @@ fun HomeToolBar(
     )
   }
   if (landscape) {
-    BoxWithConstraints(
-        modifier = modifier.width(LANDSCAPE_TOOL_COLUMN_WIDTH).testTag(C.Tag.home_tool_bar)
+    // Scrolls when the buttons are taller than the column, for example under a large font.
+    Column(
+        modifier =
+            modifier
+                .width(LANDSCAPE_TOOL_COLUMN_WIDTH)
+                .testTag(C.Tag.home_tool_bar)
+                .verticalScroll(rememberScrollState())
+                .padding(top = TOOL_GAP * 2, end = TOOL_GAP * 2, bottom = TOOL_GAP * 2),
+        verticalArrangement = Arrangement.spacedBy(TOOL_GAP),
     ) {
-      // The minimum height keeps the buttons at the top of the column; it scrolls when taller.
-      Column(
-          modifier =
-              Modifier.verticalScroll(rememberScrollState())
-                  .heightIn(min = maxHeight)
-                  .padding(top = TOOL_GAP * 2, end = TOOL_GAP * 2, bottom = TOOL_GAP * 2),
-          verticalArrangement = Arrangement.spacedBy(TOOL_GAP),
-      ) {
-        dice(Modifier.fillMaxWidth())
-        soundboard(Modifier.fillMaxWidth())
-      }
+      dice(Modifier.fillMaxWidth())
+      soundboard(Modifier.fillMaxWidth())
     }
   } else {
     Row(
@@ -157,7 +153,7 @@ private fun HomeToolButton(
 }
 
 /** Width of the landscape tool column, including its right padding. */
-val LANDSCAPE_TOOL_COLUMN_WIDTH = 96.dp
+private val LANDSCAPE_TOOL_COLUMN_WIDTH = 96.dp
 
 /** Gap between the two tool buttons; the padding around them is a multiple of it. */
 private val TOOL_GAP = 8.dp

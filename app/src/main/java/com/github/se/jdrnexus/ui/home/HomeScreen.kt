@@ -171,6 +171,8 @@ fun HomeScreen(
     ) { contentPadding ->
       // Upcoming sessions, or the card that replaces it and Recent groups for a user without
       // groups.
+      val showGroupSections =
+          groupLoadState != GroupLoadState.Empty && groupLoadState !is GroupLoadState.Error
       val upcoming: @Composable (Boolean) -> Unit = { landscape ->
         when (groupLoadState) {
           GroupLoadState.Empty ->
@@ -193,7 +195,7 @@ fun HomeScreen(
         }
       }
       val recent: @Composable () -> Unit = {
-        if (groupLoadState != GroupLoadState.Empty && groupLoadState !is GroupLoadState.Error) {
+        if (showGroupSections) {
           recentGroups?.let {
             HomeSection(R.string.home_section_recent, C.Tag.home_section_recent, it)
           }
