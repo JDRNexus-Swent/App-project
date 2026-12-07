@@ -37,6 +37,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** How many groups [GameManagementUiState.recentGroups] lists. */
+const val RECENT_GROUPS_SHOWN = 3
+
 /** The current user's permission level within one campaign group. */
 enum class GroupRole {
   /** The user is the campaign's designated Game Master. */
@@ -129,9 +132,18 @@ data class GameManagementUiState(
     /** Ids of the groups the user opened, newest first; null until the repository answered. */
     val recentGroupIds: List<String>? = null,
 ) {
-  /** The groups Home lists as recent. */
+  /**
+   * The groups Home lists as recent, at most [RECENT_GROUPS_SHOWN]: the groups of [recentGroupIds]
+   * the user is still in, newest first, then the other groups in [groups] order. Empty until
+   * [recentGroupIds] is known, so the list never shows in one order and then in another.
+   */
   val recentGroups: List<UserGroup>
-    get() = emptyList()
+    get() {
+      val opened = recentGroupIds ?: return emptyList()
+      val byId = groups.associateBy { it.group.id }
+      val openedGroups = opened.mapNotNull(byId::get)
+      return (openedGroups + (groups - openedGroups.toSet())).take(RECENT_GROUPS_SHOWN)
+    }
 
   /** Compatibility state consumed by the Game Management screen. */
   val isCreatingGroup: Boolean
@@ -163,6 +175,7 @@ data class GameManagementUiState(
  * @param authRepository Provides the current signed-in user and account changes.
  * @param connectivityRepository Tells whether the device is online.
  * @param plannedSessionRepository Provides the next session of each of the user's groups.
+ * @param recentGroupsRepository Remembers which groups the user opened, for the recent groups.
  */
 class GameManagementViewModel(
     private val groupRepository: GroupRepository,
@@ -183,6 +196,9 @@ class GameManagementViewModel(
 
   /** The one active group subscription; canceled when the user changes, signs out, or retries. */
   private var groupsJob: Job? = null
+
+  /** The one active subscription to the opened groups; stopped with [groupsJob]. */
+  private var recentJob: Job? = null
 
   private var createJob: Job? = null
 
@@ -210,6 +226,8 @@ class GameManagementViewModel(
             cancelActions()
             groupsJob?.cancel()
             groupsJob = null
+            recentJob?.cancel()
+            recentJob = null
             currentUserId = null
             val message = failure.message?.takeIf(String::isNotBlank) ?: "Unable to load groups."
             _uiState.value = GameManagementUiState(loadState = GroupLoadState.Error(message))
@@ -217,6 +235,8 @@ class GameManagementViewModel(
           .collect { userId ->
             cancelActions()
             currentUserId = userId
+            recentJob?.cancel()
+            recentJob = null
             _uiState.value = GameManagementUiState()
             if (userId == null) {
               groupsJob?.cancel()
@@ -224,6 +244,7 @@ class GameManagementViewModel(
               _uiState.value = GameManagementUiState(loadState = GroupLoadState.SignedOut)
             } else {
               observeGroups(userId)
+              observeRecentGroups(userId)
             }
           }
     }
@@ -243,8 +264,27 @@ class GameManagementViewModel(
     }
   }
 
-  /** Records that the user opened [groupId]. */
-  fun openGroup(groupId: String) = Unit
+  /**
+   * Records that the user opened the group [groupId], so it comes first in
+   * [GameManagementUiState.recentGroups]. Ignored while signed out.
+   */
+  fun openGroup(groupId: String) {
+    val userId = currentUserId ?: return
+    viewModelScope.launch { recentGroupsRepository.open(userId, groupId) }
+  }
+
+  /**
+   * Keeps [GameManagementUiState.recentGroupIds] in step with the groups [userId] opened. When the
+   * repository cannot be read the ids are empty, so the groups still show, in list order.
+   */
+  private fun observeRecentGroups(userId: String) {
+    recentJob = viewModelScope.launch {
+      recentGroupsRepository
+          .observe(userId)
+          .catch { emit(emptyList()) }
+          .collect { ids -> _uiState.update { it.copy(recentGroupIds = ids) } }
+    }
+  }
 
   /** Opens a fresh create-group dialog and clears the previous result. */
   fun openCreateDialog() {

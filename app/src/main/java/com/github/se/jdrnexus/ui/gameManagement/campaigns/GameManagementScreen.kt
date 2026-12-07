@@ -4,6 +4,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -137,7 +139,8 @@ internal fun gameManagementColors(): GameManagementColors {
  * provides the loading and creation state. [helpViewModel] decides when the help sheet is shown: by
  * itself on the first visit on this device, then when the top bar's help button is tapped. The top
  * bar's profile button, shown only when [onProfileClick] is given, invokes it and shows
- * [profilePictureUrl], the signed-in user's picture (empty for none).
+ * [profilePictureUrl], the signed-in user's picture (empty for none). A [focusGroupId] opens the
+ * list on that group's card, marked with a border that fades out.
  */
 @Composable
 fun GameManagementScreen(
@@ -157,6 +160,7 @@ fun GameManagementScreen(
         ),
     onProfileClick: (() -> Unit)? = null,
     profilePictureUrl: String = "",
+    focusGroupId: String? = null,
 ) {
   val uiState by gameManagementViewModel.uiState.collectAsState()
   val isOnline by gameManagementViewModel.isOnline.collectAsState()
@@ -183,6 +187,7 @@ fun GameManagementScreen(
       onHelpDismiss = helpViewModel::onHelpDismissed,
       onProfileClick = onProfileClick,
       profilePictureUrl = profilePictureUrl,
+      focusGroupId = focusGroupId,
   )
 }
 
@@ -202,6 +207,8 @@ fun GameManagementScreen(
  * @param profilePictureUrl the signed-in user's picture shown by the profile button; empty for
  *   none.
  * @param renderDialogsAsWindow whether dialogs open in their own window; tests render them inline.
+ * @param focusGroupId the group whose card the list jumps to, with a border that fades out, once
+ *   its groups are loaded; null opens the list at the top.
  */
 @Composable
 internal fun GameManagementScreenContent(
@@ -251,14 +258,30 @@ internal fun GameManagementScreenContent(
         )
       },
   ) { contentPadding ->
+    val listState = rememberLazyListState()
+    val focusBorderAlpha = remember { Animatable(0f) }
+    CampaignCardFocusEffect(
+        focusGroupId = focusGroupId,
+        loadState = uiState.loadState,
+        groups = uiState.groups,
+        leadingItemCount =
+            campaignLeadingItemCount(
+                loadState = uiState.loadState,
+                isOnline = isOnline,
+                hasBanner = uiState.successMessage.isNotEmpty(),
+            ),
+        listState = listState,
+        borderAlpha = focusBorderAlpha,
+    )
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize().padding(contentPadding),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      item { GroupHeading(uiState = uiState, colors = colors) }
+      item(key = HEADING_KEY) { GroupHeading(uiState = uiState, colors = colors) }
       if (uiState.loadState != GroupLoadState.SignedOut) {
-        item {
+        item(key = CREATE_KEY) {
           CreateGroupButton(
               colors = colors,
               onClick = onCreateGroupClick,
@@ -266,7 +289,7 @@ internal fun GameManagementScreenContent(
               modifier = Modifier.testTag(C.Tag.game_management_create_group),
           )
         }
-        item {
+        item(key = JOIN_KEY) {
           JoinGroupButton(
               colors = colors,
               onClick = {
@@ -278,10 +301,10 @@ internal fun GameManagementScreenContent(
               modifier = Modifier.testTag(C.Tag.join_group_button),
           )
         }
-        if (!isOnline) item { NeedsConnectionHint(isOnline = false) }
+        if (!isOnline) item(key = OFFLINE_HINT_KEY) { NeedsConnectionHint(isOnline = false) }
       }
       if (uiState.successMessage.isNotEmpty()) {
-        item {
+        item(key = BANNER_KEY) {
           SuccessBanner(
               message = uiState.successMessage,
               colors = colors,
@@ -343,6 +366,8 @@ internal fun GameManagementScreenContent(
                     // group's dialog then would show the first group's code under its name.
                     // Codes live on the server, so inviting also needs a connection.
                     inviteEnabled = isOnline && uiState.invitationState != InvitationState.Loading,
+                    focusBorderAlpha =
+                        if (userGroup.group.id == focusGroupId) focusBorderAlpha.value else 0f,
                 )
               }
             }
@@ -698,6 +723,8 @@ internal fun JoinGroupButton(
  *   button, "Plan session", or "Edit session" while [nextSession] is set.
  * @param highlighted the parts the Campaigns help points at: they are outlined and the rest of the
  *   card is faded. Empty on the Campaigns screen, where the card is drawn as is.
+ * @param focusBorderAlpha opacity of the accent border around the whole card that marks the group
+ *   Home opened; 0 draws no border.
  */
 @Composable
 internal fun CampaignGroupCard(
@@ -712,13 +739,15 @@ internal fun CampaignGroupCard(
     onInvite: () -> Unit,
     inviteEnabled: Boolean,
     highlighted: Set<CampaignCardElement> = emptySet(),
+    focusBorderAlpha: Float = 0f,
 ) {
   Column(
       modifier =
           Modifier.fillMaxWidth()
-              .clip(RoundedCornerShape(18.dp))
+              .clip(CAMPAIGN_CARD_SHAPE)
               .background(colors.card)
-              .border(1.dp, colors.outline, RoundedCornerShape(18.dp)),
+              .border(1.dp, colors.outline, CAMPAIGN_CARD_SHAPE)
+              .campaignCardFocusBorder(group.id, focusBorderAlpha, colors.accent),
   ) {
     Box(Modifier.campaignCardHighlight(null, highlighted, colors)) {
       CampaignBanner(groupName = group.name, colors = colors)

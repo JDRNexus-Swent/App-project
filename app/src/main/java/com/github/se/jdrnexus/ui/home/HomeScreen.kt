@@ -55,7 +55,8 @@ import com.github.se.jdrnexus.ui.profile.ProfileButton
  *
  * Each section's content is a slot that draws no header, no padding and no vertical scroll
  * container; a null slot hides the section with its header. [upcomingSessions] receives whether the
- * landscape layout is used. [groupLoadState] decides what replaces the group sections:
+ * landscape layout is used; [recentGroups] receives whether its buttons are enabled, false while a
+ * sign-out is pending. [groupLoadState] decides what replaces the group sections:
  * [GroupLoadState.Empty] shows a card offering Campaigns (through [onGroupManagementClick]) instead
  * of Upcoming sessions and Recent groups, [GroupLoadState.Error] shows a card whose button calls
  * [onRetryGroups]; every other state, [GroupLoadState.Success] by default, shows the slots. In the
@@ -201,7 +202,9 @@ fun HomeScreen(
       val recent: @Composable () -> Unit = {
         if (showGroupSections) {
           recentGroups?.let {
-            HomeSection(R.string.home_section_recent, C.Tag.home_section_recent) { it(true) }
+            HomeSection(R.string.home_section_recent, C.Tag.home_section_recent) {
+              it(canNavigate())
+            }
           }
         }
       }

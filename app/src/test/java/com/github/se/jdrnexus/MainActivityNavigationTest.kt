@@ -1879,9 +1879,12 @@ class MainActivityNavigationTest {
 
     manageFromHome("g10")
 
-    waitForTag(C.Tag.groupFocusBorder("g10"))
+    // The border fades within two seconds, which waiting for it would let pass: the screen test
+    // covers it.
+    waitForText("Camp 10")
     composeTestRule.onNodeWithText("Camp 10").assertIsDisplayed()
-    composeTestRule.onAllNodesWithText("Camp 09").assertCountEquals(0)
+    // Group 9 may be composed just above the screen, but it is not visible.
+    composeTestRule.onNodeWithText("Camp 09").assertIsNotDisplayed()
     composeTestRule.onAllNodesWithText("Camp 01").assertCountEquals(0)
   }
 
@@ -1899,6 +1902,9 @@ class MainActivityNavigationTest {
   fun backFromManageReturnsToHomeWithTheGroupFirst() {
     showHomeWithRecentGroups()
     manageFromHome("g9")
+    // The first visit opens the help, which would take the Back press.
+    waitForTag(C.Tag.help_sheet)
+    closeHelpWithGotIt()
 
     Espresso.pressBack()
 
@@ -1911,14 +1917,15 @@ class MainActivityNavigationTest {
   }
 
   @Test
-  fun campaignsTabAfterManageOpensAtTheTopWithoutHighlight() {
+  fun campaignsTabAfterManageOpensAtTheTop() {
     showHomeWithRecentGroups()
     manageFromHome("g10")
-    waitForTag(C.Tag.groupFocusBorder("g10"))
+    waitForText("Camp 10")
+    composeTestRule.onAllNodesWithText("Camp 01").assertCountEquals(0)
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
 
-    waitForTagToDisappear(C.Tag.groupFocusBorder("g10"))
+    waitForText("Camp 01")
     composeTestRule.onNodeWithText("Camp 01").assertIsDisplayed()
   }
 

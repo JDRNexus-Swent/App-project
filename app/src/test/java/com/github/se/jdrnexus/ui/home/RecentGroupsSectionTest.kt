@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -55,16 +56,18 @@ class RecentGroupsSectionTest {
 
   private fun manage(id: String) = composeTestRule.onNodeWithTag(C.Tag.recentGroupManage(id))
 
+  private fun assertRowShows(id: String, vararg texts: String) = texts.forEach {
+    row(id).assert(hasAnyDescendant(hasText(it)))
+  }
+
   private fun assertAbsent(tag: String) = composeTestRule.onNodeWithTag(tag).assertDoesNotExist()
 
   @Test
   fun rowsShowNameAndRoleInTheGivenOrder() {
     show()
 
-    row("a").assert(hasText("Sunken Crown"))
-    row("a").assert(hasText("GameMaster"))
-    row("b").assert(hasText("Last Lantern"))
-    row("b").assert(hasText("Player"))
+    assertRowShows("a", "Sunken Crown", "GameMaster")
+    assertRowShows("b", "Last Lantern", "Player")
     assertTrue(
         composeTestRule.bounds(C.Tag.recentGroupRow("a")).top <
             composeTestRule.bounds(C.Tag.recentGroupRow("b")).top
