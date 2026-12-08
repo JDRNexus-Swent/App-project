@@ -28,8 +28,19 @@ interface ImageRepository {
       onProgress: (Float) -> Unit = {},
   ): Result<JDRFile>
 
-  /** Returns a download link to the picture of [file], for its owner and its groups' members. */
+  /**
+   * Returns a download link to the picture of [file], for its owner and its groups' members. Fails
+   * with [ImageError.NETWORK] when Storage gives no link within 10 seconds (offline, Storage would
+   * otherwise keep retrying for two minutes).
+   */
   suspend fun getDownloadUrl(file: JDRFile): Result<String>
+
+  /**
+   * Reads the image file [fileId] and returns its name with a download link to its picture, as
+   * [getDownloadUrl] does. Fails with [ImageError.NOT_FOUND] when the file does not exist, and with
+   * the cause of a refused or failed read ([ImageError.PERMISSION_DENIED], [ImageError.NETWORK]).
+   */
+  suspend fun getImage(fileId: String): Result<ImageLink>
 
   /**
    * Deletes the picture of the image file [fileId], then its record. Use it instead of
@@ -52,3 +63,6 @@ enum class ImageError {
 
 /** Failure of an [ImageRepository] operation. */
 class ImageException(val error: ImageError, cause: Throwable? = null) : Exception(error.name, cause)
+
+/** The image file named [name], whose picture can be downloaded from [url]. */
+data class ImageLink(val name: String, val url: String)
