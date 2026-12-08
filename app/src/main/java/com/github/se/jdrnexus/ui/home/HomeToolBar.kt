@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
@@ -129,7 +130,9 @@ private fun HomeToolButton(
       Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(24.dp))
       Text(
           text = label,
-          style = MaterialTheme.typography.labelLarge,
+          style =
+              if (stacked) MaterialTheme.typography.labelMedium
+              else MaterialTheme.typography.labelLarge,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
       )

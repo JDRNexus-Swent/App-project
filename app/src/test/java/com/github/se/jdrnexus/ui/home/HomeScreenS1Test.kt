@@ -1,6 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.home
 
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -53,6 +55,7 @@ import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.LandscapeTestSizes
 import com.github.se.jdrnexus.utils.PendingWritesWorkspaceRepository
 import com.github.se.jdrnexus.utils.bounds
+import com.github.se.jdrnexus.utils.textLayout
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -63,6 +66,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class HomeScreenS1Test {
@@ -772,6 +776,7 @@ class HomeScreenS1Test {
       viewModel: AuthViewModel = createViewModel(),
       online: Boolean = true,
       fontScale: Float = 1f,
+      upcomingSessions: @Composable (Boolean) -> Unit = { Slot(UPCOMING_SLOT) },
   ) {
     screenSize = size
     composeTestRule.setContent {
@@ -791,7 +796,7 @@ class HomeScreenS1Test {
                 onGroupManagementClick = onGroupManagementClick,
                 groupLoadState = groupLoadState,
                 onRetryGroups = onRetryGroups,
-                upcomingSessions = { Slot(UPCOMING_SLOT) },
+                upcomingSessions = upcomingSessions,
                 nearYou = { Slot(NEAR_SLOT) },
                 recentGroups = { Slot(RECENT_SLOT) },
             )
@@ -799,6 +804,37 @@ class HomeScreenS1Test {
         }
       }
     }
+  }
+
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun soundboardLabelFitsOnTheSmallestLandscapePhone() {
+    setHomeInWindow(LandscapeTestSizes.SMALL_PHONE)
+
+    val label = composeTestRule.onNodeWithText("Soundboard", useUnmergedTree = true)
+    val layout = label.textLayout()
+    Assert.assertFalse(
+        "Soundboard must fit on one line at ${layout.size.width}px",
+        layout.isLineEllipsized(0),
+    )
+  }
+
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun upcomingSessionsReceivesTheCurrentLayoutOrientation() {
+    var receivedLandscape: Boolean? = null
+    setHomeInWindow(
+        LandscapeTestSizes.PORTRAIT_PHONE,
+        upcomingSessions = { landscape ->
+          SideEffect { receivedLandscape = landscape }
+          Slot(UPCOMING_SLOT)
+        },
+    )
+
+    composeTestRule.runOnIdle { assertEquals(false, receivedLandscape) }
+    screenSize = LandscapeTestSizes.PHONE
+    composeTestRule.runOnIdle { assertEquals(true, receivedLandscape) }
   }
 
   /** A stand-in for a section's content: a fixed-height box that [tag] identifies. */
