@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.home
 
 import android.Manifest
@@ -30,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -162,12 +164,14 @@ private fun AdventureRow(adventure: NearYouAdventure) {
             fontFamily = FontFamily.Serif,
             color = colors.text,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = stringResource(R.string.map_game_master, adventure.gameMasterName),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
       }
       Text(

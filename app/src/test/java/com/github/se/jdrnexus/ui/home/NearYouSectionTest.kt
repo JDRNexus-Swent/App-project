@@ -1,8 +1,12 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.home
 
 import android.Manifest
 import android.app.Application
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -11,15 +15,19 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.textLayout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class NearYouSectionTest {
@@ -154,5 +162,29 @@ class NearYouSectionTest {
     show(NearYouState.Loading)
 
     assertEquals(listOf(true), permissionChecks)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun longAdventureAndGameMasterNamesEndWithAnEllipsis() {
+    val adventure =
+        NearYouAdventure(
+            "a",
+            "The Lost Mines of Phandelver",
+            "Celestine of the Silver Mountains",
+            1.2,
+        )
+    composeTestRule.setContent {
+      SampleAppTheme {
+        Box(Modifier.width(210.dp)) {
+          NearYouSection(NearYouState.Loaded(listOf(adventure)), {}, {}, {})
+        }
+      }
+    }
+
+    listOf(adventure.title, adventure.gameMasterName).forEach { text ->
+      val node = composeTestRule.onNodeWithText(text, substring = true, useUnmergedTree = true)
+      assertTrue(node.textLayout().isLineEllipsized(0))
+    }
   }
 }
