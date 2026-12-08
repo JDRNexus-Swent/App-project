@@ -62,7 +62,7 @@ class SoundboardRepositoryLocalTest {
     const val TRACK_DURATION_MS = 492_000L
     const val EFFECT_DURATION_MS = 3_000L
 
-    /** Volumes of the test soundboard, different from the defaults so that saving them shows. */
+    /** Volumes different from [DEFAULT_VOLUME], so that saving or ignoring them shows. */
     const val AMBIENCE_VOLUME = 0.7f
     const val EFFECTS_VOLUME = 0.4f
     const val CHANGED_VOLUME = 0.5f
@@ -288,8 +288,7 @@ class SoundboardRepositoryLocalTest {
     val second = Soundboard(id = "board-dungeon", name = "Dungeon")
     repository.saveSoundboard(USER, first).getOrThrow()
     repository.saveSoundboard(USER, second).getOrThrow()
-    val renamed =
-        first.copy(name = "Tides of war", effects = emptyList(), ambienceVolume = CHANGED_VOLUME)
+    val renamed = first.copy(name = "Tides of war", effects = emptyList())
 
     repository.saveSoundboard(USER, renamed).getOrThrow()
 
@@ -359,49 +358,6 @@ class SoundboardRepositoryLocalTest {
 
     assertEquals(List(blankNames.size) { SoundboardError.INVALID_NAME }, errors)
     assertEquals(emptyList<Soundboard>(), repository.observeSoundboards(USER).first())
-  }
-
-  @Test
-  fun saveRejectsVolumesOutOfRange() = runTest {
-    val board = Soundboard(id = BOARD_ID, name = "Tides")
-    val badVolumes =
-        listOf(
-            board.copy(ambienceVolume = MAX_VOLUME + OUT_OF_RANGE),
-            board.copy(effectsVolume = MIN_VOLUME - OUT_OF_RANGE),
-            board.copy(ambienceVolume = Float.NaN),
-        )
-
-    val errors = badVolumes.map { repository.saveSoundboard(USER, it).error() }
-
-    assertEquals(List(badVolumes.size) { SoundboardError.INVALID_VOLUME }, errors)
-    assertEquals(emptyList<Soundboard>(), repository.observeSoundboards(USER).first())
-  }
-
-  @Test
-  fun saveAcceptsTheVolumeBounds() = runTest {
-    // MAX_VOLUME is also DEFAULT_VOLUME: a volume the repository forgot to store reads back as the
-    // default, so checking it at MAX_VOLUME alone would still pass. Each volume is therefore set
-    // to MIN_VOLUME on one of the two soundboards, where a forgotten volume shows.
-    val bounds =
-        listOf(
-            Soundboard(
-                id = "board-quiet-ambience",
-                name = "Quiet ambience",
-                ambienceVolume = MIN_VOLUME,
-                effectsVolume = MAX_VOLUME,
-            ),
-            Soundboard(
-                id = "board-quiet-effects",
-                name = "Quiet effects",
-                ambienceVolume = MAX_VOLUME,
-                effectsVolume = MIN_VOLUME,
-            ),
-        )
-
-    bounds.forEach { repository.saveSoundboard(USER, it).getOrThrow() }
-
-    // Comparing the whole soundboards checks both volumes of each.
-    assertEquals(bounds, repository.observeSoundboards(USER).first())
   }
 
   @Test
@@ -476,6 +432,129 @@ class SoundboardRepositoryLocalTest {
 
     assertTrue(File(track.audio.filePath).exists())
     assertEquals(moved, repository.observeSoundboard(USER, BOARD_ID).first())
+  }
+
+  // ============ Volumes ============
+
+  @Test
+  fun aNewSoundboardStartsAtTheDefaultVolumes() = runTest {
+    val draft =
+        Soundboard(
+            id = BOARD_ID,
+            name = "Tides",
+            ambienceVolume = AMBIENCE_VOLUME,
+            effectsVolume = EFFECTS_VOLUME,
+        )
+
+    repository.saveSoundboard(USER, draft).getOrThrow()
+
+    assertEquals(
+        draft.copy(ambienceVolume = DEFAULT_VOLUME, effectsVolume = DEFAULT_VOLUME),
+        repository.observeSoundboard(USER, BOARD_ID).first(),
+    )
+  }
+
+  @Test
+  fun anEditSavedAfterAVolumeChangeKeepsTheNewVolumes() = runTest {
+    // The editor's draft still holds the volumes from when it was loaded.
+    val draft = tidesBoard()
+    repository.saveSoundboard(USER, draft).getOrThrow()
+    repository.saveVolumes(USER, BOARD_ID, CHANGED_VOLUME, CHANGED_VOLUME).getOrThrow()
+    val edited = draft.copy(name = "Tides of war")
+
+    repository.saveSoundboard(USER, edited).getOrThrow()
+
+    assertEquals(
+        edited.copy(ambienceVolume = CHANGED_VOLUME, effectsVolume = CHANGED_VOLUME),
+        repository.observeSoundboard(USER, BOARD_ID).first(),
+    )
+  }
+
+  @Test
+  fun saveVolumesChangesOnlyTheVolumes() = runTest {
+    val board = tidesBoard()
+    repository.saveSoundboard(USER, board).getOrThrow()
+
+    repository.saveVolumes(USER, BOARD_ID, AMBIENCE_VOLUME, EFFECTS_VOLUME).getOrThrow()
+
+    // Comparing the whole soundboard checks that its name and content are untouched.
+    assertEquals(
+        board.copy(ambienceVolume = AMBIENCE_VOLUME, effectsVolume = EFFECTS_VOLUME),
+        repository.observeSoundboard(USER, BOARD_ID).first(),
+    )
+  }
+
+  @Test
+  fun saveVolumesAcceptsTheVolumeBounds() = runTest {
+    // MAX_VOLUME is also DEFAULT_VOLUME: a volume the repository forgot to store reads back as the
+    // default, so checking it at MAX_VOLUME alone would still pass. Each volume is therefore set
+    // to MIN_VOLUME on one of the two soundboards, where a forgotten volume shows.
+    val quietAmbience = Soundboard(id = "board-quiet-ambience", name = "Quiet ambience")
+    val quietEffects = Soundboard(id = "board-quiet-effects", name = "Quiet effects")
+    repository.saveSoundboard(USER, quietAmbience).getOrThrow()
+    repository.saveSoundboard(USER, quietEffects).getOrThrow()
+
+    repository.saveVolumes(USER, quietAmbience.id, MIN_VOLUME, MAX_VOLUME).getOrThrow()
+    repository.saveVolumes(USER, quietEffects.id, MAX_VOLUME, MIN_VOLUME).getOrThrow()
+
+    assertEquals(
+        listOf(
+            quietAmbience.copy(ambienceVolume = MIN_VOLUME, effectsVolume = MAX_VOLUME),
+            quietEffects.copy(ambienceVolume = MAX_VOLUME, effectsVolume = MIN_VOLUME),
+        ),
+        repository.observeSoundboards(USER).first(),
+    )
+  }
+
+  @Test
+  fun saveVolumesRejectsVolumesOutOfRangeAndKeepsTheSavedOnes() = runTest {
+    val board = Soundboard(id = BOARD_ID, name = "Tides")
+    repository.saveSoundboard(USER, board).getOrThrow()
+    // Each pair puts one volume out of range, on either side, so both checks are needed.
+    val badVolumes =
+        listOf(
+            MAX_VOLUME + OUT_OF_RANGE to DEFAULT_VOLUME,
+            DEFAULT_VOLUME to MIN_VOLUME - OUT_OF_RANGE,
+            Float.NaN to DEFAULT_VOLUME,
+            DEFAULT_VOLUME to Float.NaN,
+        )
+
+    val errors = badVolumes.map { (ambience, effects) ->
+      repository.saveVolumes(USER, BOARD_ID, ambience, effects).error()
+    }
+
+    assertEquals(List(badVolumes.size) { SoundboardError.INVALID_VOLUME }, errors)
+    assertEquals(board, repository.observeSoundboard(USER, BOARD_ID).first())
+  }
+
+  @Test
+  fun saveVolumesFailsForASoundboardTheUserDoesNotHave() = runTest {
+    val theirs = Soundboard(id = BOARD_ID, name = "Theirs")
+    repository.saveSoundboard(OTHER_USER, theirs).getOrThrow()
+
+    val result = repository.saveVolumes(USER, BOARD_ID, AMBIENCE_VOLUME, EFFECTS_VOLUME)
+
+    assertEquals(SoundboardError.SOUNDBOARD_NOT_FOUND, result.error())
+    assertEquals(theirs, repository.observeSoundboard(OTHER_USER, BOARD_ID).first())
+  }
+
+  @Test
+  fun observeEmitsAgainAfterAVolumeChange() = runTest {
+    val board = Soundboard(id = BOARD_ID, name = "Tides")
+    repository.saveSoundboard(USER, board).getOrThrow()
+    val emissions = Channel<Soundboard?>(Channel.UNLIMITED)
+    val collector = launch {
+      repository.observeSoundboard(USER, BOARD_ID).collect { emissions.send(it) }
+    }
+    assertEquals(board, emissions.receive())
+
+    repository.saveVolumes(USER, BOARD_ID, AMBIENCE_VOLUME, EFFECTS_VOLUME).getOrThrow()
+
+    assertEquals(
+        board.copy(ambienceVolume = AMBIENCE_VOLUME, effectsVolume = EFFECTS_VOLUME),
+        emissions.receive(),
+    )
+    collector.cancel()
   }
 
   // ============ Delete ============
@@ -606,6 +685,7 @@ class SoundboardRepositoryLocalTest {
         listOf(
                 repository.importAudio(" ", pick("Tavern.mp3")),
                 repository.saveSoundboard("", board),
+                repository.saveVolumes("", BOARD_ID, DEFAULT_VOLUME, DEFAULT_VOLUME),
                 repository.deleteSoundboard("", BOARD_ID),
                 repository.discardUnsavedImports(""),
             )
@@ -661,8 +741,6 @@ class SoundboardRepositoryLocalTest {
                 SoundEffect("Sword", importAudio("Sword.mp3"), SoundEffectIcon.SWORD),
                 SoundEffect("Bell", importAudio("Bell.mp3")),
             ),
-        ambienceVolume = AMBIENCE_VOLUME,
-        effectsVolume = EFFECTS_VOLUME,
     )
   }
 
