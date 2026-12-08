@@ -303,6 +303,11 @@
     <string name="image_leave_message">The image is still uploading. If you leave now, the upload is cancelled.</string>
     <string name="image_leave_confirm">Leave anyway</string>
     <string name="image_leave_stay">Stay</string>
+    <string name="image_viewer_error_not_found">This image no longer exists.</string>
+    <string name="image_viewer_error_permission">You can no longer see this image.</string>
+    <string name="image_viewer_error_network">The image could not be loaded: check your connection and try again.</string>
+    <string name="image_viewer_error_unknown">The image could not be loaded.</string>
+    <string name="image_viewer_retry">Retry</string>
     <string name="group_management_title">Manage group</string>
     <string name="group_members_title">Group members</string>
     <string name="manage_group_action">Manage group</string>
