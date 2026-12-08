@@ -12,6 +12,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.intercept.Interceptor
+import coil3.request.ErrorResult
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.resources.C
@@ -19,6 +23,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.net.UnknownHostException
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -37,6 +42,12 @@ class ImageViewerScreenTest {
   private var backs = 0
   private var retries = 0
   private val imageFailures = mutableListOf<Boolean>()
+
+  /** Puts back Coil's default loader after a test that replaced it. */
+  @After
+  fun restoreImageLoader() {
+    SingletonImageLoader.reset()
+  }
 
   /** A small PNG on disk, so Coil opens it without network. */
   private val pictureLink: String by lazy {
@@ -110,8 +121,19 @@ class ImageViewerScreenTest {
 
   @Test
   fun pictureThatCannotBeReachedIsReportedAsANetworkFailure() {
-    // Nothing listens on port 1: the download fails with a connection error, without internet.
-    showViewer(ImageViewerUiState.Ready("Kingdom Map", "http://127.0.0.1:1/map.png"))
+    // A loader that answers every request with a connection error, so no network is used.
+    SingletonImageLoader.setUnsafe(
+        ImageLoader.Builder(context)
+            .components {
+              add(
+                  Interceptor { chain ->
+                    ErrorResult(null, chain.request, UnknownHostException("offline"))
+                  }
+              )
+            }
+            .build()
+    )
+    showViewer(ImageViewerUiState.Ready("Kingdom Map", "https://example.invalid/map.png"))
 
     composeTestRule.waitUntil(5_000) { imageFailures.isNotEmpty() }
     assertEquals(listOf(true), imageFailures)
