@@ -63,6 +63,7 @@ import com.github.se.jdrnexus.ui.components.FolderCard
 import com.github.se.jdrnexus.ui.components.FolderItem
 import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
+import com.github.se.jdrnexus.ui.components.SortOrderButton
 import com.github.se.jdrnexus.ui.image.ImageUploadErrorEffect
 import com.github.se.jdrnexus.ui.image.ImageUploadProgress
 import com.github.se.jdrnexus.ui.image.LeaveWhileUploadingDialog
@@ -127,6 +128,10 @@ fun PersonalSpaceScreen(
             title = uiState.folderPath.lastOrNull() ?: "Personal Space",
             onBack = handleBack,
             trailingContent = {
+              SortOrderButton(
+                  sortOrder = uiState.sortOrder,
+                  onSortOrderSelected = personalSpaceViewModel::onSortOrderSelected,
+              )
               IconButton(
                   onClick = onSearchClicked,
                   modifier = Modifier.testTag(C.Tag.search_open),

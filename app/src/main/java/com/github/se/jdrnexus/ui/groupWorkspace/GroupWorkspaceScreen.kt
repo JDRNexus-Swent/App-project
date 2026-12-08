@@ -84,6 +84,7 @@ import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.OfflineBanner
 import com.github.se.jdrnexus.ui.components.OperationButtonContent
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
+import com.github.se.jdrnexus.ui.components.SortOrderButton
 import com.github.se.jdrnexus.ui.components.WorkspaceItemCard
 import com.github.se.jdrnexus.ui.components.color
 import com.github.se.jdrnexus.ui.components.workspaceFieldColors
@@ -226,6 +227,13 @@ fun GroupWorkspaceScreen(
             itemCount = uiState.items.size,
             onBack = { navigateBack() },
             onSearchClicked = onSearchClicked,
+            sortButton = {
+              SortOrderButton(
+                  sortOrder = uiState.sortOrder,
+                  onSortOrderSelected = gwViewModel::onSortOrderSelected,
+                  tint = color().primary,
+              )
+            },
             roleLabel =
                 if (uiState.loadState == LoadState.Success) {
                   if (uiState.isGameMaster) {
@@ -727,6 +735,7 @@ fun WorkspaceCard(
  * @param onBack Called when the back button is pressed.
  * @param roleLabel Role label associated with the current user.
  * @param onSearchClicked Called when the search action is pressed.
+ * @param sortButton Shown just before the search action, to change the order of the items.
  */
 @Composable
 fun WorkspaceHeader(
@@ -735,6 +744,7 @@ fun WorkspaceHeader(
     onBack: () -> Unit,
     roleLabel: String?,
     onSearchClicked: () -> Unit = {},
+    sortButton: @Composable () -> Unit = {},
 ) {
 
   Column(modifier = Modifier.fillMaxWidth().testTag(C.Tag.workspace_header)) {
@@ -768,6 +778,8 @@ fun WorkspaceHeader(
       )
 
       Spacer(Modifier.weight(1f))
+
+      sortButton()
 
       IconButton(
           onClick = onSearchClicked,

@@ -14,12 +14,15 @@ import com.github.se.jdrnexus.model.image.toImageError
 import com.github.se.jdrnexus.model.sheet.DEFAULT_CHARACTER_NAME
 import com.github.se.jdrnexus.model.sheet.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.workspace.DEFAULT_FILE_SORT_ORDER
 import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.isContainer
+import com.github.se.jdrnexus.model.workspace.sortedFor
 import com.github.se.jdrnexus.model.workspace.toEdit
 import com.github.se.jdrnexus.ui.components.ItemErrors
 import com.github.se.jdrnexus.ui.components.LoadState
@@ -49,6 +52,7 @@ import kotlinx.coroutines.launch
  * - renamingItemId is the folder whose rename dialog is open, or null when it is closed.
  * - isCreatingFile is true while a character or lore sheet is being created; the add menu's sheet
  *   entries are disabled meanwhile.
+ * - sortOrder is the order of items; it stays the same across folders.
  * - imageUpload is the image being added by [PersonalSpaceViewModel.uploadImage].
  */
 data class PersonalSpaceUiState(
@@ -67,6 +71,7 @@ data class PersonalSpaceUiState(
     val renameError: String = "",
     val isRenaming: Boolean = false,
     val isCreatingFile: Boolean = false,
+    val sortOrder: FileSortOrder = DEFAULT_FILE_SORT_ORDER,
     val imageUpload: ImageUploadState = ImageUploadState(),
 )
 
@@ -178,7 +183,9 @@ class PersonalSpaceViewModel(
                 requireUid(),
             )
         files.collect { items ->
-          _uiState.update { it.copy(items = items, loadState = LoadState.Success) }
+          _uiState.update {
+            it.copy(items = items.sortedFor(it.sortOrder), loadState = LoadState.Success)
+          }
         }
       } catch (e: CancellationException) {
         throw e // never swallow cancellation
@@ -187,6 +194,13 @@ class PersonalSpaceViewModel(
         _uiState.update { it.copy(loadState = LoadState.Error(message)) }
       }
     }
+  }
+
+  // ============ Sorting functions ============
+
+  /** Orders the items by [order] right away; the folders opened next follow it too. */
+  fun onSortOrderSelected(order: FileSortOrder) {
+    _uiState.update { it.copy(sortOrder = order, items = it.items.sortedFor(order)) }
   }
 
   // ============ Seelction/Navigation functions ============

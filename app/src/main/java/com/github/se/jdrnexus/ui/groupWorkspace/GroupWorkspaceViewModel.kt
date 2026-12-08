@@ -20,13 +20,16 @@ import com.github.se.jdrnexus.model.sheet.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileCodecException
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.sheet.renameCharacterSheet
+import com.github.se.jdrnexus.model.workspace.DEFAULT_FILE_SORT_ORDER
 import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.isContainer
+import com.github.se.jdrnexus.model.workspace.sortedFor
 import com.github.se.jdrnexus.model.workspace.toEdit
 import com.github.se.jdrnexus.ui.components.ItemErrors
 import com.github.se.jdrnexus.ui.components.LoadState
@@ -76,6 +79,7 @@ data class GroupWorkspaceUiState(
     val personalFilesError: String = "",
     /** The image being added by [GroupWorkspaceViewModel.uploadImage]. */
     val imageUpload: ImageUploadState = ImageUploadState(),
+    val sortOrder: FileSortOrder = DEFAULT_FILE_SORT_ORDER,
 )
 
 /**
@@ -465,6 +469,11 @@ class GroupWorkspaceViewModel(
         files
       }
 
+  /** Orders the items by [order] right away; the folders opened next follow it too. */
+  fun onSortOrderSelected(order: FileSortOrder) {
+    _uiState.update { it.copy(sortOrder = order, items = it.items.sortedFor(order)) }
+  }
+
   /** Opens a child folder and records the current folder for back navigation. */
   fun openFolder(folderId: String) {
     val currentFolderId = _uiState.value.currentFolderId
@@ -582,7 +591,7 @@ class GroupWorkspaceViewModel(
 
             _uiState.update {
               it.copy(
-                  items = visibleItems,
+                  items = visibleItems.sortedFor(it.sortOrder),
                   currentFolderName = latestFolderName,
                   loadState = LoadState.Success,
               )
