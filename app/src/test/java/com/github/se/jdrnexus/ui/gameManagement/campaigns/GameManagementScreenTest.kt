@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -428,6 +429,31 @@ class GameManagementScreenTest {
   }
 
   @Test
+  fun notificationBellShowsUnreadCountAndReportsTaps() {
+    var notificationClicks = 0
+    setContent(
+        uiState = stateFor(),
+        unreadNotificationCount = UNREAD_NOTIFICATIONS,
+        onNotificationsClick = { notificationClicks++ },
+    )
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.notification_unread_badge, useUnmergedTree = true)
+        .onChild()
+        .assertTextEquals(UNREAD_NOTIFICATIONS.toString())
+    composeTestRule.onNodeWithTag(C.Tag.notification_bell).performClick()
+
+    assertEquals(1, notificationClicks)
+  }
+
+  @Test
+  fun notificationBellIsHiddenWithoutNotificationCallback() {
+    setContent(uiState = stateFor())
+
+    composeTestRule.onAllNodesWithTag(C.Tag.notification_bell).assertCountEquals(0)
+  }
+
+  @Test
   fun helpSheetIsHiddenWhileShowHelpIsFalse() {
     setContent(uiState = stateFor(), showHelp = false)
 
@@ -528,6 +554,8 @@ class GameManagementScreenTest {
       isOnline: MutableState<Boolean> = mutableStateOf(true),
       onProfileClick: (() -> Unit)? = null,
       profilePictureUrl: String = "",
+      unreadNotificationCount: Int = 0,
+      onNotificationsClick: (() -> Unit)? = null,
   ) {
     if (uiState.isCreateDialogOpen) {
       composeTestRule.mainClock.autoAdvance = false
@@ -556,6 +584,8 @@ class GameManagementScreenTest {
             onHelpClick = onHelpClick,
             onProfileClick = onProfileClick,
             profilePictureUrl = profilePictureUrl,
+            unreadNotificationCount = unreadNotificationCount,
+            onNotificationsClick = onNotificationsClick,
             renderDialogsAsWindow = false,
         )
       }
@@ -584,6 +614,9 @@ class GameManagementScreenTest {
       )
 
   private companion object {
+    /** Unread notifications passed to the screen, shown on the bell's badge. */
+    const val UNREAD_NOTIFICATIONS = 2
+
     val SESSION_DATE_TIME: LocalDateTime = LocalDateTime.of(2026, 12, 5, 20, 0)
 
     /** How the card writes [SESSION_DATE_TIME]: the localized date and time. */

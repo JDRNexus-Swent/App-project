@@ -338,6 +338,10 @@ fun JDRNexusApp(
                   }
           )
   val openProfile = { navigation.navigate(AllRoutes.Profile.name) { launchSingleTop = true } }
+  // Opened by the bell in the top bar of Home and Campaigns.
+  val openNotifications = {
+    navigation.navigate(AllRoutes.Notifications.name) { launchSingleTop = true }
+  }
   val activeNotificationViewModel =
       notificationViewModel
           ?: viewModel<NotificationViewModel>(
@@ -493,9 +497,7 @@ fun JDRNexusApp(
               onProfileClick = openProfile,
               unreadNotificationCount = notificationState.unreadCount,
               profilePictureUrl = rememberProfilePictureUrl(activeProfilePictureViewModel),
-              onNotificationsClick = {
-                navigation.navigate(AllRoutes.Notifications.name) { launchSingleTop = true }
-              },
+              onNotificationsClick = openNotifications,
           )
         }
 
@@ -622,6 +624,7 @@ fun JDRNexusApp(
                             }
                           }
                   )
+          val notificationState by activeNotificationViewModel.notificationUiState.collectAsState()
           GameManagementScreen(
               gameManagementViewModel = activeGameManagementViewModel,
               profilePictureUrl = rememberProfilePictureUrl(activeProfilePictureViewModel),
@@ -649,6 +652,8 @@ fun JDRNexusApp(
                 }
               },
               onProfileClick = openProfile,
+              unreadNotificationCount = notificationState.unreadCount,
+              onNotificationsClick = openNotifications,
               onTabSelected = navigation::navigateToTab,
           )
         }

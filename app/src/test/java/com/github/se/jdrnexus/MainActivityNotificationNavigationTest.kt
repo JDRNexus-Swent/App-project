@@ -129,6 +129,22 @@ class MainActivityNotificationNavigationTest {
   }
 
   @Test
+  fun campaignsBellOpensNotificationsAndBackReturnsToCampaigns() {
+    markCampaignsHelpSeen()
+    showApp(FakeNotificationViewModel(loadedNotifications(testNotification(ID))))
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
+    waitForTag(C.Tag.game_management_create_group)
+
+    assertBadge("1")
+    composeTestRule.onNodeWithTag(C.Tag.notification_bell).performClick()
+    waitForTag(C.Tag.notification_list)
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+
+    waitForTag(C.Tag.game_management_create_group)
+    composeTestRule.onAllNodesWithTag(C.Tag.notification_list).assertCountEquals(0)
+  }
+
+  @Test
   fun groupNotificationOpensItsWorkspaceAndBackReturnsToNotifications() {
     val viewModel =
         FakeNotificationViewModel(
@@ -158,10 +174,7 @@ class MainActivityNotificationNavigationTest {
         )
     // Campaigns opens its help by itself on the first visit, and Back would close that help
     // instead of returning to the notifications.
-    runBlocking {
-      HelpSeenRepositorySharedPreferences(ApplicationProvider.getApplicationContext())
-          .markSeen(CAMPAIGNS_HELP_TOPIC)
-    }
+    markCampaignsHelpSeen()
     openNotifications(viewModel)
 
     composeTestRule.onNodeWithTag(C.Tag.notificationItem(ID)).performClick()
@@ -216,6 +229,15 @@ class MainActivityNotificationNavigationTest {
       )
     }
     waitForTag(C.Tag.home_title)
+  }
+
+  /**
+   * Marks the Campaigns help as seen. Otherwise Campaigns opens it by itself on the first visit,
+   * where it covers the screen and catches Back.
+   */
+  private fun markCampaignsHelpSeen() = runBlocking {
+    HelpSeenRepositorySharedPreferences(ApplicationProvider.getApplicationContext())
+        .markSeen(CAMPAIGNS_HELP_TOPIC)
   }
 
   private fun openNotifications(viewModel: FakeNotificationViewModel) {

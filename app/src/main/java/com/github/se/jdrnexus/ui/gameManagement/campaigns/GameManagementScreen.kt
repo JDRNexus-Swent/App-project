@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonAdd
@@ -80,13 +79,13 @@ import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
-import com.github.se.jdrnexus.ui.components.showComingSoon
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupManagementScreen
 import com.github.se.jdrnexus.ui.gameManagement.groups.InviteDialog
 import com.github.se.jdrnexus.ui.gameManagement.groups.JoinGroupDialog
 import com.github.se.jdrnexus.ui.help.HelpSheet
 import com.github.se.jdrnexus.ui.help.HelpViewModel
+import com.github.se.jdrnexus.ui.notification.NotificationBell
 import com.github.se.jdrnexus.ui.profile.PROFILE_BUTTON_EDGE_INSET
 import com.github.se.jdrnexus.ui.profile.ProfileButton
 import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
@@ -136,7 +135,9 @@ internal fun gameManagementColors(): GameManagementColors {
  * provides the loading and creation state. [helpViewModel] decides when the help sheet is shown: by
  * itself on the first visit on this device, then when the top bar's help button is tapped. The top
  * bar's profile button, shown only when [onProfileClick] is given, invokes it and shows
- * [profilePictureUrl], the signed-in user's picture (empty for none).
+ * [profilePictureUrl], the signed-in user's picture (empty for none). Its notification bell, shown
+ * only when [onNotificationsClick] is given, invokes it and shows [unreadNotificationCount] on its
+ * badge.
  */
 @Composable
 fun GameManagementScreen(
@@ -156,6 +157,8 @@ fun GameManagementScreen(
         ),
     onProfileClick: (() -> Unit)? = null,
     profilePictureUrl: String = "",
+    unreadNotificationCount: Int = 0,
+    onNotificationsClick: (() -> Unit)? = null,
 ) {
   val uiState by gameManagementViewModel.uiState.collectAsState()
   val isOnline by gameManagementViewModel.isOnline.collectAsState()
@@ -182,6 +185,8 @@ fun GameManagementScreen(
       onHelpDismiss = helpViewModel::onHelpDismissed,
       onProfileClick = onProfileClick,
       profilePictureUrl = profilePictureUrl,
+      unreadNotificationCount = unreadNotificationCount,
+      onNotificationsClick = onNotificationsClick,
   )
 }
 
@@ -200,6 +205,9 @@ fun GameManagementScreen(
  * @param onProfileClick called by the top bar's profile button, which is hidden when null.
  * @param profilePictureUrl the signed-in user's picture shown by the profile button; empty for
  *   none.
+ * @param unreadNotificationCount the signed-in user's unread notifications, shown on the bell's
+ *   badge.
+ * @param onNotificationsClick called by the top bar's notification bell, which is hidden when null.
  * @param renderDialogsAsWindow whether dialogs open in their own window; tests render them inline.
  */
 @Composable
@@ -223,6 +231,8 @@ internal fun GameManagementScreenContent(
     onHelpDismiss: () -> Unit = {},
     onProfileClick: (() -> Unit)? = null,
     profilePictureUrl: String = "",
+    unreadNotificationCount: Int = 0,
+    onNotificationsClick: (() -> Unit)? = null,
     renderDialogsAsWindow: Boolean = true,
 ) {
   val colors = gameManagementColors()
@@ -240,6 +250,8 @@ internal fun GameManagementScreenContent(
             onHelpClick = onHelpClick,
             onProfileClick = onProfileClick,
             profilePictureUrl = profilePictureUrl,
+            unreadNotificationCount = unreadNotificationCount,
+            onNotificationsClick = onNotificationsClick,
         )
       },
       bottomBar = {
@@ -408,9 +420,10 @@ internal fun GameManagementScreenContent(
 }
 
 /**
- * Shows the profile, app identity, help button and notification affordance at the top of the
- * screen. The help button calls [onHelpClick] and the profile button, shown when [onProfileClick]
- * is not null, calls it and shows [profilePictureUrl].
+ * Shows the profile, app identity, help button and notification bell at the top of the screen. The
+ * help button calls [onHelpClick] and the profile button, shown when [onProfileClick] is not null,
+ * calls it and shows [profilePictureUrl]. The bell, shown when [onNotificationsClick] is not null,
+ * calls it and shows [unreadNotificationCount] on its badge.
  */
 @Composable
 private fun GameManagementHeader(
@@ -418,8 +431,9 @@ private fun GameManagementHeader(
     onHelpClick: () -> Unit,
     onProfileClick: (() -> Unit)?,
     profilePictureUrl: String,
+    unreadNotificationCount: Int,
+    onNotificationsClick: (() -> Unit)?,
 ) {
-  val context = LocalContext.current
   AppTopBar(
       title = "JDRNexus",
       titleContent = {
@@ -454,14 +468,11 @@ private fun GameManagementHeader(
               tint = colors.accent,
           )
         }
-        IconButton(
-            onClick = { showComingSoon(context, "Notifications") },
-            modifier = Modifier.size(38.dp),
-        ) {
-          Icon(
-              Icons.Filled.Notifications,
-              contentDescription = "Notifications",
-              tint = colors.accent,
+        // Shown only when the caller can open the notifications, so the bell is never dead.
+        if (onNotificationsClick != null) {
+          NotificationBell(
+              unreadCount = unreadNotificationCount,
+              onClick = onNotificationsClick,
           )
         }
       },
