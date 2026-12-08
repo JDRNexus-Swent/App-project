@@ -6,6 +6,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
+import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
+import com.github.se.jdrnexus.model.connectivity.failWhenOffline
+import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.profile.ProfileRepository
 import com.github.se.jdrnexus.model.profile.ProfileRepositoryProvider
 import kotlinx.coroutines.CancellationException
@@ -43,14 +46,22 @@ private fun bioError(bio: String): String? =
 /**
  * Loads and edits the profile of the signed-in user through [profileRepository]. The signed-in user
  * is read from [authRepository] at the start of every operation.
+ *
+ * Saving the profile and uploading a picture wait for the server, so they run only while
+ * [connectivityRepository] reports the device online: offline, or when the connection drops during
+ * the request, they stop with [com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION] as the
+ * error, instead of saving forever.
  */
 class ProfileViewModel(
+    private val connectivityRepository: ConnectivityRepository,
     private val profileRepository: ProfileRepository = ProfileRepositoryProvider.repository,
     private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
 ) : ViewModel(), ProfileViewModelInterface {
 
   private val _uiState = MutableStateFlow(ProfileUiState())
   override val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
+
+  override val isOnline: StateFlow<Boolean> = connectivityRepository.isOnlineIn(viewModelScope)
 
   /**
    * The running load and its user, so a second [loadProfile] call for that user does not restart
@@ -186,7 +197,9 @@ class ProfileViewModel(
 
     viewModelScope.launch {
       try {
-        profileRepository.updateProfile(requireLoadedUid(), username, bio).getOrThrow()
+        connectivityRepository.isOnline
+            .failWhenOffline { profileRepository.updateProfile(requireLoadedUid(), username, bio) }
+            .getOrThrow()
         _uiState.update {
           it.copy(
               profile = it.profile.copy(username = username, bio = bio),
@@ -215,7 +228,12 @@ class ProfileViewModel(
 
     viewModelScope.launch {
       try {
-        val url = profileRepository.uploadProfilePicture(requireLoadedUid(), image).getOrThrow()
+        val url =
+            connectivityRepository.isOnline
+                .failWhenOffline {
+                  profileRepository.uploadProfilePicture(requireLoadedUid(), image)
+                }
+                .getOrThrow()
         _uiState.update {
           it.copy(profile = it.profile.copy(pictureUrl = url), isSaving = false).withCanSave()
         }

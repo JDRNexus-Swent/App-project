@@ -5,7 +5,9 @@ package com.github.se.jdrnexus.ui.gameManagement.groups
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -187,6 +189,60 @@ class GroupManagementScreenTest {
   }
 
   @Test
+  fun offlineTheGameMasterCannotRemoveOrDeleteAndIsToldWhy() {
+    viewModel.isOnline.value = false
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.groupManagementRemove("p1")).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_delete).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_needs_connection).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Needs a connection").assertIsDisplayed()
+  }
+
+  @Test
+  fun onlineTheConnectionHintIsHidden() {
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_delete).assertIsEnabled()
+    composeTestRule.onAllNodesWithTag(C.Tag.group_management_needs_connection).assertCountEquals(0)
+  }
+
+  @Test
+  fun offlineAPlayerWithNothingToManageSeesNoConnectionHint() {
+    viewModel.uiState.value = managed.copy(canManage = false)
+    viewModel.isOnline.value = false
+    setContent()
+
+    composeTestRule.onAllNodesWithTag(C.Tag.group_management_needs_connection).assertCountEquals(0)
+  }
+
+  @Test
+  fun losingTheConnectionWithTheDialogOpenDisablesItsConfirmButton() {
+    setContent()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_delete).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_confirm).assertIsEnabled()
+
+    viewModel.isOnline.value = false
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_confirm).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_cancel).assertIsEnabled()
+  }
+
+  @Test
+  fun theLostConnectionErrorShowsOnlyOnceBackOnline() {
+    viewModel.uiState.value = managed.copy(error = GroupManagementError.NEEDS_CONNECTION)
+    viewModel.isOnline.value = false
+    setContent()
+    composeTestRule.onAllNodesWithTag(C.Tag.group_management_error).assertCountEquals(0)
+
+    viewModel.isOnline.value = true
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.group_management_error)
+        .assertTextEquals("The connection was lost. Try again.")
+  }
+
+  @Test
   fun showsTheLoadingStateAndEachError() {
     viewModel.uiState.value = GroupManagementUiState()
     setContent()
@@ -200,6 +256,7 @@ class GroupManagementScreenTest {
             GroupManagementError.TOO_MANY_DOCUMENTS to
                 "Too many shared documents to update at once. Remove some of them from the group, " +
                     "then try again. Nothing was changed.",
+            GroupManagementError.NEEDS_CONNECTION to "The connection was lost. Try again.",
         )
         .forEach { (error, text) ->
           viewModel.uiState.value = managed.copy(error = error)
@@ -256,8 +313,10 @@ class GroupManagementScreenTest {
     }
   }
 
-  private class FakeGroupManagementVM(state: GroupManagementUiState) : GroupManagementInterfaceVM {
+  private class FakeGroupManagementVM(state: GroupManagementUiState, isOnline: Boolean = true) :
+      GroupManagementInterfaceVM {
     override val uiState = MutableStateFlow(state)
+    override val isOnline = MutableStateFlow(isOnline)
     val removed = mutableListOf<String>()
     var deleteCalls = 0
 

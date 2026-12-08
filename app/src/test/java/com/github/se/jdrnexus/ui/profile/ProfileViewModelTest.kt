@@ -5,14 +5,17 @@ import android.net.Uri
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
+import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.profile.ProfileStats
 import com.github.se.jdrnexus.model.profile.UserProfile
+import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeProfileRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -55,7 +58,8 @@ class ProfileViewModelTest {
   private fun viewModel(
       user: AuthUser? = AuthUser(USER_ID, null, null),
       auth: FakeAuthRepository = FakeAuthRepository(user),
-  ) = ProfileViewModel(repository, auth).apply { loadProfile() }
+      connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
+  ) = ProfileViewModel(connectivity, repository, auth).apply { loadProfile() }
 
   // ============ Loading ============
 
@@ -519,5 +523,96 @@ class ProfileViewModelTest {
     assertEquals("Upload failed", vm.uiState.value.errorMessage)
     assertEquals(oldPicture, vm.uiState.value.profile.pictureUrl)
     assertFalse(vm.uiState.value.isSaving)
+  }
+
+  // ============ Offline ============
+
+  @Test
+  fun offlineSaveSendsNothingAndKeepsTheDrafts() = runTest {
+    val vm = viewModel(connectivity = FakeConnectivityRepository(isOnline = false))
+    runCurrent()
+    vm.startEditing()
+    vm.onUsernameChange("Aria the Bold")
+
+    vm.saveProfile()
+    runCurrent()
+
+    val state = vm.uiState.value
+    assertEquals(emptyList<Triple<String, String, String>>(), repository.updates)
+    assertEquals(NEEDS_CONNECTION, state.errorMessage)
+    assertFalse(state.isSaving)
+    assertTrue(state.isEditing)
+    assertEquals("Aria the Bold", state.usernameDraft)
+    assertEquals(SAVED_PROFILE, state.profile)
+    assertTrue(state.canSave)
+  }
+
+  @Test
+  fun losingTheConnectionDuringASaveStopsItInsteadOfSavingForever() = runTest {
+    val connectivity = FakeConnectivityRepository(isOnline = true)
+    val vm = viewModel(connectivity = connectivity)
+    runCurrent()
+    vm.startEditing()
+    vm.onUsernameChange("Aria the Bold")
+    // Offline, Firestore never answers: the save would wait forever.
+    repository.gate = CompletableDeferred()
+    vm.saveProfile()
+    runCurrent()
+    assertTrue(vm.uiState.value.isSaving)
+
+    connectivity.online.value = false
+    runCurrent()
+
+    val state = vm.uiState.value
+    assertFalse(state.isSaving)
+    assertEquals(NEEDS_CONNECTION, state.errorMessage)
+    assertTrue(state.isEditing)
+    assertEquals(SAVED_PROFILE, state.profile)
+  }
+
+  @Test
+  fun offlinePictureUploadSendsNothingAndKeepsTheOldPicture() = runTest {
+    val vm = viewModel(connectivity = FakeConnectivityRepository(isOnline = false))
+    runCurrent()
+
+    vm.updateProfilePicture(mockk())
+    runCurrent()
+
+    assertEquals(emptyList<Pair<String, Uri>>(), repository.uploads)
+    assertEquals(NEEDS_CONNECTION, vm.uiState.value.errorMessage)
+    assertEquals("", vm.uiState.value.profile.pictureUrl)
+    assertFalse(vm.uiState.value.isSaving)
+  }
+
+  @Test
+  fun losingTheConnectionDuringAnUploadStopsIt() = runTest {
+    val connectivity = FakeConnectivityRepository(isOnline = true)
+    val vm = viewModel(connectivity = connectivity)
+    runCurrent()
+    repository.gate = CompletableDeferred()
+    vm.updateProfilePicture(mockk())
+    runCurrent()
+    assertTrue(vm.uiState.value.isSaving)
+
+    connectivity.online.value = false
+    runCurrent()
+
+    assertFalse(vm.uiState.value.isSaving)
+    assertEquals(NEEDS_CONNECTION, vm.uiState.value.errorMessage)
+    assertEquals("", vm.uiState.value.profile.pictureUrl)
+  }
+
+  @Test
+  fun isOnlineFollowsTheConnection() = runTest {
+    val connectivity = FakeConnectivityRepository(isOnline = true)
+    val vm = viewModel(connectivity = connectivity)
+    backgroundScope.launch { vm.isOnline.collect {} }
+    runCurrent()
+    assertTrue(vm.isOnline.value)
+
+    connectivity.online.value = false
+    runCurrent()
+
+    assertFalse(vm.isOnline.value)
   }
 }
