@@ -1341,24 +1341,20 @@ class EditFileViewModelTest {
 
   @Test
   fun changingEitherLoreDraftFieldDuringSaveKeepsTheEditorUnsaved() = runTest {
-    val file = JDRFile(id = "lore", type = DocumentType.TEXT, content = loreJson)
     val edits = listOf("New title" to "Draft content", "Draft title" to "New content")
 
     edits.forEach { (title, description) ->
       val saveGate = CompletableDeferred<Unit>()
-      val repository = FakeRepository(file, updateFileGate = saveGate)
-      val viewModel = loadedViewModel(file, repository)
+      val repository = FakeRepository(loreFile, updateFileGate = saveGate)
+      val viewModel = loadedViewModel(loreFile, repository)
       viewModel.updateLoreTitle("The Atlas")
       viewModel.onAddLoreSectionTitleChange("Draft title")
       viewModel.onAddLoreSectionDescriptionChange("Draft content")
 
-      viewModel.saveJDRfile()
-      runCurrent()
-      assertTrue(viewModel.uiState.value.isSaving)
-      viewModel.onAddLoreSectionTitleChange(title)
-      viewModel.onAddLoreSectionDescriptionChange(description)
-      saveGate.complete(Unit)
-      runCurrent()
+      editDuringSave(viewModel, saveGate) {
+        it.onAddLoreSectionTitleChange(title)
+        it.onAddLoreSectionDescriptionChange(description)
+      }
 
       val state = viewModel.uiState.value
       assertFalse(state.isSaving)
@@ -1387,12 +1383,7 @@ class EditFileViewModelTest {
       val viewModel = loadedViewModel(file, repository)
       viewModel.updateCharacterName("Portrait")
 
-      viewModel.saveJDRfile()
-      runCurrent()
-      assertTrue(viewModel.uiState.value.isSaving)
-      edit(viewModel)
-      saveGate.complete(Unit)
-      runCurrent()
+      editDuringSave(viewModel, saveGate, edit)
 
       val state = viewModel.uiState.value
       assertFalse(state.isSaving)
@@ -1532,6 +1523,20 @@ class EditFileViewModelTest {
 
     // A blank title falls back to the default lore name.
     assertEquals(listOf(DEFAULT_LORE_NAME), repository.updatedFiles.map { it.name })
+  }
+
+  /** Applies [edit] to [viewModel] while its repository write is held by [saveGate]. */
+  private fun TestScope.editDuringSave(
+      viewModel: EditFileViewModel,
+      saveGate: CompletableDeferred<Unit>,
+      edit: (EditFileViewModel) -> Unit,
+  ) {
+    viewModel.saveJDRfile()
+    runCurrent()
+    assertTrue(viewModel.uiState.value.isSaving)
+    edit(viewModel)
+    saveGate.complete(Unit)
+    runCurrent()
   }
 
   /** Saves [viewModel] and reopens the file recorded by [repository] in a new editor. */
