@@ -3,8 +3,8 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.game.gm
 
-import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
-import com.github.se.jdrnexus.model.filerepresentation.LoreFile
+import com.github.se.jdrnexus.model.sheet.CharacterFile
+import com.github.se.jdrnexus.model.sheet.LoreFile
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.ui.game.ActivityItem
 import kotlinx.coroutines.flow.StateFlow
@@ -144,6 +144,12 @@ interface GameViewModelGM {
 
   /** StateFlow exposing the current UI state of the GM session. */
   val uiState: StateFlow<GameViewModelGMUiState>
+
+  /**
+   * Whether the device is online. Every change of the session (starting the game, the combat, the
+   * NPCs) is saved on the server, so it needs a connection.
+   */
+  val isOnline: StateFlow<Boolean>
 
   /**
    * Starts the campaign's game session and saves it. Does nothing while a start is being saved or

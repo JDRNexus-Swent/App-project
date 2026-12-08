@@ -15,11 +15,12 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec.deserializeLore
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec.deserializeLore
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileEdit
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
+import com.github.se.jdrnexus.resources.C
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertEquals
@@ -58,30 +59,38 @@ class EditFileLoreTests {
           onSaved = { savedClicked = true },
       )
     }
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.SECTIONS_LIST).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_sections).assertIsDisplayed()
 
-    composeTestRule.onNodeWithTag("edit_lore_title").performTextClearance()
-    composeTestRule.onNodeWithTag("edit_lore_title").performTextInput("The Lost Kingdom")
-    composeTestRule.onNodeWithTag("section_title_history").performTextClearance()
-    composeTestRule.onNodeWithTag("section_title_history").performTextInput("Ancient history")
-    composeTestRule.onNodeWithTag("section_description_history").performTextClearance()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_title).performTextClearance()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_title).performTextInput("The Lost Kingdom")
+    composeTestRule.onNodeWithTag(C.Tag.editLoreSectionTitle("history")).performTextClearance()
     composeTestRule
-        .onNodeWithTag("section_description_history")
+        .onNodeWithTag(C.Tag.editLoreSectionTitle("history"))
+        .performTextInput("Ancient history")
+    composeTestRule
+        .onNodeWithTag(C.Tag.editLoreSectionDescription("history"))
+        .performTextClearance()
+    composeTestRule
+        .onNodeWithTag(C.Tag.editLoreSectionDescription("history"))
         .performTextInput("Founded before the first age.")
 
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).performScrollToKey("add-section")
-    composeTestRule.onNodeWithTag("add_section_title").performTextInput("The prophecy")
-    composeTestRule.onNodeWithTag("add_section_description").performTextInput("A warning.")
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).performScrollToKey("add-section")
-    composeTestRule.onNodeWithTag("confirm_add_section").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_lore_new_section_title)
+        .performTextInput("The prophecy")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_lore_new_section_description)
+        .performTextInput("A warning.")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_confirm_add_section).performClick()
     composeTestRule.onNodeWithText("The prophecy").assertIsDisplayed()
 
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).performScrollToKey("section-king")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("section-king")
     composeTestRule.onNodeWithContentDescription("Remove The King").performClick()
     composeTestRule.onNodeWithText("The King").assertIsNotDisplayed()
 
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).performScrollToKey("save")
-    composeTestRule.onNodeWithTag("edit_lore_save").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).performClick()
     composeTestRule.waitUntil(timeoutMillis = testTimeoutMillis) {
       viewModel.uiState.value.isSaved && savedClicked
     }
@@ -100,7 +109,7 @@ class EditFileLoreTests {
         repository.updatedFiles.single().let { deserializeLore(it.content).title },
     )
 
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.BACK).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_back).performClick()
     assertEquals(true, backClicked)
   }
 
@@ -121,12 +130,12 @@ class EditFileLoreTests {
     }
 
     composeTestRule.setContent { EditFileLore(viewModel = viewModel, onBack = {}, onSaved = {}) }
-    val sectionTitle = composeTestRule.onNodeWithTag("section_title_history")
+    val sectionTitle = composeTestRule.onNodeWithTag(C.Tag.editLoreSectionTitle("history"))
     sectionTitle.performTextClearance()
     composeTestRule.onNodeWithText("Section title cannot be empty.").assertIsDisplayed()
 
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).performScrollToKey("save")
-    composeTestRule.onNodeWithTag("edit_lore_save").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).performClick()
     composeTestRule.onNodeWithText("Section title cannot be empty.").assertIsDisplayed()
     assertEquals(false, viewModel.uiState.value.isSaved)
   }
@@ -150,14 +159,14 @@ class EditFileLoreTests {
 
     composeTestRule.setContent { EditFileLore(viewModel = viewModel, onBack = {}, onSaved = {}) }
 
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).performScrollToKey("save")
-    composeTestRule.onNodeWithTag("edit_lore_save").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).performClick()
     composeTestRule.waitUntil(timeoutMillis = testTimeoutMillis) {
       viewModel.uiState.value.error == errorMessage
     }
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).performScrollToKey("error")
-    composeTestRule.onNodeWithTag("edit_lore_error").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("edit_lore_error").assertTextEquals(errorMessage)
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("error")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_error).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_error).assertTextEquals(errorMessage)
   }
 
   @Test
@@ -176,14 +185,18 @@ class EditFileLoreTests {
     }
 
     composeTestRule.setContent { EditFileLore(viewModel = viewModel, onBack = {}, onSaved = {}) }
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).performScrollToKey("add-section")
-    composeTestRule.onNodeWithTag("add_section_description").performTextInput("A draft.")
-    composeTestRule.onNodeWithTag("confirm_add_section").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_lore_new_section_description)
+        .performTextInput("A draft.")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_confirm_add_section).performClick()
     assertEquals(0, viewModel.uiState.value.lore!!.sections.size)
-    composeTestRule.onNodeWithTag("add_section_description").assertTextEquals("Content", "A draft.")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_lore_new_section_description)
+        .assertTextEquals("Content", "A draft.")
 
-    composeTestRule.onNodeWithTag("add_section_title").performTextInput("History")
-    composeTestRule.onNodeWithTag("confirm_add_section").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_title).performTextInput("History")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_confirm_add_section).performClick()
     assertEquals("History", viewModel.uiState.value.lore!!.sections.single().title)
     assertEquals("A draft.", viewModel.uiState.value.lore!!.sections.single().description)
   }
@@ -213,7 +226,7 @@ class EditFileLoreTests {
     }
 
     composeTestRule.onNodeWithText("File not found.").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.BACK).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_back).performClick()
     assertEquals(true, backClicked)
   }
 

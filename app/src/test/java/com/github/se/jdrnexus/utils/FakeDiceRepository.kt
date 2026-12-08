@@ -3,7 +3,7 @@ package com.github.se.jdrnexus.utils
 
 import com.github.se.jdrnexus.model.dice.DiceRepository
 import com.github.se.jdrnexus.model.dice.DiceRollEntity
-import com.github.se.jdrnexus.ui.dice.DiceRollResult
+import com.github.se.jdrnexus.model.dice.DiceRollResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

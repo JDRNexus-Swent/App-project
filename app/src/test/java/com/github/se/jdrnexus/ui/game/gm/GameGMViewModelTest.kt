@@ -4,17 +4,18 @@
 package com.github.se.jdrnexus.ui.game.gm
 
 import androidx.lifecycle.ViewModel
-import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
-import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
-import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
-import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
 import com.github.se.jdrnexus.model.game.GameActivityEntry
 import com.github.se.jdrnexus.model.game.GameCombatNPC
 import com.github.se.jdrnexus.model.game.GameNpc
 import com.github.se.jdrnexus.model.game.GameSessionRepository
 import com.github.se.jdrnexus.model.game.GameSessionSnapshot
 import com.github.se.jdrnexus.model.group.CampaignGroup
+import com.github.se.jdrnexus.model.sheet.CharacterAction
+import com.github.se.jdrnexus.model.sheet.CharacterFile
+import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
+import com.github.se.jdrnexus.model.sheet.CharacterStat
 import com.github.se.jdrnexus.ui.game.ActivityItem
+import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
 import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
@@ -238,7 +239,14 @@ class GameGMViewModelTest {
   @Test
   // Creates the GM ViewModel and rejects unsupported ViewModel types.
   fun factoryCreatesViewModelAndRejectsUnknownTypes() {
-    val factory = GameViewModelGMViewModelFactory(repository, workspace, groups, groupId)
+    val factory =
+        GameViewModelGMViewModelFactory(
+            repository,
+            workspace,
+            groups,
+            groupId,
+            FakeConnectivityRepository(),
+        )
     Assert.assertNotNull(factory.create(GameViewModelGMViewModel::class.java))
 
     class DummyViewModel : ViewModel()
@@ -663,7 +671,14 @@ class GameGMViewModelTest {
             awaitCancellation()
           }
         }
-    val viewModel = GameViewModelGMViewModel(neverEmits, workspace, groups, groupId)
+    val viewModel =
+        GameViewModelGMViewModel(
+            neverEmits,
+            workspace,
+            groups,
+            groupId,
+            FakeConnectivityRepository(),
+        )
     advanceUntilIdle()
 
     Assert.assertNull(viewModel.uiState.value.activityFeed)
@@ -721,7 +736,8 @@ class GameGMViewModelTest {
               CharacterFile("Goblin", emptyList(), emptyList(), CharacterHealthPoints(10, 10)),
       )
 
-  private fun createViewModel() = GameViewModelGMViewModel(repository, workspace, groups, groupId)
+  private fun createViewModel() =
+      GameViewModelGMViewModel(repository, workspace, groups, groupId, FakeConnectivityRepository())
 
   private fun goblinSheet() =
       CharacterFile("Goblin", emptyList(), emptyList(), CharacterHealthPoints(6, 8))

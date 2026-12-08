@@ -3,7 +3,6 @@
 package com.github.se.jdrnexus.ui.personalSpace
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,21 +14,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -39,19 +31,23 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,9 +58,16 @@ import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.isContainer
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.components.EditItemDialog
+import com.github.se.jdrnexus.ui.components.FolderCard
+import com.github.se.jdrnexus.ui.components.FolderItem
+import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
-import com.github.se.jdrnexus.ui.groupWorkspace.EditItemDialog
-import com.github.se.jdrnexus.ui.groupWorkspace.FolderCard
+import com.github.se.jdrnexus.ui.components.SortOrderButton
+import com.github.se.jdrnexus.ui.image.ImageUploadErrorEffect
+import com.github.se.jdrnexus.ui.image.ImageUploadProgress
+import com.github.se.jdrnexus.ui.image.LeaveWhileUploadingDialog
+import com.github.se.jdrnexus.ui.image.rememberImageFilePicker
 
 @Composable
 fun PersonalSpaceScreen(
@@ -86,22 +89,49 @@ fun PersonalSpaceScreen(
   val borderColor = themeColors.outline
   val accentColor = themeColors.primary
 
+  // Back at the root and every bottom-bar tab pop this screen (`NavigationHelper.navigateToTab`
+  // opens a fresh entry even for "Files"), which clears its ViewModel and so cancels a running
+  // image
+  // upload: those exits ask first. pendingExit is the exit waiting for that answer, BACK_EXIT or a
+  // tab; saveable so the dialog survives rotation.
+  var pendingExit by rememberSaveable { mutableStateOf<String?>(null) }
+  val isUploading = uiState.imageUpload.isUploading
+  LaunchedEffect(isUploading) { if (!isUploading) pendingExit = null }
+  val leave = { exit: String -> if (exit == BACK_EXIT) onBackButton() else onTabSelected(exit) }
+  val requestExit = { exit: String ->
+    if (personalSpaceViewModel.uiState.value.imageUpload.isUploading) pendingExit = exit
+    else leave(exit)
+  }
   val handleBack = {
     if (personalSpaceViewModel.uiState.value.canNavigateUp) {
       personalSpaceViewModel.onNavigateUp()
     } else {
-      onBackButton()
+      requestExit(BACK_EXIT)
     }
   }
   BackHandler(onBack = handleBack)
 
+  val pickImage = rememberImageFilePicker(personalSpaceViewModel::uploadImage)
+  val snackbarHostState = remember { SnackbarHostState() }
+  ImageUploadErrorEffect(
+      error = uiState.imageUpload.error,
+      snackbarHostState = snackbarHostState,
+      enabled = !uiState.isNewFolderDialogOpen && uiState.renamingItemId == null,
+      onShown = personalSpaceViewModel::onImageUploadErrorShown,
+  )
+
   Scaffold(
       containerColor = themeColors.background,
+      snackbarHost = { SnackbarHost(snackbarHostState) },
       topBar = {
         AppTopBar(
             title = uiState.folderPath.lastOrNull() ?: "Personal Space",
             onBack = handleBack,
             trailingContent = {
+              SortOrderButton(
+                  sortOrder = uiState.sortOrder,
+                  onSortOrderSelected = personalSpaceViewModel::onSortOrderSelected,
+              )
               IconButton(
                   onClick = onSearchClicked,
                   modifier = Modifier.testTag(C.Tag.search_open),
@@ -114,7 +144,12 @@ fun PersonalSpaceScreen(
             },
         )
       },
-      bottomBar = { ScreenBottomBar(selectedTab = "Files", onTabSelected = onTabSelected) },
+      bottomBar = {
+        ScreenBottomBar(
+            selectedTab = "Files",
+            onTabSelected = requestExit,
+        )
+      },
       floatingActionButton = {
         if (uiState.loadState != LoadState.SignedOut) {
           Box {
@@ -153,6 +188,15 @@ fun PersonalSpaceScreen(
                   },
                   enabled = !uiState.isCreatingFile,
                   modifier = Modifier.testTag(C.Tag.personal_space_new_lore),
+              )
+              DropdownMenuItem(
+                  text = { Text(stringResource(R.string.image_new)) },
+                  onClick = {
+                    personalSpaceViewModel.onAddMenuDismissed()
+                    pickImage()
+                  },
+                  enabled = !uiState.imageUpload.isUploading,
+                  modifier = Modifier.testTag(C.Tag.personal_new_image),
               )
             }
           }
@@ -197,6 +241,9 @@ fun PersonalSpaceScreen(
               fontSize = 8.sp,
               modifier = Modifier.padding(start = 8.dp),
           )
+        }
+        uiState.imageUpload.progress?.let {
+          ImageUploadProgress(progress = it, modifier = Modifier.padding(bottom = 12.dp))
         }
       }
 
@@ -317,6 +364,16 @@ fun PersonalSpaceScreen(
     )
   }
 
+  pendingExit?.let { exit ->
+    LeaveWhileUploadingDialog(
+        onLeave = {
+          pendingExit = null
+          leave(exit)
+        },
+        onStay = { pendingExit = null },
+    )
+  }
+
   // Same rename dialog as the Group Workspace.
   if (uiState.renamingItemId != null) {
     EditItemDialog(
@@ -331,106 +388,5 @@ fun PersonalSpaceScreen(
   }
 }
 
-/**
- * Card of one item in a file list: its type label, name and an optional one-line description.
- *
- * @param description The line under the name, hidden when blank. By default a folder's content, and
- *   nothing for a file: a file's content is its saved JSON (character, lore) or a storage path
- *   (image), never text to show.
- */
-@Composable
-fun FolderItem(
-    folder: JDRFile,
-    onFolderClicked: () -> Unit,
-    modifier: Modifier = Modifier,
-    description: String = if (folder.isContainer()) folder.content else "",
-    cardColor: Color = MaterialTheme.colorScheme.surface,
-    iconBackground: Color = MaterialTheme.colorScheme.surfaceVariant,
-    primaryText: Color = MaterialTheme.colorScheme.onSurface,
-    secondaryText: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    borderColor: Color = MaterialTheme.colorScheme.outline,
-    accentColor: Color = MaterialTheme.colorScheme.primary,
-) {
-  Card(
-      onClick = onFolderClicked,
-      modifier = modifier.fillMaxWidth().height(96.dp),
-      shape = RoundedCornerShape(12.dp),
-      colors = CardDefaults.cardColors(containerColor = cardColor),
-      border = BorderStroke(1.dp, borderColor),
-  ) {
-    Row(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 15.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Box(
-          modifier =
-              Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(iconBackground),
-          contentAlignment = Alignment.Center,
-      ) {
-        Icon(
-            imageVector =
-                when (folder.type) {
-                  DocumentType.FOLDER,
-                  DocumentType.GROUP_ROOT -> Icons.Filled.Folder
-                  DocumentType.CHARACTER -> Icons.Filled.Person
-                  DocumentType.TEXT,
-                  DocumentType.IMAGE -> Icons.AutoMirrored.Filled.MenuBook
-                },
-            contentDescription =
-                when (folder.type) {
-                  DocumentType.FOLDER,
-                  DocumentType.GROUP_ROOT -> "Folder"
-                  DocumentType.CHARACTER -> "Character"
-                  DocumentType.TEXT,
-                  DocumentType.IMAGE -> "Text document"
-                },
-            tint = accentColor,
-            modifier = Modifier.size(24.dp),
-        )
-      }
-      Column(modifier = Modifier.weight(1f).padding(start = 14.dp, end = 10.dp)) {
-        Text(
-            text =
-                when (folder.type) {
-                  DocumentType.FOLDER,
-                  DocumentType.GROUP_ROOT -> "FOLDER"
-                  DocumentType.CHARACTER -> "CHARACTER SHEET"
-                  DocumentType.TEXT,
-                  DocumentType.IMAGE -> "TEXT DOCUMENT"
-                },
-            color = secondaryText,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = 0.2.sp,
-        )
-        Text(
-            text = folder.name,
-            color = primaryText,
-            fontSize = 15.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-        if (description.isNotBlank()) {
-          Text(
-              text = description,
-              color = secondaryText,
-              fontSize = 12.sp,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.padding(top = 3.dp),
-          )
-        }
-      }
-
-      if (folder.isContainer()) {
-        Icon(
-            imageVector = Icons.Filled.ChevronRight,
-            contentDescription = null,
-            tint = secondaryText,
-            modifier = Modifier.size(16.dp),
-        )
-      }
-    }
-  }
-}
+/** [PersonalSpaceScreen]'s pending exit for back at the root folder (top-bar or system back). */
+private const val BACK_EXIT = "back"

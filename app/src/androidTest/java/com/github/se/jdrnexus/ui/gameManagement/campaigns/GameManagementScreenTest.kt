@@ -222,7 +222,7 @@ class GameManagementScreenTest {
     setContent(uiState = stateFor(), onCreateGroupClick = { createClicks++ })
 
     composeTestRule
-        .onNodeWithTag(GameManagementTestTags.CREATE_GROUP_BUTTON)
+        .onNodeWithTag(C.Tag.game_management_create_group)
         .assertIsDisplayed()
         .performClick()
 
@@ -239,11 +239,11 @@ class GameManagementScreenTest {
         onCreateGroup = { createClicks++ },
     )
 
-    composeTestRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_DIALOG).assertIsDisplayed()
-    val nameField = composeTestRule.onNodeWithTag(GameManagementTestTags.GROUP_NAME_FIELD)
+    composeTestRule.onNodeWithTag(C.Tag.game_management_create_group_dialog).assertIsDisplayed()
+    val nameField = composeTestRule.onNodeWithTag(C.Tag.game_management_group_name)
     nameField.performTextClearance()
     nameField.performTextInput("New campaign II")
-    composeTestRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_CONFIRM).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.game_management_create_group_confirm).performClick()
 
     assertEquals("New campaign II", changedName)
     assertEquals(1, createClicks)
@@ -257,13 +257,13 @@ class GameManagementScreenTest {
         onDismissCreateDialog = { dismissClicks++ },
     )
 
-    composeTestRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_CONFIRM).assertIsNotEnabled()
-    val nameField = composeTestRule.onNodeWithTag(GameManagementTestTags.GROUP_NAME_FIELD)
+    composeTestRule.onNodeWithTag(C.Tag.game_management_create_group_confirm).assertIsNotEnabled()
+    val nameField = composeTestRule.onNodeWithTag(C.Tag.game_management_group_name)
     nameField.performTextInput("Campaign")
     nameField.performTextClearance()
 
     composeTestRule.onNodeWithText("A group name is required.").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_CONFIRM).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.game_management_create_group_confirm).assertIsNotEnabled()
     composeTestRule.onNodeWithText("Cancel").performClick()
 
     assertEquals(1, dismissClicks)
@@ -305,7 +305,7 @@ class GameManagementScreenTest {
         onDismissCreateDialog = { dismissClicks++ },
     )
 
-    composeTestRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_CONFIRM).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.game_management_create_group_confirm).assertIsNotEnabled()
     composeTestRule.onNodeWithText("Cancel").assertIsNotEnabled()
     composeTestRule.onNodeWithText("Creating your group. Please wait...").assertIsDisplayed()
 
@@ -420,13 +420,13 @@ class GameManagementScreenTest {
     assertEquals("Files", selectedTab)
 
     composeTestRule.mainClock.autoAdvance = false
-    composeTestRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_BUTTON).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.game_management_create_group).performClick()
     composeTestRule.mainClock.advanceTimeBy(100)
-    composeTestRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_DIALOG).assertIsDisplayed()
-    val groupNameField = composeTestRule.onNodeWithTag(GameManagementTestTags.GROUP_NAME_FIELD)
+    composeTestRule.onNodeWithTag(C.Tag.game_management_create_group_dialog).assertIsDisplayed()
+    val groupNameField = composeTestRule.onNodeWithTag(C.Tag.game_management_group_name)
     groupNameField.performTextInput("New campaign")
     composeTestRule.mainClock.advanceTimeBy(100)
-    composeTestRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_CONFIRM).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.game_management_create_group_confirm).performClick()
     composeTestRule.waitUntil(5_000) { viewModel.uiState.value.successMessage.isNotEmpty() }
     composeTestRule.mainClock.advanceTimeBy(100)
     composeTestRule.onNodeWithText("New campaign was created.").assertIsDisplayed()
