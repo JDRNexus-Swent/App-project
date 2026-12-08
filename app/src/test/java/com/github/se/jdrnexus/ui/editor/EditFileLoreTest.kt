@@ -83,7 +83,7 @@ class EditFileLoreTest {
 
     composeTestRule
         .onNode(
-            hasText(EditFileViewModel.SECTION_TITLE_ERROR) and
+            hasText(SECTION_TITLE_ERROR) and
                 hasAnyAncestor(hasTestTag(C.Tag.edit_lore_new_section_title)),
             useUnmergedTree = true,
         )
@@ -156,8 +156,7 @@ class EditFileLoreTest {
       confirmations++
       uiState.value =
           uiState.value.copy(
-              fieldErrors =
-                  mapOf(EditFileField.NewLoreSectionTitle to EditFileViewModel.SECTION_TITLE_ERROR)
+              fieldErrors = mapOf(EditFileField.NewLoreSectionTitle to SECTION_TITLE_ERROR)
           )
     }
   }
@@ -165,6 +164,7 @@ class EditFileLoreTest {
   private companion object {
     const val LORE_ID = "lore-1"
     const val SECTION_COUNT = 12
+    const val SECTION_TITLE_ERROR = "Section title cannot be empty."
     const val TIMEOUT_MILLIS = 2_000L
   }
 }
