@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.game.gm.CombatNPC
 import com.github.se.jdrnexus.ui.game.gm.Combatant
 import com.github.se.jdrnexus.ui.game.gm.PlayerCombatant
@@ -63,6 +64,8 @@ import com.github.se.jdrnexus.ui.game.gm.PlayerCombatant
  * @param currentCombatantId The combatant whose turn it is, or null when nobody has the turn.
  * @param isAdvancingTurn Whether the previous turn change is still being saved; Next turn is
  *   disabled meanwhile.
+ * @param isOnline Whether the device is online. Every control saves the combat on the server, so
+ *   offline they are all disabled and a "Needs a connection" line explains why.
  * @param canAddCombatant Whether the group's character sheets are loaded; Add combatant is disabled
  *   until then, so the dialog never shows an empty group while they load.
  * @param onDismiss Called when the GM hides the combat section.
@@ -81,6 +84,7 @@ internal fun GmCombatSection(
     combatants: List<Combatant>,
     currentCombatantId: String?,
     isAdvancingTurn: Boolean,
+    isOnline: Boolean,
     canAddCombatant: Boolean,
     onDismiss: () -> Unit,
     onStartCombat: () -> Unit,
@@ -111,6 +115,7 @@ internal fun GmCombatSection(
       if (!isCombatActive) {
         Button(
             onClick = onStartCombat,
+            enabled = isOnline,
             modifier = Modifier.testTag(C.Tag.game_gm_start_combat),
         ) {
           Icon(Icons.Filled.PlayArrow, contentDescription = null)
@@ -120,7 +125,7 @@ internal fun GmCombatSection(
       } else {
         Button(
             onClick = onNextTurn,
-            enabled = !isAdvancingTurn && combatants.isNotEmpty(),
+            enabled = isOnline && !isAdvancingTurn && combatants.isNotEmpty(),
             modifier = Modifier.testTag(C.Tag.game_gm_next_turn),
         ) {
           Icon(Icons.Filled.SkipNext, contentDescription = null)
@@ -132,6 +137,7 @@ internal fun GmCombatSection(
             stringResource(R.string.game_gm_end_combat_cd),
             C.Tag.game_gm_end_combat,
             onEndCombat,
+            enabled = isOnline,
         )
       }
       CombatIconButton(
@@ -139,9 +145,10 @@ internal fun GmCombatSection(
           stringResource(R.string.game_gm_add_combatant),
           C.Tag.game_gm_add_combatant,
           onOpenAddCombatant,
-          enabled = canAddCombatant,
+          enabled = isOnline && canAddCombatant,
       )
     }
+    NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.game_gm_combat_needs_connection)
     if (combatants.isEmpty()) {
       Text(
           stringResource(R.string.game_gm_empty_combat),
@@ -153,6 +160,7 @@ internal fun GmCombatSection(
         CombatantRow(
             combatant = combatant,
             isCurrent = combatant.id == currentCombatantId,
+            enabled = isOnline,
             onEditInitiative = { onEditInitiative(combatant.id) },
             onUpdateHp = { change -> onUpdateEnemyHp(combatant.id, change) },
             onRemove = { onRemoveCombatant(combatant.id) },
@@ -194,6 +202,7 @@ private fun CombatIconButton(
  *
  * @param combatant Combatant shown in this row.
  * @param isCurrent Whether it is this combatant's turn.
+ * @param enabled Whether the controls accept clicks; false while the device is offline.
  * @param onEditInitiative Opens the dialog that changes this combatant's initiative.
  * @param onUpdateHp Receives a signed HP change of +1 or -1 for an enemy.
  * @param onRemove Removes this combatant from the combat.
@@ -202,6 +211,7 @@ private fun CombatIconButton(
 private fun CombatantRow(
     combatant: Combatant,
     isCurrent: Boolean,
+    enabled: Boolean,
     onEditInitiative: () -> Unit,
     onUpdateHp: (Int) -> Unit,
     onRemove: () -> Unit,
@@ -254,28 +264,30 @@ private fun CombatantRow(
       }
       IconButton(
           onClick = onEditInitiative,
+          enabled = enabled,
           modifier = Modifier.testTag(C.Tag.gameGmCombatantEditInitiative(combatant.id)),
       ) {
         Icon(
             imageVector = Icons.Filled.Edit,
             contentDescription =
                 stringResource(R.string.game_gm_change_initiative_cd, combatant.name),
-            tint = colors.onSecondary,
+            tint = if (enabled) colors.onSecondary else colors.tertiary,
         )
       }
       IconButton(
           onClick = onRemove,
+          enabled = enabled,
           modifier = Modifier.testTag(C.Tag.gameGmCombatantRemove(combatant.id)),
       ) {
         Icon(
             imageVector = Icons.Filled.Delete,
             contentDescription =
                 stringResource(R.string.game_gm_remove_combatant_cd, combatant.name),
-            tint = colors.error,
+            tint = if (enabled) colors.error else colors.tertiary,
         )
       }
     }
-    if (combatant is CombatNPC) EnemyHp(combatant, onUpdateHp)
+    if (combatant is CombatNPC) EnemyHp(combatant, enabled, onUpdateHp)
   }
 }
 
@@ -301,10 +313,10 @@ private fun InitiativeBadge(combatant: Combatant, isCurrent: Boolean) {
 
 /**
  * The HP of an enemy copy, with its controls and an HP bar. The controls that would go below zero
- * or above the maximum are disabled.
+ * or above the maximum are disabled, and both are while not [enabled].
  */
 @Composable
-private fun EnemyHp(enemy: CombatNPC, onUpdateHp: (Int) -> Unit) {
+private fun EnemyHp(enemy: CombatNPC, enabled: Boolean, onUpdateHp: (Int) -> Unit) {
   val hpRatio = (enemy.hp.toFloat() / enemy.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
   val hpColor =
       when {
@@ -323,7 +335,12 @@ private fun EnemyHp(enemy: CombatNPC, onUpdateHp: (Int) -> Unit) {
         color = hpColor,
         trackColor = MaterialTheme.colorScheme.background,
     )
-    HpControlButton("−", enemy.hp > 0, { onUpdateHp(-1) }, C.Tag.gameGmEnemyDecrease(enemy.id))
+    HpControlButton(
+        "−",
+        enabled && enemy.hp > 0,
+        { onUpdateHp(-1) },
+        C.Tag.gameGmEnemyDecrease(enemy.id),
+    )
     Box(
         modifier =
             Modifier.width(42.dp)
@@ -345,7 +362,7 @@ private fun EnemyHp(enemy: CombatNPC, onUpdateHp: (Int) -> Unit) {
     )
     HpControlButton(
         "+",
-        enemy.hp < enemy.maxHp,
+        enabled && enemy.hp < enemy.maxHp,
         { onUpdateHp(1) },
         C.Tag.gameGmEnemyIncrease(enemy.id),
     )
