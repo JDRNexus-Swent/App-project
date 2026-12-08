@@ -2,15 +2,13 @@
 package com.github.se.jdrnexus.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -71,11 +69,7 @@ internal fun RecentGroupsSection(
 private fun RecentGroupRow(userGroup: UserGroup, enabled: Boolean, onManage: (String) -> Unit) {
   val id = userGroup.group.id
   val colors = gameManagementColors()
-  Card(
-      modifier = Modifier.fillMaxWidth().testTag(C.Tag.recentGroupRow(id)),
-      shape = RoundedCornerShape(16.dp),
-      colors = CardDefaults.cardColors(containerColor = colors.card),
-  ) {
+  Box(modifier = Modifier.fillMaxWidth().testTag(C.Tag.recentGroupRow(id)).homeCard(colors)) {
     Row(
         modifier =
             Modifier.heightIn(min = 72.dp)
