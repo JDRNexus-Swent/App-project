@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.authentication.AuthRepository
@@ -39,8 +40,8 @@ import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -393,15 +394,18 @@ class GroupWorkspaceScreenTest {
   private fun cardTop(id: String) =
       composeTestRule.onNodeWithTag(C.Tag.workspaceItem(id)).getUnclippedBoundsInRoot().top
 
-  // Same name and content, so the two cards can differ only by their icon and type label.
+  // Same name, so the two cards can differ only by their icon, type label and description.
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  fun imageCardShowsTheTextIconAndLabel() {
-    val text = JDRFile(id = "text", name = "Map", type = DocumentType.TEXT, content = "North")
-    val image = text.copy(id = "image", type = DocumentType.IMAGE)
+  fun imageCardHasItsOwnIconAndLabelAndHidesItsStoragePath() {
+    val text = JDRFile(id = "text", name = "Map", type = DocumentType.TEXT)
+    val image =
+        JDRFile(id = "image", name = "Map", type = DocumentType.IMAGE, content = "images/u/image")
     setCards(text, image)
 
-    assertArrayEquals(cardPixels(text.id), cardPixels(image.id))
+    composeTestRule.onNodeWithText("IMAGE", useUnmergedTree = true).assertIsDisplayed()
+    assertTagText(C.Tag.workspaceItemDescription(image.id), "No description available")
+    assertFalse(cardPixels(text.id).contentEquals(cardPixels(image.id)))
   }
 
   private fun cardPixels(id: String): IntArray =

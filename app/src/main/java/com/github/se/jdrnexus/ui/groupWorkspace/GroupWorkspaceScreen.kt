@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -87,6 +88,10 @@ import com.github.se.jdrnexus.ui.components.SortOrderButton
 import com.github.se.jdrnexus.ui.components.WorkspaceItemCard
 import com.github.se.jdrnexus.ui.components.color
 import com.github.se.jdrnexus.ui.components.workspaceFieldColors
+import com.github.se.jdrnexus.ui.image.ImageUploadErrorEffect
+import com.github.se.jdrnexus.ui.image.ImageUploadProgress
+import com.github.se.jdrnexus.ui.image.LeaveWhileUploadingDialog
+import com.github.se.jdrnexus.ui.image.rememberImageFilePicker
 import kotlin.collections.emptyList
 import kotlinx.coroutines.launch
 
@@ -150,17 +155,37 @@ fun GroupWorkspaceScreen(
       }
     }
   }
+  ImageUploadErrorEffect(
+      error = uiState.imageUpload.error,
+      snackbarHostState = snackbarHostState,
+      enabled = !isDialogOpen,
+      onShown = gwViewModel::clearImageUploadError,
+  )
+  val pickImage = rememberImageFilePicker { image, name -> gwViewModel.uploadImage(image, name) }
 
   // Close a dialog after a successful operation.
   // An error leaves the dialog open so the user can correct or retry.
 
+  // Back at the root and every bottom-bar tab pop this screen (`NavigationHelper.navigateToTab`
+  // opens a fresh entry for each tab), which clears its ViewModel and so cancels a running image
+  // upload: those exits ask first. pendingExit is the exit waiting for that answer, BACK_EXIT or a
+  // tab; saveable so the dialog survives rotation.
+  var pendingExit by rememberSaveable { mutableStateOf<String?>(null) }
+  val isUploading = uiState.imageUpload.isUploading
+  LaunchedEffect(isUploading) { if (!isUploading) pendingExit = null }
+  val leave = { exit: String -> if (exit == BACK_EXIT) onBack() else onTabSelected(exit) }
+  val requestExit = { exit: String ->
+    if (gwViewModel.uiState.value.imageUpload.isUploading) pendingExit = exit else leave(exit)
+  }
+
   fun navigateBack() {
     if (!gwViewModel.navigateBack()) {
-      onBack()
+      requestExit(BACK_EXIT)
     }
   }
 
-  BackHandler(enabled = uiState.folderHistory.isNotEmpty()) { navigateBack() }
+  // At the root, system back is left to the navigation unless an upload needs the dialog.
+  BackHandler(enabled = uiState.folderHistory.isNotEmpty() || isUploading) { navigateBack() }
 
   Box(Modifier.fillMaxSize().background(color().background)) {
     Box(
@@ -190,7 +215,7 @@ fun GroupWorkspaceScreen(
         bottomBar = {
           ScreenBottomBar(
               selectedTab = "Campaigns",
-              onTabSelected = onTabSelected,
+              onTabSelected = requestExit,
           )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -284,6 +309,10 @@ fun GroupWorkspaceScreen(
         onLoreSelected = {
           showCreateItemDialog = false
           gwViewModel.createSheet(DocumentType.TEXT, onFileCreated)
+        },
+        onImageSelected = {
+          showCreateItemDialog = false
+          pickImage()
         },
         onDismiss = { showCreateItemDialog = false },
     )
@@ -437,8 +466,8 @@ fun GroupWorkspaceScreen(
                         imageVector =
                             when (item.type) {
                               DocumentType.FOLDER -> Icons.Default.Folder
-                              DocumentType.TEXT,
-                              DocumentType.IMAGE -> Icons.Default.Description
+                              DocumentType.TEXT -> Icons.Default.Description
+                              DocumentType.IMAGE -> Icons.Filled.Image
                               DocumentType.CHARACTER -> Icons.Default.People
                               DocumentType.GROUP_ROOT -> Icons.Default.Folder
                             },
@@ -602,6 +631,16 @@ fun GroupWorkspaceScreen(
           )
         }
   }
+
+  pendingExit?.let { exit ->
+    LeaveWhileUploadingDialog(
+        onLeave = {
+          pendingExit = null
+          leave(exit)
+        },
+        onStay = { pendingExit = null },
+    )
+  }
 }
 
 /**
@@ -664,9 +703,11 @@ fun WorkspaceCard(
   WorkspaceItemCard(
       file = file,
       icon =
-          if (file.type == DocumentType.TEXT || file.type == DocumentType.IMAGE)
-              Icons.Default.Description
-          else Icons.Default.People,
+          when (file.type) {
+            DocumentType.IMAGE -> Icons.Filled.Image
+            DocumentType.TEXT -> Icons.Default.Description
+            else -> Icons.Default.People
+          },
       typeLabel = stringResource(file.type.labelResource),
       title =
           if (character == null) file.name
@@ -833,7 +874,13 @@ private fun WorkspaceContent(
 
     LoadState.Success -> {
       Column(modifier = Modifier.fillMaxSize()) {
-        if (uiState.isOperationInProgress) {
+        val imageUploadProgress = uiState.imageUpload.progress
+        if (imageUploadProgress != null) {
+          ImageUploadProgress(
+              progress = imageUploadProgress,
+              modifier = Modifier.padding(bottom = 10.dp),
+          )
+        } else if (uiState.isOperationInProgress) {
           Row(
               modifier =
                   Modifier.fillMaxWidth()
@@ -935,6 +982,7 @@ fun EmptyWorkspace() {
  * @param onFolderSelected Called when the folder option is selected.
  * @param onCharacterSelected Called when the character option is selected.
  * @param onLoreSelected Called when the lore option is selected.
+ * @param onImageSelected Called when the image option is selected.
  * @param onDismiss Called when the dialog is closed without a selection.
  */
 @Composable
@@ -944,6 +992,7 @@ private fun CreateItemDialog(
     onFolderSelected: () -> Unit,
     onCharacterSelected: () -> Unit,
     onLoreSelected: () -> Unit,
+    onImageSelected: () -> Unit,
     onDismiss: () -> Unit,
 ) {
   AlertDialog(
@@ -976,6 +1025,13 @@ private fun CreateItemDialog(
               enabled = optionsEnabled,
               onClick = onCharacterSelected,
               modifier = Modifier.testTag(C.Tag.workspace_create_item_character),
+          )
+          CreateItemOption(
+              label = stringResource(R.string.image_action),
+              icon = Icons.Filled.Image,
+              enabled = optionsEnabled,
+              onClick = onImageSelected,
+              modifier = Modifier.testTag(C.Tag.workspace_create_item_image),
           )
           CreateItemOption(
               label = stringResource(R.string.workspace_lore_action),
@@ -1143,8 +1199,11 @@ private val DocumentType.labelResource: Int
   get() =
       when (this) {
         DocumentType.FOLDER -> R.string.workspace_folder_type
-        DocumentType.TEXT,
-        DocumentType.IMAGE -> R.string.workspace_text_type
+        DocumentType.TEXT -> R.string.workspace_text_type
+        DocumentType.IMAGE -> R.string.image_type
         DocumentType.CHARACTER -> R.string.workspace_character_type
         DocumentType.GROUP_ROOT -> R.string.workspace_group_root_type
       }
+
+/** [GroupWorkspaceScreen]'s pending exit for back at the group root (top-bar or system back). */
+private const val BACK_EXIT = "back"
