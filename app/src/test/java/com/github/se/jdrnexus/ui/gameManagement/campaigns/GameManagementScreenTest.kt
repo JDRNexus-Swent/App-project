@@ -37,7 +37,10 @@ import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.RecordingInvitationVM
+import com.github.se.jdrnexus.utils.campGroup
+import com.github.se.jdrnexus.utils.campName
 import com.github.se.jdrnexus.utils.plannedSession
+import com.github.se.jdrnexus.utils.twelveCampGroups
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -521,17 +524,12 @@ class GameManagementScreenTest {
   // FOCUS ON A GROUP (opened from Home)
   // ==========================================
 
-  private val manyGroups = (1..12).map { campGroup(it) }
-
-  private fun campGroup(number: Int) =
-      CampaignGroup(id = "g$number", name = "Camp %02d".format(number), gameMasterId = "user-1")
-
   /** The name of the card of group number [number]. */
-  private fun card(number: Int) = composeTestRule.onNodeWithText("Camp %02d".format(number))
+  private fun card(number: Int) = composeTestRule.onNodeWithText(campName(number))
 
   /** The card is neither shown nor merely composed off the screen. */
   private fun assertNotShown(number: Int) {
-    val nodes = composeTestRule.onAllNodesWithText("Camp %02d".format(number))
+    val nodes = composeTestRule.onAllNodesWithText(campName(number))
     val shown = nodes.fetchSemanticsNodes().indices.filter { nodes[it].isDisplayed() }
     assertEquals(emptyList<Int>(), shown)
   }
@@ -545,7 +543,7 @@ class GameManagementScreenTest {
    * shown.
    */
   private fun setFocusedContent(
-      uiState: GameManagementUiState = stateFor(*manyGroups.toTypedArray()),
+      uiState: GameManagementUiState = stateFor(*twelveCampGroups.toTypedArray()),
       isOnline: Boolean = true,
       holder: MutableState<GameManagementUiState> = mutableStateOf(uiState),
       focusGroupId: String? = "g9",
@@ -593,7 +591,7 @@ class GameManagementScreenTest {
   fun focusCountsTheSuccessBanner() {
     setFocusedContent(
         uiState =
-            stateFor(*manyGroups.toTypedArray())
+            stateFor(*twelveCampGroups.toTypedArray())
                 .copy(createState = GroupActionState.Success("g1", "Group created"))
     )
 
@@ -609,7 +607,7 @@ class GameManagementScreenTest {
     emit(holder, GameManagementUiState(loadState = GroupLoadState.Error("offline")))
     assertNotShown(9)
 
-    emit(holder, stateFor(*manyGroups.toTypedArray()))
+    emit(holder, stateFor(*twelveCampGroups.toTypedArray()))
 
     assertJumpedToNine()
   }
@@ -624,12 +622,12 @@ class GameManagementScreenTest {
 
   @Test
   fun focusIsConsumedEvenWhenTheGroupWasNotThere() {
-    val withoutNine = stateFor(*(manyGroups - campGroup(9)).toTypedArray())
+    val withoutNine = stateFor(*(twelveCampGroups - campGroup(9)).toTypedArray())
     val holder = mutableStateOf(withoutNine)
     setFocusedContent(holder = holder, pauseClock = false)
     card(1).assertIsDisplayed()
 
-    emit(holder, stateFor(*manyGroups.toTypedArray()))
+    emit(holder, stateFor(*twelveCampGroups.toTypedArray()))
 
     // Group 9 is in the list now, but the focus was already used up.
     card(1).assertIsDisplayed()
@@ -642,7 +640,7 @@ class GameManagementScreenTest {
     restoration.setContent {
       SampleAppTheme(darkTheme = false) {
         GameManagementScreenContent(
-            uiState = stateFor(*manyGroups.toTypedArray()),
+            uiState = stateFor(*twelveCampGroups.toTypedArray()),
             onCreateGroupClick = {},
             onGroupNameChanged = {},
             onCreateGroup = {},

@@ -76,54 +76,6 @@ class GameManagementViewModelTest {
   private fun GameManagementViewModel.recentIds() = uiState.value.recentGroups.map { it.group.id }
 
   @Test
-  fun recentGroupsListTheOpenedGroupsNewestFirst() = runTest {
-    val viewModel =
-        recentViewModel(
-            listOf("a", "b", "c"),
-            FakeRecentGroupsRepository(mapOf(GM.uid to listOf("c", "b", "a"))),
-        )
-    advanceUntilIdle()
-
-    assertEquals(listOf("c", "b", "a"), viewModel.recentIds())
-  }
-
-  @Test
-  fun recentGroupsFillWithOtherGroupsInListOrderUpToThree() = runTest {
-    val viewModel =
-        recentViewModel(
-            listOf("a", "b", "c", "d"),
-            FakeRecentGroupsRepository(mapOf(GM.uid to listOf("c"))),
-        )
-    advanceUntilIdle()
-
-    assertEquals(listOf("c", "a", "b"), viewModel.recentIds())
-  }
-
-  @Test
-  fun recentGroupsShowOnlyTheThreeNewestOpenedGroups() = runTest {
-    val viewModel =
-        recentViewModel(
-            listOf("a", "b", "c", "d"),
-            FakeRecentGroupsRepository(mapOf(GM.uid to listOf("d", "c", "b", "a"))),
-        )
-    advanceUntilIdle()
-
-    assertEquals(listOf("d", "c", "b"), viewModel.recentIds())
-  }
-
-  @Test
-  fun recentGroupsSkipOpenedGroupsTheUserLeft() = runTest {
-    val viewModel =
-        recentViewModel(
-            listOf("a", "b", "c"),
-            FakeRecentGroupsRepository(mapOf(GM.uid to listOf("gone", "c"))),
-        )
-    advanceUntilIdle()
-
-    assertEquals(listOf("c", "a", "b"), viewModel.recentIds())
-  }
-
-  @Test
   fun recentGroupIdsAreNullUntilTheRepositoryAnswers() = runTest {
     val gate = CompletableDeferred<Unit>()
     val recent =

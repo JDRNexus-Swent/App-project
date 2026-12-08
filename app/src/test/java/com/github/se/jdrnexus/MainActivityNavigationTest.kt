@@ -106,6 +106,7 @@ import com.github.se.jdrnexus.utils.bounds
 import com.github.se.jdrnexus.utils.effect
 import com.github.se.jdrnexus.utils.plannedSession
 import com.github.se.jdrnexus.utils.tapInOneFrame
+import com.github.se.jdrnexus.utils.twelveCampGroups
 import com.google.firebase.FirebaseApp
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
@@ -1846,22 +1847,12 @@ class MainActivityNavigationTest {
   // RECENT GROUPS ON HOME
   // ==========================================
 
-  private val manyGroups =
-      (1..12).map {
-        CampaignGroup(
-            id = "g$it",
-            name = "Camp %02d".format(it),
-            gameMasterId = "user-1",
-            participantIds = listOf("user-1"),
-        )
-      }
-
-  /** Opens Home with [recent] as the groups "user-1" opened, over the twelve [manyGroups]. */
+  /** Opens Home with [recent] as the groups "user-1" opened, over the [twelveCampGroups]. */
   private fun showHomeWithRecentGroups(
       recent: Map<String, List<String>> = mapOf("user-1" to listOf("g11", "g10", "g9"))
   ) {
     showApp(
-        groupRepository = FakeUserGroupsRepository(mapOf("user-1" to manyGroups)),
+        groupRepository = FakeUserGroupsRepository(mapOf("user-1" to twelveCampGroups)),
         recentGroupsRepository = FakeRecentGroupsRepository(recent),
     )
     signIn()
