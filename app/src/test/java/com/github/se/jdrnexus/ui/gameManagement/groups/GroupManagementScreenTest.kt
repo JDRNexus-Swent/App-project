@@ -151,6 +151,49 @@ class GroupManagementScreenTest {
   }
 
   @Test
+  fun aPlayerLeavesAfterAConfirmationThatTellsWhatHappensToTheirDocuments() {
+    viewModel.uiState.value = managed.copy(canManage = false, canLeave = true)
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_leave).performClick()
+    composeTestRule.onNodeWithText("Leave \"The Sunken Crown\"?").assertIsDisplayed()
+    composeTestRule.onNodeWithText("personal files", substring = true).assertIsDisplayed()
+    assertEquals(0, viewModel.leaveCalls)
+    composeTestRule.onNodeWithTag(C.Tag.group_management_confirm).performClick()
+
+    assertEquals(1, viewModel.leaveCalls)
+  }
+
+  @Test
+  fun theGameMasterCannotLeave() {
+    setContent()
+
+    composeTestRule.onAllNodesWithTag(C.Tag.group_management_leave).assertCountEquals(0)
+  }
+
+  @Test
+  fun offlineAPlayerCannotLeaveAndIsToldWhy() {
+    viewModel.uiState.value = managed.copy(canManage = false, canLeave = true)
+    viewModel.isOnline.value = false
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_leave).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_needs_connection).assertIsDisplayed()
+  }
+
+  @Test
+  fun leavesOnceThePlayerHasLeftTheGroup() {
+    viewModel.uiState.value = managed.copy(canManage = false, canLeave = true)
+    setContent()
+    assertEquals(0, groupDeletedCalls)
+
+    viewModel.uiState.value = managed.copy(canManage = false, hasLeft = true)
+    composeTestRule.waitForIdle()
+
+    assertEquals(1, groupDeletedCalls)
+  }
+
+  @Test
   fun anOpenDialogSurvivesARotation() {
     val restorationTester = StateRestorationTester(composeTestRule)
     restorationTester.setContent { Screen() }
@@ -326,6 +369,12 @@ class GroupManagementScreenTest {
 
     override fun deleteGroup() {
       deleteCalls++
+    }
+
+    var leaveCalls = 0
+
+    override fun leaveGroup() {
+      leaveCalls++
     }
 
     var retries = 0

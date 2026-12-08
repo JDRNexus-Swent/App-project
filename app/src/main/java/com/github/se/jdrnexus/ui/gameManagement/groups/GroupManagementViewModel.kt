@@ -37,13 +37,14 @@ import kotlinx.coroutines.launch
  * profile is named by their account username, and any other member without one gets no name. A
  * profile that cannot be read is not an error: that member gets no name either. A member whose
  * profile was not found is read again at the next change of the group. The signed-in user may
- * manage the group only as its Game Master. When the group stops existing, deleted here or
- * elsewhere, [GroupManagementUiState.isGroupDeleted] becomes true. If the group cannot be read, the
- * error is [GroupManagementError.LOAD_FAILED] and [retry] follows it again.
+ * manage the group only as its Game Master, and leave it only as one of its players. When the group
+ * stops existing, deleted here or elsewhere, [GroupManagementUiState.isGroupDeleted] becomes true.
+ * If the group cannot be read, the error is [GroupManagementError.LOAD_FAILED] and [retry] follows
+ * it again.
  *
- * Removing a player and deleting the group need the server: while [connectivityRepository] reports
- * the device offline they make no request and fail with [GroupManagementError.NEEDS_CONNECTION], as
- * they do when the connection drops during the request.
+ * Removing a player, leaving and deleting the group need the server: while [connectivityRepository]
+ * reports the device offline they make no request and fail with
+ * [GroupManagementError.NEEDS_CONNECTION], as they do when the connection drops during the request.
  */
 class GroupManagementViewModel(
     private val groupId: String,
@@ -73,6 +74,9 @@ class GroupManagementViewModel(
 
   /** The collection of the group; it ends at the first error, and only [retry] starts another. */
   private var groupJob: Job? = null
+
+  /** The user id of the signed-in user, as of the last group shown; "" when signed out. */
+  private var signedInUid = ""
 
   init {
     followGroup()
@@ -107,6 +111,16 @@ class GroupManagementViewModel(
     if (_uiState.value.members.none { !it.isGameMaster && it.uid == uid }) return
     runAction(GroupManagementError.REMOVE_FAILED) {
       groupRepository.removeUserFromGroup(groupId, uid)
+    }
+  }
+
+  override fun leaveGroup() {
+    // Read now: the action runs later, and must remove the user who tapped.
+    val uid = signedInUid
+    runAction(GroupManagementError.LEAVE_FAILED, isAllowed = { it.canLeave }) {
+      groupRepository.removeUserFromGroup(groupId, uid).onSuccess {
+        _uiState.update { it.copy(hasLeft = true) }
+      }
     }
   }
 
@@ -156,6 +170,7 @@ class GroupManagementViewModel(
       )
     }
     val players = group.participantIds.filter { it != gameMaster }
+    signedInUid = user?.uid.orEmpty()
     _uiState.update {
       it.copy(
           groupName = group.name,
@@ -163,20 +178,26 @@ class GroupManagementViewModel(
           // The names arrive with the profiles: waiting avoids showing neutral labels that change.
           isLoading = !profiles.firstReadDone,
           canManage = user?.uid == gameMaster,
+          canLeave = signedInUid in players,
       )
     }
   }
 
   /**
-   * Runs [action] when the user manages the group and no other action runs, and reports [failure]
-   * if it fails, [GroupManagementError.TOO_MANY_DOCUMENTS] if the repository refused it with a
+   * Runs [action] when [isAllowed] accepts the current state (by default: the user manages the
+   * group) and no other action runs, and reports [failure] if it fails,
+   * [GroupManagementError.TOO_MANY_DOCUMENTS] if the repository refused it with a
    * [TooManyDocumentsException], or [GroupManagementError.NEEDS_CONNECTION] if the device is, or
    * goes, offline. The check and the flag are set on the main thread before launching, so two taps
    * in the same frame start one action only.
    */
-  private fun runAction(failure: GroupManagementError, action: suspend () -> Result<Unit>) {
+  private fun runAction(
+      failure: GroupManagementError,
+      isAllowed: (GroupManagementUiState) -> Boolean = { it.canManage },
+      action: suspend () -> Result<Unit>,
+  ) {
     val state = _uiState.value
-    if (!state.canManage || state.isWorking) return
+    if (!isAllowed(state) || state.isWorking) return
     _uiState.update { it.copy(isWorking = true, error = null) }
     viewModelScope.launch {
       val outcome =
@@ -194,7 +215,16 @@ class GroupManagementViewModel(
             is TooManyDocumentsException -> GroupManagementError.TOO_MANY_DOCUMENTS
             else -> failure
           }
-      _uiState.update { it.copy(isWorking = false, error = error ?: it.error) }
+      // A departure cut off by the connection may already be in Firestore's local cache, which
+      // sends it once back online: the player has left if the group shown no longer lists them.
+      val leaveCutOff = failure == GroupManagementError.LEAVE_FAILED && outcome is OfflineException
+      _uiState.update {
+        it.copy(
+            isWorking = false,
+            error = error ?: it.error,
+            hasLeft = it.hasLeft || (leaveCutOff && it.members.none { m -> m.uid == signedInUid }),
+        )
+      }
     }
   }
 }

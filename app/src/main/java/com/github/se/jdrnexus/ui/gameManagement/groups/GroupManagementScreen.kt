@@ -53,13 +53,15 @@ import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
 
 /**
  * Shows the members of a campaign group and, for its Game Master, the buttons that remove a player
- * or delete the group, each behind a confirmation dialog. Both need the server: offline they are
- * disabled, and a "Needs a connection" line explains why.
+ * or delete the group; a player gets a button to leave the group instead. Each action asks for
+ * confirmation first and needs the server: offline the buttons are disabled, and a "Needs a
+ * connection" line explains why.
  *
- * @param viewModel Provides the members, runs the removal and the deletion, and retries a failed
- *   load.
+ * @param viewModel Provides the members, runs the removal, the departure and the deletion, and
+ *   retries a failed load.
  * @param onBack Called by the top bar's back button.
- * @param onGroupDeleted Called once the group no longer exists, to leave the screen.
+ * @param onGroupDeleted Called once the group no longer exists or the user has left it, to leave
+ *   the screen.
  * @param onTabSelected Called with the label of the bottom bar tab the user selects.
  */
 @Composable
@@ -75,7 +77,9 @@ fun GroupManagementScreen(
   // Saveable, so an open dialog survives a rotation.
   var playerToRemove by rememberSaveable { mutableStateOf<String?>(null) }
   var confirmDelete by rememberSaveable { mutableStateOf(false) }
-  LaunchedEffect(state.isGroupDeleted) { if (state.isGroupDeleted) onGroupDeleted() }
+  var confirmLeave by rememberSaveable { mutableStateOf(false) }
+  val isGone = state.isGroupDeleted || state.hasLeft
+  LaunchedEffect(isGone) { if (isGone) onGroupDeleted() }
 
   Scaffold(
       topBar = {
@@ -100,20 +104,22 @@ fun GroupManagementScreen(
           }
         }
         if (state.canManage) {
-          OutlinedButton(
-              onClick = { confirmDelete = true },
+          DestructiveButton(
+              label = stringResource(R.string.group_management_delete),
               enabled = actionsEnabled,
-              colors =
-                  ButtonDefaults.outlinedButtonColors(
-                      contentColor = MaterialTheme.colorScheme.error
-                  ),
-              modifier = Modifier.testTag(C.Tag.group_management_delete),
-          ) {
-            Text(stringResource(R.string.group_management_delete))
-          }
+              tag = C.Tag.group_management_delete,
+              onClick = { confirmDelete = true },
+          )
+        } else if (state.canLeave) {
+          DestructiveButton(
+              label = stringResource(R.string.group_management_leave),
+              enabled = actionsEnabled,
+              tag = C.Tag.group_management_leave,
+              onClick = { confirmLeave = true },
+          )
         }
       }
-      if (state.canManage) {
+      if (state.canManage || state.canLeave) {
         NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.group_management_needs_connection)
       }
       // Offline, the hint above already says the connection is missing.
@@ -174,6 +180,29 @@ fun GroupManagementScreen(
         onConfirm = viewModel::deleteGroup,
         onDismiss = { confirmDelete = false },
     )
+  }
+  if (confirmLeave) {
+    ConfirmDialog(
+        title = stringResource(R.string.group_management_leave_title, state.groupName),
+        message = stringResource(R.string.group_management_leave_message),
+        confirmLabel = stringResource(R.string.group_management_leave),
+        confirmEnabled = isOnline,
+        onConfirm = viewModel::leaveGroup,
+        onDismiss = { confirmLeave = false },
+    )
+  }
+}
+
+/** An outlined button in the error color, for an action that removes something; tagged [tag]. */
+@Composable
+private fun DestructiveButton(label: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
+  OutlinedButton(
+      onClick = onClick,
+      enabled = enabled,
+      colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+      modifier = Modifier.testTag(tag),
+  ) {
+    Text(label)
   }
 }
 
@@ -310,6 +339,7 @@ private fun GroupManagementError.messageId(): Int =
       GroupManagementError.LOAD_FAILED -> R.string.group_management_load_failed
       GroupManagementError.REMOVE_FAILED -> R.string.group_management_remove_failed
       GroupManagementError.DELETE_FAILED -> R.string.group_management_delete_failed
+      GroupManagementError.LEAVE_FAILED -> R.string.group_management_leave_failed
       GroupManagementError.TOO_MANY_DOCUMENTS -> R.string.group_management_too_many_documents
       GroupManagementError.NEEDS_CONNECTION -> R.string.group_management_needs_connection
     }
