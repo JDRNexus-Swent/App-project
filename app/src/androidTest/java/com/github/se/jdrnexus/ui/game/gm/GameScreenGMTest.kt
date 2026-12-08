@@ -18,10 +18,10 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
-import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
-import com.github.se.jdrnexus.model.filerepresentation.LoreFile
-import com.github.se.jdrnexus.model.filerepresentation.LoreSection
+import com.github.se.jdrnexus.model.sheet.CharacterFile
+import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
+import com.github.se.jdrnexus.model.sheet.LoreFile
+import com.github.se.jdrnexus.model.sheet.LoreSection
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.game.ActivityItem
@@ -382,6 +382,7 @@ class GameScreenGMTest {
     val state = MutableStateFlow(initial)
     val calls = mutableListOf<String>()
     override val uiState: StateFlow<GameViewModelGMUiState> = state
+    override val isOnline: StateFlow<Boolean> = MutableStateFlow(true)
 
     override fun startGame() {
       calls += "startGame"

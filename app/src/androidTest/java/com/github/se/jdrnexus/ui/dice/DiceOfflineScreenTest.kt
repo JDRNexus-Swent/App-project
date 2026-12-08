@@ -27,6 +27,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.dice.DiceLogic
 import com.github.se.jdrnexus.model.dice.DiceRepository
 import com.github.se.jdrnexus.model.dice.DiceRollEntity
+import com.github.se.jdrnexus.model.dice.DiceRollResult
+import com.github.se.jdrnexus.model.dice.DiceType
 import com.github.se.jdrnexus.model.sensor.ShakeDetector
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme

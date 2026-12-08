@@ -45,7 +45,7 @@ import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.isContainer
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
-import com.github.se.jdrnexus.ui.personalSpace.FolderItem
+import com.github.se.jdrnexus.ui.components.FolderItem
 
 /**
  * Searches the files of a workspace by name.

@@ -77,6 +77,22 @@ object C {
     /** Tag of the remove button of the character action with [actionId]. */
     fun editCharacterRemoveAction(actionId: String) = "remove_action_$actionId"
 
+    const val edit_lore_list = "edit_lore_list"
+    const val edit_lore_back = "edit_lore_back"
+    const val edit_lore_title = "edit_lore_title"
+    const val edit_lore_sections = "edit_lore_sections"
+    const val edit_lore_new_section_title = "add_section_title"
+    const val edit_lore_new_section_description = "add_section_description"
+    const val edit_lore_confirm_add_section = "confirm_add_section"
+    const val edit_lore_error = "edit_lore_error"
+    const val edit_lore_save = "edit_lore_save"
+
+    /** Tag of the title field of the lore section with [sectionId]. */
+    fun editLoreSectionTitle(sectionId: String) = "section_title_$sectionId"
+
+    /** Tag of the description field of the lore section with [sectionId]. */
+    fun editLoreSectionDescription(sectionId: String) = "section_description_$sectionId"
+
     fun gamePlayerNavigationTab(name: String) = "game_player_navigation_$name"
 
     const val main_screen_container = "main_screen_container"
@@ -87,6 +103,10 @@ object C {
     const val shared_bottom_bar = "shared_bottom_bar"
     const val offline_banner = "offline_banner"
     const val needs_connection = "needs_connection"
+    const val game_management_create_group = "game_management_create_group"
+    const val game_management_create_group_dialog = "game_management_create_group_dialog"
+    const val game_management_group_name = "game_management_group_name"
+    const val game_management_create_group_confirm = "game_management_create_group_confirm"
     const val create_group_needs_connection = "create_group_needs_connection"
     const val join_needs_connection = "join_needs_connection"
     const val invite_needs_connection = "invite_needs_connection"
@@ -117,6 +137,7 @@ object C {
     const val profile_loading = "profile_loading"
     const val profile_saving = "profile_saving"
     const val profile_error = "profile_error"
+    const val profile_needs_connection = "profile_needs_connection"
     /** Dialog asking to confirm leaving the profile while a save or picture upload runs. */
     const val profile_leave_dialog = "profile_leave_dialog"
     const val profile_leave_confirm = "profile_leave_confirm"
@@ -126,6 +147,18 @@ object C {
     /** The user's picture inside the profile button, shown when they have one. */
     const val open_profile_picture = "open_profile_picture"
 
+    const val home_title = "home_title"
+    const val home_logout = "home_logout"
+    const val home_personal_space_button = "home_to_pspace"
+    const val home_soundboard_button = "home_to_soundboard"
+    const val home_soundboard_icon = "home_soundboard_icon"
+    const val home_dice_button = "home_to_dice"
+    const val home_dice_icon = "home_dice_icon"
+    const val home_personal_space_icon = "home_personal_space_icon"
+    const val home_quick_tools = "home_quicktools"
+
+    /** The scrolling column holding the whole sign-in form. */
+    const val sign_in_scroll_container = "sign_in_scroll_container"
     const val sign_in_email = "auth_sign_in_email"
     const val sign_in_password = "auth_sign_in_password"
     const val sign_in_password_visibility = "auth_sign_in_password_visibility"
@@ -293,6 +326,8 @@ object C {
     const val game_gm_initiative_save = "game_gm_initiative_save"
     const val game_gm_start_game = "game_gm_start_game"
     const val game_gm_start_game_progress = "game_gm_start_game_progress"
+    const val game_gm_needs_connection = "game_gm_needs_connection"
+    const val game_gm_combat_needs_connection = "game_gm_combat_needs_connection"
     const val game_gm_game_in_progress = "game_gm_game_in_progress"
     const val game_gm_start_combat = "game_gm_start_combat"
     const val game_gm_next_turn = "game_gm_next_turn"
@@ -340,6 +375,7 @@ object C {
     const val group_management_confirm = "group_management_confirm"
     const val group_management_cancel = "group_management_cancel"
     const val group_management_retry = "group_management_retry"
+    const val group_management_needs_connection = "group_management_needs_connection"
 
     /** Tag of the row of the group member [uid] on the group management screen. */
     fun groupManagementMember(uid: String) = "group_management_member_$uid"

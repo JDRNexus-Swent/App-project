@@ -3,9 +3,9 @@
 package com.github.se.jdrnexus.model.game
 
 import com.github.se.jdrnexus.model.dice.DiceRepository
-import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.firestore.safeFirestoreRequest
 import com.github.se.jdrnexus.model.group.CampaignGroup
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.channels.awaitClose

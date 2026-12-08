@@ -6,10 +6,9 @@ package com.github.se.jdrnexus.ui.game.gm
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
-import com.github.se.jdrnexus.model.filerepresentation.characterSheetSummary
-import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileCodecException
-import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
+import com.github.se.jdrnexus.model.connectivity.failWhenOffline
+import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.game.GameActivityEntry
 import com.github.se.jdrnexus.model.game.GameCombatNPC
 import com.github.se.jdrnexus.model.game.GameCombatant
@@ -26,6 +25,10 @@ import com.github.se.jdrnexus.model.game.withNextTurn
 import com.github.se.jdrnexus.model.game.withoutCombatant
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
+import com.github.se.jdrnexus.model.sheet.characterSheetSummary
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileCodecException
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.GroupFile
 import com.github.se.jdrnexus.model.workspace.JDRFile
@@ -52,6 +55,7 @@ class GameViewModelGMViewModelFactory(
     private val workspaceRepository: WorkspaceRepository,
     private val groupRepository: GroupRepository,
     private val groupId: String,
+    private val connectivityRepository: ConnectivityRepository,
 ) : ViewModelProvider.Factory {
 
   @Suppress("UNCHECKED_CAST")
@@ -62,6 +66,7 @@ class GameViewModelGMViewModelFactory(
           workspaceRepository,
           groupRepository,
           groupId,
+          connectivityRepository,
       )
           as T
     }
@@ -83,16 +88,24 @@ class GameViewModelGMViewModelFactory(
  * The group's lore and character sheets, hidden ones included, are also read through
  * [WorkspaceRepository.observeGroupFiles] for the group documents section, and only shown, never
  * written.
+ *
+ * Saving a change needs the server: while [connectivityRepository] reports the device offline, no
+ * change is sent and the error is [com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION]. If
+ * the connection drops during a save, the save stops with the same error, so the next change is
+ * never stuck behind it.
  */
 class GameViewModelGMViewModel(
     private val sessionRepository: GameSessionRepository,
     private val workspaceRepository: WorkspaceRepository,
     private val groupRepository: GroupRepository,
     private val groupId: String,
+    private val connectivityRepository: ConnectivityRepository,
 ) : ViewModel(), GameViewModelGM {
 
   private val _uiState = MutableStateFlow(GameViewModelGMUiState(isLoading = true))
   override val uiState: StateFlow<GameViewModelGMUiState> = _uiState.asStateFlow()
+
+  override val isOnline: StateFlow<Boolean> = connectivityRepository.isOnlineIn(viewModelScope)
 
   private val writeMutex = Mutex()
   private var sessionJob: Job? = null
@@ -393,7 +406,8 @@ class GameViewModelGMViewModel(
   /**
    * Serializes a session change, validates the resulting snapshot, and saves it to the repository.
    *
-   * Changes are rejected until the session is loaded; failures are reported in the UI state.
+   * Changes are rejected until the session is loaded, and not sent while the device is offline;
+   * failures are reported in the UI state.
    *
    * @return The job running the change, which completes once the change is saved or rejected.
    */
@@ -410,8 +424,9 @@ class GameViewModelGMViewModel(
           val updated = change(current)
           updated.validate()
           if (updated == current) return@withLock
-          sessionRepository
-              .saveSession(groupId, updated)
+          // Offline, the save would wait for the server forever and hold the mutex.
+          connectivityRepository.isOnline
+              .failWhenOffline { sessionRepository.saveSession(groupId, updated) }
               .fold(
                   onSuccess = {
                     session = updated

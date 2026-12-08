@@ -36,6 +36,13 @@ enum class GroupManagementError {
    * The group is unchanged.
    */
   TOO_MANY_DOCUMENTS,
+
+  /**
+   * Removing a player or deleting the group was refused, or stopped, because the device is offline.
+   * The group is unchanged, unless the connection dropped once the change was committed locally:
+   * Firestore then applies it when the connection comes back.
+   */
+  NEEDS_CONNECTION,
 }
 
 /**
@@ -63,6 +70,9 @@ data class GroupManagementUiState(
 interface GroupManagementInterfaceVM {
   /** The current state of the screen. */
   val uiState: StateFlow<GroupManagementUiState>
+
+  /** Whether the device is online; removing a player and deleting the group need the server. */
+  val isOnline: StateFlow<Boolean>
 
   /**
    * Removes the player [uid] from the group. Ignored while another action runs, when the user is

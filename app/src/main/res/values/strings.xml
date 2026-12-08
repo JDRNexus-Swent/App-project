@@ -5,6 +5,7 @@
     <string name="offline_banner">You\'re offline</string>
     <!-- Shown next to actions that need the server while the device is offline. -->
     <string name="needs_connection">Needs a connection</string>
+    <string name="connection_lost">The connection was lost. Try again.</string>
     <string name="sign_out_unsynced_title">Sign out?</string>
     <string name="sign_out_unsynced_message">Changes made offline will be lost: they have not reached the server yet.</string>
     <string name="sign_out_unsynced_cancel">Cancel</string>
@@ -54,7 +55,7 @@
     <string name="game_player_leave_anyway">Leave anyway</string>
     <string name="game_player_stay">Stay</string>
     <string name="game_player_workspace">Group Workspace</string>
-    <string name="game_player_loading">Loading game session...</string>
+    <string name="game_player_loading">Loading game session…</string>
     <string name="game_player_empty">No character is available.</string>
     <string name="game_player_take_damage">Take damage (−)</string>
     <string name="game_player_heal">Heal (+)</string>
@@ -63,7 +64,7 @@
     <string name="game_player_stat_value">Value: %1$s</string>
     <string name="game_player_roll">Roll %1$s</string>
     <string name="game_player_actions">Actions</string>
-    <string name="game_player_saving">Saving changes...</string>
+    <string name="game_player_saving">Saving changes…</string>
     <string name="game_player_save">Save Changes</string>
     <string name="game_player_saved">Changes saved.</string>
     <string name="game_player_invalid_number">Enter a whole number.</string>
@@ -162,7 +163,10 @@
     <string name="workspace_groups">Groups</string>
     <string name="workspace_breadcrumb">%1$s%2$s</string>
     <string name="workspace_breadcrumb_separator">"  ›  "</string>
-    <string name="workspace_item_count">%1$d items · Shared group workspace</string>
+    <plurals name="workspace_item_count">
+        <item quantity="one">%1$d item · Shared group workspace</item>
+        <item quantity="other">%1$d items · Shared group workspace</item>
+    </plurals>
     <string name="workspace_load_error">Unable to load workspace</string>
     <string name="workspace_operation_in_progress">Saving workspace changes…</string>
     <string name="workspace_empty_title">No files yet</string>
@@ -343,6 +347,7 @@
     <string name="group_management_load_failed">Couldn\'t load the group.</string>
     <string name="group_management_remove_failed">Couldn\'t remove the player. Try again.</string>
     <string name="group_management_delete_failed">Couldn\'t delete the group. Try again.</string>
+    <string name="group_management_needs_connection">The connection was lost. Try again.</string>
     <string name="group_management_too_many_documents">Too many shared documents to update at once. Remove some of them from the group, then try again. Nothing was changed.</string>
 
     <!-- Soundboard screen -->
