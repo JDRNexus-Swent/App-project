@@ -78,17 +78,12 @@ class EditFileLoreTest {
     composeTestRule.setContent {
       SampleAppTheme { EditFileLore(viewModel = viewModel, onBack = {}, onSaved = {}) }
     }
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
-
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_title).performTextReplacement("  ")
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_lore_new_section_description)
-        .performTextReplacement("A draft")
+    enterSectionDraft(title = "  ", description = "A draft")
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_confirm_add_section).performClick()
 
     composeTestRule
         .onNode(
-            hasText("Section title cannot be empty.") and
+            hasText(EditFileViewModel.SECTION_TITLE_ERROR) and
                 hasAnyAncestor(hasTestTag(C.Tag.edit_lore_new_section_title)),
             useUnmergedTree = true,
         )
@@ -111,14 +106,7 @@ class EditFileLoreTest {
     restorationTester.setContent {
       SampleAppTheme { EditFileLore(viewModel = viewModel, onBack = {}, onSaved = {}) }
     }
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
-
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_lore_new_section_title)
-        .performTextReplacement("Geography")
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_lore_new_section_description)
-        .performTextReplacement("Mountains")
+    enterSectionDraft(title = "Geography", description = "Mountains")
     restorationTester.emulateSavedInstanceStateRestore()
 
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
@@ -126,6 +114,15 @@ class EditFileLoreTest {
     composeTestRule
         .onNodeWithTag(C.Tag.edit_lore_new_section_description)
         .assertTextContains("Mountains")
+  }
+
+  /** Scrolls to the new section form and fills its [title] and [description] fields. */
+  private fun enterSectionDraft(title: String, description: String) {
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_title).performTextReplacement(title)
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_lore_new_section_description)
+        .performTextReplacement(description)
   }
 
   /** Loads [file] from an in-memory repository and waits for editable content. */
@@ -160,7 +157,7 @@ class EditFileLoreTest {
       uiState.value =
           uiState.value.copy(
               fieldErrors =
-                  mapOf(EditFileField.NewLoreSectionTitle to "Section title cannot be empty.")
+                  mapOf(EditFileField.NewLoreSectionTitle to EditFileViewModel.SECTION_TITLE_ERROR)
           )
     }
   }
