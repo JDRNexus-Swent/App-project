@@ -5,7 +5,6 @@ package com.github.se.jdrnexus.ui.map
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
@@ -80,13 +80,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.MapJoinError
+import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.GameDetailsDialog
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.OfflineBanner
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
+import com.github.se.jdrnexus.ui.help.HelpSheet
+import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
@@ -121,15 +125,26 @@ private val LOCATION_PERMISSIONS =
  * [MapVM.onLocationPermissionResult].
  *
  * @param onTabSelected receives the label of the bottom-bar tab the user pressed.
+ * @param helpViewModel decides when the Map help sheet is shown: by itself on the first visit on
+ *   this device, then when the search panel's help button is tapped.
  */
 @Composable
 fun MapScreen(
     mapVM: MapVM,
     modifier: Modifier = Modifier,
     onTabSelected: (String) -> Unit = {},
+    helpViewModel: HelpViewModel =
+        viewModel(
+            factory =
+                HelpViewModel.factory(
+                    topic = MAP_HELP_TOPIC,
+                    repository = HelpSeenRepositorySharedPreferences(LocalContext.current),
+                )
+        ),
 ) {
   val uiState by mapVM.uiState.collectAsState()
   val isOnline by mapVM.isOnline.collectAsState()
+  val helpState by helpViewModel.uiState.collectAsState()
   // Returns at once, without a dialog, when the permission is already granted. A dismissed dialog
   // returns no result, which counts as a denial.
   val locationPermissionLauncher =
@@ -165,6 +180,7 @@ fun MapScreen(
           onFiltersChange = mapVM::onFiltersChange,
           filtersExpanded = uiState.filtersExpanded,
           onToggleFilters = { mapVM.onFiltersExpandedChange(!uiState.filtersExpanded) },
+          onHelpClick = helpViewModel::onHelpClicked,
           modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(OverlayInset),
       )
       MapBottomOverlay(
@@ -219,6 +235,11 @@ fun MapScreen(
       }
 
   uiState.join.joinedGame?.let { GroupJoinedDialog(game = it, onDismiss = mapVM::dismissJoined) }
+
+  if (helpState.showHelp) {
+    val helpPages = remember { mapHelpPages() }
+    HelpSheet(pages = helpPages, onDismiss = helpViewModel::onHelpDismissed)
+  }
 }
 
 /** Common look of the panels floating over the map: search bar, status banner and game card. */
@@ -322,9 +343,9 @@ private fun MapCoordinates.toLatLng() = LatLng(latitude, longitude)
  * session of one of the user's groups ([isOwnGroup]) uses the secondary color instead of the
  * primary one, so members find it among the public listings.
  *
- * Internal for tests only: Robolectric never draws inside the Google map, so tests render it alone.
+ * Internal because the Map help draws it too ([mapHelpPages]), and because Robolectric never draws
+ * inside the Google map, so tests render it alone.
  */
-@VisibleForTesting
 @Composable
 internal fun GamePin(selected: Boolean, isOwnGroup: Boolean = false) {
   val colors = MaterialTheme.colorScheme
@@ -361,9 +382,9 @@ internal fun GamePin(selected: Boolean, isOwnGroup: Boolean = false) {
 }
 
 /**
- * Device-location dot with a translucent halo and a "You" label. Internal for tests, as [GamePin].
+ * Device-location dot with a translucent halo and a "You" label. Internal for the Map help and the
+ * tests, as [GamePin].
  */
-@VisibleForTesting
 @Composable
 internal fun UserLocationPin() {
   val colors = MaterialTheme.colorScheme
@@ -394,7 +415,8 @@ internal fun UserLocationPin() {
 // ============ Top overlay: search and filters ============
 
 /**
- * Floating city search field, with a toggle revealing the game filters.
+ * Floating city search field, with a toggle revealing the game filters and the button opening the
+ * Map help. Internal because the Map help draws it too ([mapHelpPages]).
  *
  * The search icon and the keyboard action always forward to [onSearch]: the ViewModel validates the
  * query and reports a blank one in its status. Filter edits go to [onFiltersChange], which applies
@@ -402,9 +424,10 @@ internal fun UserLocationPin() {
  *
  * @param filtersExpanded whether the filter controls are shown, from [MapUiState.filtersExpanded].
  * @param onToggleFilters shows or hides the filter controls.
+ * @param onHelpClick opens the Map help, from [HelpViewModel.onHelpClicked].
  */
 @Composable
-private fun MapSearchBar(
+internal fun MapSearchBar(
     query: String,
     filters: MapFilters,
     onQueryChange: (String) -> Unit,
@@ -412,6 +435,7 @@ private fun MapSearchBar(
     onFiltersChange: (MapFilters) -> Unit,
     filtersExpanded: Boolean,
     onToggleFilters: () -> Unit,
+    onHelpClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
   val colors = MaterialTheme.colorScheme
@@ -461,6 +485,13 @@ private fun MapSearchBar(
           Icon(
               Icons.Default.Tune,
               contentDescription = stringResource(R.string.map_show_filters_description),
+              tint = colors.primary,
+          )
+        }
+        IconButton(onClick = onHelpClick, modifier = Modifier.testTag(C.Tag.help_button)) {
+          Icon(
+              Icons.AutoMirrored.Outlined.HelpOutline,
+              contentDescription = stringResource(R.string.help_button_description),
               tint = colors.primary,
           )
         }
@@ -601,13 +632,14 @@ private fun MapStatusBanner(
 
 /**
  * Card of the selected [game], laid out as in the mockup: seats, title, game master, distance,
- * date, and a button opening the game's details.
+ * date, and a button opening the game's details. Internal because the Map help draws it too
+ * ([mapHelpPages]).
  *
  * @param searchedCity the city the distance is measured from, from [MapUiState.searchedCity]; null
  *   when it is measured from the user.
  */
 @Composable
-private fun SelectedGameCard(
+internal fun SelectedGameCard(
     game: MapGameUiModel,
     searchedCity: MapCoordinates?,
     onViewDetails: () -> Unit,
@@ -712,10 +744,10 @@ internal fun formatGameDate(dateTime: LocalDateTime, locale: Locale = Locale.get
  * Join button and, below it, why it is disabled or why the last join failed. The button is disabled
  * without seats ("No seats left"), offline, while [join] runs and for a game refused as no longer
  * available. [MapVM.joinSelectedGame] ignores the same cases, except offline, where the request
- * fails with the retry message.
+ * fails with the retry message. Internal because the Map help draws it too ([mapHelpPages]).
  */
 @Composable
-private fun JoinSection(
+internal fun JoinSection(
     game: MapGameUiModel,
     join: MapJoinUiState,
     isOnline: Boolean,
