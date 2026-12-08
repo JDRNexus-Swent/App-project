@@ -15,6 +15,8 @@ import com.github.se.jdrnexus.model.group.InvitationException
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionError
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
+import com.github.se.jdrnexus.ui.home.UpcomingSessionsState
+import com.github.se.jdrnexus.ui.home.toUpcomingSessionsState
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
@@ -189,9 +191,9 @@ class GameManagementViewModelTest {
   }
 
   @Test
-  fun nextSessionsCountAsLoadedWhenTheSessionsFlowFails() = runTest {
+  fun nextSessionsFailureDoesNotLookLikeAnEmptySchedule() = runTest {
     val sessions = FakePlannedSessionRepository(now = sessionClock)
-    sessions.observeFailure = PlannedSessionError.PERMISSION_DENIED
+    sessions.observeFailure = PlannedSessionError.UNKNOWN
     val viewModel =
         createViewModel(
             FakeGroupRepository { flowOf(listOf(GM_GROUP)) },
@@ -201,7 +203,7 @@ class GameManagementViewModelTest {
     advanceUntilIdle()
 
     assertEquals(listOf(GM_GROUP.id), viewModel.uiState.value.groups.map { it.group.id })
-    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+    assertEquals(UpcomingSessionsState.Error, viewModel.uiState.value.toUpcomingSessionsState())
   }
 
   @Test

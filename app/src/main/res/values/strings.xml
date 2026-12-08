@@ -435,4 +435,5 @@
     <string name="home_groups_error_retry">Retry</string>
     <string name="home_upcoming_loading">Loading your sessions…</string>
     <string name="home_upcoming_empty">No session planned</string>
+    <string name="home_upcoming_error">Couldn\'t load upcoming sessions</string>
 </resources>

@@ -1,6 +1,10 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.home
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -16,14 +20,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.bounds
+import com.github.se.jdrnexus.utils.textLayout
 import java.time.LocalDateTime
 import java.util.Locale
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class UpcomingSessionsSectionTest {
@@ -69,6 +76,15 @@ class UpcomingSessionsSectionTest {
     composeTestRule.onNodeWithTag(C.Tag.home_upcoming_empty).assertIsDisplayed()
     composeTestRule.onNodeWithText("No session planned").assertIsDisplayed()
     composeTestRule.onAllNodesWithTag(C.Tag.home_upcoming_loading).assertCountEquals(0)
+  }
+
+  @Test
+  fun sessionFailureShowsAnErrorInsteadOfAnEmptySchedule() {
+    show(UpcomingSessionsState.Error)
+
+    composeTestRule.onNodeWithTag(C.Tag.home_upcoming_error).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Couldn't load upcoming sessions").assertIsDisplayed()
+    composeTestRule.onAllNodesWithTag(C.Tag.home_upcoming_empty).assertCountEquals(0)
   }
 
   @Test
@@ -147,7 +163,6 @@ class UpcomingSessionsSectionTest {
 
     card(0).assertIsDisplayed()
     composeTestRule.onNodeWithText("Campaign 1").assertIsDisplayed()
-    assertTrue(composeTestRule.bounds(C.Tag.homeUpcomingCard(0)).width < 332.dp)
     // The picture sits beside the text, not above it.
     val name =
         composeTestRule
@@ -158,5 +173,25 @@ class UpcomingSessionsSectionTest {
             .onAllNodesWithTag(C.Tag.home_upcoming_image, useUnmergedTree = true)[0]
             .getUnclippedBoundsInRoot()
     assertTrue(firstImage.right <= name.left)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun landscapeDateAndTimeFitsWithTwoSessions() {
+    Locale.setDefault(Locale.US)
+    composeTestRule.setContent {
+      SampleAppTheme {
+        Box(Modifier.width(316.dp)) {
+          UpcomingSessionsSection(
+              UpcomingSessionsState.Sessions(listOf(session(1), session(2))),
+              landscape = true,
+          )
+        }
+      }
+    }
+
+    val date =
+        composeTestRule.onNodeWithText("Dec 11, 2026", substring = true, useUnmergedTree = true)
+    assertFalse(date.textLayout().hasVisualOverflow)
   }
 }

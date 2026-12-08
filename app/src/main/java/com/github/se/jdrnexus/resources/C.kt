@@ -178,6 +178,9 @@ object C {
     /** Slim card Home's Upcoming sessions section shows when no session is planned. */
     const val home_upcoming_empty = "home_upcoming_empty"
 
+    /** Upcoming Sessions could not load its data. */
+    const val home_upcoming_error = "home_upcoming_error"
+
     /** The swipeable row of Upcoming sessions cards. */
     const val home_upcoming_pager = "home_upcoming_pager"
 

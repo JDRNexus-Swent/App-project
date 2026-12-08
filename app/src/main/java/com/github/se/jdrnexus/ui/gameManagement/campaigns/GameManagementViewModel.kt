@@ -20,7 +20,6 @@ import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -29,11 +28,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -132,6 +130,8 @@ data class GameManagementUiState(
      * can tell "no session" from "not loaded yet".
      */
     val nextSessionsLoaded: Boolean = false,
+    /** Whether the session listener ended with an error for the current groups. */
+    val nextSessionsFailed: Boolean = false,
 ) {
   /** Compatibility state consumed by the Game Management screen. */
   val isCreatingGroup: Boolean
@@ -287,6 +287,7 @@ class GameManagementViewModel(
           groups = emptyList(),
           nextSessions = emptyMap(),
           nextSessionsLoaded = false,
+          nextSessionsFailed = false,
           loadState = GroupLoadState.Loading,
       )
     }
@@ -314,26 +315,33 @@ class GameManagementViewModel(
   }
 
   /**
-   * Keeps [GameManagementUiState.nextSessions] in step with the groups in [groupIds], through
-   * [PlannedSessionRepository.observeNextSessions]. The first emission, empty or not, sets
-   * [GameManagementUiState.nextSessionsLoaded]. When that flow fails, the sessions are cleared,
-   * count as loaded, and the groups stay; the next change of the group ids (for example, the group
-   * the user was removed from leaving the list) subscribes again.
+   * Observes sessions for the current groups. The first emission, even an empty list, marks the
+   * sessions as loaded. A failed listener clears the sessions and records the failure for Home. A
+   * change of group IDs cancels the old listener and clears its failure.
    */
-  @OptIn(ExperimentalCoroutinesApi::class)
   private suspend fun observeNextSessions(groupIds: Flow<List<String>?>) {
-    groupIds
-        .filterNotNull()
-        .distinctUntilChanged()
-        .onEach { _uiState.update { it.copy(nextSessionsLoaded = false) } }
-        .flatMapLatest { ids ->
-          plannedSessionRepository.observeNextSessions(ids).catch { emit(emptyList()) }
-        }
-        .collect { sessions ->
-          _uiState.update {
-            it.copy(nextSessions = sessions.associateBy { it.groupId }, nextSessionsLoaded = true)
+    groupIds.filterNotNull().distinctUntilChanged().collectLatest { ids ->
+      _uiState.update { it.copy(nextSessionsLoaded = false, nextSessionsFailed = false) }
+      plannedSessionRepository
+          .observeNextSessions(ids)
+          .catch {
+            _uiState.update {
+              it.copy(
+                  nextSessions = emptyMap(),
+                  nextSessionsLoaded = true,
+                  nextSessionsFailed = true,
+              )
+            }
           }
-        }
+          .collect { sessions ->
+            _uiState.update {
+              it.copy(
+                  nextSessions = sessions.associateBy { session -> session.groupId },
+                  nextSessionsLoaded = true,
+              )
+            }
+          }
+    }
   }
 
   /** Converts a repository emission into the screen's list and loading state. */

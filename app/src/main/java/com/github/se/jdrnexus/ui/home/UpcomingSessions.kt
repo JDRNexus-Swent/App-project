@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.home
 
 import androidx.annotation.DrawableRes
@@ -15,6 +16,9 @@ sealed interface UpcomingSessionsState {
 
   /** Nothing to show: no group, or none of the groups has a planned session. */
   data object Empty : UpcomingSessionsState
+
+  /** The session listener failed for the user's groups. */
+  data object Error : UpcomingSessionsState
 
   /** The next sessions to show, soonest first, at most [MAX_UPCOMING_SESSIONS]. */
   data class Sessions(val items: List<UpcomingSession>) : UpcomingSessionsState
@@ -44,13 +48,13 @@ const val MAX_UPCOMING_SESSIONS = 3
 /**
  * Maps the campaigns state to what the section shows: [UpcomingSessionsState.Loading] while the
  * groups are loading, the user is signed out, or the groups' sessions have not answered yet
- * ([GameManagementUiState.nextSessionsLoaded] is false); otherwise each listed group's next session
- * joined with its group, soonest first, at most [MAX_UPCOMING_SESSIONS], or
- * [UpcomingSessionsState.Empty] when none is left. The name and the role come from the group,
- * because the name stored on the session can be blank. A session whose group is no longer listed is
- * dropped. After a group-load failure the result is [UpcomingSessionsState.Empty] (or Loading until
- * the sessions answer), but the layout replaces the section with its error card, so it is not
- * shown.
+ * ([GameManagementUiState.nextSessionsLoaded] is false), or [UpcomingSessionsState.Error] when the
+ * sessions failed to load. Otherwise each listed group's next session is joined with its group,
+ * soonest first, at most [MAX_UPCOMING_SESSIONS], or [UpcomingSessionsState.Empty] when none is
+ * left. The name and the role come from the group, because the name stored on the session can be
+ * blank. A session whose group is no longer listed is dropped. After a group-load failure the
+ * result is [UpcomingSessionsState.Empty] (or Loading until the sessions answer), but the layout
+ * replaces the section with its error card, so it is not shown.
  */
 fun GameManagementUiState.toUpcomingSessionsState(): UpcomingSessionsState {
   if (
@@ -59,6 +63,7 @@ fun GameManagementUiState.toUpcomingSessionsState(): UpcomingSessionsState {
           !nextSessionsLoaded
   )
       return UpcomingSessionsState.Loading
+  if (nextSessionsFailed) return UpcomingSessionsState.Error
   val items =
       groups
           .mapNotNull { userGroup ->

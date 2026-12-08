@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.home
 
 import androidx.compose.animation.core.animateDpAsState
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,15 +57,18 @@ private val LANDSCAPE_IMAGE_WIDTH = 112.dp
 /** Part of the next card that stays visible next to a card, to show that the row can be swiped. */
 private val NEXT_CARD_PEEK = 40.dp
 
+/** Allow the date and time to wrap in the narrow landscape card. */
+private const val LANDSCAPE_DATE_LINES = 2
+
 /** Gap between two cards. */
 private val CARD_SPACING = 12.dp
 
 /**
  * Content of Home's Upcoming sessions section for [state]: a placeholder while loading, a slim "No
- * session planned" card when empty, otherwise a swipeable row with one card per session. A single
- * card fills the width; with several, the next card shows partly. With [landscape], each card has
- * its picture beside the text. The cards do nothing when tapped. The layout draws the section's
- * header and the group-load error, so this draws neither.
+ * session planned" card when empty, an error card when the sessions failed to load, or a swipeable
+ * row with one card per session. A single card fills the width; with several, the next card shows
+ * partly. With [landscape], each card has its picture beside the text. The cards do nothing when
+ * tapped. The layout draws the section's header and the group-load error, so this draws neither.
  */
 @Composable
 fun UpcomingSessionsSection(
@@ -75,6 +80,7 @@ fun UpcomingSessionsSection(
   when (state) {
     UpcomingSessionsState.Loading -> LoadingCard(colors, modifier)
     UpcomingSessionsState.Empty -> EmptyCard(colors, modifier)
+    UpcomingSessionsState.Error -> ErrorCard(colors, modifier)
     is UpcomingSessionsState.Sessions -> SessionPager(state.items, landscape, colors, modifier)
   }
 }
@@ -148,7 +154,12 @@ private fun SessionCard(
           maxLines = if (landscape) 2 else 1,
           overflow = TextOverflow.Ellipsis,
       )
-      DetailLine(Icons.Filled.Event, formatSessionStart(session.dateTime), colors)
+      DetailLine(
+          Icons.Filled.Event,
+          formatSessionStart(session.dateTime),
+          colors,
+          maxLines = if (landscape) LANDSCAPE_DATE_LINES else 1,
+      )
       DetailLine(Icons.Filled.Place, session.placeName, colors)
     }
   }
@@ -167,9 +178,14 @@ private fun SessionCard(
   }
 }
 
-/** One line of a card: a small [icon] and [text], cut with an ellipsis if too long. */
+/** One detail on a card, with an [icon] and up to [maxLines] lines of [text]. */
 @Composable
-private fun DetailLine(icon: ImageVector, text: String, colors: GameManagementColors) {
+private fun DetailLine(
+    icon: ImageVector,
+    text: String,
+    colors: GameManagementColors,
+    maxLines: Int = 1,
+) {
   Row(
       modifier = Modifier.padding(top = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
@@ -180,7 +196,7 @@ private fun DetailLine(icon: ImageVector, text: String, colors: GameManagementCo
         text = text,
         color = colors.text,
         style = MaterialTheme.typography.bodyMedium,
-        maxLines = 1,
+        maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
   }
@@ -216,6 +232,24 @@ private fun EmptyCard(colors: GameManagementColors, modifier: Modifier) {
     Text(
         text = stringResource(R.string.home_upcoming_empty),
         color = colors.secondaryText,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+  }
+}
+
+/** The card shown when the session listener fails. */
+@Composable
+private fun ErrorCard(colors: GameManagementColors, modifier: Modifier) {
+  MessageCard(colors, modifier.testTag(C.Tag.home_upcoming_error), minHeight = 56.dp) {
+    Icon(
+        Icons.Filled.ErrorOutline,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.error,
+        modifier = Modifier.size(20.dp),
+    )
+    Text(
+        text = stringResource(R.string.home_upcoming_error),
+        color = colors.text,
         style = MaterialTheme.typography.bodyMedium,
     )
   }
