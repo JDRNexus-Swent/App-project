@@ -918,18 +918,23 @@ class MapViewModelTest {
 
   @Test
   fun selectionDoesNotReappearAfterItsGameLeavesAndReturns() = runTest {
-    val viewModel =
-        createViewModel(FakeMapRepository(games = listOf(game("one"))), FakeMapLocationRepository())
+    val repository = FakeMapRepository(games = listOf(game("one")))
+    val viewModel = createViewModel(repository, FakeMapLocationRepository())
     viewModel.loadNearbyGames()
     advanceUntilIdle()
     viewModel.selectGame("one")
     assertEquals("one", viewModel.uiState.value.selectedGame?.id)
-    viewModel.onFiltersChange(MapFilters(gameSystem = "D&D"))
-    viewModel.applyFilters()
-    assertTrue(viewModel.uiState.value.games.isEmpty())
 
-    viewModel.onFiltersChange(MapFilters())
-    viewModel.applyFilters()
+    repository.response = CompletableDeferred(emptyList())
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+
+    assertEquals(emptyList<String>(), viewModel.uiState.value.games.map(MapGameUiModel::id))
+    assertNull(viewModel.uiState.value.selectedGameId)
+
+    repository.response = CompletableDeferred(listOf(game("one")))
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
 
     assertEquals(listOf("one"), viewModel.uiState.value.games.map(MapGameUiModel::id))
     assertNull(viewModel.uiState.value.selectedGame)
