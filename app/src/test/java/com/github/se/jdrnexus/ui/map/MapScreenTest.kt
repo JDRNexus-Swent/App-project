@@ -32,14 +32,19 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.MapJoinError
+import com.github.se.jdrnexus.model.help.HelpSeenRepository
+import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
+import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.theme.LightColorScheme
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,6 +56,12 @@ class MapScreenTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private val context = ApplicationProvider.getApplicationContext<Application>()
+
+  @Before
+  fun markMapHelpSeen() = runBlocking {
+    // The Map opens its help by itself on the first visit; these tests start past it.
+    HelpSeenRepositorySharedPreferences(context).markSeen(MAP_HELP_TOPIC)
+  }
 
   // ============ Search and filters ============
 
@@ -496,6 +507,50 @@ class MapScreenTest {
     composeTestRule.setContent { SampleAppTheme { UserLocationPin() } }
 
     composeTestRule.onNodeWithText(context.getString(R.string.map_you)).assertIsDisplayed()
+  }
+
+  // ============ Help ============
+
+  @Test
+  fun helpButtonOpensTheMapHelp() {
+    composeTestRule.setContent { SampleAppTheme { MapScreen(FakeMapVM()) } }
+    composeTestRule.onAllNodesWithTag(C.Tag.help_sheet).assertCountEquals(0)
+
+    composeTestRule.onNodeWithTag(C.Tag.help_button).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.help_sheet).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.map_help_pins_body))
+        .assertIsDisplayed()
+  }
+
+  @Test
+  fun firstVisitOpensTheHelpAndGotItClosesIt() {
+    val repository =
+        object : HelpSeenRepository {
+          val seenTopics = mutableListOf<String>()
+
+          override suspend fun hasSeen(topic: String) = topic in seenTopics
+
+          override suspend fun markSeen(topic: String) {
+            seenTopics += topic
+          }
+        }
+    val helpViewModel = HelpViewModel(MAP_HELP_TOPIC, repository)
+    composeTestRule.setContent {
+      SampleAppTheme { MapScreen(FakeMapVM(), helpViewModel = helpViewModel) }
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.help_sheet).assertIsDisplayed()
+    repeat(mapHelpPages().size - 1) {
+      composeTestRule.onNodeWithTag(C.Tag.help_next).performClick()
+      composeTestRule.waitForIdle()
+    }
+    composeTestRule.onNodeWithTag(C.Tag.help_done).performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onAllNodesWithTag(C.Tag.help_sheet).assertCountEquals(0)
+    assertEquals(listOf(MAP_HELP_TOPIC), repository.seenTopics)
   }
 
   // ============ Navigation ============
