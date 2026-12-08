@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -347,15 +348,27 @@ class GroupWorkspaceScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.workspaceRemove(CARD_ID)).assertIsEnabled()
   }
 
+  // The type order puts the folder "Zones" above the lore "Atlas"; the name order puts Atlas first.
   @Test
   fun headerSortButtonChangesTheOrderOfTheWorkspace() {
+    fun inGroup(id: String, name: String, type: DocumentType) =
+        JDRFile(
+            id = id,
+            name = name,
+            type = type,
+            ownerId = USER_ID,
+            sharedGroupsIds = listOf(GROUP_ID),
+            placements = mapOf(GROUP_ID to Placement(GROUP_ID, false)),
+        )
+    val zones = inGroup("zones", "Zones", DocumentType.FOLDER)
+    val atlas = inGroup("atlas", "Atlas", DocumentType.TEXT)
     val group =
         CampaignGroup(id = GROUP_ID, gameMasterId = USER_ID, participantIds = listOf(USER_ID))
     val viewModel =
         GroupWorkspaceViewModel(
             GROUP_ID,
             NavigationGroupRepository(group),
-            NavigationWorkspaceRepository(),
+            NavigationWorkspaceRepository(listOf(atlas, zones)),
             SignedInAuthRepository,
             FakeConnectivityRepository(),
         )
@@ -364,13 +377,21 @@ class GroupWorkspaceScreenTest {
         GroupWorkspaceScreen(gwViewModel = viewModel, groupId = GROUP_ID, groupName = "Crown")
       }
     }
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithTag(C.Tag.workspaceItem(atlas.id)).fetchSemanticsNodes().size ==
+          1
+    }
+    assertTrue(cardTop(zones.id) < cardTop(atlas.id))
 
     composeTestRule.onNodeWithTag(C.Tag.sort_order_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.sortOrderOption(FileSortOrder.NAME.name)).performClick()
 
     composeTestRule.waitForIdle()
-    assertEquals(FileSortOrder.NAME, viewModel.uiState.value.sortOrder)
+    assertTrue(cardTop(atlas.id) < cardTop(zones.id))
   }
+
+  private fun cardTop(id: String) =
+      composeTestRule.onNodeWithTag(C.Tag.workspaceItem(id)).getUnclippedBoundsInRoot().top
 
   // Same name and content, so the two cards can differ only by their icon and type label.
   @Test

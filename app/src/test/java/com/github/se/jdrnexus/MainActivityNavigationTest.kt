@@ -689,7 +689,7 @@ class MainActivityNavigationTest {
   }
 
   @Test
-  fun filesTopBarSortButtonChangesTheOrderOfThePersonalSpace() {
+  fun filesTopBarSortButtonPassesTheChosenOrderToTheViewModel() {
     val authRepository = FakeAuthRepository()
     val workspaceRepository = NavigationWorkspaceRepository()
     val personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, authRepository)

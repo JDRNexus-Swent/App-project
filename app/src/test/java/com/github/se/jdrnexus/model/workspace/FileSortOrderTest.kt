@@ -89,6 +89,16 @@ class FileSortOrderTest {
   }
 
   @Test
+  fun namesDifferingOnlyInCaseAreOrderedById() {
+    val lower = JDRFile("b-id", "notes")
+    val upper = JDRFile("a-id", "Notes")
+
+    FileSortOrder.entries.forEach { order ->
+      assertEquals(listOf(upper, lower), listOf(lower, upper).sortedFor(order))
+    }
+  }
+
+  @Test
   fun emptyListStaysEmpty() {
     FileSortOrder.entries.forEach { order ->
       assertEquals(emptyList<JDRFile>(), emptyList<JDRFile>().sortedFor(order))

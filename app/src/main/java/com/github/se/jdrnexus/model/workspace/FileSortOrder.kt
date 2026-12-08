@@ -28,7 +28,9 @@ val DEFAULT_FILE_SORT_ORDER = FileSortOrder.TYPE
  */
 fun List<JDRFile>.sortedFor(order: FileSortOrder): List<JDRFile> {
   // A Collator is not thread-safe, so each call uses its own.
-  val collator = Collator.getInstance(Locale.ROOT)
+  // SECONDARY compares letters and accents but not case, so "Notes" and "notes" fall back to the
+  // id.
+  val collator = Collator.getInstance(Locale.ROOT).apply { strength = Collator.SECONDARY }
   val byName = compareBy<JDRFile, String>(collator) { it.name }.thenBy { it.id }
   val comparator =
       when (order) {
