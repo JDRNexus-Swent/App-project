@@ -869,7 +869,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.workspaceItem(image.id)).performClick()
 
     waitForTag(C.Tag.image_viewer_error)
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).assertDoesNotExist()
     Espresso.pressBack()
     waitForTag(C.Tag.workspaceItem(image.id))
     composeTestRule.onNodeWithTag(C.Tag.image_viewer_error).assertDoesNotExist()
@@ -1023,7 +1023,7 @@ class MainActivityNavigationTest {
 
     composeTestRule.onNodeWithTag(C.Tag.image_viewer_error).assertIsDisplayed()
     composeTestRule.onNodeWithText(unknownImageError()).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).assertDoesNotExist()
 
     Espresso.pressBack()
     waitForText(atlasFolder.name)
