@@ -15,7 +15,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.MainActivity
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.ui.home.TestTags
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.storage.FirebaseStorage
@@ -72,7 +71,7 @@ class AuthFlowE2ETest {
     // 1. Sign Up
     waitForTag(C.Tag.sign_in_sign_up)
     composeRule
-        .onNodeWithTag("sign_in_scroll_container")
+        .onNodeWithTag(C.Tag.sign_in_scroll_container)
         .performScrollToNode(hasTestTag(C.Tag.sign_in_sign_up))
     composeRule.onNodeWithTag(C.Tag.sign_in_sign_up).performClick()
     waitForTag(C.Tag.sign_up_submit)
@@ -86,28 +85,28 @@ class AuthFlowE2ETest {
     composeRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
     // 2. Go to home
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
     assertEquals(email, FirebaseAuth.getInstance().currentUser?.email)
-    composeRule.onNodeWithTag(TestTags.TITLE).assertIsDisplayed()
-    composeRule.onNodeWithTag(TestTags.PSPACEBUTTON).assertIsDisplayed()
+    composeRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
+    composeRule.onNodeWithTag(C.Tag.home_personal_space_button).assertIsDisplayed()
     composeRule.onNodeWithTag(C.Tag.sign_up_submit).assertDoesNotExist()
 
     // 3. Log out
-    composeRule.onNodeWithTag(TestTags.LOGOUT).performClick()
+    composeRule.onNodeWithTag(C.Tag.home_logout).performClick()
     waitForTag(C.Tag.sign_in_submit)
-    composeRule.onNodeWithTag(TestTags.TITLE).assertDoesNotExist()
+    composeRule.onNodeWithTag(C.Tag.home_title).assertDoesNotExist()
 
     // 4. Sign In with the new account
     composeRule.onNodeWithTag(C.Tag.sign_in_email).performTextReplacement(email)
     composeRule.onNodeWithTag(C.Tag.sign_in_password).performTextReplacement(password)
     composeRule
-        .onNodeWithTag("sign_in_scroll_container")
+        .onNodeWithTag(C.Tag.sign_in_scroll_container)
         .performScrollToNode(hasTestTag(C.Tag.sign_in_submit))
     composeRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
 
-    waitForTag(TestTags.TITLE)
+    waitForTag(C.Tag.home_title)
     assertEquals(email, FirebaseAuth.getInstance().currentUser?.email)
-    composeRule.onNodeWithTag(TestTags.TITLE).assertIsDisplayed()
+    composeRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
     composeRule.onNodeWithTag(C.Tag.sign_in_submit).assertDoesNotExist()
   }
 
