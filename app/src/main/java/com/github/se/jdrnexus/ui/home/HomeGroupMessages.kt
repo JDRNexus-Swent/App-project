@@ -6,17 +6,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
 
 /**
  * Card that replaces Home's Upcoming sessions and Recent groups for a user who is in no group. Its
@@ -67,24 +67,24 @@ private fun HomeMessageCard(
     actionTag: String,
     modifier: Modifier = Modifier,
 ) {
-  Card(
-      modifier = modifier.fillMaxWidth(),
-      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+  val colors = gameManagementColors()
+  Column(
+      modifier = modifier.fillMaxWidth().homeCard(colors).padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text(
-          text = title,
-          style = MaterialTheme.typography.titleMedium,
-          color = MaterialTheme.colorScheme.onSurface,
-      )
-      Text(
-          text = message,
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      Button(onClick = onAction, enabled = enabled, modifier = Modifier.testTag(actionTag)) {
-        Text(actionLabel)
-      }
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
+        fontFamily = FontFamily.Serif,
+        color = colors.text,
+    )
+    Text(
+        text = message,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Button(onClick = onAction, enabled = enabled, modifier = Modifier.testTag(actionTag)) {
+      Text(actionLabel)
     }
   }
 }
