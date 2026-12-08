@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
@@ -29,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.R
+import com.github.se.jdrnexus.model.group.MapJoinError
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.theme.LightColorScheme
@@ -248,6 +251,114 @@ class MapScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.game_details_member).assertIsDisplayed()
   }
 
+  // ============ Joining from the details ============
+
+  // The details popup of [game] open, with [join] as the join state.
+  private fun setDetailsContent(
+      game: MapGameUiModel = SUNKEN_CROWN,
+      join: MapJoinUiState = MapJoinUiState(),
+      online: Boolean = true,
+  ): FakeMapVM {
+    val mapVM =
+        FakeMapVM(
+            MapUiState(games = listOf(game), selectedGame = game, isDetailsOpen = true, join = join)
+        )
+    mapVM.isOnline.value = online
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    return mapVM
+  }
+
+  @Test
+  fun anotherGroupsDetailsShowTheJoinButtonWhichJoins() {
+    val mapVM = setDetailsContent()
+
+    composeTestRule.onNodeWithText("Is this your kind of adventure?").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.map_join_button)
+        .assertTextEquals("Join group")
+        .assertIsEnabled()
+        .performClick()
+
+    assertEquals(1, mapVM.joinRequests)
+  }
+
+  @Test
+  fun anOwnGroupsDetailsHaveNoJoinButton() {
+    setDetailsContent(game = SUNKEN_CROWN.copy(isOwnGroup = true))
+
+    composeTestRule.onAllNodesWithTag(C.Tag.map_join_button).assertCountEquals(0)
+    composeTestRule.onAllNodesWithText("Is this your kind of adventure?").assertCountEquals(0)
+  }
+
+  @Test
+  fun aGameWithoutSeatsHasADisabledNoSeatsLeftButton() {
+    setDetailsContent(game = SUNKEN_CROWN.copy(availableSeats = 0))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.map_join_button)
+        .assertTextEquals("No seats left")
+        .assertIsNotEnabled()
+  }
+
+  @Test
+  fun anUnavailableGameHasADisabledJoinButton() {
+    setDetailsContent(join = MapJoinUiState(unavailableGameIds = setOf(SUNKEN_CROWN.id)))
+
+    composeTestRule.onNodeWithTag(C.Tag.map_join_button).assertIsNotEnabled()
+  }
+
+  @Test
+  fun offlineTheJoinButtonIsDisabledWithTheConnectionHint() {
+    setDetailsContent(online = false)
+
+    composeTestRule.onNodeWithTag(C.Tag.map_join_button).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.map_join_needs_connection).assertIsDisplayed()
+  }
+
+  @Test
+  fun whileJoiningTheJoinButtonIsDisabled() {
+    setDetailsContent(join = MapJoinUiState(isJoining = true))
+
+    composeTestRule.onNodeWithTag(C.Tag.map_join_button).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.map_join_progress).assertIsDisplayed()
+  }
+
+  @Test
+  fun eachJoinErrorShowsItsMessage() {
+    val mapVM = setDetailsContent()
+
+    val expected =
+        mapOf(
+            MapJoinError.FULL to "This game just filled up.",
+            MapJoinError.UNAVAILABLE to "This session is no longer available.",
+            MapJoinError.NETWORK to "Couldn't join. Try again.",
+            MapJoinError.NOT_SIGNED_IN to "Couldn't join. Try again.",
+        )
+    expected.forEach { (error, text) ->
+      mapVM.update { it.copy(join = MapJoinUiState(error = error)) }
+      composeTestRule.onNodeWithTag(C.Tag.map_join_error).assertTextEquals(text)
+    }
+  }
+
+  @Test
+  fun theGroupJoinedPopupNamesTheGroupAndGameMasterAndBackToMapClosesIt() {
+    val mapVM = FakeMapVM(MapUiState(join = MapJoinUiState(joinedGame = SUNKEN_CROWN)))
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+
+    composeTestRule.onNodeWithTag(C.Tag.group_joined_dialog).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Your next chapter awaits.").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.group_joined_message)
+        .assertTextEquals(
+            "You've joined The Sunken Crown. Find the group in Campaigns and get ready for " +
+                "your session with GM Alex."
+        )
+    composeTestRule.onNodeWithTag(C.Tag.group_joined_back).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.group_joined_close).performClick()
+
+    assertEquals(2, mapVM.joinedDismissals)
+  }
+
   @Test
   fun selectedGameCardShowsNoGameSystem() {
     val mapVM = FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGame = SUNKEN_CROWN))
@@ -458,6 +569,24 @@ class MapScreenTest {
 
     override fun onDetailsOpenChange(open: Boolean) {
       detailsOpenChanges += open
+    }
+
+    override val isOnline = MutableStateFlow(true)
+
+    /** Changes the state the screen shows, as the real ViewModel would. */
+    fun update(transform: (MapUiState) -> MapUiState) {
+      state.value = transform(state.value)
+    }
+
+    var joinRequests = 0
+    var joinedDismissals = 0
+
+    override fun joinSelectedGame() {
+      joinRequests++
+    }
+
+    override fun dismissJoined() {
+      joinedDismissals++
     }
   }
 }

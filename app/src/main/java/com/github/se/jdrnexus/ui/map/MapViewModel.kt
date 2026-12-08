@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.github.se.jdrnexus.model.authentication.AuthRepository
+import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
+import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.map.MapGame
 import com.github.se.jdrnexus.model.map.MapLocation
@@ -51,11 +53,14 @@ class MapViewModel(
     private val plannedSessionRepository: PlannedSessionRepository,
     private val groupRepository: GroupRepository,
     private val authRepository: AuthRepository,
+    connectivityRepository: ConnectivityRepository,
     private val now: () -> LocalDateTime = LocalDateTime::now,
 ) : ViewModel(), MapVM {
 
   private val _uiState = MutableStateFlow(MapUiState())
   override val uiState: StateFlow<MapUiState> = _uiState.asStateFlow()
+
+  override val isOnline: StateFlow<Boolean> = connectivityRepository.isOnlineIn(viewModelScope)
 
   private var allGames: List<MapGameUiModel> = emptyList()
   /** The next sessions of the signed-in user's groups, as last emitted. */
@@ -140,6 +145,10 @@ class MapViewModel(
   override fun onDetailsOpenChange(open: Boolean) {
     _uiState.update { it.copy(isDetailsOpen = open && it.selectedGame != null) }
   }
+
+  override fun joinSelectedGame() {}
+
+  override fun dismissJoined() {}
 
   override fun onLocationPermissionResult(granted: Boolean) {
     if (!granted) {
@@ -409,13 +418,14 @@ class MapViewModel(
   internal companion object {
     /**
      * Builds a [MapViewModel] on the app's map repositories, with the user's groups from
-     * [groupRepository], the signed-in user from [authRepository] and the groups' sessions from
-     * [plannedSessionRepository].
+     * [groupRepository], the signed-in user from [authRepository], the groups' sessions from
+     * [plannedSessionRepository] and the connection from [connectivityRepository].
      */
     fun factory(
         groupRepository: GroupRepository,
         authRepository: AuthRepository,
         plannedSessionRepository: PlannedSessionRepository,
+        connectivityRepository: ConnectivityRepository,
     ): ViewModelProvider.Factory = viewModelFactory {
       initializer {
         val application = checkNotNull(this[APPLICATION_KEY])
@@ -425,6 +435,7 @@ class MapViewModel(
             plannedSessionRepository,
             groupRepository,
             authRepository,
+            connectivityRepository,
         )
       }
     }

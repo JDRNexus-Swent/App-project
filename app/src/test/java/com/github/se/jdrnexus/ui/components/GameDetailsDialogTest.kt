@@ -1,6 +1,9 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.components
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -14,6 +17,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +33,7 @@ class GameDetailsDialogTest {
       description: String = "An old lantern beneath the city.",
       placeLine: String? = "EPFL · 1.2 km from you",
       isMember: Boolean = false,
+      actions: @Composable ColumnScope.() -> Unit = {},
   ) = composeTestRule.setContent {
     SampleAppTheme(darkTheme = false) {
       GameDetailsDialog(
@@ -37,8 +42,20 @@ class GameDetailsDialogTest {
           placeLine = placeLine,
           isMember = isMember,
           onDismiss = { dismissals++ },
+          actions = actions,
       )
     }
+  }
+
+  @Test
+  fun theActionsAreShownBelowTheDescription() {
+    setContent { Text("Join group") }
+
+    composeTestRule.onNodeWithText("Join group").assertIsDisplayed()
+    val description =
+        composeTestRule.onNodeWithTag(C.Tag.game_details_description).fetchSemanticsNode()
+    val action = composeTestRule.onNodeWithText("Join group").fetchSemanticsNode()
+    assertTrue(action.boundsInRoot.top >= description.boundsInRoot.bottom)
   }
 
   @Test

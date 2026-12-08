@@ -213,6 +213,16 @@
     <string name="game_details_no_description">The Game Master hasn\'t written a description yet.</string>
     <string name="game_details_member">You\'re a member of this group.</string>
     <string name="game_details_place_and_distance">%1$s · %2$s</string>
+    <string name="game_details_join_question">Is this your kind of adventure?</string>
+    <string name="map_join_group">Join group</string>
+    <string name="map_join_no_seats">No seats left</string>
+    <string name="map_join_error_full">This game just filled up.</string>
+    <string name="map_join_error_unavailable">This session is no longer available.</string>
+    <string name="map_join_error_retry">Couldn\'t join. Try again.</string>
+    <string name="group_joined_header">Group joined</string>
+    <string name="group_joined_title">Your next chapter awaits.</string>
+    <string name="group_joined_message">You\'ve joined %1$s. Find the group in Campaigns and get ready for your session with GM %2$s.</string>
+    <string name="group_joined_back">Back to map</string>
     <string name="campaign_group_details">Group details</string>
     <string name="invitation_cancel">Cancel</string>
     <string name="invite_dialog_title">Invite players</string>

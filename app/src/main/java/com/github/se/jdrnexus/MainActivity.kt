@@ -856,6 +856,7 @@ fun JDRNexusApp(
                               groupRepository = activeGroupRepository,
                               authRepository = activeAuthRepository,
                               plannedSessionRepository = activePlannedSessionRepository,
+                              connectivityRepository = activeConnectivityRepository,
                           )
                   ),
               onTabSelected = navigation::navigateToTab,

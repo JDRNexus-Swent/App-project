@@ -4,6 +4,7 @@ package com.github.se.jdrnexus.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -39,6 +40,7 @@ import com.github.se.jdrnexus.resources.C
  * @param placeLine the place and the distance to it, or null to show no place line.
  * @param isMember whether the signed-in user belongs to the group, which a line then says.
  * @param onDismiss called by the close button, back and a tap outside.
+ * @param actions shown at the bottom of the card; the Map puts the Join button there.
  */
 @Composable
 fun GameDetailsDialog(
@@ -47,6 +49,7 @@ fun GameDetailsDialog(
     placeLine: String?,
     isMember: Boolean,
     onDismiss: () -> Unit,
+    actions: @Composable ColumnScope.() -> Unit = {},
 ) {
   val colors = MaterialTheme.colorScheme
   Dialog(onDismissRequest = onDismiss) {
