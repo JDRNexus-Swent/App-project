@@ -9,8 +9,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementColors
 
-/** Corner shape shared by every card on Home, the same 16 dp as the Campaigns cards. */
-internal val HOME_CARD_SHAPE = RoundedCornerShape(16.dp)
+/** Corner shape shared by every card on Home, the same 18 dp as the Campaigns group cards. */
+internal val HOME_CARD_SHAPE = RoundedCornerShape(18.dp)
 
 /**
  * Gives a Home card the look of the Campaigns cards: [HOME_CARD_SHAPE] corners, a [colors] card
