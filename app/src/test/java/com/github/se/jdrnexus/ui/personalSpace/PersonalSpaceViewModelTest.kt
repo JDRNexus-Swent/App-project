@@ -12,6 +12,7 @@ import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileEdit
+import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
@@ -878,7 +879,8 @@ class PersonalSpaceViewModelTest {
     assertEquals(listOf(FileEdit("maps", "World maps", "")), repository.updates)
     assertEquals("maps", viewModel.uiState.value.currentFolderId)
     assertEquals(listOf("World maps"), viewModel.uiState.value.folderPath)
-    assertEquals(listOf(ownedChild, ownedSubfolder), viewModel.uiState.value.items)
+    // Default order by type: the subfolder before the file.
+    assertEquals(listOf(ownedSubfolder, ownedChild), viewModel.uiState.value.items)
   }
 
   @Test
@@ -982,6 +984,54 @@ class PersonalSpaceViewModelTest {
     assertEquals("", viewModel.uiState.value.renameName)
     assertEquals(emptyList<FileEdit>(), repository.updates)
     assertEquals(listOf(ownedFolder), viewModel.uiState.value.items)
+  }
+
+  // ============ Sort order ============
+
+  @Test
+  fun itemsFollowTheTypeOrderByDefault() {
+    val repository =
+        FakePersonalSpaceRepository(rootItems = listOf(characterFile, rootFile, rootFolder))
+
+    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    idleMainLooper()
+
+    assertEquals(FileSortOrder.TYPE, viewModel.uiState.value.sortOrder)
+    assertEquals(listOf(rootFolder, rootFile, characterFile), viewModel.uiState.value.items)
+  }
+
+  @Test
+  fun selectingAnOrderSortsTheShownItems() {
+    val repository =
+        FakePersonalSpaceRepository(rootItems = listOf(rootFolder, rootFile, characterFile))
+    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    idleMainLooper()
+
+    viewModel.onSortOrderSelected(FileSortOrder.NAME)
+
+    assertEquals(FileSortOrder.NAME, viewModel.uiState.value.sortOrder)
+    assertEquals(listOf(characterFile, rootFile, rootFolder), viewModel.uiState.value.items)
+  }
+
+  @Test
+  fun selectedOrderAppliesToNewItemsAndOtherFolders() {
+    val zebra = JDRFile("file-z", "Zebra", type = DocumentType.FOLDER)
+    val repository =
+        FakePersonalSpaceRepository(
+            rootItems = listOf(rootFolder),
+            itemsByFolder = mapOf(rootFolder.id to listOf(zebra, nestedFile)),
+        )
+    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    idleMainLooper()
+    viewModel.onSortOrderSelected(FileSortOrder.NAME)
+
+    repository.rootItemsFlow.value = listOf(rootFolder, characterFile)
+    idleMainLooper()
+    assertEquals(listOf(characterFile, rootFolder), viewModel.uiState.value.items)
+
+    viewModel.onItemClicked(rootFolder) {}
+    idleMainLooper()
+    assertEquals(listOf(nestedFile, zebra), viewModel.uiState.value.items)
   }
 
   // ============ Image upload tests ============

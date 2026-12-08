@@ -17,6 +17,7 @@ import com.github.se.jdrnexus.model.sheet.LoreSection
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileEdit
+import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.Placement
@@ -2252,6 +2253,51 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
 
     assertEquals(listOf(false, true), listOf(offline, gm.isOnline.value))
+  }
+
+  // ============ Sort order ============
+
+  private val sortCharacter = groupFile("character", type = DocumentType.CHARACTER, name = "Aria")
+  private val sortLore = groupFile("lore", name = "Bestiary")
+  private val sortFolder = groupFolder("folder").copy(name = "Cities")
+
+  @Test
+  fun itemsFollowTheTypeOrderByDefault() = runTest {
+    val repository = FakeWorkspaceRepository(listOf(sortCharacter, sortLore, sortFolder))
+    val viewModel = viewModel(repository, GroupWorkspaceRole.GAME_MASTER)
+
+    runCurrent()
+
+    assertEquals(FileSortOrder.TYPE, viewModel.uiState.value.sortOrder)
+    assertEquals(listOf(sortFolder, sortLore, sortCharacter), viewModel.uiState.value.items)
+  }
+
+  @Test
+  fun selectingAnOrderSortsTheShownItems() = runTest {
+    val repository = FakeWorkspaceRepository(listOf(sortLore, sortFolder, sortCharacter))
+    val viewModel = viewModel(repository, GroupWorkspaceRole.PLAYER)
+    runCurrent()
+
+    viewModel.onSortOrderSelected(FileSortOrder.NAME_FOLDERS_FIRST)
+
+    assertEquals(FileSortOrder.NAME_FOLDERS_FIRST, viewModel.uiState.value.sortOrder)
+    assertEquals(listOf(sortFolder, sortCharacter, sortLore), viewModel.uiState.value.items)
+  }
+
+  @Test
+  fun selectedOrderAppliesToTheFolderOpenedNext() = runTest {
+    // By type the subfolder would come first; by name the lore "Atlas" does.
+    val zones = groupFolder("zones", parentId = sortFolder.id).copy(name = "Zones")
+    val atlas = groupFile("atlas", parentId = sortFolder.id, name = "Atlas")
+    val repository = FakeWorkspaceRepository(listOf(sortFolder, zones, atlas))
+    val viewModel = viewModel(repository, GroupWorkspaceRole.GAME_MASTER)
+    runCurrent()
+
+    viewModel.onSortOrderSelected(FileSortOrder.NAME)
+    viewModel.openFolder(sortFolder.id)
+    runCurrent()
+
+    assertEquals(listOf(atlas, zones), viewModel.uiState.value.items)
   }
 
   private fun viewModel(
