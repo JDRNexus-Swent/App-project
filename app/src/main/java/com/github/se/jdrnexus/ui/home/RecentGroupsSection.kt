@@ -1,8 +1,10 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +32,9 @@ import com.github.se.jdrnexus.ui.gameManagement.campaigns.RoleBadge
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.UserGroup
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
 
+/** Below this width, the Manage button sits under the group name and role. */
+private val MIN_INLINE_MANAGE_WIDTH = 240.dp
+
 /**
  * The content of Home's Recent groups section: one row per group of [groups], in the given order,
  * with its name, the user's role and a "Manage" button that calls [onManage] with the group's id
@@ -54,52 +59,74 @@ internal fun RecentGroupsSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     GroupLoadState.Success ->
-        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          groups.forEach { RecentGroupRow(it, enabled, onManage) }
+        BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+          val stackManage = maxWidth < MIN_INLINE_MANAGE_WIDTH
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            groups.forEach { RecentGroupRow(it, enabled, onManage, stackManage) }
+          }
         }
     else -> Unit
   }
 }
 
-/**
- * A row of [RecentGroupsSection]: [userGroup]'s name in serif type with its role badge below, and
- * one tonal Manage button on the right, as in the Home design.
- */
+/** A recent group's name and role, with Manage below them when [stackManage] is true. */
 @Composable
-private fun RecentGroupRow(userGroup: UserGroup, enabled: Boolean, onManage: (String) -> Unit) {
+private fun RecentGroupRow(
+    userGroup: UserGroup,
+    enabled: Boolean,
+    onManage: (String) -> Unit,
+    stackManage: Boolean,
+) {
   val id = userGroup.group.id
   val colors = gameManagementColors()
-  Box(modifier = Modifier.fillMaxWidth().testTag(C.Tag.recentGroupRow(id)).homeCard(colors)) {
-    Row(
-        modifier =
-            Modifier.heightIn(min = 72.dp)
-                .padding(start = 16.dp, top = 12.dp, end = 12.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+  val details: @Composable (Modifier) -> Unit = { modifier ->
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Text(
+          text = userGroup.group.name,
+          color = colors.text,
+          fontFamily = FontFamily.Serif,
+          fontWeight = FontWeight.Bold,
+          fontSize = 20.sp,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+      )
+      RoleBadge(isGameMaster = userGroup.role == GroupRole.GAME_MASTER, colors = colors)
+    }
+  }
+  val manage: @Composable () -> Unit = {
+    FilledTonalButton(
+        onClick = { onManage(id) },
+        enabled = enabled,
+        colors =
+            ButtonDefaults.filledTonalButtonColors(
+                containerColor = colors.raised,
+                contentColor = colors.accent,
+            ),
+        modifier = Modifier.testTag(C.Tag.recentGroupManage(id)),
     ) {
-      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = userGroup.group.name,
-            color = colors.text,
-            fontFamily = FontFamily.Serif,
-            fontWeight = FontWeight.Bold,
-            fontSize = 20.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        RoleBadge(isGameMaster = userGroup.role == GroupRole.GAME_MASTER, colors = colors)
-      }
-      FilledTonalButton(
-          onClick = { onManage(id) },
-          enabled = enabled,
-          colors =
-              ButtonDefaults.filledTonalButtonColors(
-                  containerColor = colors.raised,
-                  contentColor = colors.accent,
-              ),
-          modifier = Modifier.testTag(C.Tag.recentGroupManage(id)),
+      Text(stringResource(R.string.home_recent_manage))
+    }
+  }
+  Box(modifier = Modifier.fillMaxWidth().testTag(C.Tag.recentGroupRow(id)).homeCard(colors)) {
+    val contentModifier =
+        Modifier.heightIn(min = 72.dp)
+            .padding(start = 16.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)
+    if (stackManage) {
+      Column(
+          modifier = contentModifier.fillMaxWidth(),
+          horizontalAlignment = Alignment.End,
       ) {
-        Text(stringResource(R.string.home_recent_manage))
+        details(Modifier.fillMaxWidth())
+        manage()
+      }
+    } else {
+      Row(
+          modifier = contentModifier,
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        details(Modifier.weight(1f))
+        manage()
       }
     }
   }

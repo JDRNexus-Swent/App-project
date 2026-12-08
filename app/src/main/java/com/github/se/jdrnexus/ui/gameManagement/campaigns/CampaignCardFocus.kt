@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
 import androidx.compose.animation.core.Animatable
@@ -31,26 +32,8 @@ private val FOCUS_BORDER_WIDTH = 3.dp
 /** How long the border takes to fade out, in milliseconds. */
 private const val FOCUS_BORDER_FADE_MILLIS = 2_000
 
-/** Keys of the items before the first group card; a group id never starts with "leading_". */
-internal const val HEADING_KEY = "leading_heading"
-internal const val CREATE_KEY = "leading_create"
-internal const val JOIN_KEY = "leading_join"
-internal const val OFFLINE_HINT_KEY = "leading_offline_hint"
-internal const val BANNER_KEY = "leading_banner"
-
-/**
- * How many items the Campaigns list shows before the first group card: the heading, then, unless
- * the user is signed out, the create and join buttons and the offline hint when [isOnline] is
- * false, then the created-group banner when [hasBanner].
- */
-internal fun campaignLeadingItemCount(
-    loadState: GroupLoadState,
-    isOnline: Boolean,
-    hasBanner: Boolean,
-): Int {
-  val actions = if (loadState == GroupLoadState.SignedOut) 0 else if (isOnline) 2 else 3
-  return 1 + actions + if (hasBanner) 1 else 0
-}
+/** The heading, actions and messages occupy one lazy item before the group cards. */
+private const val CAMPAIGN_HEADER_ITEM_COUNT = 1
 
 /**
  * Jumps [listState] to the card of [focusGroupId], once, and starts [borderAlpha]'s fade. Waits
@@ -61,16 +44,12 @@ internal fun campaignLeadingItemCount(
  *
  * The effect runs after the composition that brought the groups into the list, so the list already
  * has the card to scroll to.
- *
- * @param leadingItemCount the number of list items before the first group card, see
- *   [campaignLeadingItemCount].
  */
 @Composable
 internal fun CampaignCardFocusEffect(
     focusGroupId: String?,
     loadState: GroupLoadState,
     groups: List<UserGroup>,
-    leadingItemCount: Int,
     listState: LazyListState,
     borderAlpha: Animatable<Float, AnimationVector1D>,
 ) {
@@ -82,7 +61,7 @@ internal fun CampaignCardFocusEffect(
     used = true
     val index = groups.indexOfFirst { it.group.id == focusGroupId }
     if (index < 0) return@LaunchedEffect
-    listState.scrollToItem(leadingItemCount + index)
+    listState.scrollToItem(CAMPAIGN_HEADER_ITEM_COUNT + index)
     fadeScope.launch {
       borderAlpha.snapTo(1f)
       borderAlpha.animateTo(0f, tween(FOCUS_BORDER_FADE_MILLIS, easing = LinearEasing))

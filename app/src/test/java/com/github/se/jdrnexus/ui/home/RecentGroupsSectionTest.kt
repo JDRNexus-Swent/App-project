@@ -1,16 +1,23 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.home
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.resources.C
@@ -72,6 +79,21 @@ class RecentGroupsSectionTest {
         composeTestRule.bounds(C.Tag.recentGroupRow("a")).top <
             composeTestRule.bounds(C.Tag.recentGroupRow("b")).top
     )
+  }
+
+  @Test
+  fun narrowCardsPutManageBelowTheRoleBadge() {
+    composeTestRule.setContent {
+      SampleAppTheme {
+        Box(Modifier.width(180.dp)) {
+          RecentGroupsSection(groups.take(1), GroupLoadState.Success, enabled = true, onManage = {})
+        }
+      }
+    }
+
+    val role = composeTestRule.onNodeWithText("GameMaster").getUnclippedBoundsInRoot()
+    val manage = composeTestRule.bounds(C.Tag.recentGroupManage("a"))
+    assertTrue(role.bottom <= manage.top)
   }
 
   @Test

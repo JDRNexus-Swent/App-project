@@ -97,6 +97,9 @@ import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
+/** Space between Campaigns cards and between the controls at the top of the list. */
+private val CAMPAIGN_LIST_ITEM_GAP = 14.dp
+
 /** The theme colours used by the game-management screen and its dialogs. */
 internal data class GameManagementColors(
     val background: Color,
@@ -264,52 +267,46 @@ internal fun GameManagementScreenContent(
         focusGroupId = focusGroupId,
         loadState = uiState.loadState,
         groups = uiState.groups,
-        leadingItemCount =
-            campaignLeadingItemCount(
-                loadState = uiState.loadState,
-                isOnline = isOnline,
-                hasBanner = uiState.successMessage.isNotEmpty(),
-            ),
         listState = listState,
         borderAlpha = focusBorderAlpha,
     )
+    val itemSpacing = Arrangement.spacedBy(CAMPAIGN_LIST_ITEM_GAP)
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().padding(contentPadding),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = itemSpacing,
     ) {
-      item(key = HEADING_KEY) { GroupHeading(uiState = uiState, colors = colors) }
-      if (uiState.loadState != GroupLoadState.SignedOut) {
-        item(key = CREATE_KEY) {
-          CreateGroupButton(
-              colors = colors,
-              onClick = onCreateGroupClick,
-              enabled = isOnline,
-              modifier = Modifier.testTag(C.Tag.game_management_create_group),
-          )
-        }
-        item(key = JOIN_KEY) {
-          JoinGroupButton(
-              colors = colors,
-              onClick = {
-                // Clears the result of an earlier join, so its error isn't shown again.
-                invitationVM.resetJoinState()
-                isJoinDialogOpen = true
-              },
-              enabled = isOnline,
-              modifier = Modifier.testTag(C.Tag.join_group_button),
-          )
-        }
-        if (!isOnline) item(key = OFFLINE_HINT_KEY) { NeedsConnectionHint(isOnline = false) }
-      }
-      if (uiState.successMessage.isNotEmpty()) {
-        item(key = BANNER_KEY) {
-          SuccessBanner(
-              message = uiState.successMessage,
-              colors = colors,
-              onDismiss = onDismissSuccess,
-          )
+      // The heading and actions occupy one lazy item, even when a message appears.
+      item {
+        Column(verticalArrangement = itemSpacing) {
+          GroupHeading(uiState = uiState, colors = colors)
+          if (uiState.loadState != GroupLoadState.SignedOut) {
+            CreateGroupButton(
+                colors = colors,
+                onClick = onCreateGroupClick,
+                enabled = isOnline,
+                modifier = Modifier.testTag(C.Tag.game_management_create_group),
+            )
+            JoinGroupButton(
+                colors = colors,
+                onClick = {
+                  // Clears the result of an earlier join, so its error isn't shown again.
+                  invitationVM.resetJoinState()
+                  isJoinDialogOpen = true
+                },
+                enabled = isOnline,
+                modifier = Modifier.testTag(C.Tag.join_group_button),
+            )
+            if (!isOnline) NeedsConnectionHint(isOnline = false)
+          }
+          if (uiState.successMessage.isNotEmpty()) {
+            SuccessBanner(
+                message = uiState.successMessage,
+                colors = colors,
+                onDismiss = onDismissSuccess,
+            )
+          }
         }
       }
       when (val loadState = uiState.loadState) {
