@@ -3,8 +3,6 @@ package com.github.se.jdrnexus.ui.home
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Place
@@ -32,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -61,8 +57,6 @@ private val NEXT_CARD_PEEK = 40.dp
 
 /** Gap between two cards. */
 private val CARD_SPACING = 12.dp
-
-private val CARD_SHAPE = RoundedCornerShape(16.dp)
 
 /**
  * Content of Home's Upcoming sessions section for [state]: a placeholder while loading, a slim "No
@@ -158,12 +152,7 @@ private fun SessionCard(
       DetailLine(Icons.Filled.Place, session.placeName, colors)
     }
   }
-  val cardModifier =
-      modifier
-          .fillMaxWidth()
-          .clip(CARD_SHAPE)
-          .background(colors.card)
-          .border(1.dp, colors.outline, CARD_SHAPE)
+  val cardModifier = modifier.fillMaxWidth().homeCard(colors)
   if (landscape) {
     // The intrinsic height lets the picture fill the card's height, set by the text.
     Row(modifier = cardModifier.height(IntrinsicSize.Min)) {
@@ -245,8 +234,7 @@ private fun MessageCard(
           modifier
               .fillMaxWidth()
               .heightIn(min = minHeight)
-              .clip(CARD_SHAPE)
-              .border(1.dp, colors.outline, CARD_SHAPE)
+              .homeCard(colors)
               .padding(horizontal = 16.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
