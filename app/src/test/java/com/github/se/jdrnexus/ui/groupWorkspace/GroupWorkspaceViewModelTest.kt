@@ -587,7 +587,8 @@ class GroupWorkspaceViewModelTest {
   }
 
   // Being removed from the group and failing to read the membership clear the same access: the
-  // user, the group and the open folder. Only the error differs.
+  // Game Master's role, the user, the group, the open folder and its history. Only the error
+  // differs.
   @Test
   fun removalAndMembershipFailureClearTheSameAccess() = runTest {
     val folder = groupFolder("selected", ownerId = OWNER_ID)
@@ -596,7 +597,7 @@ class GroupWorkspaceViewModelTest {
         CampaignGroup(
             id = GROUP_ID,
             name = GROUP_NAME,
-            gameMasterId = OTHER_USER_ID,
+            gameMasterId = OWNER_ID,
             participantIds = listOf(OWNER_ID),
         )
     val removedGroup = FakeGroupRepository(group)
@@ -604,23 +605,31 @@ class GroupWorkspaceViewModelTest {
     val removed =
         viewModel(
             FakeWorkspaceRepository(listOf(folder, file)),
-            GroupWorkspaceRole.PLAYER,
+            GroupWorkspaceRole.GAME_MASTER,
             groupRepository = removedGroup,
         )
     val failed =
         viewModel(
             FakeWorkspaceRepository(listOf(folder, file)),
-            GroupWorkspaceRole.PLAYER,
+            GroupWorkspaceRole.GAME_MASTER,
             groupRepository = failedGroup,
         )
     runCurrent()
-    removed.loadWorkspace(folder.id)
-    failed.loadWorkspace(folder.id)
+    removed.openFolder(folder.id)
+    failed.openFolder(folder.id)
     runCurrent()
-    assertEquals(GROUP_NAME, removed.uiState.value.groupName)
-    assertEquals(OWNER_ID, failed.uiState.value.currentUserId)
+    for (viewModel in listOf(removed, failed)) {
+      val before = viewModel.uiState.value
+      assertTrue(before.isGameMaster)
+      assertEquals(OWNER_ID, before.currentUserId)
+      assertEquals(GROUP_NAME, before.groupName)
+      assertEquals(folder.id, before.currentFolderId)
+      assertEquals(listOf(""), before.folderHistory)
+      assertEquals(listOf(file), before.items)
+    }
 
-    removedGroup.group.value = group.copy(participantIds = emptyList())
+    removedGroup.group.value =
+        group.copy(gameMasterId = OTHER_USER_ID, participantIds = listOf(OTHER_USER_ID))
     failedGroup.fail(IllegalStateException("membership unavailable"))
     runCurrent()
 
