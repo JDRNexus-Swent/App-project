@@ -4,12 +4,10 @@
 package com.github.se.jdrnexus.ui.editor
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,13 +15,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,8 +30,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.sheet.LoreSection
@@ -110,49 +109,28 @@ fun EditFileLore(
         )
       }
       item(key = "add-section") {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            tonalElevation = 1.dp,
+        EditFileAddPanel(
+            title = stringResource(R.string.edit_lore_new_section),
+            confirmLabel = stringResource(R.string.edit_lore_add_section),
+            confirmTestTag = C.Tag.edit_lore_confirm_add_section,
+            enabled = enabled,
+            onConfirm = viewModel::addLoreSection,
         ) {
-          Column(
-              modifier = Modifier.padding(8.dp),
-              verticalArrangement = Arrangement.spacedBy(4.dp),
-          ) {
-            Text(
-                text = stringResource(R.string.edit_lore_new_section),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            LoreSectionTitleField(
-                value = state.newSectionTitle,
-                onValueChange = viewModel::onAddLoreSectionTitleChange,
-                modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_lore_new_section_title),
-                error = newSectionTitleError,
-                enabled = enabled,
-            )
-            OutlinedTextField(
-                value = state.newSectionDescription,
-                onValueChange = viewModel::onAddLoreSectionDescriptionChange,
-                modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_lore_new_section_description),
-                label = { Text(stringResource(R.string.edit_lore_content_label)) },
-                minLines = 2,
-                enabled = enabled,
-            )
-            OutlinedButton(
-                onClick = viewModel::addLoreSection,
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_lore_confirm_add_section),
-                shape = RoundedCornerShape(8.dp),
-            ) {
-              Icon(Icons.Default.Check, contentDescription = null)
-              Text(
-                  stringResource(R.string.edit_lore_add_section),
-                  modifier = Modifier.padding(start = 6.dp),
-              )
-            }
-          }
+          LoreSectionTitleField(
+              value = state.newSectionTitle,
+              onValueChange = viewModel::onAddLoreSectionTitleChange,
+              modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_lore_new_section_title),
+              error = newSectionTitleError,
+              enabled = enabled,
+          )
+          OutlinedTextField(
+              value = state.newSectionDescription,
+              onValueChange = viewModel::onAddLoreSectionDescriptionChange,
+              modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_lore_new_section_description),
+              label = { Text(stringResource(R.string.edit_lore_content_label)) },
+              minLines = 2,
+              enabled = enabled,
+          )
         }
       }
       item(key = "section-divider") { HorizontalDivider() }
@@ -256,7 +234,22 @@ private fun LoreSectionTitleField(
       label = { Text(stringResource(R.string.edit_lore_section_title_label)) },
       singleLine = true,
       isError = error != null,
-      supportingText = { Box(Modifier.heightIn(min = 48.dp)) { error?.let { Text(it) } } },
+      supportingText = {
+        if (error != null) {
+          Text(error)
+        } else {
+          val textMeasurer = rememberTextMeasurer()
+          val style = LocalTextStyle.current
+          // Reserve the message's height without creating a text node.
+          Layout(content = {}) { _, constraints ->
+            val size =
+                textMeasurer
+                    .measure(LORE_SECTION_TITLE_ERROR, style, constraints = constraints)
+                    .size
+            layout(size.width, size.height) {}
+          }
+        }
+      },
       enabled = enabled,
   )
 }

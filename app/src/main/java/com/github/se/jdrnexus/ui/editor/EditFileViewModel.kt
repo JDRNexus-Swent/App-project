@@ -289,7 +289,7 @@ class EditFileViewModel(
   }
 
   override fun onAddLoreSectionTitleChange(title: String) {
-    updateRequiredDraftName(title, EditFileField.NewLoreSectionTitle, SECTION_TITLE_ERROR) {
+    updateRequiredDraftName(title, EditFileField.NewLoreSectionTitle, LORE_SECTION_TITLE_ERROR) {
       it.copy(newSectionTitle = title)
     }
   }
@@ -306,7 +306,7 @@ class EditFileViewModel(
     val title = state.newSectionTitle.trim()
     val field = EditFileField.NewLoreSectionTitle
     if (title.isBlank()) {
-      rejectField(field, SECTION_TITLE_ERROR)
+      rejectField(field, LORE_SECTION_TITLE_ERROR)
       return
     }
     val section = LoreSection(UUID.randomUUID().toString(), title, state.newSectionDescription)
@@ -354,18 +354,8 @@ class EditFileViewModel(
       reportError(generalValidationError)
       return
     }
-    val fieldErrors =
-        collectFieldErrors(state) +
-            state.fieldErrors.filterKeys {
-              it !in
-                  setOf(
-                      EditFileField.NewCharacterStatName,
-                      EditFileField.NewCharacterStatValue,
-                      EditFileField.NewCharacterActionName,
-                  )
-            }
-    // Keep the lore draft warning visible if an existing section blocks saving.
-    if (fieldErrors.keys.any { it != EditFileField.NewLoreSectionTitle }) {
+    val fieldErrors = state.fieldErrors + collectFieldErrors(state)
+    if (fieldErrors.keys.any { it !in DRAFT_FIELDS }) {
       _uiState.update { it.copy(error = null, isSaved = false, fieldErrors = fieldErrors) }
       return
     }
@@ -401,18 +391,13 @@ class EditFileViewModel(
       try {
         repository.updateFile(updatedFile.toEdit()).getOrThrow()
         _uiState.update { current ->
-          // Stay in the editor if the user typed into the lore draft while the write was pending.
-          val loreDraftUnchanged =
-              file.type != DocumentType.TEXT ||
-                  (current.newSectionTitle == state.newSectionTitle &&
-                      current.newSectionDescription == state.newSectionDescription)
           current.copy(
               file = updatedFile,
               isSaving = false,
               isSaved =
                   current.character == state.character &&
                       current.lore == state.lore &&
-                      loreDraftUnchanged,
+                      !hasDraftChanged(state, current),
               error = null,
           )
         }
@@ -527,6 +512,15 @@ class EditFileViewModel(
     return null
   }
 
+  /** Returns whether draft input changed between starting and completing the save. */
+  private fun hasDraftChanged(before: EditFileUiState, after: EditFileUiState): Boolean =
+      before.newStatName != after.newStatName ||
+          before.newStatValue != after.newStatValue ||
+          before.newActionName != after.newActionName ||
+          before.newActionDescription != after.newActionDescription ||
+          before.newSectionTitle != after.newSectionTitle ||
+          before.newSectionDescription != after.newSectionDescription
+
   private fun validateForSave(state: EditFileUiState): String? {
     val file = state.file ?: return LOAD_BEFORE_SAVE_ERROR
     return when (file.type) {
@@ -567,7 +561,7 @@ class EditFileViewModel(
     state.lore?.let { lore ->
       lore.sections.forEach { section ->
         if (section.title.isBlank()) {
-          put(EditFileField.LoreSectionTitle(section.sectionID), SECTION_TITLE_ERROR)
+          put(EditFileField.LoreSectionTitle(section.sectionID), LORE_SECTION_TITLE_ERROR)
         }
       }
     }
@@ -594,6 +588,14 @@ class EditFileViewModel(
   }
 
   internal companion object {
+    private val DRAFT_FIELDS =
+        setOf(
+            EditFileField.NewCharacterStatName,
+            EditFileField.NewCharacterStatValue,
+            EditFileField.NewCharacterActionName,
+            EditFileField.NewLoreSectionTitle,
+        )
+
     const val ACTION_NOT_FOUND_ERROR = "Action not found."
     const val ACTION_NAME_ERROR = "Action name cannot be empty."
     const val CHARACTER_REQUIRED_ERROR = "Load a character file before editing."
@@ -609,7 +611,6 @@ class EditFileViewModel(
     const val SAVE_ERROR = "Unable to save this file."
     const val READ_ONLY_ERROR = "You cannot edit a file you do not own."
     const val SECTION_NOT_FOUND_ERROR = "Section not found."
-    const val SECTION_TITLE_ERROR = "Section title cannot be empty."
     const val STAT_NOT_FOUND_ERROR = "Stat not found."
     const val STAT_NAME_ERROR = "Stat name cannot be empty."
     const val STAT_VALUE_ERROR = "Stat value must be a finite number."

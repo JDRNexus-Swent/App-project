@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.github.se.jdrnexus.ui.editor
 
 import androidx.compose.foundation.layout.Arrangement
@@ -11,10 +12,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -122,6 +129,54 @@ internal fun EditFileSectionHeading(
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+  }
+}
+
+/**
+ * Displays the inputs and confirmation action for adding an entry to an edit screen.
+ *
+ * @param title heading that identifies the new entry.
+ * @param confirmLabel text on the confirmation button.
+ * @param confirmTestTag test tag on the confirmation button.
+ * @param enabled whether the entry can be confirmed.
+ * @param onConfirm called when the confirmation button is pressed.
+ * @param content draft input fields.
+ */
+@Composable
+internal fun EditFileAddPanel(
+    title: String,
+    confirmLabel: String,
+    confirmTestTag: String,
+    enabled: Boolean,
+    onConfirm: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+  Surface(
+      modifier = Modifier.fillMaxWidth(),
+      shape = RoundedCornerShape(10.dp),
+      color = MaterialTheme.colorScheme.surfaceVariant,
+      tonalElevation = 1.dp,
+  ) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      Text(
+          text = title,
+          style = MaterialTheme.typography.labelLarge,
+          color = MaterialTheme.colorScheme.primary,
+      )
+      content()
+      OutlinedButton(
+          onClick = onConfirm,
+          enabled = enabled,
+          modifier = Modifier.fillMaxWidth().testTag(confirmTestTag),
+          shape = RoundedCornerShape(8.dp),
+      ) {
+        Icon(Icons.Default.Check, contentDescription = null)
+        Text(confirmLabel, modifier = Modifier.padding(start = 6.dp))
+      }
+    }
   }
 }
 

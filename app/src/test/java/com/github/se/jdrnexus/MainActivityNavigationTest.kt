@@ -28,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -749,8 +750,9 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.searchResult(loreFile.id)).performClick()
 
     waitForTag(C.Tag.edit_lore_list)
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_title).assertTextContains("Dragon Lore")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).assertIsNotEnabled()
   }
 
   @Test
@@ -762,8 +764,9 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.searchResult(loreFile.id)).performClick()
 
     waitForTag(C.Tag.edit_lore_list)
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).assertIsEnabled()
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_title).assertTextContains("Dragon Lore")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).assertIsEnabled()
   }
 
   @Test
@@ -943,6 +946,7 @@ class MainActivityNavigationTest {
     waitForTag(C.Tag.edit_lore_list)
 
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_title).performTextReplacement("Dragon Atlas")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("save")
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).performClick()
     waitForTag(C.Tag.search_open)
     composeTestRule.onNodeWithTag(C.Tag.search_open).performClick()
