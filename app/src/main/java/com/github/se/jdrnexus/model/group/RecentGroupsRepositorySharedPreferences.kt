@@ -55,8 +55,7 @@ class RecentGroupsRepositorySharedPreferences(
       synchronized(lock) {
         // Reads the file when this user's list was not loaded yet, so it is extended, not replaced.
         val current = lists.value[userId] ?: read(userId)
-        val updated =
-            (listOf(groupId) + current.filter { it != groupId }).take(MAX_STORED_RECENT_GROUPS)
+        val updated = current.withOpened(groupId)
         preferences.edit { putString(userId, updated.joinToString(ID_SEPARATOR)) }
         lists.update { it + (userId to updated) }
       }

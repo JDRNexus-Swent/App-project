@@ -24,3 +24,9 @@ interface RecentGroupsRepository {
    */
   suspend fun open(userId: String, groupId: String)
 }
+
+/**
+ * This list with [groupId] first, its older copy dropped, and at most [MAX_STORED_RECENT_GROUPS].
+ */
+internal fun List<String>.withOpened(groupId: String): List<String> =
+    (listOf(groupId) + filter { it != groupId }).take(MAX_STORED_RECENT_GROUPS)
