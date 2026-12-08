@@ -61,9 +61,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.github.se.jdrnexus.R
+import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.profile.ProfileStats
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.components.rememberImagePicker
 import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
@@ -75,6 +77,11 @@ import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
  * system back, or a bottom-bar tab) while [ProfileUiState.isSaving] is true first asks the user to
  * confirm, since leaving cancels the save or picture upload. The dialog closes by itself when the
  * save ends.
+ *
+ * Editing the profile needs the server: offline, Edit profile is disabled and a "Needs a
+ * connection" line under it explains why, in place of the error the failed load would show. If the
+ * connection drops while the edit form is open, Save and the picture picker are disabled with the
+ * same line under the form, and the drafts can still be typed.
  */
 @Composable
 fun ProfileScreen(
@@ -84,6 +91,7 @@ fun ProfileScreen(
     selectedTab: String = "Home",
 ) {
   val state by viewModel.uiState.collectAsState()
+  val isOnline by viewModel.isOnline.collectAsState()
   val pickPicture = rememberImagePicker(viewModel::updateProfilePicture)
   LaunchedEffect(viewModel) { viewModel.loadProfile() }
   // The exit waiting for confirmation: BACK_EXIT or the name of a tab. Saveable so the dialog
@@ -110,6 +118,7 @@ fun ProfileScreen(
 
   ProfileContent(
       state,
+      isOnline = isOnline,
       onRetry = viewModel::loadProfile,
       onStartEditing = viewModel::startEditing,
       onUsernameChange = viewModel::onUsernameChange,
@@ -150,6 +159,7 @@ private fun LeaveWhileSavingDialog(onLeave: () -> Unit, onStay: () -> Unit) {
 @Composable
 private fun ProfileContent(
     state: ProfileUiState,
+    isOnline: Boolean,
     onRetry: () -> Unit,
     onStartEditing: () -> Unit,
     onUsernameChange: (String) -> Unit,
@@ -184,21 +194,27 @@ private fun ProfileContent(
       if (state.isLoading) {
         CircularProgressIndicator(Modifier.testTag(C.Tag.profile_loading))
       } else {
-        state.errorMessage?.let { error ->
-          Text(
-              error,
-              Modifier.testTag(C.Tag.profile_error),
-              color = colors.error,
-          )
-          if (!profileLoaded && !state.isEditing) {
-            TextButton(
-                onClick = onRetry,
-                modifier = Modifier.testTag(C.Tag.profile_retry),
-            ) {
-              Text("Retry")
+        // Offline, any error comes from the missing connection (the load needs the server): the
+        // "Needs a connection" line says so instead of Firestore's raw message. Back online, a save
+        // stopped by the lost connection has to be made again: the error says so.
+        state.errorMessage
+            ?.takeIf { isOnline }
+            ?.let { error ->
+              Text(
+                  if (error == NEEDS_CONNECTION) stringResource(R.string.connection_lost)
+                  else error,
+                  Modifier.testTag(C.Tag.profile_error),
+                  color = colors.error,
+              )
+              if (!profileLoaded && !state.isEditing) {
+                TextButton(
+                    onClick = onRetry,
+                    modifier = Modifier.testTag(C.Tag.profile_retry),
+                ) {
+                  Text("Retry")
+                }
+              }
             }
-          }
-        }
         if (state.isSaving) {
           LinearProgressIndicator(Modifier.fillMaxWidth().testTag(C.Tag.profile_saving))
         }
@@ -206,10 +222,10 @@ private fun ProfileContent(
             pictureUrl = profile.pictureUrl,
             isEditable = state.isEditing,
             onPickPicture = onPickPicture,
-            enabled = !state.isSaving,
+            enabled = isOnline && !state.isSaving,
         )
         if (state.isEditing) {
-          ProfileEditor(state, onUsernameChange, onBioChange, onCancel, onSave)
+          ProfileEditor(state, isOnline, onUsernameChange, onBioChange, onCancel, onSave)
         } else {
           Text(
               profile.username.ifBlank { NO_USERNAME },
@@ -224,17 +240,19 @@ private fun ProfileContent(
               textAlign = TextAlign.Center,
           )
           ProfileStatistics(state.stats)
+          val canEdit = isOnline && !state.isSaving
           OutlinedButton(
               onClick = onStartEditing,
               modifier = Modifier.fillMaxWidth().testTag(C.Tag.profile_edit),
-              enabled = !state.isSaving,
-              border = BorderStroke(1.dp, colors.primary),
+              enabled = canEdit,
+              border = BorderStroke(1.dp, if (canEdit) colors.primary else colors.outline),
               colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary),
           ) {
             Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text("Edit profile")
           }
+          NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.profile_needs_connection)
         }
       }
     }
@@ -244,6 +262,7 @@ private fun ProfileContent(
 @Composable
 private fun ProfileEditor(
     state: ProfileUiState,
+    isOnline: Boolean,
     onUsernameChange: (String) -> Unit,
     onBioChange: (String) -> Unit,
     onCancel: () -> Unit,
@@ -279,11 +298,12 @@ private fun ProfileEditor(
     Button(
         onClick = onSave,
         modifier = Modifier.testTag(C.Tag.profile_save),
-        enabled = state.canSave && !state.isSaving,
+        enabled = isOnline && state.canSave && !state.isSaving,
     ) {
       Text("Save")
     }
   }
+  NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.profile_needs_connection)
 }
 
 @Composable

@@ -51,12 +51,12 @@ class EditFileLoreTest {
         }
       }
     }
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.LIST).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("save")
 
     composeTestRule.runOnIdle { isOnline = false }
 
     composeTestRule.onNodeWithTag(C.Tag.offline_banner, useUnmergedTree = true).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(EditFileLoreTestTags.BACK).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_back).assertIsDisplayed()
 
     composeTestRule.runOnIdle { isOnline = true }
 
