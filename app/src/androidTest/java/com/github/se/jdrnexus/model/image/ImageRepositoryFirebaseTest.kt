@@ -30,6 +30,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -63,9 +64,7 @@ class ImageRepositoryFirebaseTest {
     picked.forEach { resolver.delete(it, null, null) }
     runCatching { storedPicture().delete().awaitWithTimeout() }
     runCatching { storedRecordReference().delete().awaitWithTimeout() }
-    runCatching {
-      firestoreAs(ownerId).collection("documents").document(folderId).delete().awaitWithTimeout()
-    }
+    runCatching { storedRecordReference(folderId).delete().awaitWithTimeout() }
   }
 
   private fun repositoryAs(uid: String) =
@@ -106,11 +105,12 @@ class ImageRepositoryFirebaseTest {
   private suspend fun storedBytes() =
       storedPicture().getBytes(MAX_IMAGE_BYTES.toLong()).awaitWithTimeout()
 
-  private fun storedRecordReference() =
-      firestoreAs(ownerId).collection("documents").document(fileId)
+  /** The stored record [id], by default the image's. */
+  private fun storedRecordReference(id: String = fileId) =
+      firestoreAs(ownerId).collection("documents").document(id)
 
-  private suspend fun storedRecord(): JDRFile? =
-      storedRecordReference().get().awaitWithTimeout().toObject(JDRFile::class.java)
+  private suspend fun storedRecord(id: String = fileId): JDRFile? =
+      storedRecordReference(id).get().awaitWithTimeout().toObject(JDRFile::class.java)
 
   private fun errorOf(result: Result<*>) = (result.exceptionOrNull() as? ImageException)?.error
 
@@ -151,29 +151,6 @@ class ImageRepositoryFirebaseTest {
   }
 
   @Test
-  fun deleteImageRemovesThePictureAndTheFile() = runBlocking {
-    val created = upload().getOrThrow()
-
-    timed { owner.deleteImage(fileId) }.getOrThrow()
-
-    assertRefused(
-        "link after delete",
-        ImageError.NOT_FOUND,
-        timed { owner.getDownloadUrl(created) },
-    )
-  }
-
-  @Test
-  fun deleteImageCompletesWhenThePictureIsAlreadyGone() = runBlocking {
-    upload().getOrThrow()
-    storedPicture().delete().awaitWithTimeout()
-
-    timed { owner.deleteImage(fileId) }.getOrThrow()
-
-    assertNull(storedRecord())
-  }
-
-  @Test
   fun refusedUploadsLeaveNothingBehind() = runBlocking {
     val tooLarge = pick(ByteArray(MAX_IMAGE_BYTES + 1), "image/jpeg", "jpg")
     val gif = pick("GIF89a".toByteArray(), "image/gif", "gif")
@@ -205,19 +182,17 @@ class ImageRepositoryFirebaseTest {
     val other = repositoryAs("image-repo-other")
 
     assertEquals(ImageError.PERMISSION_DENIED, errorOf(timed { other.getDownloadUrl(created) }))
-    assertEquals(ImageError.PERMISSION_DENIED, errorOf(timed { other.deleteImage(fileId) }))
+    assertTrue(timed { other.deleteItemAndPictures(fileId) }.isFailure)
     assertArrayEquals(png, storedBytes())
     assertEquals(created, storedRecord())
   }
 
   @Test
-  fun missingOrNonImageFilesAreRefused() = runBlocking {
+  fun nonImageFilesHaveNoDownloadLink() = runBlocking {
     val text = imageFile().copy(type = DocumentType.TEXT, content = "Notes")
     timed { WorkspaceRepositoryFirestore(firestoreAs(ownerId)).createFile(text) }.getOrThrow()
 
-    assertEquals(ImageError.NOT_FOUND, errorOf(timed { owner.deleteImage("$run-missing") }))
     assertEquals(ImageError.NOT_AN_IMAGE, errorOf(timed { owner.getDownloadUrl(text) }))
-    assertEquals(ImageError.NOT_AN_IMAGE, errorOf(timed { owner.deleteImage(fileId) }))
     assertEquals(text, storedRecord())
   }
 
@@ -240,14 +215,7 @@ class ImageRepositoryFirebaseTest {
 
     assertEquals(StorageException.ERROR_OBJECT_NOT_FOUND, storageErrorCode { storedBytes() })
     assertNull(storedRecord())
-    assertNull(
-        firestoreAs(ownerId)
-            .collection("documents")
-            .document(folderId)
-            .get()
-            .awaitWithTimeout()
-            .toObject(JDRFile::class.java)
-    )
+    assertNull(storedRecord(folderId))
   }
 
   @Test
@@ -257,6 +225,17 @@ class ImageRepositoryFirebaseTest {
     timed { owner.deleteItemAndPictures(fileId) }.getOrThrow()
 
     assertEquals(StorageException.ERROR_OBJECT_NOT_FOUND, storageErrorCode { storedBytes() })
+    assertNull(storedRecord())
+  }
+
+  // A picture already gone counts as deleted, so a second call completes a half-finished delete.
+  @Test
+  fun deletingAnImageItemCompletesWhenThePictureIsAlreadyGone() = runBlocking {
+    upload().getOrThrow()
+    storedPicture().delete().awaitWithTimeout()
+
+    timed { owner.deleteItemAndPictures(fileId) }.getOrThrow()
+
     assertNull(storedRecord())
   }
 

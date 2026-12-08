@@ -2355,10 +2355,10 @@ class GroupWorkspaceViewModelTest {
       return Result.success(Unit)
     }
 
-    override suspend fun deleteFile(fileId: String): Result<Unit> {
-      files.remove(fileId)
+    override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> {
+      val deleted = listOfNotNull(files.remove(fileId))
       refresh()
-      return Result.success(Unit)
+      return Result.success(deleted)
     }
 
     // Like WorkspaceRepositoryFirestore.getFile: a missing file is null, not a failure.

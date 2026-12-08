@@ -51,12 +51,15 @@ interface WorkspaceRepository {
   suspend fun updateFile(edit: FileEdit, waitForServer: Boolean = false): Result<Unit>
 
   /**
-   * Permanently deletes a document from the database.
+   * Permanently deletes a document from the database: a folder with its content in its owner's
+   * Personal Space, leaving every group it is in, while the items of other members move up to the
+   * nearest surviving folder.
    *
    * @param fileId The unique identifier of the file to delete.
-   * @return A [Result] indicating success or failure.
+   * @return The files it deleted (the item, and for a folder its content), so a caller can clean up
+   *   what belongs to them, such as the pictures of images. On failure, nothing is deleted.
    */
-  suspend fun deleteFile(fileId: String): Result<Unit>
+  suspend fun deleteFile(fileId: String): Result<List<JDRFile>>
 
   /**
    * Retrieves a single file asynchronously without observing future changes.
