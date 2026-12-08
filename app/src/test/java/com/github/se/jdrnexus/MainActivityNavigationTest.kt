@@ -8,6 +8,10 @@ import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -178,6 +182,35 @@ class MainActivityNavigationTest {
 
     composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
     composeTestRule.onAllNodesWithTag(C.Tag.sign_in_submit).assertCountEquals(0)
+  }
+
+  @Test
+  fun aTappedReminderOpensItsGroupOnceSignedIn() {
+    var openedCalls = 0
+    showApp(
+        FakeAuthRepository(initialUser = FakeAuthRepository.TEST_USER),
+        groupRepository = groupRepository(),
+        groupToOpen = GAME_GROUP_ID,
+        onGroupOpened = { openedCalls++ },
+    )
+
+    waitForText("The Sunken Crown")
+    composeTestRule.runOnIdle { assertEquals(1, openedCalls) }
+  }
+
+  @Test
+  fun aTappedReminderIsDroppedWhenSignedOut() {
+    var openedCalls = 0
+    showApp(
+        FakeAuthRepository(initialUser = null),
+        groupRepository = groupRepository(),
+        groupToOpen = GAME_GROUP_ID,
+        onGroupOpened = { openedCalls++ },
+    )
+
+    composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("The Sunken Crown").assertCountEquals(0)
+    composeTestRule.runOnIdle { assertEquals(1, openedCalls) }
   }
 
   @Test
@@ -2426,6 +2459,8 @@ class MainActivityNavigationTest {
       plannedSessionRepository: FakePlannedSessionRepository = FakePlannedSessionRepository(),
       imageRepository: FakeImageRepository? = null,
       recentGroupsRepository: RecentGroupsRepository = FakeRecentGroupsRepository(),
+      groupToOpen: String? = null,
+      onGroupOpened: () -> Unit = {},
   ) {
     val context = ApplicationProvider.getApplicationContext<Context>()
     if (FirebaseApp.getApps(context).isEmpty()) {
@@ -2438,6 +2473,8 @@ class MainActivityNavigationTest {
             authRepository = repository,
         )
     composeTestRule.setContent {
+      // Cleared once handled, as MainActivity does.
+      var pendingGroup by remember { mutableStateOf(groupToOpen) }
       // The 3D die cannot render under Robolectric: the dice screen draws the flat one instead.
       CompositionLocalProvider(LocalDieView provides FlatDieView) {
         JDRNexusApp(
@@ -2459,6 +2496,11 @@ class MainActivityNavigationTest {
             plannedSessionRepository = plannedSessionRepository,
             imageRepository = imageRepository,
             recentGroupsRepository = recentGroupsRepository,
+            groupToOpen = pendingGroup,
+            onGroupOpened = {
+              pendingGroup = null
+              onGroupOpened()
+            },
         )
       }
     }

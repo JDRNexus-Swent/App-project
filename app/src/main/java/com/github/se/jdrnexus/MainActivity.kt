@@ -4,6 +4,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus
 
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -22,7 +23,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -69,6 +72,7 @@ import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepositoryProvider
 import com.github.se.jdrnexus.model.profile.ProfileRepository
 import com.github.se.jdrnexus.model.profile.ProfileRepositoryProvider
+import com.github.se.jdrnexus.model.sessionReminder.SessionReminderNotifications
 import com.github.se.jdrnexus.model.soundboard.Media3SoundboardPlayer
 import com.github.se.jdrnexus.model.soundboard.SoundboardRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.DocumentType
@@ -137,8 +141,13 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 class MainActivity : ComponentActivity() {
+  /** The group a tapped session reminder asked to open, until the app has opened it. */
+  private var groupToOpen by mutableStateOf<String?>(null)
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    // Not after a rotation: the group was already opened.
+    if (savedInstanceState == null) groupToOpen = intent.groupToOpen()
     enableEdgeToEdge()
     setContent {
       SampleAppTheme {
@@ -146,12 +155,19 @@ class MainActivity : ComponentActivity() {
             modifier = Modifier.fillMaxSize().semantics { testTag = C.Tag.main_screen_container },
             color = MaterialTheme.colorScheme.background,
         ) {
-          JDRNexusApp()
+          JDRNexusApp(groupToOpen = groupToOpen, onGroupOpened = { groupToOpen = null })
         }
       }
     }
   }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    groupToOpen = intent.groupToOpen()
+  }
 }
+
+private fun Intent.groupToOpen() = getStringExtra(SessionReminderNotifications.EXTRA_GROUP_ID)
 
 enum class AllRoutes {
   SignIn,
@@ -290,6 +306,9 @@ internal fun launchRouteFor(session: SessionState): AllRoutes? =
  *
  * Without a [startDestination], the app opens Home for a user still signed in from a previous
  * launch and SignIn otherwise, showing a loading indicator until the session is known.
+ *
+ * @param groupToOpen The group a tapped session reminder asked to open, or null.
+ * @param onGroupOpened Called once [groupToOpen] was handled, opened or dropped.
  */
 @Composable
 fun JDRNexusApp(
@@ -314,6 +333,8 @@ fun JDRNexusApp(
     plannedSessionRepository: PlannedSessionRepository? = null,
     imageRepository: ImageRepository? = null,
     recentGroupsRepository: RecentGroupsRepository? = null,
+    groupToOpen: String? = null,
+    onGroupOpened: () -> Unit = {},
 ) {
   val activeAuthViewModel = authViewModel ?: viewModel(factory = AuthViewModel.Factory)
   val activeAuthRepository = authRepository ?: AuthRepositoryFirebase()
@@ -481,6 +502,17 @@ fun JDRNexusApp(
       navController.showSignInAfterSessionEnded(currentRoute)
       activeAuthViewModel.onSessionEndHandled()
     }
+  }
+
+  // A tapped session reminder opens its group once the NavHost has a screen. Signed out (SignIn or
+  // SignUp shown), the request is dropped: the group is only readable by a signed-in member.
+  LaunchedEffect(groupToOpen, currentRoute) {
+    val groupId = groupToOpen ?: return@LaunchedEffect
+    if (currentRoute == null) return@LaunchedEffect
+    if (currentRoute != AllRoutes.SignIn.name && currentRoute != AllRoutes.SignUp.name) {
+      navigation.navigate(GroupWorkspaceRoute.createRoute(groupId)) { launchSingleTop = true }
+    }
+    onGroupOpened()
   }
 
   CompositionLocalProvider(LocalIsOnline provides isOnline) {
