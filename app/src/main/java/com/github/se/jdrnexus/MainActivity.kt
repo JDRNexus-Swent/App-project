@@ -599,6 +599,8 @@ fun JDRNexusApp(
                                   authRepository = activeAuthRepository,
                                   connectivityRepository = activeConnectivityRepository,
                                   plannedSessionRepository = activePlannedSessionRepository,
+                                  notificationRepository =
+                                      NotificationRepositoryProvider.repository,
                               )
                             }
                           }

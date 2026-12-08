@@ -89,6 +89,7 @@ import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModel
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModelInterface
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeDiceRepository
+import com.github.se.jdrnexus.utils.FakeNotificationRepository
 import com.github.se.jdrnexus.utils.FakeNotificationViewModel
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeProfileRepository
@@ -1225,6 +1226,7 @@ class MainActivityNavigationTest {
             repository,
             FakeConnectivityRepository(),
             FakePlannedSessionRepository(),
+            FakeNotificationRepository(),
         )
     val personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, repository)
     val editFileViewModel = EditFileViewModel(workspaceRepository)
@@ -2256,6 +2258,7 @@ class MainActivityNavigationTest {
             repository,
             FakeConnectivityRepository(),
             FakePlannedSessionRepository(),
+            FakeNotificationRepository(),
         )
     val editFileViewModel = EditFileViewModel(workspaceRepository)
     composeTestRule.setContent {

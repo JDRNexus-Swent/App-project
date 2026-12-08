@@ -29,6 +29,8 @@ import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.help.HelpSeenRepository
+import com.github.se.jdrnexus.model.notification.Notification
+import com.github.se.jdrnexus.model.notification.NotificationRepository
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.resources.C
@@ -380,6 +382,23 @@ class GameManagementScreenTest {
               override suspend fun saveNextSession(session: PlannedSession) = Result.success(Unit)
 
               override suspend fun cancelNextSession(groupId: String) = Result.success(Unit)
+            },
+            // Nobody joins a group in this test, so no notification is ever created.
+            object : NotificationRepository {
+              override fun getNewNotificationId() = error("Not used")
+
+              override suspend fun createNotification(notification: Notification) =
+                  error("Not used")
+
+              override fun getUserNotifications(userId: String) = error("Not used")
+
+              override suspend fun markAsRead(notificationId: String, userId: String) =
+                  error("Not used")
+
+              override suspend fun markAllAsRead(userId: String) = error("Not used")
+
+              override suspend fun deleteNotification(notificationId: String, userId: String) =
+                  error("Not used")
             },
         )
     // Already seen: the help would otherwise open by itself and cover the screen.

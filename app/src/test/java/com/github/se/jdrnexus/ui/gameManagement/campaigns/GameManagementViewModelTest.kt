@@ -11,9 +11,11 @@ import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.InvitationError
 import com.github.se.jdrnexus.model.group.InvitationException
+import com.github.se.jdrnexus.model.notification.NotificationType
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionError
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
+import com.github.se.jdrnexus.utils.FakeNotificationRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.plannedSession
@@ -47,7 +49,15 @@ class GameManagementViewModelTest {
       authRepository: AuthRepository,
       connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
       sessions: FakePlannedSessionRepository = FakePlannedSessionRepository(),
-  ) = GameManagementViewModel(groupRepository, authRepository, connectivity, sessions)
+      notifications: FakeNotificationRepository = FakeNotificationRepository(),
+  ) =
+      GameManagementViewModel(
+          groupRepository,
+          authRepository,
+          connectivity,
+          sessions,
+          notifications,
+      )
 
   // ==========================================
   // NEXT SESSIONS
@@ -992,6 +1002,67 @@ class GameManagementViewModelTest {
         listOf(SECOND_CODE to PLAYER.uid, FIRST_CODE to PLAYER.uid),
         repository.joinCalls,
     )
+  }
+
+  // ==========================================
+  // NOTIFYING THE GAME MASTER OF A JOIN
+  // ==========================================
+
+  @Test
+  fun joinNotifiesOnlyTheGameMaster() = runTest {
+    val repository =
+        InvitationGroupRepository(listOf(JOINABLE_GROUP)).apply {
+          addInvitation(FIRST_CODE, JOINABLE_GROUP.id)
+        }
+    val notifications = FakeNotificationRepository()
+    val viewModel =
+        createViewModel(repository, FakeAuthRepository(PLAYER), notifications = notifications)
+    runCurrent()
+
+    viewModel.joinGroup(FIRST_CODE)
+    runCurrent()
+
+    val notification = notifications.created.single()
+    assertEquals(JOINABLE_GROUP.gameMasterId, notification.userId)
+    assertEquals(PLAYER.uid, notification.senderId)
+    assertEquals(NotificationType.MEMBERSHIP_CHANGE, notification.type)
+    assertEquals(JOINABLE_GROUP.id, notification.groupId)
+  }
+
+  @Test
+  fun joinStaysJoinedWhenTheNotificationFails() = runTest {
+    val repository =
+        InvitationGroupRepository(listOf(JOINABLE_GROUP)).apply {
+          addInvitation(FIRST_CODE, JOINABLE_GROUP.id)
+        }
+    val notifications =
+        FakeNotificationRepository().apply { createFailure = IllegalStateException("offline") }
+    val viewModel =
+        createViewModel(repository, FakeAuthRepository(PLAYER), notifications = notifications)
+    runCurrent()
+
+    viewModel.joinGroup(FIRST_CODE)
+    runCurrent()
+
+    assertEquals(JoinState.Joined(JOINABLE_GROUP.id), viewModel.uiState.value.joinState)
+  }
+
+  @Test
+  fun failedJoinCreatesNoNotification() = runTest {
+    val repository =
+        InvitationGroupRepository(listOf(JOINABLE_GROUP)).apply {
+          addInvitation(FIRST_CODE, JOINABLE_GROUP.id)
+          joinFailure = InvitationException(InvitationError.NETWORK)
+        }
+    val notifications = FakeNotificationRepository()
+    val viewModel =
+        createViewModel(repository, FakeAuthRepository(PLAYER), notifications = notifications)
+    runCurrent()
+
+    viewModel.joinGroup(FIRST_CODE)
+    runCurrent()
+
+    assertTrue(notifications.created.isEmpty())
   }
 
   @Test

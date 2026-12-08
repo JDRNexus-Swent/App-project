@@ -20,6 +20,7 @@ import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewModel
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
+import com.github.se.jdrnexus.utils.FakeNotificationRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
 import java.util.UUID
@@ -108,6 +109,7 @@ class MainActivityFirebaseNavigationTest {
             authRepository,
             FakeConnectivityRepository(),
             FakePlannedSessionRepository(),
+            FakeNotificationRepository(),
         )
     val email = "campaign-${UUID.randomUUID()}@example.com"
     composeTestRule.setContent {

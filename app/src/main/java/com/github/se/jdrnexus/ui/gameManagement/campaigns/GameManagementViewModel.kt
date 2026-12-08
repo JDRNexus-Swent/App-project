@@ -3,6 +3,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
@@ -15,6 +16,9 @@ import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.InvitationCodes
 import com.github.se.jdrnexus.model.group.InvitationError
 import com.github.se.jdrnexus.model.group.InvitationException
+import com.github.se.jdrnexus.model.notification.Notification
+import com.github.se.jdrnexus.model.notification.NotificationRepository
+import com.github.se.jdrnexus.model.notification.NotificationType
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
@@ -30,6 +34,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -155,12 +160,14 @@ data class GameManagementUiState(
  * @param authRepository Provides the current signed-in user and account changes.
  * @param connectivityRepository Tells whether the device is online.
  * @param plannedSessionRepository Provides the next session of each of the user's groups.
+ * @param notificationRepository Tells a group's Game Master when the user joins it.
  */
 class GameManagementViewModel(
     private val groupRepository: GroupRepository,
     private val authRepository: AuthRepository,
     private val connectivityRepository: ConnectivityRepository,
     private val plannedSessionRepository: PlannedSessionRepository,
+    private val notificationRepository: NotificationRepository,
 ) : ViewModel(), GroupInvitationVM {
 
   private val _uiState = MutableStateFlow(GameManagementUiState())
@@ -453,6 +460,29 @@ class GameManagementViewModel(
               onFailure = { failure -> JoinState.Error(failure.toInvitationError()) },
           )
       _uiState.update { it.copy(joinState = joinState) }
+      result.onSuccess { group -> notifyGameMasterOfJoin(group, requireNotNull(userId)) }
+    }
+  }
+
+  /**
+   * Tells [group]'s Game Master that [playerId] joined it. Best effort: the join already succeeded,
+   * so a failed write is only logged and never changes [JoinState].
+   */
+  private suspend fun notifyGameMasterOfJoin(group: CampaignGroup, playerId: String) {
+    if (group.gameMasterId.isBlank() || group.gameMasterId == playerId) return
+    val playerName = authRepository.authState.first()?.username?.takeIf(String::isNotBlank)
+    val notification =
+        Notification(
+            id = notificationRepository.getNewNotificationId(),
+            userId = group.gameMasterId,
+            senderId = playerId,
+            type = NotificationType.MEMBERSHIP_CHANGE,
+            title = JOIN_NOTIFICATION_TITLE,
+            message = "${playerName ?: UNKNOWN_PLAYER_NAME} joined ${group.name}.",
+            groupId = group.id,
+        )
+    notificationRepository.createNotification(notification).onFailure { failure ->
+      Log.w(TAG, "Unable to notify the Game Master of the join", failure)
     }
   }
 
@@ -534,4 +564,14 @@ class GameManagementViewModel(
         is OfflineException -> InvitationError.OFFLINE
         else -> InvitationError.NETWORK
       }
+
+  private companion object {
+    const val TAG = "GameManagementViewModel"
+
+    /** Title of the notification the Game Master receives when a player joins their group. */
+    const val JOIN_NOTIFICATION_TITLE = "New player"
+
+    /** Name used in that notification when the player has no username. */
+    const val UNKNOWN_PLAYER_NAME = "A new player"
+  }
 }
