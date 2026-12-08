@@ -5,6 +5,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -18,7 +19,6 @@ import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,12 +29,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
 
 /**
  * Content of Home's Near you section (the layout draws the header): the adventures of [state], or
@@ -97,7 +99,7 @@ private fun Context.hasLocationPermission(): Boolean =
     listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         .any { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
 
-/** An outlined card with an [icon] and the text [textRes] (tagged [tag]), then [action] if any. */
+/** A card with an [icon] and the text [textRes] (tagged [tag]), then [action] if any. */
 @Composable
 private fun NearYouMessage(
     icon: ImageVector,
@@ -105,7 +107,7 @@ private fun NearYouMessage(
     tag: String,
     action: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-  OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+  Box(modifier = Modifier.fillMaxWidth().homeCard(gameManagementColors())) {
     Column(modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 8.dp)) {
       Row(
           horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -136,15 +138,17 @@ private fun ColumnScope.NearYouAction(labelRes: Int, tag: String, onClick: () ->
   }
 }
 
-/** An outlined row with the adventure's title and Game Master, and its distance from the user. */
+/** A card row with the adventure's title and Game Master, and its distance from the user. */
 @Composable
 private fun AdventureRow(adventure: NearYouAdventure) {
-  OutlinedCard(
+  val colors = gameManagementColors()
+  Box(
       // Merged so a screen reader reads the row as one item and tests find its texts on the tag.
       modifier =
           Modifier.fillMaxWidth()
               .semantics(mergeDescendants = true) {}
               .testTag(C.Tag.nearYouAdventure(adventure.id))
+              .homeCard(colors)
   ) {
     Row(
         modifier = Modifier.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -155,7 +159,8 @@ private fun AdventureRow(adventure: NearYouAdventure) {
         Text(
             text = adventure.title,
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            fontFamily = FontFamily.Serif,
+            color = colors.text,
             maxLines = 1,
         )
         Text(
