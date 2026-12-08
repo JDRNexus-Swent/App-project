@@ -469,7 +469,6 @@ class GameManagementViewModel(
    * so a failed write is only logged and never changes [JoinState].
    */
   private suspend fun notifyGameMasterOfJoin(group: CampaignGroup, playerId: String) {
-    if (group.gameMasterId.isBlank() || group.gameMasterId == playerId) return
     val playerName = authRepository.authState.first()?.username?.takeIf(String::isNotBlank)
     val notification =
         Notification(
@@ -565,13 +564,13 @@ class GameManagementViewModel(
         else -> InvitationError.NETWORK
       }
 
-  private companion object {
-    const val TAG = "GameManagementViewModel"
+  companion object {
+    private const val TAG = "GameManagementViewModel"
 
     /** Title of the notification the Game Master receives when a player joins their group. */
-    const val JOIN_NOTIFICATION_TITLE = "New player"
+    private const val JOIN_NOTIFICATION_TITLE = "New player"
 
     /** Name used in that notification when the player has no username. */
-    const val UNKNOWN_PLAYER_NAME = "A new player"
+    internal const val UNKNOWN_PLAYER_NAME = "A new player"
   }
 }

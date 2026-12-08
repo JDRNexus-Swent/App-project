@@ -1066,6 +1066,50 @@ class GameManagementViewModelTest {
   }
 
   @Test
+  fun joinNotificationNamesThePlayer() = runTest {
+    val repository =
+        InvitationGroupRepository(listOf(JOINABLE_GROUP)).apply {
+          addInvitation(FIRST_CODE, JOINABLE_GROUP.id)
+        }
+    val notifications = FakeNotificationRepository()
+    val viewModel =
+        createViewModel(repository, FakeAuthRepository(NAMED_PLAYER), notifications = notifications)
+    runCurrent()
+
+    viewModel.joinGroup(FIRST_CODE)
+    runCurrent()
+
+    assertEquals(
+        "${NAMED_PLAYER.username} joined ${JOINABLE_GROUP.name}.",
+        notifications.created.single().message,
+    )
+  }
+
+  @Test
+  fun joinNotificationUsesAPlaceholderForABlankUsername() = runTest {
+    val repository =
+        InvitationGroupRepository(listOf(JOINABLE_GROUP)).apply {
+          addInvitation(FIRST_CODE, JOINABLE_GROUP.id)
+        }
+    val notifications = FakeNotificationRepository()
+    val viewModel =
+        createViewModel(
+            repository,
+            FakeAuthRepository(BLANK_NAMED_PLAYER),
+            notifications = notifications,
+        )
+    runCurrent()
+
+    viewModel.joinGroup(FIRST_CODE)
+    runCurrent()
+
+    assertEquals(
+        "${GameManagementViewModel.UNKNOWN_PLAYER_NAME} joined ${JOINABLE_GROUP.name}.",
+        notifications.created.single().message,
+    )
+  }
+
+  @Test
   fun secondJoinWhileJoiningIsIgnored() = runTest {
     val repository =
         InvitationGroupRepository(listOf(JOINABLE_GROUP)).apply {
@@ -1290,6 +1334,12 @@ class GameManagementViewModelTest {
 
     val GM = AuthUser("gm-1", null, null)
     val PLAYER = AuthUser("player-1", null, null)
+
+    /** [PLAYER] with a username, for the text of the join notification. */
+    val NAMED_PLAYER = PLAYER.copy(username = "Bob")
+
+    /** [PLAYER] whose username is only spaces: the notification must not show it. */
+    val BLANK_NAMED_PLAYER = PLAYER.copy(username = "  ")
 
     /** Managed by [GM]. */
     val GM_GROUP =
