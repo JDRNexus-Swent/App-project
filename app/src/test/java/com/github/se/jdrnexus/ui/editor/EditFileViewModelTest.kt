@@ -49,6 +49,7 @@ class EditFileViewModelTest {
       """{"version":1,"type":"character","character":{"name":"Jean-claude","stats":[{"statID":"strength","name":"Strength","value":16},{"statID":"dexterity","name":"Dexterity","value":12}],"actions":[{"actionID":"sword_attack","name":"Sword Attack","description":"Attack"},{"actionID":"heavy_strike","name":"Heavy Strike","description":"Strike"}],"hp":{"current":18,"max":24}}}"""
   private val loreJson =
       """{"version":1,"type":"lore","title":"The Kingdom","sections":[{"sectionID":"history","title":"History","content":"Founded long ago."},{"sectionID":"king","title":"The King","content":"Rules today."}]}"""
+  private val loreFile = JDRFile(id = "lore", type = DocumentType.TEXT, content = loreJson)
 
   @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
@@ -659,8 +660,7 @@ class EditFileViewModelTest {
 
   @Test
   fun loreTitleAndSectionsAreUpdatedIndividuallyBySectionId() = runTest {
-    val viewModel =
-        loadedViewModel(JDRFile(id = "lore", type = DocumentType.TEXT, content = loreJson))
+    val viewModel = loadedViewModel(loreFile)
 
     viewModel.updateLoreTitle("A New Realm")
     viewModel.onAddLoreSectionTitleChange("Geography")
@@ -686,8 +686,7 @@ class EditFileViewModelTest {
 
   @Test
   fun addingLoreSectionWithoutATitleKeepsTheDraftAndShowsAFieldError() = runTest {
-    val viewModel =
-        loadedViewModel(JDRFile(id = "lore", type = DocumentType.TEXT, content = loreJson))
+    val viewModel = loadedViewModel(loreFile)
     val lore = viewModel.uiState.value.lore
     viewModel.onAddLoreSectionDescriptionChange("Draft description")
 
@@ -710,8 +709,7 @@ class EditFileViewModelTest {
 
   @Test
   fun correctingLoreDraftTitleClearsOnlyItsOwnError() = runTest {
-    val viewModel =
-        loadedViewModel(JDRFile(id = "lore", type = DocumentType.TEXT, content = loreJson))
+    val viewModel = loadedViewModel(loreFile)
     viewModel.updateLoreSectionTitle("history", "")
     viewModel.onAddLoreSectionTitleChange("  ")
     val existingField = EditFileField.LoreSectionTitle("history")
@@ -733,18 +731,38 @@ class EditFileViewModelTest {
   }
 
   @Test
+  fun blankLoreDraftTitleClearsTheGeneralError() = runTest {
+    val viewModel = loadedViewModel(loreFile)
+    viewModel.removeLoreSection("missing")
+    assertEquals(EditFileViewModel.SECTION_NOT_FOUND_ERROR, viewModel.uiState.value.error)
+
+    viewModel.onAddLoreSectionTitleChange(" ")
+
+    assertNull(viewModel.uiState.value.error)
+  }
+
+  @Test
+  fun blankLoreDraftTitleResetsSavedState() = runTest {
+    val viewModel = loadedViewModel(loreFile)
+    viewModel.saveJDRfile()
+    runCurrent()
+    assertTrue(viewModel.uiState.value.isSaved)
+
+    viewModel.onAddLoreSectionTitleChange(" ")
+
+    assertFalse(viewModel.uiState.value.isSaved)
+  }
+
+  @Test
   fun confirmingLoreDraftClearsInputsAndTheNewSectionSurvivesReopening() = runTest {
-    val file = JDRFile(id = "lore", type = DocumentType.TEXT, content = loreJson)
-    val repository = FakeRepository(file)
-    val viewModel = loadedViewModel(file, repository)
+    val repository = FakeRepository(loreFile)
+    val viewModel = loadedViewModel(loreFile, repository)
     viewModel.onAddLoreSectionTitleChange("  Geography  ")
     viewModel.onAddLoreSectionDescriptionChange("First line\nSecond line  ")
 
     viewModel.addLoreSection()
     val added = viewModel.uiState.value
-    viewModel.saveJDRfile()
-    runCurrent()
-    val reopened = loadedViewModel(repository.updatedFiles.single())
+    val reopened = saveAndReopen(viewModel, repository)
 
     assertEquals("", added.newSectionTitle)
     assertEquals("", added.newSectionDescription)
@@ -757,9 +775,8 @@ class EditFileViewModelTest {
 
   @Test
   fun savingLoreIgnoresInvalidDraftButRequiresValidExistingSections() = runTest {
-    val file = JDRFile(id = "lore", type = DocumentType.TEXT, content = loreJson)
-    val repository = FakeRepository(file)
-    val viewModel = loadedViewModel(file, repository)
+    val repository = FakeRepository(loreFile)
+    val viewModel = loadedViewModel(loreFile, repository)
     viewModel.updateLoreTitle("The Atlas")
     viewModel.updateLoreSectionTitle("history", "")
     viewModel.onAddLoreSectionDescriptionChange("Unconfirmed description")
@@ -778,9 +795,7 @@ class EditFileViewModelTest {
     )
 
     viewModel.updateLoreSectionTitle("history", "Origins")
-    viewModel.saveJDRfile()
-    runCurrent()
-    val reopened = loadedViewModel(repository.updatedFiles.single())
+    val reopened = saveAndReopen(viewModel, repository)
 
     assertTrue(viewModel.uiState.value.isSaved)
     assertEquals("Unconfirmed description", viewModel.uiState.value.newSectionDescription)
@@ -793,8 +808,7 @@ class EditFileViewModelTest {
 
   @Test
   fun editingOrRemovingAnUnknownLoreSectionReportsAnError() = runTest {
-    val viewModel =
-        loadedViewModel(JDRFile(id = "lore", type = DocumentType.TEXT, content = loreJson))
+    val viewModel = loadedViewModel(loreFile)
 
     viewModel.updateLoreSectionTitle("missing", "Title")
     assertEquals(EditFileViewModel.SECTION_NOT_FOUND_ERROR, viewModel.uiState.value.error)
@@ -884,9 +898,8 @@ class EditFileViewModelTest {
 
   @Test
   fun saveReportsValidationAndRepositoryErrors() = runTest {
-    val invalidFile = JDRFile(id = "lore", type = DocumentType.TEXT, content = loreJson)
-    val validationRepo = FakeRepository(invalidFile)
-    val invalid = loadedViewModel(invalidFile, validationRepo)
+    val validationRepo = FakeRepository(loreFile)
+    val invalid = loadedViewModel(loreFile, validationRepo)
     invalid.updateLoreSectionTitle("history", " ")
     invalid.saveJDRfile()
     runCurrent()
@@ -898,10 +911,10 @@ class EditFileViewModelTest {
 
     val failingRepo =
         FakeRepository(
-            invalidFile,
+            loreFile,
             updateFailure = IllegalStateException("Write denied"),
         )
-    val failing = loadedViewModel(invalidFile, failingRepo)
+    val failing = loadedViewModel(loreFile, failingRepo)
     failing.updateLoreTitle("Valid title")
     failing.saveJDRfile()
     runCurrent()
@@ -942,7 +955,6 @@ class EditFileViewModelTest {
     )
     assertTrue(character.uiState.value.fieldErrors.isEmpty())
 
-    val loreFile = JDRFile(id = "lore", type = DocumentType.TEXT, content = loreJson)
     val loreRepository = FakeRepository(loreFile)
     val lore = loadedViewModel(loreFile, loreRepository)
     lore.updateLoreTitle("")
@@ -982,10 +994,8 @@ class EditFileViewModelTest {
     viewModel.removeCharacterStat("dexterity")
 
     assertEquals(emptyMap<EditFileField, String>(), viewModel.uiState.value.fieldErrors)
-    viewModel.saveJDRfile()
-    runCurrent()
+    val reopened = saveAndReopen(viewModel, repository)
     assertTrue(viewModel.uiState.value.isSaved)
-    val reopened = loadedViewModel(repository.updatedFiles.single())
     assertEquals(
         listOf(CharacterStat("strength", "Strength", 16.0)),
         reopened.uiState.value.character?.stats,
@@ -1008,10 +1018,8 @@ class EditFileViewModelTest {
     viewModel.removeCharacterAction("sword_attack")
 
     assertEquals(emptyMap<EditFileField, String>(), viewModel.uiState.value.fieldErrors)
-    viewModel.saveJDRfile()
-    runCurrent()
+    val reopened = saveAndReopen(viewModel, repository)
     assertTrue(viewModel.uiState.value.isSaved)
-    val reopened = loadedViewModel(repository.updatedFiles.single())
     assertEquals(
         listOf(CharacterAction("heavy_strike", "Heavy Strike", "Strike")),
         reopened.uiState.value.character?.actions,
@@ -1020,9 +1028,8 @@ class EditFileViewModelTest {
 
   @Test
   fun removingLoreSectionWithErrorClearsErrorsAndAllowsSaving() = runTest {
-    val file = JDRFile(id = "lore", type = DocumentType.TEXT, content = loreJson)
-    val repository = FakeRepository(file)
-    val viewModel = loadedViewModel(file, repository)
+    val repository = FakeRepository(loreFile)
+    val viewModel = loadedViewModel(loreFile, repository)
     viewModel.updateLoreSectionTitle("history", "")
     assertEquals(
         mapOf(EditFileField.LoreSectionTitle("history") to EditFileViewModel.SECTION_TITLE_ERROR),
@@ -1032,10 +1039,8 @@ class EditFileViewModelTest {
     viewModel.removeLoreSection("history")
 
     assertEquals(emptyMap<EditFileField, String>(), viewModel.uiState.value.fieldErrors)
-    viewModel.saveJDRfile()
-    runCurrent()
+    val reopened = saveAndReopen(viewModel, repository)
     assertTrue(viewModel.uiState.value.isSaved)
-    val reopened = loadedViewModel(repository.updatedFiles.single())
     assertEquals(
         listOf(LoreSection("king", "The King", "Rules today.")),
         reopened.uiState.value.lore?.sections,
@@ -1202,7 +1207,6 @@ class EditFileViewModelTest {
 
   @Test
   fun saveErrorWithoutMessageFallsBackToGenericText() = runTest {
-    val loreFile = JDRFile(id = "lore", type = DocumentType.TEXT, content = loreJson)
     val saveFailureViewModel =
         loadedViewModel(loreFile, FakeRepository(loreFile, updateFailure = IllegalStateException()))
     saveFailureViewModel.updateLoreTitle("A New Realm")
@@ -1347,7 +1351,6 @@ class EditFileViewModelTest {
 
   @Test
   fun editingTheWrongFileTypeReportsAnError() = runTest {
-    val loreFile = JDRFile(id = "lore", type = DocumentType.TEXT, content = loreJson)
     val characterFile =
         JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
     val characterEdits: List<(EditFileViewModel) -> Unit> =
@@ -1466,6 +1469,16 @@ class EditFileViewModelTest {
 
     // A blank title falls back to the default lore name.
     assertEquals(listOf(DEFAULT_LORE_NAME), repository.updatedFiles.map { it.name })
+  }
+
+  /** Saves [viewModel] and reopens the file recorded by [repository] in a new editor. */
+  private fun TestScope.saveAndReopen(
+      viewModel: EditFileViewModel,
+      repository: FakeRepository,
+  ): EditFileViewModel {
+    viewModel.saveJDRfile()
+    runCurrent()
+    return loadedViewModel(repository.updatedFiles.single())
   }
 
   private fun TestScope.loadedViewModel(

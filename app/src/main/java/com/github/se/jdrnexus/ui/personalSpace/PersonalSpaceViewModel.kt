@@ -2,22 +2,31 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.personalSpace
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthRepositoryFirebase
+import com.github.se.jdrnexus.model.image.ImageError
+import com.github.se.jdrnexus.model.image.ImageRepository
+import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
+import com.github.se.jdrnexus.model.image.toImageError
 import com.github.se.jdrnexus.model.sheet.DEFAULT_CHARACTER_NAME
 import com.github.se.jdrnexus.model.sheet.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.workspace.DEFAULT_FILE_SORT_ORDER
 import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.isContainer
+import com.github.se.jdrnexus.model.workspace.sortedFor
 import com.github.se.jdrnexus.model.workspace.toEdit
 import com.github.se.jdrnexus.ui.components.ItemErrors
 import com.github.se.jdrnexus.ui.components.LoadState
+import com.github.se.jdrnexus.ui.image.ImageUploadState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -43,6 +52,8 @@ import kotlinx.coroutines.launch
  * - renamingItemId is the folder whose rename dialog is open, or null when it is closed.
  * - isCreatingFile is true while a character or lore sheet is being created; the add menu's sheet
  *   entries are disabled meanwhile.
+ * - sortOrder is the order of items; it stays the same across folders.
+ * - imageUpload is the image being added by [PersonalSpaceViewModel.uploadImage].
  */
 data class PersonalSpaceUiState(
     val items: List<JDRFile> = emptyList(),
@@ -60,13 +71,26 @@ data class PersonalSpaceUiState(
     val renameError: String = "",
     val isRenaming: Boolean = false,
     val isCreatingFile: Boolean = false,
+    val sortOrder: FileSortOrder = DEFAULT_FILE_SORT_ORDER,
+    val imageUpload: ImageUploadState = ImageUploadState(),
 )
 
 // ============ Definition of the ViewModel ============
+/**
+ * ViewModel of the Personal Space screen.
+ *
+ * @param imageRepository Stores added images; null uses [ImageRepositoryProvider.repository],
+ *   resolved at the first upload so that a ViewModel built without Firebase never touches it.
+ */
 class PersonalSpaceViewModel(
     private val repository: WorkspaceRepository = WorkspaceRepositoryProvider.repository,
     private val authRepository: AuthRepository = AuthRepositoryFirebase(),
+    imageRepository: ImageRepository? = null,
 ) : ViewModel() {
+
+  private val images: ImageRepository by lazy {
+    imageRepository ?: ImageRepositoryProvider.repository
+  }
 
   // ============ Internal variables/functions ============
   private val _uiState = MutableStateFlow(PersonalSpaceUiState())
@@ -159,7 +183,9 @@ class PersonalSpaceViewModel(
                 requireUid(),
             )
         files.collect { items ->
-          _uiState.update { it.copy(items = items, loadState = LoadState.Success) }
+          _uiState.update {
+            it.copy(items = items.sortedFor(it.sortOrder), loadState = LoadState.Success)
+          }
         }
       } catch (e: CancellationException) {
         throw e // never swallow cancellation
@@ -168,6 +194,13 @@ class PersonalSpaceViewModel(
         _uiState.update { it.copy(loadState = LoadState.Error(message)) }
       }
     }
+  }
+
+  // ============ Sorting functions ============
+
+  /** Orders the items by [order] right away; the folders opened next follow it too. */
+  fun onSortOrderSelected(order: FileSortOrder) {
+    _uiState.update { it.copy(sortOrder = order, items = it.items.sortedFor(order)) }
   }
 
   // ============ Seelction/Navigation functions ============
@@ -423,6 +456,61 @@ class PersonalSpaceViewModel(
       currentCoroutineContext().ensureActive()
       navigateToEditFile(file)
     }
+  }
+
+  // ============ Image functions ============
+
+  /**
+   * Call when the user picked the picture [image] from "New image". Closes the add menu and adds
+   * the picture as an image file named [name] to the current folder, through
+   * [ImageRepository.uploadImage]. Does nothing while another upload runs, so a double tap uploads
+   * once.
+   *
+   * [PersonalSpaceUiState.imageUpload] holds the progress while it runs; on failure it holds the
+   * [ImageError] until [onImageUploadErrorShown]. On success the item-list flow loaded by
+   * [fetchItems] shows the new file. Signing out, or leaving the Personal Space screen for an
+   * earlier screen (back at the root or any bottom-bar tab: this clears the ViewModel;
+   * `PersonalSpaceScreen` asks first), cancels the upload, and the repository then deletes the
+   * partial picture. Opening a file keeps it running.
+   */
+  fun uploadImage(image: Uri, name: String) {
+    if (_uiState.value.imageUpload.isUploading) return
+    val parentFolderId = _uiState.value.currentFolderId
+    _uiState.update {
+      it.copy(isAddMenuExpanded = false, imageUpload = ImageUploadState(progress = 0f))
+    }
+    launchAction {
+      var error: ImageError? = null
+      try {
+        // A blank owner makes uploadImage fail with NOT_SIGNED_IN.
+        val file =
+            JDRFile(
+                id = repository.getNewUid(),
+                name = name,
+                ownerId = authRepository.authState.first()?.uid.orEmpty(),
+                personalParentId = parentFolderId,
+                type = DocumentType.IMAGE,
+            )
+        error =
+            images
+                .uploadImage(file, image) { progress ->
+                  _uiState.update { it.copy(imageUpload = ImageUploadState(progress = progress)) }
+                }
+                .exceptionOrNull()
+                ?.toImageError()
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        error = e.toImageError()
+      } finally {
+        _uiState.update { it.copy(imageUpload = ImageUploadState(error = error)) }
+      }
+    }
+  }
+
+  /** Call once the screen has shown [PersonalSpaceUiState.imageUpload]'s error. */
+  fun onImageUploadErrorShown() {
+    _uiState.update { it.copy(imageUpload = it.imageUpload.copy(error = null)) }
   }
 
   internal companion object {

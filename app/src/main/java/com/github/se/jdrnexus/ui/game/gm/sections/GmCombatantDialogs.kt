@@ -55,6 +55,8 @@ import com.github.se.jdrnexus.ui.game.gm.Combatant
  * @param playerSheets The players' sheets of the group.
  * @param enemySheets The GM's own sheets of the group, used as enemy templates.
  * @param playerSheetIdsInCombat Sheets of [playerSheets] already in the combat.
+ * @param isOnline Whether the device is online. Adding saves the combat on the server, so Add is
+ *   disabled offline, e.g. when the connection drops with the dialog open.
  * @param renderAsWindow Whether the dialog opens in its own window; tests render it inline.
  * @param onDismiss Closes the dialog without adding anyone.
  * @param onAddPlayer Receives the chosen player sheet ID and the typed initiative.
@@ -65,6 +67,7 @@ internal fun AddCombatantDialog(
     playerSheets: List<CombatSheet>,
     enemySheets: List<CombatSheet>,
     playerSheetIdsInCombat: Set<String>,
+    isOnline: Boolean,
     renderAsWindow: Boolean,
     onDismiss: () -> Unit,
     onAddPlayer: (sheetId: String, initiative: Int) -> Unit,
@@ -93,7 +96,7 @@ internal fun AddCombatantDialog(
                 val value = parsedInitiative ?: return@Button
                 if (selectedIsEnemy) onAddEnemy(sheetId, value) else onAddPlayer(sheetId, value)
               },
-              enabled = selectedSheetId != null && parsedInitiative != null,
+              enabled = isOnline && selectedSheetId != null && parsedInitiative != null,
               modifier = Modifier.testTag(C.Tag.game_gm_add_combatant_confirm),
           ) {
             Text(stringResource(R.string.game_gm_add))
@@ -164,6 +167,8 @@ internal fun AddCombatantDialog(
  * survives rotation.
  *
  * @param combatant The combatant whose initiative changes.
+ * @param isOnline Whether the device is online. Saving changes the combat on the server, so Save is
+ *   disabled offline, e.g. when the connection drops with the dialog open.
  * @param renderAsWindow Whether the dialog opens in its own window; tests render it inline.
  * @param onDismiss Closes the dialog without changing anything.
  * @param onSave Receives the new initiative.
@@ -171,6 +176,7 @@ internal fun AddCombatantDialog(
 @Composable
 internal fun InitiativeDialog(
     combatant: Combatant,
+    isOnline: Boolean,
     renderAsWindow: Boolean,
     onDismiss: () -> Unit,
     onSave: (Int) -> Unit,
@@ -188,7 +194,7 @@ internal fun InitiativeDialog(
         TextButton(onClick = onDismiss) { Text(stringResource(R.string.game_gm_cancel)) }
         Button(
             onClick = { parsedInitiative?.let(onSave) },
-            enabled = parsedInitiative != null,
+            enabled = isOnline && parsedInitiative != null,
             modifier = Modifier.testTag(C.Tag.game_gm_initiative_save),
         ) {
           Text(stringResource(R.string.game_gm_save))

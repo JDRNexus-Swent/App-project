@@ -93,13 +93,9 @@ class EditFileLoreTest {
     composeTestRule.setContent {
       SampleAppTheme { EditFileLore(viewModel = viewModel, onBack = {}, onSaved = {}) }
     }
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
+    enterSectionDraft(title = "  ", description = "A draft")
     composeTestRule.onNodeWithText("New section").assertIsDisplayed()
 
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_title).performTextReplacement("  ")
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_lore_new_section_description)
-        .performTextReplacement("A draft")
     val draftControls =
         listOf(C.Tag.edit_lore_new_section_description, C.Tag.edit_lore_confirm_add_section)
     val offsets = verticalOffsets(C.Tag.edit_lore_new_section_title, draftControls)
@@ -110,7 +106,7 @@ class EditFileLoreTest {
 
     composeTestRule
         .onNode(
-            hasText("Section title cannot be empty.") and
+            hasText(SECTION_TITLE_ERROR) and
                 hasAnyAncestor(hasTestTag(C.Tag.edit_lore_new_section_title)),
             useUnmergedTree = true,
         )
@@ -245,14 +241,7 @@ class EditFileLoreTest {
     restorationTester.setContent {
       SampleAppTheme { EditFileLore(viewModel = viewModel, onBack = {}, onSaved = {}) }
     }
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
-
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_lore_new_section_title)
-        .performTextReplacement("Geography")
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_lore_new_section_description)
-        .performTextReplacement("Mountains")
+    enterSectionDraft(title = "Geography", description = "Mountains")
     restorationTester.emulateSavedInstanceStateRestore()
 
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
@@ -260,6 +249,15 @@ class EditFileLoreTest {
     composeTestRule
         .onNodeWithTag(C.Tag.edit_lore_new_section_description)
         .assertTextContains("Mountains")
+  }
+
+  /** Scrolls to the new section form and fills its [title] and [description] fields. */
+  private fun enterSectionDraft(title: String, description: String) {
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_new_section_title).performTextReplacement(title)
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_lore_new_section_description)
+        .performTextReplacement(description)
   }
 
   /** Loads [file] from an in-memory repository and waits for editable content. */
@@ -300,8 +298,7 @@ class EditFileLoreTest {
       confirmations++
       uiState.value =
           uiState.value.copy(
-              fieldErrors =
-                  mapOf(EditFileField.NewLoreSectionTitle to "Section title cannot be empty.")
+              fieldErrors = mapOf(EditFileField.NewLoreSectionTitle to SECTION_TITLE_ERROR)
           )
     }
   }
@@ -309,6 +306,7 @@ class EditFileLoreTest {
   private companion object {
     const val LORE_ID = "lore-1"
     const val SECTION_COUNT = 12
+    const val SECTION_TITLE_ERROR = "Section title cannot be empty."
     const val TIMEOUT_MILLIS = 2_000L
   }
 }
