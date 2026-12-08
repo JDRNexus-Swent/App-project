@@ -22,13 +22,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Person
@@ -39,6 +42,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -72,11 +76,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.github.se.jdrnexus.R
+import com.github.se.jdrnexus.model.group.MapJoinError
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.GameDetailsDialog
+import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.OfflineBanner
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
@@ -121,6 +129,7 @@ fun MapScreen(
     onTabSelected: (String) -> Unit = {},
 ) {
   val uiState by mapVM.uiState.collectAsState()
+  val isOnline by mapVM.isOnline.collectAsState()
   // Returns at once, without a dialog, when the permission is already granted. A dismissed dialog
   // returns no result, which counts as a denial.
   val locationPermissionLauncher =
@@ -196,8 +205,20 @@ fun MapScreen(
             placeLine = placeLine,
             isMember = game.isOwnGroup,
             onDismiss = { mapVM.onDetailsOpenChange(false) },
+            actions = {
+              if (!game.isOwnGroup) {
+                JoinSection(
+                    game = game,
+                    join = uiState.join,
+                    isOnline = isOnline,
+                    onJoin = mapVM::joinSelectedGame,
+                )
+              }
+            },
         )
       }
+
+  uiState.join.joinedGame?.let { GroupJoinedDialog(game = it, onDismiss = mapVM::dismissJoined) }
 }
 
 /** Common look of the panels floating over the map: search bar, status banner and game card. */
@@ -683,3 +704,126 @@ private fun GameInfo(icon: ImageVector, text: String, modifier: Modifier = Modif
 /** Formats a session date like "Saturday, Oct 10 · 7:00 PM". */
 internal fun formatGameDate(dateTime: LocalDateTime, locale: Locale = Locale.getDefault()): String =
     dateTime.format(DateTimeFormatter.ofPattern("EEEE, MMM d · h:mm a", locale))
+
+// ============ Details popups: joining and group joined ============
+
+/**
+ * The join part of the details popup of [game], for a group the user is not in: the question, the
+ * Join button and, below it, why it is disabled or why the last join failed. The button is disabled
+ * without seats ("No seats left"), offline, while [join] runs and for a game refused as no longer
+ * available. [MapVM.joinSelectedGame] ignores the same cases, except offline, where the request
+ * fails with the retry message.
+ */
+@Composable
+private fun JoinSection(
+    game: MapGameUiModel,
+    join: MapJoinUiState,
+    isOnline: Boolean,
+    onJoin: () -> Unit,
+) {
+  val colors = MaterialTheme.colorScheme
+  val hasSeats = game.availableSeats > 0
+  // A small caption just above the button, as in the mockup.
+  Text(
+      stringResource(R.string.game_details_join_question),
+      color = colors.onSurfaceVariant,
+      style = MaterialTheme.typography.bodySmall,
+  )
+  Button(
+      onClick = onJoin,
+      enabled = hasSeats && isOnline && !join.isJoining && game.id !in join.unavailableGameIds,
+      modifier = Modifier.fillMaxWidth().testTag(C.Tag.map_join_button),
+      colors =
+          ButtonDefaults.buttonColors(
+              containerColor = colors.primary,
+              contentColor = colors.onPrimary,
+          ),
+      shape = RoundedCornerShape(12.dp),
+  ) {
+    if (join.isJoining) {
+      CircularProgressIndicator(
+          modifier = Modifier.size(18.dp).testTag(C.Tag.map_join_progress),
+          strokeWidth = 2.dp,
+          color = LocalContentColor.current,
+      )
+      Spacer(Modifier.width(8.dp))
+    }
+    Text(stringResource(if (hasSeats) R.string.map_join_group else R.string.map_join_no_seats))
+  }
+  NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.map_join_needs_connection)
+  join.error?.let { error ->
+    Text(
+        stringResource(
+            when (error) {
+              MapJoinError.FULL -> R.string.map_join_error_full
+              MapJoinError.UNAVAILABLE -> R.string.map_join_error_unavailable
+              MapJoinError.NOT_SIGNED_IN,
+              MapJoinError.NETWORK -> R.string.map_join_error_retry
+            }
+        ),
+        color = colors.error,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.testTag(C.Tag.map_join_error),
+    )
+  }
+}
+
+/**
+ * "Group joined" popup, shown after joining [game]'s group from the Map: it names the group and its
+ * Game Master and tells where to find the group. "Back to map", the close button, back and a tap
+ * outside all call [onDismiss].
+ */
+@Composable
+private fun GroupJoinedDialog(game: MapGameUiModel, onDismiss: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Dialog(onDismissRequest = onDismiss) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = colors.surface,
+        modifier = Modifier.fillMaxWidth().testTag(C.Tag.group_joined_dialog),
+    ) {
+      Column(
+          modifier = Modifier.verticalScroll(rememberScrollState()).padding(18.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text(
+              stringResource(R.string.group_joined_header).uppercase(),
+              color = colors.onSurfaceVariant,
+              style = MaterialTheme.typography.labelSmall,
+              modifier = Modifier.weight(1f),
+          )
+          IconButton(onClick = onDismiss, modifier = Modifier.testTag(C.Tag.group_joined_close)) {
+            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.dialog_close))
+          }
+        }
+        Text(
+            stringResource(R.string.group_joined_title),
+            color = colors.onSurface,
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            stringResource(R.string.group_joined_message, game.title, game.gameMasterName),
+            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().testTag(C.Tag.group_joined_message),
+        )
+        Button(
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth().testTag(C.Tag.group_joined_back),
+            colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary,
+                ),
+            shape = RoundedCornerShape(12.dp),
+        ) {
+          Text(stringResource(R.string.group_joined_back))
+        }
+      }
+    }
+  }
+}

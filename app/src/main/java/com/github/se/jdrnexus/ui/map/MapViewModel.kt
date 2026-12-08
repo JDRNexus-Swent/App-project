@@ -10,8 +10,12 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
+import com.github.se.jdrnexus.model.connectivity.OfflineException
+import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.group.MapJoinError
+import com.github.se.jdrnexus.model.group.MapJoinException
 import com.github.se.jdrnexus.model.map.MapGame
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapLocationRepository
@@ -32,6 +36,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -53,7 +58,7 @@ class MapViewModel(
     private val plannedSessionRepository: PlannedSessionRepository,
     private val groupRepository: GroupRepository,
     private val authRepository: AuthRepository,
-    connectivityRepository: ConnectivityRepository,
+    private val connectivityRepository: ConnectivityRepository,
     private val now: () -> LocalDateTime = LocalDateTime::now,
 ) : ViewModel(), MapVM {
 
@@ -138,17 +143,68 @@ class MapViewModel(
           selectedGame = selected,
           camera = selected?.let { MapCamera(it.coordinates, GAME_ZOOM) } ?: state.camera,
           isDetailsOpen = state.isDetailsOpen && selected != null,
+          join = state.join.copy(error = null),
       )
     }
   }
 
   override fun onDetailsOpenChange(open: Boolean) {
-    _uiState.update { it.copy(isDetailsOpen = open && it.selectedGame != null) }
+    _uiState.update {
+      // The popup stays open while a join runs, so its result is never missed.
+      if (!open && it.join.isJoining) it
+      else
+          it.copy(
+              isDetailsOpen = open && it.selectedGame != null,
+              join = if (open) it.join else it.join.copy(error = null),
+          )
+    }
   }
 
-  override fun joinSelectedGame() {}
+  override fun joinSelectedGame() {
+    val state = _uiState.value
+    val game = state.selectedGame ?: return
+    if (
+        state.join.isJoining ||
+            game.isOwnGroup ||
+            game.availableSeats <= 0 ||
+            game.id in state.join.unavailableGameIds
+    )
+        return
+    _uiState.update { it.copy(join = it.join.copy(isJoining = true, error = null)) }
+    viewModelScope.launch {
+      val error =
+          try {
+            connectivityRepository.isOnline.failWhenOffline {
+              val userId = authRepository.authState.first()?.uid
+              if (userId == null) MapJoinError.NOT_SIGNED_IN
+              else
+                  groupRepository.joinGroupFromMap(game.id, userId).exceptionOrNull()?.let {
+                    (it as? MapJoinException)?.error ?: MapJoinError.NETWORK
+                  }
+            }
+          } catch (offline: OfflineException) {
+            MapJoinError.NETWORK
+          }
+      if (error == MapJoinError.FULL) {
+        // The listing has no seat left: the game now shows "No seats left".
+        allGames = allGames.map { if (it.id == game.id) it.copy(availableSeats = 0) else it }
+      }
+      _uiState.update { current ->
+        val join = current.join.copy(isJoining = false, error = error)
+        when (error) {
+          null -> current.copy(isDetailsOpen = false, join = join.copy(joinedGame = game))
+          MapJoinError.UNAVAILABLE ->
+              current.copy(join = join.copy(unavailableGameIds = join.unavailableGameIds + game.id))
+          MapJoinError.FULL -> current.copy(join = join).withAllGames()
+          else -> current.copy(join = join)
+        }
+      }
+    }
+  }
 
-  override fun dismissJoined() {}
+  override fun dismissJoined() {
+    _uiState.update { it.copy(join = it.join.copy(joinedGame = null)) }
+  }
 
   override fun onLocationPermissionResult(granted: Boolean) {
     if (!granted) {

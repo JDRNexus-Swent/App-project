@@ -33,7 +33,8 @@ import com.github.se.jdrnexus.resources.C
 /**
  * Popup with the details of a campaign game: its [title], the [placeLine] when known, and what the
  * Game Master wrote about the adventure ([description]). Shared by the Map ("View game details")
- * and the Campaigns card's info button. The card scrolls when the text is taller than the window.
+ * and the Campaigns card's info button. When the text is taller than the window, only the middle
+ * (title, place, description) scrolls: the header and [actions] stay visible.
  *
  * @param title the popup's title.
  * @param description the group's description; a blank one says the Game Master hasn't written one.
@@ -41,6 +42,8 @@ import com.github.se.jdrnexus.resources.C
  * @param isMember whether the signed-in user belongs to the group, which a line then says.
  * @param onDismiss called by the close button, back and a tap outside.
  * @param actions shown at the bottom of the card; the Map puts the Join button there.
+ * @param renderAsWindow whether to show the card in its own window; tests render it inline, where
+ *   its height can be bounded.
  */
 @Composable
 fun GameDetailsDialog(
@@ -50,16 +53,17 @@ fun GameDetailsDialog(
     isMember: Boolean,
     onDismiss: () -> Unit,
     actions: @Composable ColumnScope.() -> Unit = {},
+    renderAsWindow: Boolean = true,
 ) {
   val colors = MaterialTheme.colorScheme
-  Dialog(onDismissRequest = onDismiss) {
+  val card: @Composable () -> Unit = {
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = colors.surface,
         modifier = Modifier.fillMaxWidth().testTag(C.Tag.game_details_dialog),
     ) {
       Column(
-          modifier = Modifier.verticalScroll(rememberScrollState()).padding(18.dp),
+          modifier = Modifier.padding(18.dp),
           verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -73,45 +77,53 @@ fun GameDetailsDialog(
             Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.dialog_close))
           }
         }
-        // Serif title: the same branding as the Map's selected game card.
-        Text(
-            title,
-            color = colors.onSurface,
-            style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
-        )
-        placeLine?.let {
+        // Takes the height left by the header and the actions, and scrolls within it.
+        Column(
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          // Serif title: the same branding as the Map's selected game card.
           Text(
-              it,
-              color = colors.onSurfaceVariant,
-              style = MaterialTheme.typography.bodySmall,
-              modifier =
-                  Modifier.fillMaxWidth()
-                      .clip(RoundedCornerShape(8.dp))
-                      .background(colors.surfaceVariant)
-                      .padding(horizontal = 10.dp, vertical = 6.dp)
-                      .testTag(C.Tag.game_details_place),
+              title,
+              color = colors.onSurface,
+              style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
           )
-        }
-        Text(
-            stringResource(R.string.game_details_about),
-            color = colors.onSurface,
-            style = MaterialTheme.typography.titleSmall,
-        )
-        Text(
-            description.ifBlank { stringResource(R.string.game_details_no_description) },
-            color = if (description.isBlank()) colors.onSurfaceVariant else colors.onSurface,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.testTag(C.Tag.game_details_description),
-        )
-        if (isMember) {
+          placeLine?.let {
+            Text(
+                it,
+                color = colors.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(colors.surfaceVariant)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .testTag(C.Tag.game_details_place),
+            )
+          }
           Text(
-              stringResource(R.string.game_details_member),
-              color = colors.primary,
-              style = MaterialTheme.typography.labelMedium,
-              modifier = Modifier.testTag(C.Tag.game_details_member),
+              stringResource(R.string.game_details_about),
+              color = colors.onSurface,
+              style = MaterialTheme.typography.titleSmall,
           )
+          Text(
+              description.ifBlank { stringResource(R.string.game_details_no_description) },
+              color = if (description.isBlank()) colors.onSurfaceVariant else colors.onSurface,
+              style = MaterialTheme.typography.bodyMedium,
+              modifier = Modifier.testTag(C.Tag.game_details_description),
+          )
+          if (isMember) {
+            Text(
+                stringResource(R.string.game_details_member),
+                color = colors.primary,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.testTag(C.Tag.game_details_member),
+            )
+          }
         }
+        actions()
       }
     }
   }
+  if (renderAsWindow) Dialog(onDismissRequest = onDismiss) { card() } else card()
 }

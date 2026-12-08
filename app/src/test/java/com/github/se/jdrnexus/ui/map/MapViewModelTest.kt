@@ -1318,24 +1318,16 @@ class MapViewModelTest {
   }
 
   @Test
-  fun joiningIsIgnoredOfflineForAnOwnGroupOrWithoutSeats() = runTest {
-    // Offline.
-    val viewModel = joinViewModel()
-    connectivity.online.value = false
-    runCurrent()
-    viewModel.joinSelectedGame()
-    advanceUntilIdle()
-    connectivity.online.value = true
-    runCurrent()
-
+  fun joiningIsIgnoredForAnOwnGroupOrWithoutSeats() = runTest {
     // Without seats.
+    val viewModel = joinViewModel()
     viewModel.selectGame("full")
     viewModel.onDetailsOpenChange(true)
     viewModel.joinSelectedGame()
     advanceUntilIdle()
 
-    // An own group.
-    sessions.saveNextSession(ownSession())
+    // An own group, with free seats so that only its being the user's own group stops the join.
+    sessions.saveNextSession(ownSession().copy(freeSeats = 2))
     val own = createViewModel(sessions = sessions, groups = groups, auth = auth, now = { NOW })
     runCurrent()
     own.selectGame(OWN_ID)
@@ -1346,6 +1338,39 @@ class MapViewModelTest {
     assertEquals(emptyList<Pair<String, String>>(), joinGroups.joinCalls)
     assertEquals(emptyList<Pair<String, String>>(), groups.joinCalls)
     assertNull(own.uiState.value.join.joinedGame)
+  }
+
+  @Test
+  fun offlineAJoinFailsWithTheRetryError() = runTest {
+    val viewModel = joinViewModel()
+    connectivity.online.value = false
+
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertEquals(MapJoinError.NETWORK, state.join.error)
+    assertFalse(state.join.isJoining)
+    assertTrue(state.isDetailsOpen)
+    assertNull(state.join.joinedGame)
+    assertEquals(emptyList<Pair<String, String>>(), joinGroups.joinCalls)
+  }
+
+  @Test
+  fun losingTheConnectionDuringAJoinFailsWithTheRetryError() = runTest {
+    val viewModel = joinViewModel()
+    // Never released: the join hangs, as a Firestore request does offline.
+    joinGroups.joinGate = CompletableDeferred()
+
+    viewModel.joinSelectedGame()
+    runCurrent()
+    connectivity.online.value = false
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertEquals(MapJoinError.NETWORK, state.join.error)
+    assertFalse(state.join.isJoining)
+    assertNull(state.join.joinedGame)
   }
 
   @Test

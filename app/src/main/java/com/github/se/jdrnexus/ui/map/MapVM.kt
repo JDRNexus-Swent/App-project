@@ -164,10 +164,11 @@ interface MapVM {
   fun onDetailsOpenChange(open: Boolean)
 
   /**
-   * Joins the group of the selected game, taking one of its seats. Ignored while a join runs,
-   * offline, and for a game of the user's own groups, without seats or no longer available. On
-   * success the details popup closes and [MapJoinUiState.joinedGame] opens the "Group joined"
-   * popup; on failure [MapJoinUiState.error] says why.
+   * Joins the group of the selected game, taking one of its seats. Ignored while a join runs and
+   * for a game of the user's own groups, without seats or no longer available. On success the
+   * details popup closes and [MapJoinUiState.joinedGame] opens the "Group joined" popup; on failure
+   * [MapJoinUiState.error] says why. Offline, or if the connection drops during the request, it
+   * fails with [MapJoinError.NETWORK].
    */
   fun joinSelectedGame()
 
