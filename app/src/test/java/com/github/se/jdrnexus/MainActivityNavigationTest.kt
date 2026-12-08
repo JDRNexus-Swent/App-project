@@ -5,6 +5,7 @@ package com.github.se.jdrnexus
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -91,6 +92,7 @@ import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModel
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModelInterface
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeDiceRepository
+import com.github.se.jdrnexus.utils.FakeImageRepository
 import com.github.se.jdrnexus.utils.FakeNotificationViewModel
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeProfileRepository
@@ -100,6 +102,7 @@ import com.github.se.jdrnexus.utils.NavigationGameSessionRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.RecordingProfileViewModel
+import com.github.se.jdrnexus.utils.downloadUrlOf
 import com.github.se.jdrnexus.utils.effect
 import com.github.se.jdrnexus.utils.plannedSession
 import com.github.se.jdrnexus.utils.tapInOneFrame
@@ -123,6 +126,9 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MainActivityNavigationTest {
   @get:Rule val composeTestRule = createComposeRule()
+
+  /** The image repository of the last [showAuthenticatedApp]. */
+  private lateinit var authenticatedImageRepository: FakeImageRepository
 
   // Every app built by showApp gets this factory; only the soundboard tests open that route.
   private val soundboardViewModels = mutableListOf<LifetimeSoundboardViewModel>()
@@ -839,6 +845,39 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).assertIsDisplayed()
   }
 
+  // An image of the group workspace opens the viewer; back returns to the workspace.
+  @Test
+  fun groupWorkspaceImageClickOpensTheViewerAndBackReturnsToWorkspace() {
+    val image =
+        kingdomMap.copy(
+            personalParentId = "",
+            sharedGroupsIds = listOf("group-1"),
+            placements = mapOf("group-1" to Placement(folderId = "group-1", isHidden = false)),
+        )
+    val workspaceRepository = NavigationWorkspaceRepository(listOf(image))
+    showApp(
+        groupRepository = groupRepository("user-1"),
+        workspaceRepository = workspaceRepository,
+        imageRepository =
+            FakeImageRepository(
+                workspaceRepository = workspaceRepository,
+                linkFor = ::missingPictureLink,
+            ),
+    )
+    signInAndOpenCampaigns()
+    waitForTag(C.Tag.enter_workspace_button)
+    composeTestRule.onNodeWithTag(C.Tag.enter_workspace_button).performClick()
+    waitForText(image.name)
+
+    composeTestRule.onNodeWithTag(C.Tag.workspaceItem(image.id)).performClick()
+
+    waitForTag(C.Tag.image_viewer_error)
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).assertDoesNotExist()
+    Espresso.pressBack()
+    waitForTag(C.Tag.workspaceItem(image.id))
+    composeTestRule.onNodeWithTag(C.Tag.image_viewer_error).assertDoesNotExist()
+  }
+
   // Creating a character opens its editor, and back returns to the workspace.
   @Test
   fun groupWorkspaceCreateCharacterOpensEditorAndBackReturnsToWorkspace() {
@@ -981,25 +1020,73 @@ class MainActivityNavigationTest {
     composeTestRule.onAllNodesWithText(PERSONAL_SPACE_TITLE).assertCountEquals(1)
   }
 
+  // An image opens the viewer, not an editor; back returns to the folder it was opened from.
   @Test
-  fun tappingAnImageInPersonalSpaceOpensNoEditor() {
-    val image =
-        JDRFile(
-            id = "image-1",
-            name = "Kingdom Map",
-            ownerId = "user-1",
-            type = DocumentType.IMAGE,
-            content = "images/user-1/image-1",
-        )
-    showAuthenticatedApp(extraFiles = listOf(image))
+  fun tappingAnImageOpensTheViewerAndBackReturnsToItsFolder() {
+    openImageFromItsFolder()
 
+    composeTestRule.onNodeWithTag(C.Tag.image_viewer_error).assertIsDisplayed()
+    composeTestRule.onNodeWithText(unknownImageError()).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).assertDoesNotExist()
+
+    Espresso.pressBack()
+    waitForText(atlasFolder.name)
+    // Back inside the folder: its name is both the top bar title and the heading.
+    composeTestRule.onAllNodesWithText(atlasFolder.name).assertCountEquals(2)
+    composeTestRule.onNodeWithText(kingdomMap.name).assertIsDisplayed()
+  }
+
+  // The viewer's ViewModel belongs to its navigation entry: rotation keeps it instead of loading
+  // the image again.
+  @Test
+  fun imageViewerKeepsItsStateAcrossRecreation() {
+    val restorationTester = StateRestorationTester(composeTestRule)
+    openImageFromItsFolder(restorationTester)
+
+    restorationTester.emulateSavedInstanceStateRestore()
+
+    waitForTag(C.Tag.image_viewer_error)
+    composeTestRule.onNodeWithText(unknownImageError()).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.image_viewer_loading).assertDoesNotExist()
+    assertEquals(1, authenticatedImageRepository.downloadRequests.size)
+  }
+
+  private val atlasFolder =
+      JDRFile(id = "atlas", name = "Atlas", ownerId = "user-1", type = DocumentType.FOLDER)
+  private val kingdomMap =
+      JDRFile(
+          id = "image-1",
+          name = "Kingdom Map",
+          ownerId = "user-1",
+          personalParentId = atlasFolder.id,
+          type = DocumentType.IMAGE,
+          content = "images/user-1/image-1",
+      )
+
+  /** A link to a missing local file: Coil fails at once, without network. */
+  private fun missingPictureLink(file: JDRFile) = "file:///missing/${file.id}.png"
+
+  private fun unknownImageError(): String =
+      ApplicationProvider.getApplicationContext<Context>()
+          .getString(R.string.image_viewer_error_unknown)
+
+  /**
+   * Opens [kingdomMap] from [atlasFolder] in the personal space, and waits for the viewer's error:
+   * the file and its link are read, then the picture at [missingPictureLink] cannot be opened.
+   */
+  private fun openImageFromItsFolder(restorationTester: StateRestorationTester? = null) {
+    showAuthenticatedApp(
+        personalFolder = atlasFolder,
+        extraFiles = listOf(kingdomMap),
+        imageLinkFor = ::missingPictureLink,
+        restorationTester = restorationTester,
+    )
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
-    waitForText(image.name)
-    composeTestRule.onNodeWithText(image.name).performClick()
-    composeTestRule.waitForIdle()
-
-    composeTestRule.onAllNodesWithText(PERSONAL_SPACE_TITLE).assertCountEquals(1)
-    composeTestRule.onNodeWithText(image.name).assertIsDisplayed()
+    waitForText(atlasFolder.name)
+    composeTestRule.onNodeWithText(atlasFolder.name).performClick()
+    waitForText(kingdomMap.name)
+    composeTestRule.onNodeWithText(kingdomMap.name).performClick()
+    waitForTag(C.Tag.image_viewer_error)
   }
 
   @Test
@@ -2095,6 +2182,7 @@ class MainActivityNavigationTest {
       profileRepository: FakeProfileRepository = FakeProfileRepository(),
       soundboardEditViewModelFactory: ViewModelProvider.Factory? = null,
       plannedSessionRepository: FakePlannedSessionRepository = FakePlannedSessionRepository(),
+      imageRepository: FakeImageRepository? = null,
   ) {
     val context = ApplicationProvider.getApplicationContext<Context>()
     if (FirebaseApp.getApps(context).isEmpty()) {
@@ -2126,6 +2214,7 @@ class MainActivityNavigationTest {
             profileRepository = profileRepository,
             soundboardEditViewModelFactory = soundboardEditViewModelFactory,
             plannedSessionRepository = plannedSessionRepository,
+            imageRepository = imageRepository,
         )
       }
     }
@@ -2259,6 +2348,8 @@ class MainActivityNavigationTest {
       documentSearchViewModel: DocumentSearchInterfaceVM? = null,
       personalFolder: JDRFile? = null,
       extraFiles: List<JDRFile> = emptyList(),
+      imageLinkFor: (JDRFile) -> String = ::downloadUrlOf,
+      restorationTester: StateRestorationTester? = null,
   ): JDRFile {
     val repository = FakeAuthRepository()
     val loreFile =
@@ -2284,7 +2375,9 @@ class MainActivityNavigationTest {
             FakePlannedSessionRepository(),
         )
     val editFileViewModel = EditFileViewModel(workspaceRepository)
-    composeTestRule.setContent {
+    authenticatedImageRepository =
+        FakeImageRepository(workspaceRepository = workspaceRepository, linkFor = imageLinkFor)
+    val content: @Composable () -> Unit = {
       JDRNexusApp(
           authViewModel = authViewModel,
           gameManagementViewModel = gameManagementViewModel,
@@ -2297,8 +2390,11 @@ class MainActivityNavigationTest {
           groupSearchViewModel = documentSearchViewModel,
           notificationViewModel = FakeNotificationViewModel(),
           connectivityRepository = FakeConnectivityRepository(),
+          imageRepository = authenticatedImageRepository,
       )
     }
+    if (restorationTester != null) restorationTester.setContent(content)
+    else composeTestRule.setContent(content)
     composeTestRule.onNodeWithTag(C.Tag.sign_in_email).performTextInput("hero@example.com")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_password).performTextInput("secret1")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
