@@ -105,11 +105,9 @@ class EditFileViewModel(
   }
 
   override fun onAddStatNameChange(name: String) {
-    if (!ensureEditable()) return
-    _uiState.update { it.copy(newStatName = name) }
-    val field = EditFileField.NewCharacterStatName
-    if (name.isBlank()) rejectField(field, STAT_NAME_ERROR)
-    else _uiState.update { it.copy(fieldErrors = it.fieldErrors - field) }
+    updateRequiredDraftName(name, EditFileField.NewCharacterStatName, STAT_NAME_ERROR) {
+      it.copy(newStatName = name)
+    }
   }
 
   override fun onAddStatValueChange(value: String) {
@@ -121,11 +119,9 @@ class EditFileViewModel(
   }
 
   override fun onAddActionNameChange(name: String) {
-    if (!ensureEditable()) return
-    _uiState.update { it.copy(newActionName = name) }
-    val field = EditFileField.NewCharacterActionName
-    if (name.isBlank()) rejectField(field, ACTION_NAME_ERROR)
-    else _uiState.update { it.copy(fieldErrors = it.fieldErrors - field) }
+    updateRequiredDraftName(name, EditFileField.NewCharacterActionName, ACTION_NAME_ERROR) {
+      it.copy(newActionName = name)
+    }
   }
 
   override fun onAddActionDescriptionChange(description: String) {
@@ -292,16 +288,37 @@ class EditFileViewModel(
     mutateLore { it.copy(title = title) }
   }
 
-  override fun addLoreSection(title: String, description: String) {
-    if (!ensureEditable()) return
-    val sectionID = UUID.randomUUID().toString()
-    mutateLore { lore ->
-      when {
-        title.isBlank() ->
-            rejectField(EditFileField.LoreSectionTitle(sectionID), SECTION_TITLE_ERROR)
-        else -> lore.copy(sections = lore.sections + LoreSection(sectionID, title, description))
-      }
+  override fun onAddLoreSectionTitleChange(title: String) {
+    updateRequiredDraftName(title, EditFileField.NewLoreSectionTitle, SECTION_TITLE_ERROR) {
+      it.copy(newSectionTitle = title)
     }
+  }
+
+  override fun onAddLoreSectionDescriptionChange(description: String) {
+    if (!ensureEditable()) return
+    _uiState.update { it.copy(newSectionDescription = description) }
+  }
+
+  override fun addLoreSection() {
+    if (!ensureEditable()) return
+    val state = _uiState.value
+    val lore = state.lore ?: return reportError(LORE_REQUIRED_ERROR)
+    val title = state.newSectionTitle.trim()
+    val field = EditFileField.NewLoreSectionTitle
+    if (title.isBlank()) {
+      rejectField(field, SECTION_TITLE_ERROR)
+      return
+    }
+    val section = LoreSection(UUID.randomUUID().toString(), title, state.newSectionDescription)
+    _uiState.value =
+        state.copy(
+            lore = lore.copy(sections = lore.sections + section),
+            newSectionTitle = "",
+            newSectionDescription = "",
+            fieldErrors = state.fieldErrors - field,
+            error = null,
+            isSaved = false,
+        )
   }
 
   override fun updateLoreSectionTitle(sectionID: String, title: String) {
@@ -347,7 +364,8 @@ class EditFileViewModel(
                       EditFileField.NewCharacterActionName,
                   )
             }
-    if (fieldErrors.isNotEmpty()) {
+    // Keep the lore draft warning visible if an existing section blocks saving.
+    if (fieldErrors.keys.any { it != EditFileField.NewLoreSectionTitle }) {
       _uiState.update { it.copy(error = null, isSaved = false, fieldErrors = fieldErrors) }
       return
     }
@@ -466,6 +484,28 @@ class EditFileViewModel(
   private fun reject(message: String): Nothing? {
     reportError(message)
     return null
+  }
+
+  /** Stores the draft name and updates validation for [field] in one state update. */
+  private fun updateRequiredDraftName(
+      value: String,
+      field: EditFileField,
+      message: String,
+      store: (EditFileUiState) -> EditFileUiState,
+  ) {
+    if (!ensureEditable()) return
+    _uiState.update { current ->
+      val draft = store(current)
+      if (value.isBlank()) {
+        draft.copy(
+            error = null,
+            isSaved = false,
+            fieldErrors = draft.fieldErrors + (field to message),
+        )
+      } else {
+        draft.copy(fieldErrors = draft.fieldErrors - field)
+      }
+    }
   }
 
   private fun rejectField(field: EditFileField, message: String): Nothing? {
