@@ -115,19 +115,27 @@ internal constructor(
       request(userId) {
         val trimmed = soundboard.trimNames()
         if (!trimmed.hasAllNames()) throw SoundboardException(SoundboardError.INVALID_NAME)
-        if (!trimmed.hasValidVolumes()) throw SoundboardException(SoundboardError.INVALID_VOLUME)
         writeLock.withLock {
           dao.saveSoundboard(userId, trimmed)
           deleteCopies(dao.findUnusedAudioIds(userId))
         }
       }
 
+  /** Not under [writeLock]: a volume change touches no copy, so no cleanup can race with it. */
   override suspend fun saveVolumes(
       userId: String,
       soundboardId: String,
       ambienceVolume: Float,
       effectsVolume: Float,
-  ): Result<Unit> = Result.failure(SoundboardException(SoundboardError.UNKNOWN))
+  ): Result<Unit> =
+      request(userId) {
+        if (!ambienceVolume.isValidVolume() || !effectsVolume.isValidVolume()) {
+          throw SoundboardException(SoundboardError.INVALID_VOLUME)
+        }
+        if (dao.updateVolumes(userId, soundboardId, ambienceVolume, effectsVolume) == 0) {
+          throw SoundboardException(SoundboardError.SOUNDBOARD_NOT_FOUND)
+        }
+      }
 
   override suspend fun deleteSoundboard(userId: String, soundboardId: String): Result<Unit> =
       request(userId) {
@@ -382,6 +390,5 @@ private fun Soundboard.hasAllNames() =
         } &&
         effects.all { it.name.isNotEmpty() }
 
-/** Whether both volumes are in [MIN_VOLUME]..[MAX_VOLUME]. NaN is not. */
-private fun Soundboard.hasValidVolumes() =
-    ambienceVolume in MIN_VOLUME..MAX_VOLUME && effectsVolume in MIN_VOLUME..MAX_VOLUME
+/** Whether this volume is in [MIN_VOLUME]..[MAX_VOLUME]. NaN is not. */
+private fun Float.isValidVolume() = this in MIN_VOLUME..MAX_VOLUME
