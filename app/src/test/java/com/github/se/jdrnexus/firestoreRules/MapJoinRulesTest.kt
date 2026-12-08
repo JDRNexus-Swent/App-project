@@ -32,6 +32,7 @@ class MapJoinRulesTest {
     private const val GM_ID = "map-join-gm"
     private const val JOINER_ID = "map-join-joiner"
     private const val OTHER_ID = "map-join-other"
+    private const val PLAYER_ID = "map-join-player"
     private const val LISTING_PATH = "map_sessions/$GROUP_ID"
     private const val SESSION_PATH = "campaign_groups/$GROUP_ID/sessions/next"
     private const val ONE_DAY_SECONDS = 86_400L
@@ -87,27 +88,35 @@ class MapJoinRulesTest {
     }
   }
 
-  // The join write as [client] (signed in as [userId]) sends it: the membership, the user's group
-  // list, the listing's seats set to [listingSeats] (skipped when null) and the session's seats
-  // changed by [sessionDelta] (skipped when null).
+  // The join write as [client] (signed in as [userId]) sends it: [participants] as the member
+  // list, plus [groupExtra] in the same group update; the user's group list unless [writeUser] is
+  // false; the listing's seats set to [listingSeats] (skipped when null), plus [listingExtra]; and
+  // the session's seats changed by [sessionDelta] (skipped when null).
   private suspend fun join(
       client: FirebaseFirestore,
       userId: String,
       listingSeats: Long?,
       sessionDelta: Long? = -1,
+      participants: Any = FieldValue.arrayUnion(userId),
+      groupExtra: Map<String, Any> = emptyMap(),
+      listingExtra: Map<String, Any> = emptyMap(),
+      writeUser: Boolean = true,
   ) {
     val batch = client.batch()
     batch.update(
         client.document("campaign_groups/$GROUP_ID"),
-        "participantIds",
-        FieldValue.arrayUnion(userId),
+        mapOf("participantIds" to participants) + groupExtra,
     )
-    batch.set(
-        client.document("users/$userId"),
-        mapOf("groupIds" to FieldValue.arrayUnion(GROUP_ID)),
-        SetOptions.merge(),
-    )
-    listingSeats?.let { batch.update(client.document(LISTING_PATH), "availableSeats", it) }
+    if (writeUser) {
+      batch.set(
+          client.document("users/$userId"),
+          mapOf("groupIds" to FieldValue.arrayUnion(GROUP_ID)),
+          SetOptions.merge(),
+      )
+    }
+    listingSeats?.let {
+      batch.update(client.document(LISTING_PATH), mapOf("availableSeats" to it) + listingExtra)
+    }
     sessionDelta?.let {
       batch.update(client.document(SESSION_PATH), "freeSeats", FieldValue.increment(it))
     }
@@ -162,6 +171,10 @@ class MapJoinRulesTest {
     FirebaseEmulatorTestUtils.assertPermissionDenied("full") {
       join(joiner, JOINER_ID, listingSeats = 0)
     }
+    // A client of its own could count one seat below zero: still full.
+    FirebaseEmulatorTestUtils.assertPermissionDenied("full, below zero") {
+      join(joiner, JOINER_ID, listingSeats = -1)
+    }
 
     seedGroup(seats = 2, dateTime = Timestamp(Timestamp.now().seconds - ONE_DAY_SECONDS, 0))
     FirebaseEmulatorTestUtils.assertPermissionDenied("started") {
@@ -198,6 +211,48 @@ class MapJoinRulesTest {
     assertEquals(listOf(GM_ID), stored("campaign_groups/$GROUP_ID", "participantIds"))
     assertEquals(3L, seatsOf(LISTING_PATH, "availableSeats"))
     assertEquals(3L, seatsOf(SESSION_PATH, "freeSeats"))
+  }
+
+  @Test
+  fun aJoinCannotChangeAnythingElse() = runBlocking {
+    seedGroup(seats = 2)
+    val joiner = FirebaseEmulatorTestUtils.signInAs(JOINER_ID)
+
+    // Each case is a valid join plus one extra change, so only that change can be refused.
+    FirebaseEmulatorTestUtils.assertPermissionDenied("takes over the group") {
+      join(joiner, JOINER_ID, listingSeats = 1, groupExtra = mapOf("gameMasterId" to JOINER_ID))
+    }
+    FirebaseEmulatorTestUtils.assertPermissionDenied("replaces the members") {
+      join(joiner, JOINER_ID, listingSeats = 1, participants = listOf(JOINER_ID, JOINER_ID))
+    }
+    FirebaseEmulatorTestUtils.assertPermissionDenied("rewrites the listing") {
+      join(joiner, JOINER_ID, listingSeats = 1, listingExtra = mapOf("title" to "Mine"))
+    }
+    FirebaseEmulatorTestUtils.assertPermissionDenied("skips the user's group list") {
+      join(joiner, JOINER_ID, listingSeats = 1, writeUser = false)
+    }
+
+    assertEquals(listOf(GM_ID), stored("campaign_groups/$GROUP_ID", "participantIds"))
+    assertEquals(GM_ID, stored("campaign_groups/$GROUP_ID", "gameMasterId"))
+    assertEquals("The Lantern Below", stored(LISTING_PATH, "title"))
+    assertEquals(2L, seatsOf(LISTING_PATH, "availableSeats"))
+  }
+
+  @Test
+  fun aMemberCannotTakeASeat() = runBlocking {
+    seedGroup(seats = 2)
+    FirebaseEmulatorTestUtils.writeGroupWithMembersBypassingRules(gm, GROUP_ID, GM_ID, PLAYER_ID)
+    val player = FirebaseEmulatorTestUtils.signInAs(PLAYER_ID)
+
+    FirebaseEmulatorTestUtils.assertPermissionDenied {
+      val batch = player.batch()
+      batch.update(player.document(LISTING_PATH), "availableSeats", 1L)
+      batch.update(player.document(SESSION_PATH), "freeSeats", FieldValue.increment(-1))
+      batch.commit().await()
+    }
+
+    assertEquals(2L, seatsOf(LISTING_PATH, "availableSeats"))
+    assertEquals(2L, seatsOf(SESSION_PATH, "freeSeats"))
   }
 
   @Test

@@ -1206,6 +1206,24 @@ class GroupRepositoryFirestoreTest {
     assertEquals(2L, storedSeats("campaign_groups/$MAP_GROUP_ID/sessions/next", "freeSeats"))
   }
 
+  /**
+   * A write Firestore refuses (here the session is missing) fails with NETWORK; nothing changes.
+   */
+  @Test
+  fun joinGroupFromMapFailsWithNetworkWhenTheWriteFails() = runBlocking {
+    seedMapGroup(seats = 2)
+    FirebaseEmulatorTestUtils.deleteBypassingRules(
+        firestore,
+        "campaign_groups/$MAP_GROUP_ID/sessions/next",
+    )
+
+    val result = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, JOINER_ID)
+
+    assertEquals(MapJoinError.NETWORK, (result.exceptionOrNull() as? MapJoinException)?.error)
+    assertEquals(listOf(GM_ID), storedParticipants())
+    assertEquals(2L, storedSeats("map_sessions/$MAP_GROUP_ID", "availableSeats"))
+  }
+
   /** A blank user id fails with NOT_SIGNED_IN without reaching Firestore. */
   @Test
   fun joinGroupFromMapFailsWithNotSignedInForABlankUser() = runBlocking {
