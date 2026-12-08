@@ -118,8 +118,7 @@ internal fun GmCombatSection(
       if (!isCombatActive) {
         Button(
             onClick = onStartCombat,
-            enabled = isOnline,
-            enabled = !isChangingCombat,
+            enabled = isOnline && !isChangingCombat,
             modifier = Modifier.testTag(C.Tag.game_gm_start_combat),
         ) {
           Icon(Icons.Filled.PlayArrow, contentDescription = null)
@@ -141,8 +140,7 @@ internal fun GmCombatSection(
             stringResource(R.string.game_gm_end_combat_cd),
             C.Tag.game_gm_end_combat,
             onEndCombat,
-            enabled = isOnline,
-            enabled = !isChangingCombat,
+            enabled = isOnline && !isChangingCombat,
         )
       }
       CombatIconButton(
