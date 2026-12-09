@@ -316,7 +316,7 @@ class GroupWorkspaceScreenTest {
 
   // The type order puts the folder "Zones" above the lore "Atlas"; the name order puts Atlas first.
   @Test
-  fun headerSortButtonChangesTheOrderOfTheWorkspace() {
+  fun topBarSortButtonChangesTheOrderOfTheWorkspace() {
     val zones = groupFile("zones", GROUP_ID, USER_ID, type = DocumentType.FOLDER, name = "Zones")
     val atlas = groupFile("atlas", GROUP_ID, USER_ID, name = "Atlas")
     showWorkspace(atlas, zones)
