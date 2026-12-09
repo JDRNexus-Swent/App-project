@@ -49,14 +49,14 @@ interface SoundboardRepository {
 
   /**
    * Saves [soundboard] for the user: creates it if its id is new, otherwise replaces the saved one
-   * with that id. Then deletes the user's copies that none of their soundboards uses any more:
-   * removed tracks and effects, and imports that were never saved. Names are stored without
-   * surrounding spaces.
+   * with that id. Its volumes are never saved here: a new soundboard starts at [DEFAULT_VOLUME], an
+   * existing one keeps its saved volumes, and only [saveVolumes] changes them. Then deletes the
+   * user's copies that none of their soundboards uses any more: removed tracks and effects, and
+   * imports that were never saved. Names are stored without surrounding spaces.
    *
    * @return [SoundboardError.INVALID_NAME] if the soundboard, a playlist, a track or an effect name
-   *   is blank, [SoundboardError.INVALID_VOLUME] if a volume is outside [MIN_VOLUME]..[MAX_VOLUME],
-   *   [SoundboardError.AUDIO_NOT_FOUND] if a track or effect uses an [AudioFile] that [importAudio]
-   *   did not create for this user. The saved soundboards are then left unchanged.
+   *   is blank, [SoundboardError.AUDIO_NOT_FOUND] if a track or effect uses an [AudioFile] that
+   *   [importAudio] did not create for this user. The saved soundboards are then left unchanged.
    */
   suspend fun saveSoundboard(userId: String, soundboard: Soundboard): Result<Unit>
 

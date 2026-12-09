@@ -75,8 +75,12 @@ class ImageRepositoryFirebase(
   }
 
   override suspend fun getDownloadUrl(file: JDRFile): Result<String> = imageRequest {
-    requireImage(file)
-    storage.reference.child(file.content).downloadUrl.await().toString()
+    downloadLink(file)
+  }
+
+  override suspend fun getImage(fileId: String): Result<ImageLink> = imageRequest {
+    val file = readFile(fileId)
+    ImageLink(file.name, downloadLink(file))
   }
 
   override suspend fun deleteItemAndPictures(fileId: String): Result<Unit> = safeFirestoreRequest {
@@ -117,6 +121,18 @@ class ImageRepositoryFirebase(
               )
         }
       }
+
+  // The image file [fileId]; a missing file is NOT_FOUND, a failed read keeps its Firestore cause.
+  private suspend fun readFile(fileId: String): JDRFile =
+      workspaceRepository.getFile(fileId).getOrThrow() ?: throw ImageException(ImageError.NOT_FOUND)
+
+  // Offline, Storage retries the link request for two minutes: give up sooner, as NETWORK.
+  private suspend fun downloadLink(file: JDRFile): String {
+    requireImage(file)
+    return withTimeoutOrNull(LINK_LIMIT_MS) {
+      storage.reference.child(file.content).downloadUrl.await().toString()
+    } ?: throw ImageException(ImageError.NETWORK)
+  }
 
   private fun requireImage(file: JDRFile) {
     if (file.type != DocumentType.IMAGE) throw ImageException(ImageError.NOT_AN_IMAGE)
@@ -207,6 +223,7 @@ class ImageRepositoryFirebase(
     // Progress comes once per chunk, and a 4 MiB chunk takes about 34 seconds at 1 Mbit/s.
     const val STALL_LIMIT_MS = 60_000L
     const val CLEANUP_LIMIT_MS = 10_000L
+    const val LINK_LIMIT_MS = 10_000L
     // A picture's path never changes, so phones may cache it for 30 days.
     const val CACHE_CONTROL = "public, max-age=2592000"
   }

@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
@@ -23,8 +25,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -32,13 +37,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
+import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
 
@@ -345,3 +356,76 @@ internal fun workspaceFieldColors(): TextFieldColors =
         textPrimary = color().onSecondary,
         primary = color().primary,
     )
+
+/**
+ * The sort button shared by the Personal space and the Group workspace: it opens a menu of every
+ * [FileSortOrder], the current one checked, and calls [onSortOrderSelected] with the one chosen.
+ *
+ * @param sortOrder The order the list follows now.
+ * @param onSortOrderSelected Called with the chosen order; the menu closes.
+ * @param tint Color of the sort icon, to match the other icons of the bar it sits in.
+ */
+@Composable
+fun SortOrderButton(
+    sortOrder: FileSortOrder,
+    onSortOrderSelected: (FileSortOrder) -> Unit,
+    tint: Color = LocalContentColor.current,
+) {
+  // Saveable, so the menu stays open across a rotation.
+  var expanded by rememberSaveable { mutableStateOf(false) }
+  Box {
+    IconButton(
+        onClick = { expanded = true },
+        modifier = Modifier.testTag(C.Tag.sort_order_button),
+    ) {
+      Icon(
+          imageVector = Icons.AutoMirrored.Filled.Sort,
+          contentDescription = stringResource(R.string.sort_order_button),
+          tint = tint,
+      )
+    }
+    // Same rounded corners, thin border and surface as the workspace cards.
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = { expanded = false },
+        shape = RoundedCornerShape(12.dp),
+        containerColor = color().surface,
+        border = BorderStroke(1.dp, color().outline.copy(alpha = 0.65f)),
+    ) {
+      FileSortOrder.entries.forEach { order ->
+        val isCurrent = order == sortOrder
+        DropdownMenuItem(
+            text = {
+              Text(
+                  stringResource(order.labelResource),
+                  color = if (isCurrent) color().primary else color().onSurface,
+              )
+            },
+            onClick = {
+              expanded = false
+              onSortOrderSelected(order)
+            },
+            trailingIcon = {
+              if (isCurrent) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = stringResource(R.string.sort_order_selected),
+                    tint = color().primary,
+                )
+              }
+            },
+            modifier = Modifier.testTag(C.Tag.sortOrderOption(order.name)),
+        )
+      }
+    }
+  }
+}
+
+/** Menu label of this order. */
+private val FileSortOrder.labelResource: Int
+  get() =
+      when (this) {
+        FileSortOrder.NAME -> R.string.sort_order_name
+        FileSortOrder.NAME_FOLDERS_FIRST -> R.string.sort_order_name_folders_first
+        FileSortOrder.TYPE -> R.string.sort_order_type
+      }
