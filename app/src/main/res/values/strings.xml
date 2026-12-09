@@ -457,4 +457,15 @@
     <string name="soundboard_edit_discard_body">Your unsaved changes and the sounds imported since the last save will be lost.</string>
     <string name="soundboard_edit_discard_confirm">Discard</string>
     <string name="soundboard_edit_discard_cancel">Keep editing</string>
+    <string name="home_section_upcoming">Upcoming sessions</string>
+    <string name="home_section_near_you">Near you</string>
+    <string name="home_section_recent">Recent groups</string>
+    <string name="home_dice">Dice</string>
+    <string name="home_soundboard">Soundboard</string>
+    <string name="home_no_group_title">You\'re not in any group yet</string>
+    <string name="home_no_group_message">Join or create one in Campaigns.</string>
+    <string name="home_no_group_action">Go to Campaigns</string>
+    <string name="home_groups_error_title">Couldn\'t load your groups</string>
+    <string name="home_groups_error_message">Check your connection, then try again.</string>
+    <string name="home_groups_error_retry">Retry</string>
 </resources>
