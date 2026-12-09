@@ -60,8 +60,6 @@ class PlanSessionViewModel(
 
   override fun onPlaceNameChange(text: String) = edit { copy(placeName = text) }
 
-  override fun onGameSystemChange(text: String) = edit { copy(gameSystem = text) }
-
   override fun onFreeSeatsChange(text: String) = edit {
     copy(freeSeats = text.filter(Char::isDigit).take(MAX_SEATS_DIGITS).toIntOrNull())
   }
@@ -102,7 +100,6 @@ class PlanSessionViewModel(
                   placeName = state.placeName.trim(),
                   latitude = location.latitude,
                   longitude = location.longitude,
-                  gameSystem = state.gameSystem.trim(),
                   freeSeats = requireNotNull(state.freeSeats),
                   showOnMap = state.showOnMap,
               )
@@ -202,7 +199,6 @@ class PlanSessionViewModel(
       add(PlanSessionFieldError.DATE_IN_PAST)
     }
     if (placeName.isBlank()) add(PlanSessionFieldError.PLACE_BLANK)
-    if (gameSystem.isBlank()) add(PlanSessionFieldError.GAME_SYSTEM_BLANK)
     if (freeSeats == null) add(PlanSessionFieldError.SEATS_MISSING)
   }
 
@@ -214,7 +210,6 @@ class PlanSessionViewModel(
               date = session.dateTime.toLocalDate(),
               time = session.dateTime.toLocalTime(),
               placeName = session.placeName,
-              gameSystem = session.gameSystem,
               freeSeats = session.freeSeats,
               showOnMap = session.showOnMap,
           )

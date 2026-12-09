@@ -82,7 +82,6 @@ private fun ExampleCampaignCard(highlighted: Set<CampaignCardElement>) {
   val group =
       CampaignGroup(
           name = stringResource(R.string.campaign_help_example_name),
-          description = stringResource(R.string.campaign_help_example_system),
           participantIds = List(EXAMPLE_MEMBER_COUNT) { index -> "example-member-$index" },
       )
   CampaignGroupCard(

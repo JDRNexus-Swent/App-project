@@ -103,7 +103,7 @@ class GameManagementScreenTest {
   }
 
   @Test
-  fun groupCardShowsItsCampaignDetailsAndMembershipCount() {
+  fun groupCardShowsItsMembershipCountOnly() {
     setContent(
         uiState =
             stateFor(
@@ -118,12 +118,13 @@ class GameManagementScreenTest {
     )
 
     composeTestRule.onNodeWithText("The Sunken Crown").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Pathfinder 2e · 2 members").assertIsDisplayed()
+    composeTestRule.onNodeWithText("2 members").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Pathfinder 2e", substring = true).assertDoesNotExist()
     composeTestRule.onNodeWithText("1 group · Your next chapter, together.").assertIsDisplayed()
   }
 
   @Test
-  fun multipleGroupsShowPluralCountAndFallbackCampaignDetails() {
+  fun multipleGroupsShowPluralMemberCounts() {
     setContent(
         uiState =
             stateFor(
@@ -143,7 +144,7 @@ class GameManagementScreenTest {
     )
 
     composeTestRule.onNodeWithText("2 groups · Your next chapter, together.").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Campaign system not set · 1 member").assertIsDisplayed()
+    composeTestRule.onNodeWithText("1 member").assertIsDisplayed()
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Player"))
     composeTestRule.onNodeWithText("Player").assertIsDisplayed()
   }

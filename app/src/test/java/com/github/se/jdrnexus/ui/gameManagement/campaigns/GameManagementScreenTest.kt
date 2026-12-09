@@ -272,7 +272,26 @@ class GameManagementScreenTest {
   }
 
   @Test
-  fun successfulMultipleGroupsShowPluralAndFallbackDetails() {
+  fun groupCardShowsOnlyItsMemberCount() {
+    setContent(
+        uiState =
+            stateFor(
+                CampaignGroup(
+                    id = "first",
+                    name = "First campaign",
+                    description = "Pathfinder 2e",
+                    gameMasterId = "user-1",
+                    participantIds = listOf("user-1", "another-user"),
+                )
+            )
+    )
+
+    composeTestRule.onNodeWithText("2 members").performScrollTo().assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Pathfinder 2e", substring = true).assertCountEquals(0)
+  }
+
+  @Test
+  fun successfulMultipleGroupsShowPluralMemberCounts() {
     setContent(
         uiState =
             stateFor(
@@ -292,10 +311,7 @@ class GameManagementScreenTest {
     )
 
     composeTestRule.onNodeWithText("2 groups · Your next chapter, together.").assertIsDisplayed()
-    composeTestRule
-        .onNodeWithText("Campaign system not set · 1 member")
-        .performScrollTo()
-        .assertIsDisplayed()
+    composeTestRule.onNodeWithText("1 member").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText("Player").performScrollTo().assertIsDisplayed()
   }
 
