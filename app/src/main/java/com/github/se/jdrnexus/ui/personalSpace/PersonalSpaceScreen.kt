@@ -31,11 +31,18 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -55,6 +62,11 @@ import com.github.se.jdrnexus.ui.components.FolderCard
 import com.github.se.jdrnexus.ui.components.FolderItem
 import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
+import com.github.se.jdrnexus.ui.components.SortOrderButton
+import com.github.se.jdrnexus.ui.image.ImageUploadErrorEffect
+import com.github.se.jdrnexus.ui.image.ImageUploadProgress
+import com.github.se.jdrnexus.ui.image.LeaveWhileUploadingDialog
+import com.github.se.jdrnexus.ui.image.rememberImageFilePicker
 
 @Composable
 fun PersonalSpaceScreen(
@@ -76,22 +88,49 @@ fun PersonalSpaceScreen(
   val borderColor = themeColors.outline
   val accentColor = themeColors.primary
 
+  // Back at the root and every bottom-bar tab pop this screen (`NavigationHelper.navigateToTab`
+  // opens a fresh entry even for "Files"), which clears its ViewModel and so cancels a running
+  // image
+  // upload: those exits ask first. pendingExit is the exit waiting for that answer, BACK_EXIT or a
+  // tab; saveable so the dialog survives rotation.
+  var pendingExit by rememberSaveable { mutableStateOf<String?>(null) }
+  val isUploading = uiState.imageUpload.isUploading
+  LaunchedEffect(isUploading) { if (!isUploading) pendingExit = null }
+  val leave = { exit: String -> if (exit == BACK_EXIT) onBackButton() else onTabSelected(exit) }
+  val requestExit = { exit: String ->
+    if (personalSpaceViewModel.uiState.value.imageUpload.isUploading) pendingExit = exit
+    else leave(exit)
+  }
   val handleBack = {
     if (personalSpaceViewModel.uiState.value.canNavigateUp) {
       personalSpaceViewModel.onNavigateUp()
     } else {
-      onBackButton()
+      requestExit(BACK_EXIT)
     }
   }
   BackHandler(onBack = handleBack)
 
+  val pickImage = rememberImageFilePicker(personalSpaceViewModel::uploadImage)
+  val snackbarHostState = remember { SnackbarHostState() }
+  ImageUploadErrorEffect(
+      error = uiState.imageUpload.error,
+      snackbarHostState = snackbarHostState,
+      enabled = !uiState.isNewFolderDialogOpen && uiState.renamingItemId == null,
+      onShown = personalSpaceViewModel::onImageUploadErrorShown,
+  )
+
   Scaffold(
       containerColor = themeColors.background,
+      snackbarHost = { SnackbarHost(snackbarHostState) },
       topBar = {
         AppTopBar(
             title = uiState.folderPath.lastOrNull() ?: "Personal Space",
             onBack = handleBack,
             trailingContent = {
+              SortOrderButton(
+                  sortOrder = uiState.sortOrder,
+                  onSortOrderSelected = personalSpaceViewModel::onSortOrderSelected,
+              )
               IconButton(
                   onClick = onSearchClicked,
                   modifier = Modifier.testTag(C.Tag.search_open),
@@ -104,7 +143,12 @@ fun PersonalSpaceScreen(
             },
         )
       },
-      bottomBar = { ScreenBottomBar(selectedTab = "Files", onTabSelected = onTabSelected) },
+      bottomBar = {
+        ScreenBottomBar(
+            selectedTab = "Files",
+            onTabSelected = requestExit,
+        )
+      },
       floatingActionButton = {
         if (uiState.loadState != LoadState.SignedOut) {
           Box {
@@ -143,6 +187,15 @@ fun PersonalSpaceScreen(
                   },
                   enabled = !uiState.isCreatingFile,
                   modifier = Modifier.testTag(C.Tag.personal_space_new_lore),
+              )
+              DropdownMenuItem(
+                  text = { Text(stringResource(R.string.image_new)) },
+                  onClick = {
+                    personalSpaceViewModel.onAddMenuDismissed()
+                    pickImage()
+                  },
+                  enabled = !uiState.imageUpload.isUploading,
+                  modifier = Modifier.testTag(C.Tag.personal_new_image),
               )
             }
           }
@@ -187,6 +240,9 @@ fun PersonalSpaceScreen(
               fontSize = 8.sp,
               modifier = Modifier.padding(start = 8.dp),
           )
+        }
+        uiState.imageUpload.progress?.let {
+          ImageUploadProgress(progress = it, modifier = Modifier.padding(bottom = 12.dp))
         }
       }
 
@@ -307,6 +363,16 @@ fun PersonalSpaceScreen(
     )
   }
 
+  pendingExit?.let { exit ->
+    LeaveWhileUploadingDialog(
+        onLeave = {
+          pendingExit = null
+          leave(exit)
+        },
+        onStay = { pendingExit = null },
+    )
+  }
+
   // Same rename dialog as the Group Workspace.
   if (uiState.renamingItemId != null) {
     EditItemDialog(
@@ -320,3 +386,6 @@ fun PersonalSpaceScreen(
     )
   }
 }
+
+/** [PersonalSpaceScreen]'s pending exit for back at the root folder (top-bar or system back). */
+private const val BACK_EXIT = "back"

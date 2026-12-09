@@ -589,6 +589,7 @@ class PersonalSpaceScreenTests {
     var openedDocument: JDRFile? = null
     setScreen(onDocumentClicked = { openedDocument = it })
 
+    scrollToItem(hasText("Elara Moonwhisper"))
     composeTestRule.onNodeWithText("Elara Moonwhisper").performClick()
 
     assertEquals("elara-moonwhisper", openedDocument?.id)
@@ -673,7 +674,8 @@ class PersonalSpaceScreenTests {
       return Result.success(Unit)
     }
 
-    override suspend fun deleteFile(fileId: String): Result<Unit> = Result.success(Unit)
+    override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> =
+        Result.success(emptyList())
 
     override suspend fun getFile(fileId: String): Result<JDRFile?> =
         Result.success(stored?.value?.firstOrNull { it.id == fileId })
