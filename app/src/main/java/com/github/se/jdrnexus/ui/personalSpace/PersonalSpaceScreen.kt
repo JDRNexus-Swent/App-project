@@ -20,14 +20,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -62,7 +60,7 @@ import com.github.se.jdrnexus.ui.components.FolderCard
 import com.github.se.jdrnexus.ui.components.FolderItem
 import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
-import com.github.se.jdrnexus.ui.components.SortOrderButton
+import com.github.se.jdrnexus.ui.components.SortAndSearchActions
 import com.github.se.jdrnexus.ui.image.ImageUploadErrorEffect
 import com.github.se.jdrnexus.ui.image.ImageUploadProgress
 import com.github.se.jdrnexus.ui.image.LeaveWhileUploadingDialog
@@ -127,19 +125,11 @@ fun PersonalSpaceScreen(
             title = uiState.folderPath.lastOrNull() ?: "Personal Space",
             onBack = handleBack,
             trailingContent = {
-              SortOrderButton(
+              SortAndSearchActions(
                   sortOrder = uiState.sortOrder,
                   onSortOrderSelected = personalSpaceViewModel::onSortOrderSelected,
+                  onSearchClicked = onSearchClicked,
               )
-              IconButton(
-                  onClick = onSearchClicked,
-                  modifier = Modifier.testTag(C.Tag.search_open),
-              ) {
-                Icon(
-                    imageVector = Icons.Filled.Search,
-                    contentDescription = stringResource(R.string.search_open),
-                )
-              }
             },
         )
       },

@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -30,7 +31,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -44,7 +44,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -489,13 +488,11 @@ internal fun workspaceFieldColors(): TextFieldColors =
  *
  * @param sortOrder The order the list follows now.
  * @param onSortOrderSelected Called with the chosen order; the menu closes.
- * @param tint Color of the sort icon, to match the other icons of the bar it sits in.
  */
 @Composable
 fun SortOrderButton(
     sortOrder: FileSortOrder,
     onSortOrderSelected: (FileSortOrder) -> Unit,
-    tint: Color = LocalContentColor.current,
 ) {
   // Saveable, so the menu stays open across a rotation.
   var expanded by rememberSaveable { mutableStateOf(false) }
@@ -507,7 +504,6 @@ fun SortOrderButton(
       Icon(
           imageVector = Icons.AutoMirrored.Filled.Sort,
           contentDescription = stringResource(R.string.sort_order_button),
-          tint = tint,
       )
     }
     // Same rounded corners, thin border and surface as the workspace cards.
@@ -544,6 +540,29 @@ fun SortOrderButton(
         )
       }
     }
+  }
+}
+
+/**
+ * The actions of the Personal space and Group workspace top bars: the [SortOrderButton], then the
+ * search button. Meant for `AppTopBar`'s `trailingContent`.
+ *
+ * @param sortOrder The order the list follows now.
+ * @param onSortOrderSelected Called with the order chosen in the sort menu.
+ * @param onSearchClicked Called when the search button is pressed.
+ */
+@Composable
+fun SortAndSearchActions(
+    sortOrder: FileSortOrder,
+    onSortOrderSelected: (FileSortOrder) -> Unit,
+    onSearchClicked: () -> Unit,
+) {
+  SortOrderButton(sortOrder = sortOrder, onSortOrderSelected = onSortOrderSelected)
+  IconButton(onClick = onSearchClicked, modifier = Modifier.testTag(C.Tag.search_open)) {
+    Icon(
+        imageVector = Icons.Filled.Search,
+        contentDescription = stringResource(R.string.search_open),
+    )
   }
 }
 

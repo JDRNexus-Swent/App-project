@@ -1171,7 +1171,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.enter_workspace_button).performClick()
     waitForText("The Sunken Crown")
 
-    composeTestRule.onNodeWithContentDescription("Go back").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
     waitForTag(C.Tag.enter_workspace_button)
   }
 
