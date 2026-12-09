@@ -18,12 +18,16 @@ import com.github.se.jdrnexus.MainActivity
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 import com.github.se.jdrnexus.model.authentication.AuthUser
+import com.github.se.jdrnexus.model.notification.Notification as BellEntry
+import com.github.se.jdrnexus.model.notification.NotificationRepository
+import com.github.se.jdrnexus.model.notification.NotificationType
 import com.github.se.jdrnexus.utils.FakeAuthRepository
 import com.github.se.jdrnexus.utils.plannedSession
 import com.google.firebase.FirebaseApp
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,6 +50,9 @@ class SessionReminderWorkerTest {
     const val USER_ID = "player-1"
     const val OTHER_USER_ID = "player-2"
     const val GROUP_ID = "group-1"
+
+    /** The bell entry id of the default reminder: user, group and session time. */
+    const val BELL_ENTRY_ID = "player-1_group-1_2026-12-12T20:00"
     const val OTHER_GROUP_ID = "group-2"
     const val GROUP_NAME = "The Sunken Crown"
     const val PLACE_NAME = "Lausanne"
@@ -57,6 +64,35 @@ class SessionReminderWorkerTest {
   private lateinit var context: Context
   private lateinit var notificationManager: ShadowNotificationManager
   private val auth = FakeAuthRepository(user(USER_ID))
+
+  /**
+   * Bell entries the worker writes. Set [failure] to make them fail, as when another phone already
+   * wrote the entry, or [neverAnswers] to make them wait forever, as offline.
+   */
+  private class RecordingNotificationRepository : NotificationRepository {
+    val created = mutableListOf<BellEntry>()
+    var failure: Exception? = null
+    var neverAnswers = false
+
+    override suspend fun createNotification(notification: BellEntry): Result<Unit> {
+      created += notification
+      if (neverAnswers) awaitCancellation()
+      return failure?.let { Result.failure(it) } ?: Result.success(Unit)
+    }
+
+    override fun getNewNotificationId() = error("Not used")
+
+    override fun getUserNotifications(userId: String) = error("Not used")
+
+    override suspend fun markAsRead(notificationId: String, userId: String) = error("Not used")
+
+    override suspend fun markAllAsRead(userId: String) = error("Not used")
+
+    override suspend fun deleteNotification(notificationId: String, userId: String) =
+        error("Not used")
+  }
+
+  private val bell = RecordingNotificationRepository()
 
   /** Builds the worker with [auth] and the real notifications, as the app's constructor would. */
   private val workerFactory =
@@ -71,6 +107,7 @@ class SessionReminderWorkerTest {
                 workerParameters,
                 auth,
                 SessionReminderNotifications(appContext),
+                bell,
             )
       }
 
@@ -132,6 +169,7 @@ class SessionReminderWorkerTest {
 
     assertEquals(ListenableWorker.Result.success(), result)
     assertTrue(notificationManager.allNotifications.isEmpty())
+    assertTrue(bell.created.isEmpty())
   }
 
   @Test
@@ -142,6 +180,7 @@ class SessionReminderWorkerTest {
 
     assertEquals(ListenableWorker.Result.success(), result)
     assertTrue(notificationManager.allNotifications.isEmpty())
+    assertTrue(bell.created.isEmpty())
   }
 
   @Test
@@ -245,5 +284,47 @@ class SessionReminderWorkerTest {
     runWorker()
 
     assertEquals(1, notificationManager.allNotifications.size)
+  }
+
+  @Test
+  fun addsTheReminderToTheBell() = runTest {
+    runWorker()
+
+    val entry = bell.created.single()
+    assertEquals(BELL_ENTRY_ID, entry.id)
+    assertEquals(USER_ID, entry.userId)
+    assertEquals(USER_ID, entry.senderId)
+    assertEquals(NotificationType.SESSION_REMINDER, entry.type)
+    assertEquals(GROUP_ID, entry.groupId)
+    assertEquals(context.getString(R.string.session_reminder_title), entry.title)
+    assertEquals(expectedText(GROUP_NAME), entry.message)
+  }
+
+  @Test
+  fun addsToTheBellEvenWhenNotificationsAreRefused() = runTest {
+    shadowOf(context as Application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+
+    runWorker()
+
+    assertTrue(notificationManager.allNotifications.isEmpty())
+    assertEquals(BELL_ENTRY_ID, bell.created.single().id)
+  }
+
+  @Test
+  fun aRefusedBellWriteStillSucceeds() = runTest {
+    bell.failure = IllegalStateException("PERMISSION_DENIED: already written by another phone")
+
+    val result = runWorker()
+
+    assertEquals(ListenableWorker.Result.success(), result)
+  }
+
+  @Test
+  fun anUnansweredBellWriteDoesNotHoldTheJob() = runTest {
+    bell.neverAnswers = true
+
+    val result = runWorker()
+
+    assertEquals(ListenableWorker.Result.success(), result)
   }
 }

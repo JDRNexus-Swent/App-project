@@ -280,4 +280,51 @@ class NotificationRepositoryFirestoreTest {
     assertTrue(result.isFailure)
     assertEquals("Notification user id cannot be blank.", result.exceptionOrNull()?.message)
   }
+
+  /** A session reminder written by `target`'s phone, for [userId]. */
+  private fun sessionReminder(userId: String = "target") =
+      Notification(
+          id = REMINDER_ID,
+          userId = userId,
+          senderId = "target",
+          type = NotificationType.SESSION_REMINDER,
+          title = "Session in one hour",
+          message = "Test Campaign starts at 8:00 PM, at Lausanne.",
+          groupId = "group-1",
+      )
+
+  @Test
+  fun aMemberCanRemindThemselvesOfTheirGroupsSession() = runBlocking {
+    val result = repository.createNotification(sessionReminder())
+
+    assertTrue(result.isSuccess)
+  }
+
+  @Test
+  fun aReminderAlreadyInTheBellIsNotWrittenAgain() = runBlocking {
+    repository.createNotification(sessionReminder()).getOrThrow()
+
+    val second = repository.createNotification(sessionReminder())
+
+    assertTrue(second.isFailure)
+  }
+
+  @Test
+  fun aMemberCannotRemindAnotherMember() = runBlocking {
+    val result = repository.createNotification(sessionReminder(userId = "gm"))
+
+    assertTrue(result.isFailure)
+    assertFalse(
+        REMINDER_ID in
+            FirebaseEmulatorTestUtils.documentIdsBypassingRules(
+                firestore,
+                NotificationRepositoryFirestore.COLLECTION_PATH,
+            )
+    )
+  }
+
+  private companion object {
+    /** A bell entry id as the reminder worker builds it: user, group and session time. */
+    const val REMINDER_ID = "target_group-1_2026-12-12T20:00"
+  }
 }
