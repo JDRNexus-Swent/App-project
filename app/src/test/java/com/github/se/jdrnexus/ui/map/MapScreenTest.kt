@@ -24,7 +24,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -60,15 +59,9 @@ class MapScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.map_city_search_field).performTextInput("Lausanne")
     composeTestRule.onNodeWithTag(C.Tag.map_city_search_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.map_filters_toggle).performClick()
-    composeTestRule
-        .onNodeWithTag(C.Tag.map_game_system_filter)
-        .performTextInput("Dungeons & Dragons")
     composeTestRule.onNodeWithTag(C.Tag.map_available_seats_filter).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.map_apply_filters).performClick()
 
     assertEquals("Lausanne", mapVM.searchedCity)
-    assertEquals(1, mapVM.applyRequests)
-    assertEquals("Dungeons & Dragons", mapVM.uiState.value.filters.gameSystem)
     assertEquals(true, mapVM.uiState.value.filters.onlyGamesWithAvailableSeats)
   }
 
@@ -93,12 +86,12 @@ class MapScreenTest {
   fun filterPanelFollowsViewModelState() {
     val mapVM = FakeMapVM(MapUiState(filtersExpanded = true))
     composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
-    composeTestRule.onNodeWithTag(C.Tag.map_game_system_filter).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.map_available_seats_filter).assertIsDisplayed()
 
     composeTestRule.onNodeWithTag(C.Tag.map_filters_toggle).performClick()
 
     assertEquals(false, mapVM.uiState.value.filtersExpanded)
-    composeTestRule.onAllNodesWithTag(C.Tag.map_game_system_filter).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.map_available_seats_filter).assertCountEquals(0)
   }
 
   @Test
@@ -124,19 +117,6 @@ class MapScreenTest {
     mapVM.searchedCity = null
     composeTestRule.onNodeWithTag(C.Tag.map_city_search_field).performImeAction()
     assertEquals("", mapVM.searchedCity)
-  }
-
-  @Test
-  fun clearingGameSystemFilterMatchesAnySystem() {
-    val mapVM =
-        FakeMapVM(
-            MapUiState(filtersExpanded = true, filters = MapFilters(gameSystem = "Pathfinder"))
-        )
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
-
-    composeTestRule.onNodeWithTag(C.Tag.map_game_system_filter).performTextClearance()
-
-    assertEquals(null, mapVM.uiState.value.filters.gameSystem)
   }
 
   // ============ Status and retry ============
@@ -417,7 +397,6 @@ class MapScreenTest {
             coordinates = MapCoordinates(46.5197, 6.6323),
             title = "The Sunken Crown",
             gameMasterName = "Alex",
-            gameSystem = "Pathfinder",
             dateTime = LocalDateTime.of(2026, 11, 5, 19, 0),
             availableSeats = 2,
             distanceKm = 3.5,
@@ -435,7 +414,6 @@ class MapScreenTest {
 
     var loadRequests = 0
     var searchedCity: String? = null
-    var applyRequests = 0
     val permissionResults = mutableListOf<Boolean>()
 
     override fun loadNearbyGames() {
@@ -462,10 +440,6 @@ class MapScreenTest {
 
     override fun onFiltersChange(filters: MapFilters) {
       state.value = state.value.copy(filters = filters)
-    }
-
-    override fun applyFilters() {
-      applyRequests++
     }
   }
 }

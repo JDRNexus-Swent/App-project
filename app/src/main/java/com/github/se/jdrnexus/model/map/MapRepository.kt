@@ -26,7 +26,6 @@ data class MapGame(
     val longitude: Double,
     val title: String,
     val gameMasterName: String,
-    val gameSystem: String,
     val dateTime: LocalDateTime,
     val availableSeats: Int,
     val distanceKm: Double? = null,

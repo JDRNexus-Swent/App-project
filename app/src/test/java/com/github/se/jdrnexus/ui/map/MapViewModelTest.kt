@@ -112,7 +112,6 @@ class MapViewModelTest {
     assertTrue(own.isOwnGroup)
     assertEquals("Our Group", own.title)
     assertEquals("Morgane", own.gameMasterName)
-    assertEquals("D&D 5e", own.gameSystem)
     assertEquals(OWN_START, own.dateTime)
     assertEquals(0, own.availableSeats)
     assertEquals(MapCoordinates(46.0, 6.0), own.coordinates)
@@ -136,14 +135,9 @@ class MapViewModelTest {
   fun anOwnSessionIsShownWhateverTheFilters() = runTest {
     sessions.saveNextSession(ownSession())
     val viewModel =
-        loadedMemberViewModel(
-            FakeMapRepository(games = listOf(game("public", "Pathfinder", seats = 1)))
-        )
+        loadedMemberViewModel(FakeMapRepository(games = listOf(game("public", seats = 0))))
 
-    viewModel.onFiltersChange(
-        MapFilters(gameSystem = "Cthulhu", onlyGamesWithAvailableSeats = true)
-    )
-    viewModel.applyFilters()
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
 
     assertEquals(listOf(OWN_ID), viewModel.uiState.value.games.map(MapGameUiModel::id))
     assertEquals(
@@ -566,26 +560,42 @@ class MapViewModelTest {
   }
 
   @Test
-  fun applyingFiltersUsesTheDraftAndClearsASelectionThatIsFilteredOut() = runTest {
+  fun openSeatsFilterKeepsAVisibleSelectionAndClearsAHiddenOne() = runTest {
     val repository =
-        FakeMapRepository(
-            games = listOf(game("open", system = "D&D", seats = 2), game("full", seats = 0))
-        )
+        FakeMapRepository(games = listOf(game("open", seats = 2), game("full", seats = 0)))
     val viewModel = createViewModel(repository, FakeMapLocationRepository())
     viewModel.loadNearbyGames()
     advanceUntilIdle()
 
     viewModel.selectGame("open")
-    viewModel.onFiltersChange(MapFilters(gameSystem = "d&d", onlyGamesWithAvailableSeats = true))
-    assertEquals(2, viewModel.uiState.value.games.size)
-    viewModel.applyFilters()
-
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
     assertEquals(listOf("open"), viewModel.uiState.value.games.map(MapGameUiModel::id))
     assertEquals("open", viewModel.uiState.value.selectedGame?.id)
 
-    viewModel.onFiltersChange(MapFilters(gameSystem = "Pathfinder"))
-    viewModel.applyFilters()
+    viewModel.onFiltersChange(MapFilters())
+    assertEquals(listOf("open", "full"), viewModel.uiState.value.games.map(MapGameUiModel::id))
+
+    viewModel.selectGame("full")
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
     assertNull(viewModel.uiState.value.selectedGame)
+  }
+
+  @Test
+  fun turningOffOpenSeatsClearsTheNoMatchMessage() = runTest {
+    val viewModel =
+        createViewModel(
+            FakeMapRepository(games = listOf(game("full", seats = 0))),
+            FakeMapLocationRepository(),
+        )
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
+    assertEquals("No games match your filters.", viewModel.uiState.value.status?.message)
+
+    viewModel.onFiltersChange(MapFilters())
+
+    assertEquals(listOf("full"), viewModel.uiState.value.games.map(MapGameUiModel::id))
+    assertNull(viewModel.uiState.value.status)
   }
 
   @Test
@@ -819,7 +829,7 @@ class MapViewModelTest {
     advanceUntilIdle()
     viewModel.onLocationPermissionResult(false)
 
-    viewModel.applyFilters()
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
 
     assertEquals(MapStatusType.PERMISSION_DENIED, viewModel.uiState.value.status?.type)
   }
@@ -972,7 +982,6 @@ class MapViewModelTest {
             MapCoordinates(46.52, 6.63),
             "Campaign one",
             "GM",
-            "Pathfinder",
             LocalDateTime.of(2026, 11, 1, 18, 30),
             1,
             2.5,
@@ -1024,12 +1033,14 @@ class MapViewModelTest {
   }
 
   @Test
-  fun applyingFiltersBeforeFirstLoadDoesNotClaimEmptyResult() = runTest {
+  fun filteringBeforeFirstLoadDoesNotClaimEmptyResult() = runTest {
     val viewModel =
-        createViewModel(FakeMapRepository(games = listOf(game("one"))), FakeMapLocationRepository())
-    viewModel.onFiltersChange(MapFilters(gameSystem = "Other"))
+        createViewModel(
+            FakeMapRepository(games = listOf(game("one", seats = 0))),
+            FakeMapLocationRepository(),
+        )
 
-    viewModel.applyFilters()
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
 
     assertNull(viewModel.uiState.value.status)
   }
@@ -1037,9 +1048,11 @@ class MapViewModelTest {
   @Test
   fun filtersMatchingNoLoadedGameExposeFilteredEmptyStatus() = runTest {
     val viewModel =
-        createViewModel(FakeMapRepository(games = listOf(game("one"))), FakeMapLocationRepository())
-    viewModel.onFiltersChange(MapFilters(gameSystem = "Other"))
-    viewModel.applyFilters()
+        createViewModel(
+            FakeMapRepository(games = listOf(game("one", seats = 0))),
+            FakeMapLocationRepository(),
+        )
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
 
     viewModel.loadNearbyGames()
     advanceUntilIdle()
@@ -1048,22 +1061,6 @@ class MapViewModelTest {
         MapStatus(MapOperation.GAMES, MapStatusType.EMPTY, MapMessage.NO_GAMES_MATCH_FILTERS),
         viewModel.uiState.value.status,
     )
-  }
-
-  @Test
-  fun blankGameSystemFilterRestoresAllGames() = runTest {
-    val viewModel =
-        createViewModel(FakeMapRepository(games = listOf(game("one"))), FakeMapLocationRepository())
-    viewModel.onFiltersChange(MapFilters(gameSystem = "Other"))
-    viewModel.applyFilters()
-    viewModel.loadNearbyGames()
-    advanceUntilIdle()
-
-    viewModel.onFiltersChange(MapFilters(gameSystem = "  "))
-    viewModel.applyFilters()
-
-    assertEquals(listOf("one"), viewModel.uiState.value.games.map(MapGameUiModel::id))
-    assertNull(viewModel.uiState.value.status)
   }
 
   @Test
@@ -1337,7 +1334,6 @@ class MapViewModelTest {
 
   private fun game(
       id: String,
-      system: String = "Pathfinder",
       seats: Int = 1,
       dateTime: LocalDateTime = LocalDateTime.of(2026, 11, 1, 18, 30),
       latitude: Double = 46.52,
@@ -1348,7 +1344,6 @@ class MapViewModelTest {
           longitude = 6.63,
           title = "Campaign $id",
           gameMasterName = "GM",
-          gameSystem = system,
           dateTime = dateTime,
           availableSeats = seats,
       )
