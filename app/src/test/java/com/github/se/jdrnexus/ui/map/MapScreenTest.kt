@@ -503,6 +503,17 @@ class MapScreenTest {
   }
 
   /** The light theme's colors, read outside a composition. */
+  /** Help records kept in memory, starting with [seen]; [seenTopics] lists every topic marked. */
+  private class RecordingHelpSeenRepository(vararg seen: String) : HelpSeenRepository {
+    val seenTopics = seen.toMutableList()
+
+    override suspend fun hasSeen(topic: String) = topic in seenTopics
+
+    override suspend fun markSeen(topic: String) {
+      seenTopics += topic
+    }
+  }
+
   /** Draws the Map with [game] selected and its details popup open. */
   private fun openDetailsFor(game: MapGameUiModel): FakeMapVM {
     val mapVM =
@@ -557,7 +568,11 @@ class MapScreenTest {
 
   @Test
   fun helpButtonOpensTheMapHelp() {
-    composeTestRule.setContent { SampleAppTheme { MapScreen(FakeMapVM()) } }
+    // Already seen, in a storage read at once: the sheet is closed until "?" is tapped.
+    val helpViewModel = HelpViewModel(MAP_HELP_TOPIC, RecordingHelpSeenRepository(MAP_HELP_TOPIC))
+    composeTestRule.setContent {
+      SampleAppTheme { MapScreen(FakeMapVM(), helpViewModel = helpViewModel) }
+    }
     composeTestRule.onAllNodesWithTag(C.Tag.help_sheet).assertCountEquals(0)
 
     composeTestRule.onNodeWithTag(C.Tag.help_button).performClick()
@@ -570,16 +585,7 @@ class MapScreenTest {
 
   @Test
   fun firstVisitOpensTheHelpAndGotItClosesIt() {
-    val repository =
-        object : HelpSeenRepository {
-          val seenTopics = mutableListOf<String>()
-
-          override suspend fun hasSeen(topic: String) = topic in seenTopics
-
-          override suspend fun markSeen(topic: String) {
-            seenTopics += topic
-          }
-        }
+    val repository = RecordingHelpSeenRepository()
     val helpViewModel = HelpViewModel(MAP_HELP_TOPIC, repository)
     composeTestRule.setContent {
       SampleAppTheme { MapScreen(FakeMapVM(), helpViewModel = helpViewModel) }
