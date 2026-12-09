@@ -10,6 +10,9 @@ import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.DESCRIP
 import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.MAP_SESSIONS_COLLECTION
 import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.TITLE_FIELD
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepositoryFirestore.Companion.FREE_SEATS_FIELD
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepositoryFirestore.Companion.NEXT_SESSION_ID
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepositoryFirestore.Companion.SESSIONS_COLLECTION
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.MAX_BATCH_WRITES
@@ -44,9 +47,6 @@ class GroupRepositoryFirestore(private val firestore: FirebaseFirestore) : Group
     private const val MAX_CODE_ATTEMPTS = 5
     private const val GROUP_IDS_FIELD = "groupIds"
     private const val PARTICIPANT_IDS_FIELD = "participantIds"
-    private const val SESSIONS_COLLECTION_PATH = "sessions"
-    private const val NEXT_SESSION_ID = "next"
-    private const val FREE_SEATS_FIELD = "freeSeats"
   }
 
   private val groupsCollection = firestore.collection(GROUPS_COLLECTION_PATH)
@@ -414,7 +414,7 @@ class GroupRepositoryFirestore(private val firestore: FirebaseFirestore) : Group
                     )
                     transaction.update(listingRef, AVAILABLE_SEATS_FIELD, seats - 1)
                     transaction.update(
-                        groupRef.collection(SESSIONS_COLLECTION_PATH).document(NEXT_SESSION_ID),
+                        groupRef.collection(SESSIONS_COLLECTION).document(NEXT_SESSION_ID),
                         FREE_SEATS_FIELD,
                         FieldValue.increment(-1),
                     )
