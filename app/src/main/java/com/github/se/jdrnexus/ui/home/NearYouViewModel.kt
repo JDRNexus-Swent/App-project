@@ -1,3 +1,4 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.home
 
@@ -164,7 +165,7 @@ class NearYouViewModel(
 
   internal companion object {
     /** Farthest distance, in km, at which an adventure still counts as near. */
-    const val RADIUS_KM = 5.0
+    const val RADIUS_KM = 10.0
 
     /** Most adventures Near you shows. */
     const val MAX_ADVENTURES = 3
