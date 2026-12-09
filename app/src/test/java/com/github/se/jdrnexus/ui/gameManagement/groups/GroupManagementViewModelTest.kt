@@ -580,8 +580,9 @@ class GroupManagementViewModelTest {
 
   /**
    * Holds one group in memory and changes it like Firestore does: a removal, a deletion or an
-   * update that succeeds changes [group]. Methods the screen does not use are delegated to the
-   * shared fake.
+   * update that succeeds changes [group], and an update, like `GroupRepositoryFirestore`, writes
+   * only the name and description. Methods the screen does not use are delegated to the shared
+   * fake.
    */
   private class FakeGroupRepository(initial: CampaignGroup) :
       GroupRepository by NavigationGroupRepository(initial) {
@@ -611,7 +612,10 @@ class GroupManagementViewModelTest {
 
     override suspend fun updateGroup(group: CampaignGroup): Result<Unit> {
       updated += group
-      return finish { this.group.value = group }
+      return finish {
+        this.group.value =
+            this.group.value?.copy(name = group.name, description = group.description)
+      }
     }
 
     override suspend fun deleteGroup(groupId: String): Result<Unit> {
