@@ -127,13 +127,6 @@ internal fun gameManagementColors(): GameManagementColors {
   )
 }
 
-internal object GameManagementTestTags {
-  const val CREATE_GROUP_BUTTON = "game_management_create_group"
-  const val CREATE_GROUP_DIALOG = "game_management_create_group_dialog"
-  const val GROUP_NAME_FIELD = "game_management_group_name"
-  const val CREATE_GROUP_CONFIRM = "game_management_create_group_confirm"
-}
-
 /**
  * Displays the signed-in user's campaign groups and their available actions.
  *
@@ -268,7 +261,7 @@ internal fun GameManagementScreenContent(
               colors = colors,
               onClick = onCreateGroupClick,
               enabled = isOnline,
-              modifier = Modifier.testTag(GameManagementTestTags.CREATE_GROUP_BUTTON),
+              modifier = Modifier.testTag(C.Tag.game_management_create_group),
           )
         }
         item {
@@ -344,9 +337,9 @@ internal fun GameManagementScreenContent(
                       invitationVM.loadInvitation(userGroup.group.id)
                       inviteGroupId = userGroup.group.id
                     },
-                    // The ViewModel ignores a load while another runs, so opening a second
-                    // group's dialog then would show the first group's code under its name.
-                    // Codes live on the server, so inviting also needs a connection.
+                    // Another group's request would cancel the running one, so the invite
+                    // buttons stay disabled while a code loads. Codes live on the server, so
+                    // inviting also needs a connection.
                     inviteEnabled = isOnline && uiState.invitationState != InvitationState.Loading,
                 )
               }
@@ -371,10 +364,13 @@ internal fun GameManagementScreenContent(
     if (invitedGroup == null) inviteGroupId = null
   }
   if (invitedGroup != null) {
+    // The invite code and state belong to the group in uiState.inviteCodeGroupId. While they belong
+    // to another group, the dialog shows its loading state without a code.
+    val isStateOfInvitedGroup = uiState.inviteCodeGroupId == invitedGroup.id
     InviteDialog(
         groupName = invitedGroup.name,
-        code = uiState.inviteCode,
-        state = uiState.invitationState,
+        code = uiState.inviteCode.takeIf { isStateOfInvitedGroup },
+        state = if (isStateOfInvitedGroup) uiState.invitationState else InvitationState.Loading,
         isOnline = isOnline,
         renderAsWindow = renderDialogsAsWindow,
         onRetry = { invitationVM.loadInvitation(invitedGroup.id) },
@@ -1076,7 +1072,7 @@ private fun CreateGroupDialog(
                 .background(colors.card)
                 .border(1.dp, colors.outline, RoundedCornerShape(18.dp))
                 .padding(18.dp)
-                .testTag(GameManagementTestTags.CREATE_GROUP_DIALOG),
+                .testTag(C.Tag.game_management_create_group_dialog),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1133,7 +1129,7 @@ private fun CreateGroupDialog(
                   unfocusedTextColor = colors.text,
                   cursorColor = colors.accent,
               ),
-          modifier = Modifier.fillMaxWidth().testTag(GameManagementTestTags.GROUP_NAME_FIELD),
+          modifier = Modifier.fillMaxWidth().testTag(C.Tag.game_management_group_name),
       )
       if (uiState.isCreatingGroup) {
         Text("Creating your group. Please wait...", color = colors.secondaryText, fontSize = 11.sp)
@@ -1157,7 +1153,7 @@ private fun CreateGroupDialog(
           modifier =
               Modifier.fillMaxWidth()
                   .height(44.dp)
-                  .testTag(GameManagementTestTags.CREATE_GROUP_CONFIRM),
+                  .testTag(C.Tag.game_management_create_group_confirm),
           shape = RoundedCornerShape(10.dp),
           colors =
               ButtonDefaults.buttonColors(
