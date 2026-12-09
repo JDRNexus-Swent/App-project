@@ -209,7 +209,7 @@
     <string name="map_help_pins_title">The Map</string>
     <string name="map_help_pins_body">Each pin is an upcoming game session. Your own groups\' pins have their own color, and \"You\" marks where you are.</string>
     <string name="map_help_search_title">Search and filter</string>
-    <string name="map_help_search_body">Search a city to find games there. The filter button can hide the games with no seats left, and the ? button opens this help again.</string>
+    <string name="map_help_search_body">Search a city to find games there. The filter button opens the filters, where \"Only games with open seats\" hides the full games. The ? button opens this help again.</string>
     <string name="map_help_card_title">Game card</string>
     <string name="map_help_card_body">Tap a pin to see its game: the seats left, the Game Master, the distance and the date. \"View game details\" tells you what the adventure is about.</string>
     <string name="map_help_join_title">Join a group</string>
