@@ -342,11 +342,8 @@ class EditFileViewModel(
   }
 
   override fun saveJDRfile() {
+    if (!ensureEditable()) return
     val state = _uiState.value
-    if (state.isReadOnly) {
-      reportError(READ_ONLY_ERROR)
-      return
-    }
     if (state.isSaving) return
 
     val generalValidationError = validateForSave(state)
