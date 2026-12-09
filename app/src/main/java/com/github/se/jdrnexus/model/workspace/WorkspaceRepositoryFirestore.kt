@@ -61,14 +61,14 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
         if (waitForServer) write.await() else awaitLocalWrite(write, "updateFile(${edit.id})")
       }
 
-  override suspend fun deleteFile(fileId: String): Result<Unit> = safeFirestoreRequest {
+  override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> = safeFirestoreRequest {
     val file = getFile(fileId).getOrThrow() ?: throw IllegalArgumentException("Item not found.")
     check(file.type != DocumentType.GROUP_ROOT) { "A group root cannot be deleted." }
 
     // A file has no content below it: nothing to unshare or reattach.
     if (!file.isContainer()) {
       awaitLocalWrite(collection.document(fileId).delete(), "deleteFile($fileId)")
-      return@safeFirestoreRequest
+      return@safeFirestoreRequest listOf(file)
     }
 
     // The folder and its personal content are deleted, and leave every group they are in. Each
@@ -118,6 +118,7 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
       }
     }
     awaitLocalWrite(batch.commit(), "deleteFile($fileId)")
+    deleted
   }
 
   // toObject is null for a missing document.

@@ -140,17 +140,47 @@ class MapScreenTest {
                     MapStatus(
                         MapOperation.GAMES,
                         MapStatusType.ERROR,
-                        "Network unavailable",
+                        MapMessage.GAMES_LOAD_FAILED,
                         canRetry = true,
                     ),
             )
         )
     composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
 
-    composeTestRule.onNodeWithText("Network unavailable").assertIsDisplayed()
+    statusMessage().assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.map_retry).performClick()
 
     assertEquals(2, mapVM.loadRequests)
+  }
+
+  @Test
+  fun everyStatusMessageShowsItsSentence() {
+    val sentences =
+        mapOf(
+            MapMessage.CITY_NAME_REQUIRED to "Enter a city name.",
+            MapMessage.CITY_NOT_FOUND to "City not found.",
+            MapMessage.NO_GAMES to "No public games near here.",
+            MapMessage.NO_GAMES_MATCH_FILTERS to "No games match your filters.",
+            MapMessage.PERMISSION_DENIED to "Location permission was denied.",
+            MapMessage.CITY_SEARCH_FAILED to
+                "Unable to search for this city. Check your connection and try again.",
+            MapMessage.GAMES_LOAD_FAILED to
+                "Unable to load games. Check your connection and try again.",
+            MapMessage.DEVICE_LOCATION_FAILED to "Unable to get your location. Try again.",
+            MapMessage.LOCATION_PROVIDERS_DISABLED to
+                "Enable device location to find nearby games.",
+            MapMessage.LOCATION_UNAVAILABLE to "Device location is unavailable. Try again.",
+        )
+    // A new MapMessage value must get its sentence checked here too.
+    assertEquals(MapMessage.entries.toSet(), sentences.keys)
+    val mapVM = FakeMapVM()
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+
+    sentences.forEach { (message, sentence) ->
+      mapVM.state.value =
+          MapUiState(status = MapStatus(MapOperation.GAMES, MapStatusType.ERROR, message))
+      statusMessage().assertTextEquals(sentence)
+    }
   }
 
   @Test
@@ -190,7 +220,8 @@ class MapScreenTest {
 
   @Test
   fun selectedGameDetailsUseViewModelData() {
-    val mapVM = FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGame = SUNKEN_CROWN))
+    val mapVM =
+        FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGameId = SUNKEN_CROWN.id))
     var viewedGameId: String? = null
     composeTestRule.setContent {
       SampleAppTheme { MapScreen(mapVM, onViewGameDetails = { viewedGameId = it }) }
@@ -217,7 +248,7 @@ class MapScreenTest {
         FakeMapVM(
             MapUiState(
                 games = listOf(SUNKEN_CROWN),
-                selectedGame = SUNKEN_CROWN,
+                selectedGameId = SUNKEN_CROWN.id,
                 searchedCity = MapCoordinates(46.2044, 6.1432, label = "Geneva"),
             )
         )
@@ -237,7 +268,7 @@ class MapScreenTest {
         FakeMapVM(
             MapUiState(
                 games = listOf(SUNKEN_CROWN),
-                selectedGame = SUNKEN_CROWN,
+                selectedGameId = SUNKEN_CROWN.id,
                 searchedCity = MapCoordinates(46.2044, 6.1432),
             )
         )
@@ -252,7 +283,7 @@ class MapScreenTest {
   @Test
   fun singleOpenSeatIsWrittenInSingular() {
     val game = SUNKEN_CROWN.copy(availableSeats = 1)
-    val mapVM = FakeMapVM(MapUiState(games = listOf(game), selectedGame = game))
+    val mapVM = FakeMapVM(MapUiState(games = listOf(game), selectedGameId = game.id))
     composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
 
     composeTestRule.onNodeWithText("1 seat open").assertIsDisplayed()
@@ -261,7 +292,7 @@ class MapScreenTest {
   @Test
   fun aSessionOfTheUsersGroupSaysSo() {
     val own = SUNKEN_CROWN.copy(isOwnGroup = true)
-    val mapVM = FakeMapVM(MapUiState(games = listOf(own), selectedGame = own))
+    val mapVM = FakeMapVM(MapUiState(games = listOf(own), selectedGameId = own.id))
     composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
 
     composeTestRule
@@ -274,7 +305,8 @@ class MapScreenTest {
 
   @Test
   fun aPublicSessionIsANearbyAdventure() {
-    val mapVM = FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGame = SUNKEN_CROWN))
+    val mapVM =
+        FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGameId = SUNKEN_CROWN.id))
     composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
 
     composeTestRule
@@ -372,10 +404,12 @@ class MapScreenTest {
   }
 
   private fun retryableError(operation: MapOperation) =
-      MapStatus(operation, MapStatusType.ERROR, "Something went wrong.", canRetry = true)
+      MapStatus(operation, MapStatusType.ERROR, MapMessage.GAMES_LOAD_FAILED, canRetry = true)
+
+  private fun statusMessage() = composeTestRule.onNodeWithTag(C.Tag.map_status_message)
 
   private class FakeMapVM(initialState: MapUiState = MapUiState()) : MapVM {
-    private val state = MutableStateFlow(initialState)
+    val state = MutableStateFlow(initialState)
     override val uiState: StateFlow<MapUiState> = state
 
     var loadRequests = 0

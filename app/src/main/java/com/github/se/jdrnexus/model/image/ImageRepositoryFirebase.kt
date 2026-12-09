@@ -4,6 +4,7 @@ package com.github.se.jdrnexus.model.image
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.Log
 import com.github.se.jdrnexus.model.firestore.safeFirestoreRequest
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
@@ -17,6 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -66,11 +68,7 @@ class ImageRepositoryFirebase(
       // must not stay without its record. A failed clean-up is ignored so that the original error
       // is the one reported, and it is cut short offline, where the SDK would retry for 2 minutes
       // before the error reaches the user.
-      if (mayHaveStoredPicture) {
-        withContext(NonCancellable) {
-          withTimeoutOrNull(CLEANUP_LIMIT_MS) { safeFirestoreRequest { picture.delete().await() } }
-        }
-      }
+      if (mayHaveStoredPicture) deletePictureWithinLimit(picture)
       throw e
     }
     imageFile
@@ -85,17 +83,44 @@ class ImageRepositoryFirebase(
     ImageLink(file.name, downloadLink(file))
   }
 
-  override suspend fun deleteImage(fileId: String): Result<Unit> = imageRequest {
-    val file = readFile(fileId)
-    requireImage(file)
-    try {
-      storage.reference.child(file.content).delete().await()
-    } catch (e: StorageException) {
-      // Already gone counts as deleted, so calling again completes a half-finished delete.
-      if (e.errorCode != StorageException.ERROR_OBJECT_NOT_FOUND) throw e
+  override suspend fun deleteItemAndPictures(fileId: String): Result<Unit> = safeFirestoreRequest {
+    val deleted = workspaceRepository.deleteFile(fileId).getOrThrow()
+    // The item is gone: its pictures are only clean-up, so their failures are logged, not returned.
+    coroutineScope {
+      deleted
+          .filter { it.type == DocumentType.IMAGE && it.content.isNotBlank() }
+          .map { image ->
+            async {
+              if (deletePictureWithinLimit(storage.reference.child(image.content)) != true) {
+                Log.w(
+                    TAG,
+                    "The picture ${image.content} stays in Storage after its file was deleted",
+                )
+              }
+            }
+          }
+          .awaitAll()
     }
-    workspaceRepository.deleteFile(fileId).getOrThrow()
   }
+
+  /**
+   * Deletes [picture], giving up after [CLEANUP_LIMIT_MS] (offline, the SDK would retry for 2
+   * minutes), even if the caller is cancelled meanwhile. Returns true once deleted or already gone,
+   * false if refused, and null after the time limit.
+   */
+  private suspend fun deletePictureWithinLimit(picture: StorageReference): Boolean? =
+      withContext(NonCancellable) {
+        withTimeoutOrNull(CLEANUP_LIMIT_MS) {
+          safeFirestoreRequest { picture.delete().await() }
+              .fold(
+                  { true },
+                  {
+                    it is StorageException &&
+                        it.errorCode == StorageException.ERROR_OBJECT_NOT_FOUND
+                  },
+              )
+        }
+      }
 
   // The image file [fileId]; a missing file is NOT_FOUND, a failed read keeps its Firestore cause.
   private suspend fun readFile(fileId: String): JDRFile =
@@ -191,6 +216,7 @@ class ImageRepositoryFirebase(
       }
 
   private companion object {
+    const val TAG = "ImageRepository"
     val IMAGE_TYPES = setOf("image/jpeg", "image/png", "image/webp")
     // The same limit as the Storage rule (<=).
     const val MAX_BYTES = 10L * 1024 * 1024

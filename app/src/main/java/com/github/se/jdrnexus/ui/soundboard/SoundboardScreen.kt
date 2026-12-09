@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.HistoryEdu
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.RepeatOn
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -599,12 +600,19 @@ private fun PlayPauseButton(
   }
 }
 
-/** The Looping switch, drawn as a label that is highlighted when [isLooping]. */
+/**
+ * The Looping switch, drawn as a label whose icon and color show whether [isLooping]: a repeat-on
+ * icon when looping, a plain repeat icon otherwise.
+ */
 @Composable
 private fun LoopingToggle(isLooping: Boolean, onChange: (Boolean) -> Unit) {
   val color =
       if (isLooping) MaterialTheme.colorScheme.primary
       else MaterialTheme.colorScheme.onSurfaceVariant
+  // One condition picks both, so the tag the tests check always matches the icon drawn.
+  val (icon, iconTag) =
+      if (isLooping) Icons.Outlined.RepeatOn to C.Tag.soundboard_looping_on
+      else Icons.Outlined.Repeat to C.Tag.soundboard_looping_off
   Row(
       modifier =
           Modifier.toggleable(value = isLooping, role = Role.Switch, onValueChange = onChange)
@@ -614,10 +622,10 @@ private fun LoopingToggle(isLooping: Boolean, onChange: (Boolean) -> Unit) {
       verticalAlignment = Alignment.CenterVertically,
   ) {
     Icon(
-        Icons.Outlined.Repeat,
+        icon,
         contentDescription = null,
         tint = color,
-        modifier = Modifier.size(16.dp),
+        modifier = Modifier.size(16.dp).testTag(iconTag),
     )
     Text(
         stringResource(R.string.soundboard_looping),
