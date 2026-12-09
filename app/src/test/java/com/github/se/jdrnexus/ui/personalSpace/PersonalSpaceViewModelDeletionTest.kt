@@ -53,6 +53,7 @@ class PersonalSpaceViewModelDeletionTest {
           )
       )
   private val images = FakeImageRepository()
+  private val auth = FakeAuthRepository(AuthUser(OWNER_ID, null, null))
   private val connectivity = FakeConnectivityRepository()
 
   /** A view model signed in as the owner, at the root holding [items], after its first load. */
@@ -62,7 +63,7 @@ class PersonalSpaceViewModelDeletionTest {
     val viewModel =
         PersonalSpaceViewModel(
             repository = NavigationWorkspaceRepository(items.toList()),
-            authRepository = FakeAuthRepository(AuthUser(OWNER_ID, null, null)),
+            authRepository = auth,
             connectivityRepository = connectivity,
             groupRepository = groups,
             imageRepository = images,
@@ -113,6 +114,16 @@ class PersonalSpaceViewModelDeletionTest {
         listOf("The Sunken Crown", null),
         viewModel.uiState.value.deleteRequest?.groupNames,
     )
+  }
+
+  @Test
+  fun aGroupWithABlankNameHasNoName() = runTest {
+    groups.groupsOf.value = mapOf(OWNER_ID to listOf(CampaignGroup(id = CROWN_ID, name = " ")))
+    val viewModel = viewModel()
+
+    openDialog(viewModel, sharedFile.copy(sharedGroupsIds = listOf(CROWN_ID)))
+
+    assertEquals(listOf(null), viewModel.uiState.value.deleteRequest?.groupNames)
   }
 
   @Test
@@ -198,6 +209,33 @@ class PersonalSpaceViewModelDeletionTest {
   }
 
   @Test
+  fun closingTheDialogWhileItsGroupsLoadStopsTheRead() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    groups.gate = gate
+    val viewModel = viewModel()
+    openDialog(viewModel, sharedFile)
+
+    viewModel.onDeleteDialogDismissed()
+    gate.complete(Unit)
+    runCurrent()
+
+    assertNull(viewModel.uiState.value.deleteRequest)
+  }
+
+  @Test
+  fun withoutAnOpenDialogClosingAndConfirmingDoNothing() = runTest {
+    val viewModel = viewModel()
+
+    viewModel.onDeleteDialogDismissed()
+    viewModel.confirmDelete()
+    runCurrent()
+
+    assertNull(viewModel.uiState.value.deleteRequest)
+    assertFalse(viewModel.uiState.value.isDeleting)
+    assertEquals(emptyList<String>(), images.deletedItems)
+  }
+
+  @Test
   fun cancellingIsIgnoredWhileTheDeleteRuns() = runTest {
     val viewModel = viewModel()
     images.deleteGate = CompletableDeferred()
@@ -264,6 +302,35 @@ class PersonalSpaceViewModelDeletionTest {
     runCurrent()
 
     assertEquals(PersonalSpaceViewModel.DELETE_ERROR, viewModel.uiState.value.deleteError)
+  }
+
+  @Test
+  fun aFailureWithABlankMessageShowsTheDefaultError() = runTest {
+    val viewModel = viewModel()
+    images.deleteResult = Result.failure(IllegalStateException(" "))
+    openDialog(viewModel, unsharedFile)
+
+    viewModel.confirmDelete()
+    runCurrent()
+
+    assertEquals(PersonalSpaceViewModel.DELETE_ERROR, viewModel.uiState.value.deleteError)
+  }
+
+  @Test
+  fun signingOutWhileTheDeleteRunsStopsItWithoutAnError() = runTest {
+    val viewModel = viewModel()
+    images.deleteGate = CompletableDeferred()
+    openDialog(viewModel, unsharedFile)
+    viewModel.confirmDelete()
+    runCurrent()
+
+    auth.currentUser.value = null
+    runCurrent()
+
+    val state = viewModel.uiState.value
+    assertNull(state.deleteRequest)
+    assertFalse(state.isDeleting)
+    assertEquals("", state.deleteError)
   }
 
   @Test
