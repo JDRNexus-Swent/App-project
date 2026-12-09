@@ -28,14 +28,36 @@ interface ImageRepository {
       onProgress: (Float) -> Unit = {},
   ): Result<JDRFile>
 
-  /** Returns a download link to the picture of [file], for its owner and its groups' members. */
+  /**
+   * Returns a download link to the picture of [file], for its owner and its groups' members. Fails
+   * with [ImageError.NETWORK] when Storage gives no link within 10 seconds (offline, Storage would
+   * otherwise keep retrying for two minutes).
+   */
   suspend fun getDownloadUrl(file: JDRFile): Result<String>
 
   /**
-   * Deletes the picture of the image file [fileId], then its record. Use it instead of
-   * `WorkspaceRepository.deleteFile`, which would leave the picture in Storage.
+   * Reads the image file [fileId] and returns its name with a download link to its picture, as
+   * [getDownloadUrl] does. Fails with [ImageError.NOT_FOUND] when the file does not exist, and with
+   * the cause of a refused or failed read ([ImageError.PERMISSION_DENIED], [ImageError.NETWORK]).
    */
-  suspend fun deleteImage(fileId: String): Result<Unit>
+  suspend fun getImage(fileId: String): Result<ImageLink>
+
+  /**
+   * Deletes the item [fileId] of any type, an image included, with
+   * `WorkspaceRepository.deleteFile`: a folder with its content in its owner's personal space,
+   * leaving every group it is in, while the items of other members stay in the groups. Then deletes
+   * the pictures of the image files that deleteFile reports as deleted, so none is left in Storage.
+   * Use it instead of `WorkspaceRepository.deleteFile`, which would leave the pictures in Storage.
+   *
+   * The records go first, so no record ever points to a missing picture. Unlike the other
+   * operations, a failure is the one `WorkspaceRepository.deleteFile` returns (for example "Item
+   * not found." or "Too many items to delete at once"), and then nothing is deleted. A picture that
+   * cannot be deleted within 10 seconds (offline, or refused) is logged and stays in Storage: the
+   * call still succeeds, since the item is gone. The Storage rules then let only its owner read it
+   * by path, but a download link given out before, for example to players who opened it in the
+   * viewer, keeps loading it, since the link carries its own token.
+   */
+  suspend fun deleteItemAndPictures(fileId: String): Result<Unit>
 }
 
 /** Why an image operation failed. */
@@ -52,3 +74,6 @@ enum class ImageError {
 
 /** Failure of an [ImageRepository] operation. */
 class ImageException(val error: ImageError, cause: Throwable? = null) : Exception(error.name, cause)
+
+/** The image file named [name], whose picture can be downloaded from [url]. */
+data class ImageLink(val name: String, val url: String)

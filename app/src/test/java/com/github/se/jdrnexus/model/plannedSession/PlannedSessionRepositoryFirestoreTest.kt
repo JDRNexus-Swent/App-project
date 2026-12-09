@@ -184,7 +184,6 @@ class PlannedSessionRepositoryFirestoreTest {
             longitude = 6.63,
             title = GROUP_NAME,
             gameMasterName = PROFILE_NAME,
-            gameSystem = "Pathfinder",
             dateTime = LocalDateTime.of(2026, 11, 5, 18, 30),
             availableSeats = 2,
             distanceKm = 0.0,

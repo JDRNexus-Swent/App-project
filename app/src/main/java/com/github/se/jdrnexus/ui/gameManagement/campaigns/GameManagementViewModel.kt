@@ -66,7 +66,10 @@ sealed interface GroupActionState {
 
 /** Progress of loading or regenerating the invite code of a group the user manages. */
 sealed interface InvitationState {
-  /** No request is running; [GameManagementUiState.inviteCode] holds the last code, if any. */
+  /**
+   * No request is running; [GameManagementUiState.inviteCode] holds the code of
+   * [GameManagementUiState.inviteCodeGroupId], if any.
+   */
   data object Idle : InvitationState
 
   /** The code is being loaded or regenerated. */
@@ -115,14 +118,19 @@ sealed interface GroupLoadState {
 /**
  * Read-only state for Campaigns and Home.
  *
- * Campaigns renders [loadState] and [groups]. Home uses [recentGroupsLoadState] and
- * [recentGroups] for the Recent groups section. Each group includes the current user's role.
+ * Campaigns renders [loadState] and [groups]. Home uses [recentGroupsLoadState] and [recentGroups]
+ * for the Recent groups section. Each group includes the current user's role. [inviteCodeGroupId]
+ * is the group the last invite request was made for, or null if none was made. [inviteCode] and
+ * [invitationState] describe that group's request. [inviteCode] is null until a code has loaded for
+ * that group, and a failed load leaves it null; a failed regeneration keeps the old code. The
+ * screen shows them only in that group's invite dialog.
  */
 data class GameManagementUiState(
     val groups: List<UserGroup> = emptyList(),
     val loadState: GroupLoadState = GroupLoadState.Loading,
     val createState: GroupActionState = GroupActionState.Idle,
     val inviteCode: String? = null,
+    val inviteCodeGroupId: String? = null,
     val invitationState: InvitationState = InvitationState.Idle,
     val joinState: JoinState = JoinState.Idle,
     val isCreateDialogOpen: Boolean = false,
@@ -271,8 +279,8 @@ class GameManagementViewModel(
   }
 
   /**
-   * Records an opening for the current account. Home ranks the group first while the user is
-   * still a member. Calls while signed out are ignored.
+   * Records an opening for the current account. Home ranks the group first while the user is still
+   * a member. Calls while signed out are ignored.
    */
   fun openGroup(groupId: String) {
     val userId = currentUserId ?: return
@@ -450,8 +458,9 @@ class GameManagementViewModel(
    * Loads the invite code of [groupId], creating one if the group has none. The previous code is
    * cleared first, so the screen never shows another group's code while this one loads.
    *
-   * Only the group's Game Master may manage its code. Calls while a code is loading or regenerating
-   * are ignored.
+   * Only the group's Game Master may manage its code. Calls for the same group while its code is
+   * loading or regenerating are ignored; a call for another group cancels the running request and
+   * replaces it, so the first group's result is never exposed.
    */
   override fun loadInvitation(groupId: String) {
     requestInviteCode(groupId, clearPreviousCode = true) { gameMasterId ->
@@ -460,12 +469,13 @@ class GameManagementViewModel(
   }
 
   /**
-   * Replaces the invite code of [groupId]; the old code stops working. The current code stays
-   * visible until the new one arrives, because a failed regeneration leaves the old code valid.
-   * This expects the code of the same group to be loaded first with [loadInvitation], as the invite
-   * dialog does.
+   * Replaces the invite code of [groupId]; the old code stops working. The code already loaded for
+   * [groupId] stays visible until the new one arrives (a code loaded for another group is cleared),
+   * because a failed regeneration leaves the old code valid. This expects the code of the same
+   * group to be loaded first with [loadInvitation], as the invite dialog does.
    *
-   * Same checks as [loadInvitation]. The screen asks for confirmation before calling this.
+   * Same checks and same handling of concurrent calls as [loadInvitation]. The screen asks for
+   * confirmation before calling this.
    */
   override fun regenerateInvitation(groupId: String) {
     requestInviteCode(groupId, clearPreviousCode = false) { gameMasterId ->
@@ -526,7 +536,9 @@ class GameManagementViewModel(
 
   /**
    * Shared flow of [loadInvitation] and [regenerateInvitation]: checks the caller locally, then
-   * runs [request] with the signed-in user's id and exposes the code or the error.
+   * runs [request] with the signed-in user's id and exposes the code or the error. It sets
+   * [GameManagementUiState.inviteCodeGroupId] to [groupId] whether the local checks pass or not, so
+   * a rejected request is still attributed to its group.
    *
    * A group the user plays in as a Player fails with [InvitationError.NOT_GAME_MASTER] without any
    * request. A group missing from the user's list is sent to the repository, because only it can
@@ -540,7 +552,12 @@ class GameManagementViewModel(
       request: suspend (gameMasterId: String) -> Result<String>,
   ) {
     val state = _uiState.value
-    if (state.invitationState == InvitationState.Loading) return
+    if (state.invitationState == InvitationState.Loading) {
+      // A repeated tap for the same group is dropped. A request for another group replaces the
+      // running one, so the previous group's late code never lands under the new group.
+      if (state.inviteCodeGroupId == groupId) return
+      invitationJob?.cancel()
+    }
     val userId = currentUserId
     val role = state.groups.firstOrNull { it.group.id == groupId }?.role
     val error =
@@ -549,13 +566,27 @@ class GameManagementViewModel(
           role == GroupRole.PLAYER -> InvitationError.NOT_GAME_MASTER
           else -> null
         }
-    val code = if (clearPreviousCode) null else state.inviteCode
+    // Only this group's own code may stay visible; another group's code would be relabelled.
+    val code =
+        if (clearPreviousCode || state.inviteCodeGroupId != groupId) null else state.inviteCode
     if (error != null) {
-      _uiState.update { it.copy(inviteCode = code, invitationState = InvitationState.Error(error)) }
+      _uiState.update {
+        it.copy(
+            inviteCode = code,
+            inviteCodeGroupId = groupId,
+            invitationState = InvitationState.Error(error),
+        )
+      }
       return
     }
 
-    _uiState.update { it.copy(inviteCode = code, invitationState = InvitationState.Loading) }
+    _uiState.update {
+      it.copy(
+          inviteCode = code,
+          inviteCodeGroupId = groupId,
+          invitationState = InvitationState.Loading,
+      )
+    }
     invitationJob = viewModelScope.launch {
       val result = whenOnline { request(requireNotNull(userId)) }
       _uiState.update { current ->

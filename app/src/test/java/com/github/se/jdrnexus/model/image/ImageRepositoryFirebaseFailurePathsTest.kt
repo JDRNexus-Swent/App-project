@@ -76,12 +76,6 @@ class ImageRepositoryFirebaseFailurePathsTest {
     return errorOf(repository.getDownloadUrl(stored))
   }
 
-  // deleteImage finds the stored image file, and Storage answers the picture delete with [answer].
-  private fun givenPictureDeleteAnswers(answer: Task<Void>) {
-    coEvery { workspace.getFile("map") } returns Result.success(stored)
-    every { picture.delete() } returns answer
-  }
-
   @Test
   fun stalledUploadIsCancelledCleanedUpAndReportsNetworkAfter60Seconds() =
       runTest(timeout = 5.seconds) {
@@ -167,33 +161,140 @@ class ImageRepositoryFirebaseFailurePathsTest {
   }
 
   @Test
-  fun deleteImageOfflineIsNetwork() = runTest {
-    coEvery { workspace.getFile("map") } returns
-        Result.failure(
-            FirebaseFirestoreException("offline", FirebaseFirestoreException.Code.UNAVAILABLE)
-        )
+  fun downloadLinkWithoutAnswerIsNetworkAfter10Seconds() = runTest {
+    every { picture.downloadUrl } returns TaskCompletionSource<Uri>().task
 
-    assertEquals(ImageError.NETWORK, errorOf(repository.deleteImage("map")))
+    val link = async { repository.getDownloadUrl(stored) }
+    advanceTimeBy(9.seconds)
+    runCurrent()
+    assertTrue(link.isActive)
+    advanceTimeBy(2.seconds)
+    runCurrent()
+    assertTrue(link.isCompleted)
+
+    assertEquals(ImageError.NETWORK, errorOf(link.await()))
   }
 
   @Test
-  fun refusedPictureDeleteKeepsTheFile() = runTest {
-    givenPictureDeleteAnswers(Tasks.forException(storageFailure(403)))
+  fun imageGivesTheFileNameAndItsLink() = runTest {
+    coEvery { workspace.getFile("map") } returns Result.success(stored)
+    every { picture.downloadUrl } returns Tasks.forResult(Uri.parse("https://storage.test/map"))
 
-    val result = repository.deleteImage("map")
+    assertEquals(
+        ImageLink(stored.name, "https://storage.test/map"),
+        repository.getImage("map").getOrThrow(),
+    )
+  }
 
-    assertEquals(ImageError.PERMISSION_DENIED, errorOf(result))
-    coVerify(exactly = 0) { workspace.deleteFile(any()) }
+  // The error getImage reports when reading the image file answers [read].
+  private suspend fun imageErrorForRead(read: Result<JDRFile?>): ImageError? {
+    coEvery { workspace.getFile("map") } returns read
+    return errorOf(repository.getImage("map"))
+  }
+
+  private fun firestoreFailure(code: FirebaseFirestoreException.Code) =
+      Result.failure<JDRFile?>(FirebaseFirestoreException(code.name, code))
+
+  @Test
+  fun imageOfAMissingFileIsNotFound() = runTest {
+    assertEquals(ImageError.NOT_FOUND, imageErrorForRead(Result.success(null)))
   }
 
   @Test
-  fun fileDeleteFailingAfterThePictureIsGoneIsUnknown() = runTest {
-    givenPictureDeleteAnswers(Tasks.forResult(null))
+  fun imageWhoseReadIsRefusedIsPermissionDenied() = runTest {
+    assertEquals(
+        ImageError.PERMISSION_DENIED,
+        imageErrorForRead(firestoreFailure(FirebaseFirestoreException.Code.PERMISSION_DENIED)),
+    )
+  }
+
+  @Test
+  fun imageReadOfflineIsNetwork() = runTest {
+    assertEquals(
+        ImageError.NETWORK,
+        imageErrorForRead(firestoreFailure(FirebaseFirestoreException.Code.UNAVAILABLE)),
+    )
+  }
+
+  @Test
+  fun imageOfAFileThatIsNotAnImageIsRefused() = runTest {
+    assertEquals(
+        ImageError.NOT_AN_IMAGE,
+        imageErrorForRead(Result.success(stored.copy(type = DocumentType.TEXT))),
+    )
+  }
+
+  // ---- deleteItemAndPictures
+
+  /**
+   * deleteFile deletes the stored image, and Storage answers its picture's delete with [answer].
+   */
+  private fun givenImageItemWhosePictureDeleteAnswers(answer: Task<Void>) {
+    coEvery { workspace.deleteFile("map") } returns Result.success(listOf(stored))
+    every { picture.delete() } returns answer
+  }
+
+  @Test
+  fun onlyThePicturesOfTheImagesDeleteFileDeletedAreDeleted() = runTest {
+    val folder = JDRFile(id = "maps", ownerId = "owner", type = DocumentType.FOLDER)
+    val notes = JDRFile(id = "notes", ownerId = "owner", type = DocumentType.TEXT, content = "x")
+    val noPicture = stored.copy(id = "empty", content = "")
+    coEvery { workspace.deleteFile("maps") } returns
+        Result.success(listOf(folder, notes, stored, noPicture))
+    every { picture.delete() } returns Tasks.forResult(null)
+
+    val result = repository.deleteItemAndPictures("maps")
+
+    assertEquals(Result.success(Unit), result)
+    verify(exactly = 1) { storage.reference.child(any()) }
+    verify(exactly = 1) { picture.delete() }
+  }
+
+  @Test
+  fun refusedItemDeleteKeepsThePicturesAndReturnsItsError() = runTest {
     coEvery { workspace.deleteFile("map") } returns
-        Result.failure(
-            FirebaseFirestoreException("aborted", FirebaseFirestoreException.Code.ABORTED)
-        )
+        Result.failure(IllegalStateException("Too many items to delete at once (maximum 500)."))
 
-    assertEquals(ImageError.UNKNOWN, errorOf(repository.deleteImage("map")))
+    val result = repository.deleteItemAndPictures("map")
+
+    assertEquals(
+        "Too many items to delete at once (maximum 500).",
+        result.exceptionOrNull()?.message,
+    )
+    verify(exactly = 0) { picture.delete() }
+  }
+
+  @Test
+  fun pictureDeleteWithoutAnswerStillDeletesTheItemAfter10Seconds() =
+      runTest(timeout = 5.seconds) {
+        // Offline, Storage never answers: the item is gone, so the call returns after 10 s.
+        givenImageItemWhosePictureDeleteAnswers(TaskCompletionSource<Void>().task)
+
+        val result = repository.deleteItemAndPictures("map")
+
+        assertEquals(Result.success(Unit), result)
+        assertEquals(10_000L, currentTime)
+        coVerify { workspace.deleteFile("map") }
+      }
+
+  @Test
+  fun refusedPictureDeleteStillReportsTheDeletedItem() = runTest {
+    givenImageItemWhosePictureDeleteAnswers(Tasks.forException(storageFailure(403)))
+
+    val result = repository.deleteItemAndPictures("map")
+
+    assertEquals(Result.success(Unit), result)
+    verify { picture.delete() }
+  }
+
+  @Test
+  fun missingItemDeletesNoPicture() = runTest {
+    coEvery { workspace.deleteFile("map") } returns
+        Result.failure(IllegalArgumentException("Item not found."))
+
+    val result = repository.deleteItemAndPictures("map")
+
+    assertEquals("Item not found.", result.exceptionOrNull()?.message)
+    verify(exactly = 0) { picture.delete() }
   }
 }
