@@ -383,6 +383,7 @@ internal fun JoinGroupDialog(
  * @param tag test tag of the card.
  * @param closeTag test tag of the close button.
  * @param renderAsWindow whether to show the dialog in its own window; tests render it inline.
+ * @param dismissEnabled whether the close button is enabled, e.g. false while the dialog saves.
  * @param content the dialog's body, placed under the title.
  */
 @Composable
@@ -392,6 +393,7 @@ internal fun GameManagementDialogFrame(
     closeTag: String,
     renderAsWindow: Boolean,
     onDismiss: () -> Unit,
+    dismissEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
   val colors = gameManagementColors()
@@ -417,6 +419,7 @@ internal fun GameManagementDialogFrame(
         )
         IconButton(
             onClick = onDismiss,
+            enabled = dismissEnabled,
             colors = IconButtonDefaults.iconButtonColors(contentColor = colors.secondaryText),
             modifier = Modifier.testTag(closeTag),
         ) {
