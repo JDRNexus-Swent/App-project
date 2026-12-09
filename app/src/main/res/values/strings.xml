@@ -238,7 +238,6 @@
     <string name="map_join_error_full">This game just filled up.</string>
     <string name="map_join_error_unavailable">This session is no longer available.</string>
     <string name="map_join_error_retry">Couldn\'t join. Try again.</string>
-    <string name="group_joined_header">Group joined</string>
     <string name="group_joined_title">Your next chapter awaits.</string>
     <string name="group_joined_message">You\'ve joined %1$s. Find the group in Campaigns and get ready for your session with GM %2$s.</string>
     <string name="group_joined_back">Back to map</string>

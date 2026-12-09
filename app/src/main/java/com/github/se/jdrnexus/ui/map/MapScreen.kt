@@ -23,16 +23,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Person
@@ -77,13 +74,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.MapJoinError
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.DialogFrame
 import com.github.se.jdrnexus.ui.components.GameDetailsDialog
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.OfflineBanner
@@ -771,61 +767,37 @@ private fun JoinSection(
 }
 
 /**
- * "Group joined" popup, shown after joining [game]'s group from the Map: it names the group and its
- * Game Master and tells where to find the group. "Back to map", the close button, back and a tap
- * outside all call [onDismiss].
+ * "Group joined" popup, shown after joining [game]'s group from the Map, on the same [DialogFrame]
+ * as the other dialogs: it names the group and its Game Master and tells where to find the group.
+ * "Back to map", the close button, back and a tap outside all call [onDismiss].
  */
 @Composable
 private fun GroupJoinedDialog(game: MapGameUiModel, onDismiss: () -> Unit) {
   val colors = MaterialTheme.colorScheme
-  Dialog(onDismissRequest = onDismiss) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = colors.surface,
-        modifier = Modifier.fillMaxWidth().testTag(C.Tag.group_joined_dialog),
+  DialogFrame(
+      title = stringResource(R.string.group_joined_title),
+      tag = C.Tag.group_joined_dialog,
+      closeTag = C.Tag.group_joined_close,
+      renderAsWindow = true,
+      onDismiss = onDismiss,
+  ) {
+    Text(
+        stringResource(R.string.group_joined_message, game.title, game.gameMasterName),
+        color = colors.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.testTag(C.Tag.group_joined_message),
+    )
+    Button(
+        onClick = onDismiss,
+        modifier = Modifier.fillMaxWidth().testTag(C.Tag.group_joined_back),
+        colors =
+            ButtonDefaults.buttonColors(
+                containerColor = colors.primary,
+                contentColor = colors.onPrimary,
+            ),
+        shape = RoundedCornerShape(12.dp),
     ) {
-      Column(
-          modifier = Modifier.verticalScroll(rememberScrollState()).padding(18.dp),
-          verticalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Text(
-              stringResource(R.string.group_joined_header).uppercase(),
-              color = colors.onSurfaceVariant,
-              style = MaterialTheme.typography.labelSmall,
-              modifier = Modifier.weight(1f),
-          )
-          IconButton(onClick = onDismiss, modifier = Modifier.testTag(C.Tag.group_joined_close)) {
-            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.dialog_close))
-          }
-        }
-        Text(
-            stringResource(R.string.group_joined_title),
-            color = colors.onSurface,
-            style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            stringResource(R.string.group_joined_message, game.title, game.gameMasterName),
-            color = colors.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().testTag(C.Tag.group_joined_message),
-        )
-        Button(
-            onClick = onDismiss,
-            modifier = Modifier.fillMaxWidth().testTag(C.Tag.group_joined_back),
-            colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = colors.primary,
-                    contentColor = colors.onPrimary,
-                ),
-            shape = RoundedCornerShape(12.dp),
-        ) {
-          Text(stringResource(R.string.group_joined_back))
-        }
-      }
+      Text(stringResource(R.string.group_joined_back))
     }
   }
 }
