@@ -15,6 +15,7 @@ import com.github.se.jdrnexus.utils.TAVERN
 import com.github.se.jdrnexus.utils.THUNDER
 import com.github.se.jdrnexus.utils.USER_ID
 import com.github.se.jdrnexus.utils.effect
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -24,6 +25,31 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class SoundboardViewModelSessionTest : SoundboardViewModelTestFixture() {
+  @Test
+  fun switchingAccountsDropsQueuedVolumeSaveAndIgnoresInFlightFailure() = runTest {
+    load()
+    val pendingWrite = CompletableDeferred<Unit>()
+    repository.volumeSaveGate = pendingWrite
+    repository.volumeSaveFailure = SoundboardException(SoundboardError.STORAGE_FULL)
+    val otherBoard = board.copy(name = "Other account's board", ambienceVolume = 0.8f)
+    repository.board(BOARD_ID, OTHER_USER_ID).value = otherBoard
+
+    vm.setAmbienceVolume(0.4f)
+    vm.saveVolumes()
+    runCurrent()
+    vm.setAmbienceVolume(0.2f)
+    vm.saveVolumes()
+    runCurrent()
+    auth.authState.value = AuthUser(OTHER_USER_ID, null, null)
+    runCurrent()
+    pendingWrite.complete(Unit)
+    runCurrent()
+
+    assertEquals(listOf(VolumeSave(USER_ID, BOARD_ID, 0.4f, 0.6f)), repository.volumeSaves)
+    assertEquals(otherBoard, state.soundboard)
+    assertNull(state.error)
+  }
+
   @Test
   fun missingRouteIdFollowsTheFirstSavedBoard() = runTest {
     val second = board.copy(id = "second", ambienceVolume = 0.2f)

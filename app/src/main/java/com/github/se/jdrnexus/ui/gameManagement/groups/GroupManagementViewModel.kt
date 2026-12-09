@@ -6,11 +6,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthUser
+import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
+import com.github.se.jdrnexus.model.connectivity.OfflineException
+import com.github.se.jdrnexus.model.connectivity.failWhenOffline
+import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.TooManyDocumentsException
 import com.github.se.jdrnexus.model.profile.ProfileRepository
 import com.github.se.jdrnexus.model.profile.UserProfile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,15 +40,22 @@ import kotlinx.coroutines.launch
  * manage the group only as its Game Master. When the group stops existing, deleted here or
  * elsewhere, [GroupManagementUiState.isGroupDeleted] becomes true. If the group cannot be read, the
  * error is [GroupManagementError.LOAD_FAILED] and [retry] follows it again.
+ *
+ * Removing a player and deleting the group need the server: while [connectivityRepository] reports
+ * the device offline they make no request and fail with [GroupManagementError.NEEDS_CONNECTION], as
+ * they do when the connection drops during the request.
  */
 class GroupManagementViewModel(
     private val groupId: String,
     private val groupRepository: GroupRepository,
     private val authRepository: AuthRepository,
     private val profileRepository: ProfileRepository,
+    private val connectivityRepository: ConnectivityRepository,
 ) : ViewModel(), GroupManagementInterfaceVM {
   private val _uiState = MutableStateFlow(GroupManagementUiState())
   override val uiState: StateFlow<GroupManagementUiState> = _uiState.asStateFlow()
+
+  override val isOnline: StateFlow<Boolean> = connectivityRepository.isOnlineIn(viewModelScope)
 
   /**
    * What is known about the members' profiles.
@@ -197,18 +209,28 @@ class GroupManagementViewModel(
 
   /**
    * Runs [action] when the user manages the group and no other action runs, and reports [failure]
-   * if it fails, or [GroupManagementError.TOO_MANY_DOCUMENTS] if the repository refused it with a
-   * [TooManyDocumentsException]. The check and the flag are set on the main thread before
-   * launching, so two taps in the same frame start one action only.
+   * if it fails, [GroupManagementError.TOO_MANY_DOCUMENTS] if the repository refused it with a
+   * [TooManyDocumentsException], or [GroupManagementError.NEEDS_CONNECTION] if the device is, or
+   * goes, offline. The check and the flag are set on the main thread before launching, so two taps
+   * in the same frame start one action only.
    */
   private fun runAction(failure: GroupManagementError, action: suspend () -> Result<Unit>) {
     val state = _uiState.value
     if (!state.canManage || state.isWorking) return
     _uiState.update { it.copy(isWorking = true, error = null) }
     viewModelScope.launch {
+      val outcome =
+          try {
+            connectivityRepository.isOnline.failWhenOffline(action).exceptionOrNull()
+          } catch (cancellation: CancellationException) {
+            throw cancellation
+          } catch (offline: OfflineException) {
+            offline
+          }
       val error =
-          when (action().exceptionOrNull()) {
+          when (outcome) {
             null -> null
+            is OfflineException -> GroupManagementError.NEEDS_CONNECTION
             is TooManyDocumentsException -> GroupManagementError.TOO_MANY_DOCUMENTS
             else -> failure
           }

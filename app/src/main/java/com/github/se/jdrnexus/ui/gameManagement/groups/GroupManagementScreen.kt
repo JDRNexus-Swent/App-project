@@ -50,6 +50,7 @@ import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.RoleBadge
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
@@ -57,7 +58,8 @@ import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
 /**
  * Shows the members of a campaign group and, for its Game Master, the buttons that remove a player
  * or delete the group, each behind a confirmation dialog, and the one that edits the group's
- * description in a dialog.
+ * description in a dialog. Removing and deleting need the server: offline they are disabled, and a
+ * "Needs a connection" line explains why.
  *
  * @param viewModel Provides the members, runs the removal and the deletion, holds and saves the
  *   description being edited, and retries a failed load.
@@ -76,6 +78,8 @@ fun GroupManagementScreen(
     renderDialogsAsWindow: Boolean = true,
 ) {
   val state by viewModel.uiState.collectAsState()
+  val isOnline by viewModel.isOnline.collectAsState()
+  val actionsEnabled = isOnline && !state.isWorking
   // Saveable, so an open dialog survives a rotation.
   var playerToRemove by rememberSaveable { mutableStateOf<String?>(null) }
   var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -106,7 +110,7 @@ fun GroupManagementScreen(
         if (state.canManage) {
           OutlinedButton(
               onClick = { confirmDelete = true },
-              enabled = !state.isWorking,
+              enabled = actionsEnabled,
               colors =
                   ButtonDefaults.outlinedButtonColors(
                       contentColor = MaterialTheme.colorScheme.error
@@ -118,6 +122,7 @@ fun GroupManagementScreen(
         }
       }
       if (state.canManage) {
+        NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.group_management_needs_connection)
         OutlinedButton(
             onClick = viewModel::openDescriptionEditor,
             enabled = !state.isWorking,
@@ -126,9 +131,11 @@ fun GroupManagementScreen(
           Text(stringResource(R.string.group_management_edit_description))
         }
       }
-      // A failed save is shown in the edit dialog, which stays open.
+      // A failed save is shown in the edit dialog, which stays open. Offline, the hint above
+      // already says the connection is missing.
       state.error
           ?.takeIf { it != GroupManagementError.EDIT_FAILED }
+          ?.takeUnless { it == GroupManagementError.NEEDS_CONNECTION && !isOnline }
           ?.let { error ->
             Row(verticalAlignment = Alignment.CenterVertically) {
               Text(
@@ -154,7 +161,7 @@ fun GroupManagementScreen(
             MemberCard(
                 member = member,
                 canRemove = state.canManage && !member.isGameMaster,
-                enabled = !state.isWorking,
+                enabled = actionsEnabled,
                 onRemove = { playerToRemove = member.uid },
             )
           }
@@ -170,6 +177,7 @@ fun GroupManagementScreen(
         title = stringResource(R.string.group_management_remove_title),
         message = stringResource(R.string.group_management_remove_message, label),
         confirmLabel = stringResource(R.string.group_management_remove),
+        confirmEnabled = isOnline,
         onConfirm = { viewModel.removeMember(uid) },
         onDismiss = { playerToRemove = null },
     )
@@ -192,6 +200,7 @@ fun GroupManagementScreen(
         title = stringResource(R.string.group_management_delete_title, state.groupName),
         message = stringResource(R.string.group_management_delete_message),
         confirmLabel = stringResource(R.string.group_management_delete),
+        confirmEnabled = isOnline,
         onConfirm = viewModel::deleteGroup,
         onDismiss = { confirmDelete = false },
     )
@@ -284,12 +293,16 @@ private fun MemberAvatar(member: GroupMember, modifier: Modifier = Modifier) {
   }
 }
 
-/** A dialog asking to confirm a destructive action; both buttons close it. */
+/**
+ * A dialog asking to confirm a destructive action; both buttons close it. The confirm button is
+ * disabled while not [confirmEnabled], e.g. when the connection drops with the dialog open.
+ */
 @Composable
 private fun ConfirmDialog(
     title: String,
     message: String,
     confirmLabel: String,
+    confirmEnabled: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -303,9 +316,12 @@ private fun ConfirmDialog(
               onDismiss()
               onConfirm()
             },
+            enabled = confirmEnabled,
             modifier = Modifier.testTag(C.Tag.group_management_confirm),
+            colors =
+                ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
         ) {
-          Text(confirmLabel, color = MaterialTheme.colorScheme.error)
+          Text(confirmLabel)
         }
       },
       dismissButton = {
@@ -403,4 +419,5 @@ private fun GroupManagementError.messageId(): Int =
       GroupManagementError.DELETE_FAILED -> R.string.group_management_delete_failed
       GroupManagementError.TOO_MANY_DOCUMENTS -> R.string.group_management_too_many_documents
       GroupManagementError.EDIT_FAILED -> R.string.group_management_edit_failed
+      GroupManagementError.NEEDS_CONNECTION -> R.string.group_management_needs_connection
     }
