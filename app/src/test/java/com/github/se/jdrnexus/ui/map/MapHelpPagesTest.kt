@@ -87,8 +87,11 @@ class MapHelpPagesTest {
 
     composeTestRule
         .onNodeWithTag(C.Tag.map_selected_game_title)
-        .assertTextEquals("The Sunken Crown")
-    composeTestRule.onNodeWithText("GM Alex").assertIsDisplayed()
+        .assertTextEquals(context.getString(R.string.campaign_help_example_name))
+    val gameMaster = context.getString(R.string.map_help_example_game_master)
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.map_game_master, gameMaster))
+        .assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.map_selected_game_distance).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.map_view_game_details).assertIsDisplayed()
   }
