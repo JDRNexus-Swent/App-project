@@ -201,6 +201,48 @@ object C {
     /** Retry button of the group-load error card. */
     const val home_groups_retry = "home_groups_retry"
 
+    /** Placeholder Home's Upcoming sessions section shows while it loads. */
+    const val home_upcoming_loading = "home_upcoming_loading"
+
+    /** Slim card Home's Upcoming sessions section shows when no session is planned. */
+    const val home_upcoming_empty = "home_upcoming_empty"
+
+    /** Upcoming Sessions could not load its data. */
+    const val home_upcoming_error = "home_upcoming_error"
+
+    /** The swipeable row of Upcoming sessions cards. */
+    const val home_upcoming_pager = "home_upcoming_pager"
+
+    /** Tag of the Upcoming sessions card at [index] (0 for the soonest session). */
+    fun homeUpcomingCard(index: Int) = "home_upcoming_card_$index"
+
+    /** Picture of an Upcoming sessions card. */
+    const val home_upcoming_image = "home_upcoming_image"
+
+    /** Placeholder of Home's Near you section while it loads. */
+    const val near_you_loading = "near_you_loading"
+
+    /** Text of Near you when no open adventure is within 5 km. */
+    const val near_you_empty = "near_you_empty"
+
+    /** Text of Near you when the location permission is not granted. */
+    const val near_you_location_off = "near_you_location_off"
+
+    /** Button of Near you that opens the Map. */
+    const val near_you_open_map = "near_you_open_map"
+
+    /** Text of Near you when there is no connection. */
+    const val near_you_offline = "near_you_offline"
+
+    /** Text of Near you when the location or the adventures could not be loaded. */
+    const val near_you_error = "near_you_error"
+
+    /** Retry button of Near you's error state. */
+    const val near_you_retry = "near_you_retry"
+
+    /** The row of the adventure with the given [id] in Near you. */
+    fun nearYouAdventure(id: String) = "near_you_adventure_$id"
+
     /** The scrolling column holding the whole sign-in form. */
     const val sign_in_scroll_container = "sign_in_scroll_container"
     const val sign_in_email = "auth_sign_in_email"
@@ -259,7 +301,6 @@ object C {
     const val plan_session_date = "plan_session_date"
     const val plan_session_time = "plan_session_time"
     const val plan_session_place = "plan_session_place"
-    const val plan_session_game_system = "plan_session_game_system"
     const val plan_session_seats = "plan_session_seats"
     const val plan_session_show_on_map = "plan_session_show_on_map"
     const val plan_session_save = "plan_session_save"

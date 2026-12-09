@@ -102,7 +102,11 @@ import com.github.se.jdrnexus.ui.gameManagement.sessions.PlanSessionViewModel
 import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceScreen
 import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceViewModel
 import com.github.se.jdrnexus.ui.home.HomeScreen
+import com.github.se.jdrnexus.ui.home.NearYouSection
+import com.github.se.jdrnexus.ui.home.NearYouViewModel
 import com.github.se.jdrnexus.ui.home.RecentGroupsSection
+import com.github.se.jdrnexus.ui.home.UpcomingSessionsSection
+import com.github.se.jdrnexus.ui.home.toUpcomingSessionsState
 import com.github.se.jdrnexus.ui.image.ImageViewerScreen
 import com.github.se.jdrnexus.ui.image.ImageViewerViewModel
 import com.github.se.jdrnexus.ui.map.MapScreen
@@ -521,10 +525,26 @@ fun JDRNexusApp(
               gameManagementViewModel ?: viewModel(factory = gameManagementViewModelFactory)
           val gameManagementState by
               homeGameManagementViewModel.uiState.collectAsStateWithLifecycle()
+          val nearYouViewModel =
+              viewModel<NearYouViewModel>(
+                  factory = NearYouViewModel.factory(activeConnectivityRepository)
+              )
+          val nearYouState by nearYouViewModel.uiState.collectAsStateWithLifecycle()
           HomeScreen(
               viewModel = activeAuthViewModel,
               groupLoadState = gameManagementState.loadState,
               onRetryGroups = homeGameManagementViewModel::loadGroups,
+              upcomingSessions = { landscape ->
+                UpcomingSessionsSection(gameManagementState.toUpcomingSessionsState(), landscape)
+              },
+              nearYou = {
+                NearYouSection(
+                    state = nearYouState,
+                    onLocationPermissionChecked = nearYouViewModel::onLocationPermissionChecked,
+                    onOpenMap = onMapClicked,
+                    onRetry = nearYouViewModel::retry,
+                )
+              },
               recentGroups = { enabled ->
                 RecentGroupsSection(
                     groups = gameManagementState.recentGroups,

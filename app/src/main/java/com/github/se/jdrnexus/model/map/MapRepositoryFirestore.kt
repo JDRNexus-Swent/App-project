@@ -84,6 +84,7 @@ class MapRepositoryFirestore(
         dateTime = LocalDateTime.ofInstant(start, zoneId),
         availableSeats = seats.toInt(),
         distanceKm = distanceKm,
+        description = text(DESCRIPTION_FIELD).orEmpty(),
     )
   }
 
@@ -99,7 +100,7 @@ class MapRepositoryFirestore(
     const val DATE_FIELD = "dateTime"
     const val TITLE_FIELD = "title"
     const val GAME_MASTER_NAME_FIELD = "gameMasterName"
-    const val GAME_SYSTEM_FIELD = "gameSystem"
+    const val DESCRIPTION_FIELD = "description"
     const val AVAILABLE_SEATS_FIELD = "availableSeats"
 
     /** Sessions further than this from the searched city or the user are not shown. */

@@ -21,7 +21,6 @@ import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -30,9 +29,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -139,6 +138,14 @@ data class GameManagementUiState(
     val nextSessions: Map<String, PlannedSession> = emptyMap(),
     /** Ids of the groups the user opened, newest first; null until the repository answered. */
     val recentGroupIds: List<String>? = null,
+    /**
+     * Whether [nextSessions] has been filled since the groups were last requested, even by an empty
+     * list. False while the groups are loading or their sessions have not answered yet, so a screen
+     * can tell "no session" from "not loaded yet".
+     */
+    val nextSessionsLoaded: Boolean = false,
+    /** Whether the session listener ended with an error for the current groups. */
+    val nextSessionsFailed: Boolean = false,
 ) {
   /**
    * The groups Home lists as recent, at most [RECENT_GROUPS_SHOWN]: the groups of [recentGroupIds]
@@ -341,7 +348,13 @@ class GameManagementViewModel(
   private fun observeGroups(userId: String) {
     groupsJob?.cancel()
     _uiState.update {
-      it.copy(groups = emptyList(), nextSessions = emptyMap(), loadState = GroupLoadState.Loading)
+      it.copy(
+          groups = emptyList(),
+          nextSessions = emptyMap(),
+          nextSessionsLoaded = false,
+          nextSessionsFailed = false,
+          loadState = GroupLoadState.Loading,
+      )
     }
     groupsJob = viewModelScope.launch {
       // The ids of the listed groups, for the sessions child; null until the first emission.
@@ -367,22 +380,33 @@ class GameManagementViewModel(
   }
 
   /**
-   * Keeps [GameManagementUiState.nextSessions] in step with the groups in [groupIds], through
-   * [PlannedSessionRepository.observeNextSessions]. When that flow fails, the sessions are cleared
-   * and the groups stay; the next change of the group ids (for example, the group the user was
-   * removed from leaving the list) subscribes again.
+   * Observes sessions for the current groups. The first emission, even an empty list, marks the
+   * sessions as loaded. A failed listener clears the sessions and records the failure for Home. A
+   * change of group IDs cancels the old listener and clears its failure.
    */
-  @OptIn(ExperimentalCoroutinesApi::class)
   private suspend fun observeNextSessions(groupIds: Flow<List<String>?>) {
-    groupIds
-        .filterNotNull()
-        .distinctUntilChanged()
-        .flatMapLatest { ids ->
-          plannedSessionRepository.observeNextSessions(ids).catch { emit(emptyList()) }
-        }
-        .collect { sessions ->
-          _uiState.update { it.copy(nextSessions = sessions.associateBy { it.groupId }) }
-        }
+    groupIds.filterNotNull().distinctUntilChanged().collectLatest { ids ->
+      _uiState.update { it.copy(nextSessionsLoaded = false, nextSessionsFailed = false) }
+      plannedSessionRepository
+          .observeNextSessions(ids)
+          .catch {
+            _uiState.update {
+              it.copy(
+                  nextSessions = emptyMap(),
+                  nextSessionsLoaded = true,
+                  nextSessionsFailed = true,
+              )
+            }
+          }
+          .collect { sessions ->
+            _uiState.update {
+              it.copy(
+                  nextSessions = sessions.associateBy { session -> session.groupId },
+                  nextSessionsLoaded = true,
+              )
+            }
+          }
+    }
   }
 
   /** Converts a repository emission into the screen's list and loading state. */

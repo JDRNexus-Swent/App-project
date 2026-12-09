@@ -94,6 +94,7 @@ import com.github.se.jdrnexus.ui.profile.PROFILE_BUTTON_EDGE_INSET
 import com.github.se.jdrnexus.ui.profile.ProfileButton
 import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -783,11 +784,10 @@ internal fun CampaignGroupCard(
           overflow = TextOverflow.Ellipsis,
           modifier = Modifier.padding(top = 7.dp).campaignCardHighlight(null, highlighted, colors),
       )
-      val details = group.description.takeIf(String::isNotBlank) ?: "Campaign system not set"
       val memberCount = group.participantIds.size
       val members = if (memberCount == 1) "1 member" else "$memberCount members"
       Text(
-          text = "$details · $members",
+          text = members,
           color = colors.secondaryText,
           fontSize = 10.sp,
           maxLines = 1,
@@ -797,11 +797,7 @@ internal fun CampaignGroupCard(
                   .campaignCardHighlight(null, highlighted, colors),
       )
       if (nextSession != null) {
-        // The phone's language decides how the date and the time are joined.
-        val startText =
-            nextSession.dateTime.format(
-                DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-            )
+        val startText = formatSessionStart(nextSession.dateTime)
         Text(
             text = stringResource(R.string.group_next_session, startText, nextSession.placeName),
             color = colors.text,
@@ -964,6 +960,13 @@ internal fun RoleBadge(
     )
   }
 }
+
+/**
+ * Formats [dateTime] with a medium date and a short time in the default locale, so the phone's
+ * language decides the order and the separator.
+ */
+internal fun formatSessionStart(dateTime: LocalDateTime): String =
+    dateTime.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
 
 /** Renders the decorative campaign banner using the selected theme colors. */
 @Composable
