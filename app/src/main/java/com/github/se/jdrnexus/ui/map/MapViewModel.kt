@@ -73,6 +73,15 @@ class MapViewModel(
   /** The descriptions of the signed-in user's groups, by group id, as last emitted. */
   private var ownDescriptions: Map<String, String> = emptyMap()
   private var hasLoadedGames = false
+  /** True once the own sessions have been emitted at least once. */
+  private var hasReceivedOwnSessions = false
+  /**
+   * True while the camera follows the earliest visible session. It turns false once the own
+   * sessions have emitted and a public load has succeeded (a failed load does not count, so Retry
+   * still centres the Map), or as soon as a city is found, the device location arrives or a game is
+   * selected.
+   */
+  private var cameraFollowsEarliestSession = true
   private var gamesJob: Job? = null
   private var citySearchJob: Job? = null
   private var deviceLocationJob: Job? = null
@@ -81,8 +90,9 @@ class MapViewModel(
     viewModelScope.launch {
       observeOwnSessions().collect { sessions ->
         ownSessions = sessions
+        hasReceivedOwnSessions = true
         _uiState.update { it.withAllGames() }
-        centreOnFirstGameIfNoCamera()
+        centreOnEarliestGameIfAutomatic()
       }
     }
   }
@@ -125,6 +135,7 @@ class MapViewModel(
             return@launchOperation
           }
 
+          cameraFollowsEarliestSession = false
           _uiState.update {
             it.copy(
                 searchedCity = location.toUi(),
@@ -137,8 +148,9 @@ class MapViewModel(
   }
 
   override fun selectGame(gameId: String?) {
+    val selected = gameId?.let { id -> _uiState.value.games.firstOrNull { it.id == id } }
+    if (selected != null) cameraFollowsEarliestSession = false
     _uiState.update { state ->
-      val selected = gameId?.let { id -> state.games.firstOrNull { it.id == id } }
       state.copy(
           selectedGame = selected,
           camera = selected?.let { MapCamera(it.coordinates, GAME_ZOOM) } ?: state.camera,
@@ -228,6 +240,7 @@ class MapViewModel(
         launchOperation(MapOperation.DEVICE_LOCATION, DEVICE_LOCATION_ERROR) {
           val location = locationRepository.getDeviceLocation()
           currentCoroutineContext().ensureActive()
+          cameraFollowsEarliestSession = false
           _uiState.update {
             it.copy(
                 userLocation = location.toUi(),
@@ -258,18 +271,26 @@ class MapViewModel(
           allGames = loaded.map { it.toUi() }
           hasLoadedGames = true
           _uiState.update { state -> state.finishLoading(MapOperation.GAMES).withAllGames() }
-          centreOnFirstGameIfNoCamera()
+          centreOnEarliestGameIfAutomatic()
         }
   }
 
-  /** Points the camera at the first visible game when nothing has set it yet. */
-  private fun centreOnFirstGameIfNoCamera() {
-    if (_uiState.value.camera == null) {
-      val firstGame = _uiState.value.games.firstOrNull()
-      if (firstGame != null) {
-        _uiState.update { it.copy(camera = MapCamera(firstGame.coordinates, CITY_ZOOM)) }
-      }
-    }
+  /**
+   * Points the camera at the visible game that starts first, while [cameraFollowsEarliestSession].
+   * Called whenever the own sessions or the public listings arrive, so whichever source answers
+   * first can be corrected by the other. Once the own sessions have emitted and a public load has
+   * succeeded, a later change (a session planned, cancelled or started) no longer moves the camera
+   * away from where the user looks. [MapUiState.games] holds no own session that has started, and
+   * the loaded public listings held none when they loaded.
+   */
+  private fun centreOnEarliestGameIfAutomatic() {
+    if (!cameraFollowsEarliestSession) return
+    _uiState.value.games
+        .minByOrNull { it.dateTime }
+        ?.let { earliest ->
+          _uiState.update { it.copy(camera = MapCamera(earliest.coordinates, CITY_ZOOM)) }
+        }
+    if (hasReceivedOwnSessions && hasLoadedGames) cameraFollowsEarliestSession = false
   }
 
   /**
