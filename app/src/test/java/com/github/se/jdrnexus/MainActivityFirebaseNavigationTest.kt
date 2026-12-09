@@ -22,6 +22,7 @@ import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewMode
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeNotificationRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
+import com.github.se.jdrnexus.utils.FakeProfileRepository
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
 import java.util.UUID
 import org.junit.Assert.assertEquals
@@ -110,6 +111,7 @@ class MainActivityFirebaseNavigationTest {
             FakeConnectivityRepository(),
             FakePlannedSessionRepository(),
             FakeNotificationRepository(),
+            FakeProfileRepository(),
         )
     val email = "campaign-${UUID.randomUUID()}@example.com"
     composeTestRule.setContent {

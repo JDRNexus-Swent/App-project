@@ -21,6 +21,7 @@ import com.github.se.jdrnexus.model.notification.NotificationRepository
 import com.github.se.jdrnexus.model.notification.NotificationType
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
+import com.github.se.jdrnexus.model.profile.ProfileRepository
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -168,6 +169,7 @@ class GameManagementViewModel(
     private val connectivityRepository: ConnectivityRepository,
     private val plannedSessionRepository: PlannedSessionRepository,
     private val notificationRepository: NotificationRepository,
+    private val profileRepository: ProfileRepository,
 ) : ViewModel(), GroupInvitationVM {
 
   private val _uiState = MutableStateFlow(GameManagementUiState())
@@ -467,9 +469,14 @@ class GameManagementViewModel(
   /**
    * Tells [group]'s Game Master that [playerId] joined it. Best effort: the join already succeeded,
    * so a failed write is only logged and never changes [JoinState].
+   *
+   * The player is named as the members screen names them: their profile name, else their account
+   * name, else [UNKNOWN_PLAYER_NAME].
    */
   private suspend fun notifyGameMasterOfJoin(group: CampaignGroup, playerId: String) {
-    val playerName = authRepository.authState.first()?.username?.takeIf(String::isNotBlank)
+    val playerName =
+        profileRepository.getProfile(playerId).getOrNull()?.username?.takeIf(String::isNotBlank)
+            ?: authRepository.authState.first()?.username?.takeIf(String::isNotBlank)
     val notification =
         Notification(
             id = notificationRepository.getNewNotificationId(),
@@ -568,7 +575,7 @@ class GameManagementViewModel(
     private const val TAG = "GameManagementViewModel"
 
     /** Title of the notification the Game Master receives when a player joins their group. */
-    private const val JOIN_NOTIFICATION_TITLE = "New player"
+    internal const val JOIN_NOTIFICATION_TITLE = "New player"
 
     /** Name used in that notification when the player has no username. */
     internal const val UNKNOWN_PLAYER_NAME = "A new player"

@@ -601,6 +601,8 @@ fun JDRNexusApp(
                                   plannedSessionRepository = activePlannedSessionRepository,
                                   notificationRepository =
                                       NotificationRepositoryProvider.repository,
+                                  profileRepository =
+                                      profileRepository ?: ProfileRepositoryProvider.repository,
                               )
                             }
                           }

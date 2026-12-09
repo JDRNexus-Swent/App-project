@@ -14,9 +14,11 @@ import com.github.se.jdrnexus.model.group.InvitationException
 import com.github.se.jdrnexus.model.notification.NotificationType
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionError
+import com.github.se.jdrnexus.model.profile.UserProfile
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeNotificationRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
+import com.github.se.jdrnexus.utils.FakeProfileRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.plannedSession
 import java.time.LocalDateTime
@@ -31,6 +33,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -50,6 +53,7 @@ class GameManagementViewModelTest {
       connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
       sessions: FakePlannedSessionRepository = FakePlannedSessionRepository(),
       notifications: FakeNotificationRepository = FakeNotificationRepository(),
+      profiles: FakeProfileRepository = FakeProfileRepository(savedProfile = NO_PROFILE),
   ) =
       GameManagementViewModel(
           groupRepository,
@@ -57,6 +61,7 @@ class GameManagementViewModelTest {
           connectivity,
           sessions,
           notifications,
+          profiles,
       )
 
   // ==========================================
@@ -1008,76 +1013,103 @@ class GameManagementViewModelTest {
   // NOTIFYING THE GAME MASTER OF A JOIN
   // ==========================================
 
-  @Test
-  fun joinNotifiesOnlyTheGameMaster() = runTest {
+  /**
+   * Signs [player] in, has them join [JOINABLE_GROUP] with [FIRST_CODE] and lets the join finish.
+   * The join fails with [joinFailure] when it is set.
+   */
+  private fun TestScope.joinAs(
+      player: AuthUser,
+      notifications: FakeNotificationRepository,
+      joinFailure: Throwable? = null,
+      profiles: FakeProfileRepository = FakeProfileRepository(savedProfile = NO_PROFILE),
+  ): GameManagementViewModel {
     val repository =
         InvitationGroupRepository(listOf(JOINABLE_GROUP)).apply {
           addInvitation(FIRST_CODE, JOINABLE_GROUP.id)
+          this.joinFailure = joinFailure
         }
-    val notifications = FakeNotificationRepository()
     val viewModel =
-        createViewModel(repository, FakeAuthRepository(PLAYER), notifications = notifications)
+        createViewModel(
+            repository,
+            FakeAuthRepository(player),
+            notifications = notifications,
+            profiles = profiles,
+        )
     runCurrent()
 
     viewModel.joinGroup(FIRST_CODE)
     runCurrent()
+    return viewModel
+  }
+
+  @Test
+  fun joinNotifiesOnlyTheGameMaster() = runTest {
+    val notifications = FakeNotificationRepository()
+
+    joinAs(PLAYER, notifications)
 
     val notification = notifications.created.single()
     assertEquals(JOINABLE_GROUP.gameMasterId, notification.userId)
     assertEquals(PLAYER.uid, notification.senderId)
     assertEquals(NotificationType.MEMBERSHIP_CHANGE, notification.type)
+    assertEquals(GameManagementViewModel.JOIN_NOTIFICATION_TITLE, notification.title)
     assertEquals(JOINABLE_GROUP.id, notification.groupId)
   }
 
   @Test
   fun joinStaysJoinedWhenTheNotificationFails() = runTest {
-    val repository =
-        InvitationGroupRepository(listOf(JOINABLE_GROUP)).apply {
-          addInvitation(FIRST_CODE, JOINABLE_GROUP.id)
-        }
     val notifications =
         FakeNotificationRepository().apply { createFailure = IllegalStateException("offline") }
-    val viewModel =
-        createViewModel(repository, FakeAuthRepository(PLAYER), notifications = notifications)
-    runCurrent()
 
-    viewModel.joinGroup(FIRST_CODE)
-    runCurrent()
+    val viewModel = joinAs(PLAYER, notifications)
 
     assertEquals(JoinState.Joined(JOINABLE_GROUP.id), viewModel.uiState.value.joinState)
   }
 
   @Test
   fun failedJoinCreatesNoNotification() = runTest {
-    val repository =
-        InvitationGroupRepository(listOf(JOINABLE_GROUP)).apply {
-          addInvitation(FIRST_CODE, JOINABLE_GROUP.id)
-          joinFailure = InvitationException(InvitationError.NETWORK)
-        }
     val notifications = FakeNotificationRepository()
-    val viewModel =
-        createViewModel(repository, FakeAuthRepository(PLAYER), notifications = notifications)
-    runCurrent()
 
-    viewModel.joinGroup(FIRST_CODE)
-    runCurrent()
+    joinAs(PLAYER, notifications, joinFailure = InvitationException(InvitationError.NETWORK))
 
     assertTrue(notifications.created.isEmpty())
   }
 
   @Test
   fun joinNotificationNamesThePlayer() = runTest {
-    val repository =
-        InvitationGroupRepository(listOf(JOINABLE_GROUP)).apply {
-          addInvitation(FIRST_CODE, JOINABLE_GROUP.id)
-        }
     val notifications = FakeNotificationRepository()
-    val viewModel =
-        createViewModel(repository, FakeAuthRepository(NAMED_PLAYER), notifications = notifications)
-    runCurrent()
 
-    viewModel.joinGroup(FIRST_CODE)
-    runCurrent()
+    joinAs(NAMED_PLAYER, notifications)
+
+    assertEquals(
+        "${NAMED_PLAYER.username} joined ${JOINABLE_GROUP.name}.",
+        notifications.created.single().message,
+    )
+  }
+
+  @Test
+  fun joinNotificationPrefersTheProfileName() = runTest {
+    val notifications = FakeNotificationRepository()
+    val profiles = FakeProfileRepository(savedProfile = RENAMED_PROFILE)
+
+    joinAs(NAMED_PLAYER, notifications, profiles = profiles)
+
+    assertEquals(listOf(NAMED_PLAYER.uid), profiles.profileRequests)
+    assertEquals(
+        "${RENAMED_PROFILE.username} joined ${JOINABLE_GROUP.name}.",
+        notifications.created.single().message,
+    )
+  }
+
+  @Test
+  fun joinNotificationUsesTheAccountNameWhenTheProfileCannotBeRead() = runTest {
+    val notifications = FakeNotificationRepository()
+    val profiles =
+        FakeProfileRepository().apply {
+          profileResult = Result.failure(IllegalStateException("offline"))
+        }
+
+    joinAs(NAMED_PLAYER, notifications, profiles = profiles)
 
     assertEquals(
         "${NAMED_PLAYER.username} joined ${JOINABLE_GROUP.name}.",
@@ -1087,21 +1119,9 @@ class GameManagementViewModelTest {
 
   @Test
   fun joinNotificationUsesAPlaceholderForABlankUsername() = runTest {
-    val repository =
-        InvitationGroupRepository(listOf(JOINABLE_GROUP)).apply {
-          addInvitation(FIRST_CODE, JOINABLE_GROUP.id)
-        }
     val notifications = FakeNotificationRepository()
-    val viewModel =
-        createViewModel(
-            repository,
-            FakeAuthRepository(BLANK_NAMED_PLAYER),
-            notifications = notifications,
-        )
-    runCurrent()
 
-    viewModel.joinGroup(FIRST_CODE)
-    runCurrent()
+    joinAs(BLANK_NAMED_PLAYER, notifications)
 
     assertEquals(
         "${GameManagementViewModel.UNKNOWN_PLAYER_NAME} joined ${JOINABLE_GROUP.name}.",
@@ -1340,6 +1360,10 @@ class GameManagementViewModelTest {
 
     /** [PLAYER] whose username is only spaces: the notification must not show it. */
     val BLANK_NAMED_PLAYER = PLAYER.copy(username = "  ")
+    /** A player who never saved a profile: [ProfileRepository.getProfile] returns empty fields. */
+    val NO_PROFILE = UserProfile()
+    /** [NAMED_PLAYER] after renaming themselves on the Profile screen. */
+    val RENAMED_PROFILE = UserProfile(userId = PLAYER.uid, username = "Robert")
 
     /** Managed by [GM]. */
     val GM_GROUP =

@@ -1227,6 +1227,7 @@ class MainActivityNavigationTest {
             FakeConnectivityRepository(),
             FakePlannedSessionRepository(),
             FakeNotificationRepository(),
+            FakeProfileRepository(),
         )
     val personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, repository)
     val editFileViewModel = EditFileViewModel(workspaceRepository)
@@ -2259,6 +2260,7 @@ class MainActivityNavigationTest {
             FakeConnectivityRepository(),
             FakePlannedSessionRepository(),
             FakeNotificationRepository(),
+            FakeProfileRepository(),
         )
     val editFileViewModel = EditFileViewModel(workspaceRepository)
     composeTestRule.setContent {
