@@ -746,6 +746,24 @@ class GroupWorkspaceViewModelTest {
     assertEquals(LoadState.Success, player.uiState.value.loadState)
   }
 
+  @Test
+  fun aPlayerOpeningANestedFolderReadsNoParentFolderOneByOne() = runTest {
+    val top = groupFolder("top")
+    val middle = groupFolder("middle", parentId = top.id)
+    val deep = groupFolder("deep", parentId = middle.id)
+    val file = groupFile("file", parentId = deep.id)
+    val repository = FakeWorkspaceRepository(listOf(top, middle, deep, file))
+    val player = viewModel(repository, GroupWorkspaceRole.PLAYER)
+    runCurrent()
+    repository.fileReads.clear()
+
+    player.loadWorkspace(deep.id)
+    runCurrent()
+
+    assertEquals(listOf(file.id), player.uiState.value.items.map { it.id })
+    assertEquals(setOf(deep.id), repository.fileReads.toSet())
+  }
+
   // Game Masters can enter hidden group folders, but folders outside the group are inaccessible to
   // either role.
   @Test
@@ -2623,6 +2641,8 @@ class GroupWorkspaceViewModelTest {
     val removeRequests = mutableListOf<RemovalRequest>()
     val hiddenRequests = mutableListOf<Pair<String, Boolean>>()
     val folderRequests = mutableListOf<String>()
+    /** The ids passed to [getFile], in order. */
+    val fileReads = mutableListOf<String>()
     val folderStarts =
         folderGates.keys.associateWithTo(mutableMapOf()) { CompletableDeferred<Unit>() }
     val cancelledFolderRequests = mutableListOf<String>()
@@ -2661,7 +2681,10 @@ class GroupWorkspaceViewModelTest {
     }
 
     // Like WorkspaceRepositoryFirestore.getFile: a missing file is null, not a failure.
-    override suspend fun getFile(fileId: String): Result<JDRFile?> = Result.success(files[fileId])
+    override suspend fun getFile(fileId: String): Result<JDRFile?> {
+      fileReads += fileId
+      return Result.success(files[fileId])
+    }
 
     override suspend fun removeItemFromGroup(
         itemId: String,
