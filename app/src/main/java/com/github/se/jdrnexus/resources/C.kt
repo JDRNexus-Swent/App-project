@@ -59,6 +59,9 @@ object C {
     const val edit_character_error = "edit_character_error"
     const val edit_character_save = "edit_character_save"
 
+    /** Tag of the remove button of the lore section with [sectionId]. */
+    fun editLoreRemoveSection(sectionId: String) = "remove_section_$sectionId"
+
     /** Tag of the name field of the character stat with [statId]. */
     fun editCharacterStatName(statId: String) = "stat_name_$statId"
 

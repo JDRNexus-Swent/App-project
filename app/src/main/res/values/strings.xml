@@ -19,7 +19,8 @@
     <string name="edit_lore_section_plural">sections</string>
     <string name="edit_lore_section_title_label">Section title</string>
     <string name="edit_lore_content_label">Content</string>
-    <string name="edit_lore_add_section">Add section</string>
+    <string name="edit_lore_new_section">New section</string>
+    <string name="edit_lore_add_section">Confirm new section</string>
     <string name="edit_character_title">CHARACTER SHEET</string>
     <string name="edit_character_loading">Loading character…</string>
     <string name="edit_character_empty">No character is loaded.</string>
@@ -34,7 +35,7 @@
     <string name="edit_character_new_stat">New stat</string>
     <string name="edit_character_new_stat_name">New stat name</string>
     <string name="edit_character_new_stat_value">New stat value</string>
-    <string name="edit_character_add_stat">Add stat</string>
+    <string name="edit_character_add_stat">Confirm new stat</string>
     <string name="edit_character_actions_title">Actions</string>
     <string name="edit_character_action_singular">action</string>
     <string name="edit_character_action_plural">actions</string>
@@ -42,7 +43,7 @@
     <string name="edit_character_new_action_name">New action name</string>
     <string name="edit_character_new_action_description">New action description</string>
     <string name="edit_character_description_label">Description</string>
-    <string name="edit_character_add_action">Add action</string>
+    <string name="edit_character_add_action">Confirm new action</string>
     <string name="edit_character_action_label">Action</string>
     <!-- Game management screen -->
     <string name="play_action">Play</string>

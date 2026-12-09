@@ -40,6 +40,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
+private const val SECTION_TITLE_ERROR = "Section title cannot be empty."
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class EditFileViewModelTest {
   // An image file's content is the Storage path of its picture.
@@ -697,7 +699,7 @@ class EditFileViewModelTest {
     assertEquals("", state.newSectionTitle)
     assertEquals("Draft description", state.newSectionDescription)
     assertEquals(
-        mapOf(EditFileField.NewLoreSectionTitle to EditFileViewModel.SECTION_TITLE_ERROR),
+        mapOf(EditFileField.NewLoreSectionTitle to SECTION_TITLE_ERROR),
         state.fieldErrors,
     )
 
@@ -715,8 +717,8 @@ class EditFileViewModelTest {
     val existingField = EditFileField.LoreSectionTitle("history")
     assertEquals(
         mapOf(
-            existingField to EditFileViewModel.SECTION_TITLE_ERROR,
-            EditFileField.NewLoreSectionTitle to EditFileViewModel.SECTION_TITLE_ERROR,
+            existingField to SECTION_TITLE_ERROR,
+            EditFileField.NewLoreSectionTitle to SECTION_TITLE_ERROR,
         ),
         viewModel.uiState.value.fieldErrors,
     )
@@ -725,7 +727,7 @@ class EditFileViewModelTest {
 
     assertEquals("  Geography  ", viewModel.uiState.value.newSectionTitle)
     assertEquals(
-        mapOf(existingField to EditFileViewModel.SECTION_TITLE_ERROR),
+        mapOf(existingField to SECTION_TITLE_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
   }
@@ -788,8 +790,8 @@ class EditFileViewModelTest {
     assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
     assertEquals(
         mapOf(
-            EditFileField.LoreSectionTitle("history") to EditFileViewModel.SECTION_TITLE_ERROR,
-            EditFileField.NewLoreSectionTitle to EditFileViewModel.SECTION_TITLE_ERROR,
+            EditFileField.LoreSectionTitle("history") to SECTION_TITLE_ERROR,
+            EditFileField.NewLoreSectionTitle to SECTION_TITLE_ERROR,
         ),
         viewModel.uiState.value.fieldErrors,
     )
@@ -798,6 +800,7 @@ class EditFileViewModelTest {
     val reopened = saveAndReopen(viewModel, repository)
 
     assertTrue(viewModel.uiState.value.isSaved)
+    assertEquals("Unconfirmed description", viewModel.uiState.value.newSectionDescription)
     assertEquals("The Atlas", reopened.uiState.value.lore!!.title)
     assertEquals(
         listOf("Origins", "The King"),
@@ -881,18 +884,37 @@ class EditFileViewModelTest {
   }
 
   @Test
-  fun invalidUnaddedDraftErrorsDoNotPreventSaving() = runTest {
+  fun characterDraftWarningsRemainVisibleWhenAnInvalidFieldBlocksSave() = runTest {
     val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
     val repository = FakeRepository(file)
     val viewModel = loadedViewModel(file, repository)
     viewModel.addCharacterStat()
     viewModel.addCharacterAction()
+    viewModel.updateCharacterCurrentHp(25)
+    val draftWarnings =
+        mapOf<EditFileField, String>(
+            EditFileField.NewCharacterStatName to EditFileViewModel.STAT_NAME_ERROR,
+            EditFileField.NewCharacterStatValue to EditFileViewModel.STAT_VALUE_ERROR,
+            EditFileField.NewCharacterActionName to EditFileViewModel.ACTION_NAME_ERROR,
+        )
 
+    viewModel.saveJDRfile()
+    runCurrent()
+
+    assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
+    assertEquals(
+        draftWarnings +
+            (EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_EXCEEDS_MAX_ERROR),
+        viewModel.uiState.value.fieldErrors,
+    )
+
+    viewModel.updateCharacterCurrentHp(18)
     viewModel.saveJDRfile()
     runCurrent()
 
     assertEquals(1, repository.updatedFiles.size)
     assertTrue(viewModel.uiState.value.isSaved)
+    assertEquals(draftWarnings, viewModel.uiState.value.fieldErrors)
   }
 
   @Test
@@ -903,7 +925,7 @@ class EditFileViewModelTest {
     invalid.saveJDRfile()
     runCurrent()
     assertEquals(
-        EditFileViewModel.SECTION_TITLE_ERROR,
+        SECTION_TITLE_ERROR,
         invalid.uiState.value.fieldErrors[EditFileField.LoreSectionTitle("history")],
     )
     assertTrue(validationRepo.updatedFiles.isEmpty())
@@ -1031,7 +1053,7 @@ class EditFileViewModelTest {
     val viewModel = loadedViewModel(loreFile, repository)
     viewModel.updateLoreSectionTitle("history", "")
     assertEquals(
-        mapOf(EditFileField.LoreSectionTitle("history") to EditFileViewModel.SECTION_TITLE_ERROR),
+        mapOf(EditFileField.LoreSectionTitle("history") to SECTION_TITLE_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
 
@@ -1318,6 +1340,70 @@ class EditFileViewModelTest {
   }
 
   @Test
+  fun changingEitherLoreDraftFieldDuringSaveKeepsTheEditorUnsaved() = runTest {
+    val edits = listOf("New title" to "Draft content", "Draft title" to "New content")
+
+    edits.forEach { (title, description) ->
+      val saveGate = CompletableDeferred<Unit>()
+      val repository = FakeRepository(loreFile, updateFileGate = saveGate)
+      val viewModel = loadedViewModel(loreFile, repository)
+      viewModel.updateLoreTitle("The Atlas")
+      viewModel.onAddLoreSectionTitleChange("Draft title")
+      viewModel.onAddLoreSectionDescriptionChange("Draft content")
+
+      editDuringSave(viewModel, saveGate) {
+        it.onAddLoreSectionTitleChange(title)
+        it.onAddLoreSectionDescriptionChange(description)
+      }
+
+      val state = viewModel.uiState.value
+      assertFalse(state.isSaving)
+      assertFalse("Should keep the editor open for '$title' and '$description'", state.isSaved)
+      assertEquals(title, state.newSectionTitle)
+      assertEquals(description, state.newSectionDescription)
+      assertEquals("The Atlas", repository.updatedFiles.single().name)
+      assertEquals(repository.updatedFiles.single(), state.file)
+    }
+  }
+
+  @Test
+  fun changingAnyCharacterDraftFieldDuringSaveKeepsTheEditorUnsaved() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val edits =
+        mapOf<String, (EditFileViewModel) -> Unit>(
+            "Perception" to { it.onAddStatNameChange("Perception") },
+            "7" to { it.onAddStatValueChange("7") },
+            "Dodge" to { it.onAddActionNameChange("Dodge") },
+            "Step aside" to { it.onAddActionDescriptionChange("Step aside") },
+        )
+
+    edits.forEach { (input, edit) ->
+      val saveGate = CompletableDeferred<Unit>()
+      val repository = FakeRepository(file, updateFileGate = saveGate)
+      val viewModel = loadedViewModel(file, repository)
+      viewModel.updateCharacterName("Portrait")
+
+      editDuringSave(viewModel, saveGate, edit)
+
+      val state = viewModel.uiState.value
+      assertFalse(state.isSaving)
+      assertFalse("Should keep the editor open after typing '$input'", state.isSaved)
+      assertEquals(
+          listOf(input),
+          listOf(
+                  state.newStatName,
+                  state.newStatValue,
+                  state.newActionName,
+                  state.newActionDescription,
+              )
+              .filter(String::isNotEmpty),
+      )
+      assertEquals("Portrait", repository.updatedFiles.single().name)
+      assertEquals(repository.updatedFiles.single(), state.file)
+    }
+  }
+
+  @Test
   fun editingTheWrongFileTypeReportsAnError() = runTest {
     val characterFile =
         JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
@@ -1437,6 +1523,20 @@ class EditFileViewModelTest {
 
     // A blank title falls back to the default lore name.
     assertEquals(listOf(DEFAULT_LORE_NAME), repository.updatedFiles.map { it.name })
+  }
+
+  /** Applies [edit] to [viewModel] while its repository write is held by [saveGate]. */
+  private fun TestScope.editDuringSave(
+      viewModel: EditFileViewModel,
+      saveGate: CompletableDeferred<Unit>,
+      edit: (EditFileViewModel) -> Unit,
+  ) {
+    viewModel.saveJDRfile()
+    runCurrent()
+    assertTrue(viewModel.uiState.value.isSaving)
+    edit(viewModel)
+    saveGate.complete(Unit)
+    runCurrent()
   }
 
   /** Saves [viewModel] and reopens the file recorded by [repository] in a new editor. */

@@ -15,13 +15,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,8 +30,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.sheet.LoreSection
@@ -108,15 +109,18 @@ fun EditFileLore(
         )
       }
       item(key = "add-section") {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          OutlinedTextField(
+        EditFileAddPanel(
+            title = stringResource(R.string.edit_lore_new_section),
+            confirmLabel = stringResource(R.string.edit_lore_add_section),
+            confirmTestTag = C.Tag.edit_lore_confirm_add_section,
+            enabled = enabled,
+            onConfirm = viewModel::addLoreSection,
+        ) {
+          LoreSectionTitleField(
               value = state.newSectionTitle,
               onValueChange = viewModel::onAddLoreSectionTitleChange,
               modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_lore_new_section_title),
-              label = { Text(stringResource(R.string.edit_lore_section_title_label)) },
-              singleLine = true,
-              isError = newSectionTitleError != null,
-              supportingText = newSectionTitleError?.let { message -> ({ Text(message) }) },
+              error = newSectionTitleError,
               enabled = enabled,
           )
           OutlinedTextField(
@@ -127,18 +131,6 @@ fun EditFileLore(
               minLines = 2,
               enabled = enabled,
           )
-          OutlinedButton(
-              onClick = viewModel::addLoreSection,
-              enabled = enabled,
-              modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_lore_confirm_add_section),
-              shape = RoundedCornerShape(8.dp),
-          ) {
-            Icon(Icons.Default.Add, contentDescription = null)
-            Text(
-                stringResource(R.string.edit_lore_add_section),
-                modifier = Modifier.padding(start = 6.dp),
-            )
-          }
         }
       }
       item(key = "section-divider") { HorizontalDivider() }
@@ -166,6 +158,7 @@ fun EditFileLore(
  * @param onTitleChange called when the title is edited.
  * @param onDescriptionChange called when the description is edited.
  * @param onRemove called when the user removes the section.
+ * @param enabled whether the section can be edited or removed.
  */
 @Composable
 private fun LoreSectionCard(
@@ -179,25 +172,28 @@ private fun LoreSectionCard(
   Surface(
       modifier = Modifier.fillMaxWidth(),
       shape = RoundedCornerShape(10.dp),
-      color = MaterialTheme.colorScheme.surfaceVariant,
-      tonalElevation = 1.dp,
+      color = MaterialTheme.colorScheme.background,
   ) {
     Column(modifier = Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
       Row(
           modifier = Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically,
+          verticalAlignment = Alignment.Top,
       ) {
-        OutlinedTextField(
+        LoreSectionTitleField(
             value = section.title,
             onValueChange = onTitleChange,
             modifier = Modifier.weight(1f).testTag(C.Tag.editLoreSectionTitle(section.sectionID)),
-            label = { Text(stringResource(R.string.edit_lore_section_title_label)) },
-            singleLine = true,
-            isError = titleError != null,
-            supportingText = titleError?.let { message -> ({ Text(message) }) },
+            error = titleError,
             enabled = enabled,
         )
-        IconButton(onClick = onRemove, enabled = enabled, modifier = Modifier.size(40.dp)) {
+        IconButton(
+            onClick = onRemove,
+            enabled = enabled,
+            modifier =
+                Modifier.padding(top = 12.dp)
+                    .size(48.dp)
+                    .testTag(C.Tag.editLoreRemoveSection(section.sectionID)),
+        ) {
           Icon(Icons.Default.Close, contentDescription = "Remove ${section.title}")
         }
       }
@@ -212,4 +208,48 @@ private fun LoreSectionCard(
       )
     }
   }
+}
+
+/**
+ * Shows the section title with space reserved for inline validation.
+ *
+ * @param value the current title.
+ * @param onValueChange called when the title is edited.
+ * @param modifier layout and semantics for the field.
+ * @param error validation message shown below the input, if any.
+ * @param enabled whether the title can be edited.
+ */
+@Composable
+private fun LoreSectionTitleField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier,
+    error: String?,
+    enabled: Boolean,
+) {
+  OutlinedTextField(
+      value = value,
+      onValueChange = onValueChange,
+      modifier = modifier,
+      label = { Text(stringResource(R.string.edit_lore_section_title_label)) },
+      singleLine = true,
+      isError = error != null,
+      supportingText = {
+        if (error != null) {
+          Text(error)
+        } else {
+          val textMeasurer = rememberTextMeasurer()
+          val style = LocalTextStyle.current
+          // Reserve the message's height without creating a text node.
+          Layout(content = {}) { _, constraints ->
+            val size =
+                textMeasurer
+                    .measure(LORE_SECTION_TITLE_ERROR, style, constraints = constraints)
+                    .size
+            layout(size.width, size.height) {}
+          }
+        }
+      },
+      enabled = enabled,
+  )
 }

@@ -8,6 +8,9 @@ import com.github.se.jdrnexus.model.sheet.LoreFile
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import kotlinx.coroutines.flow.StateFlow
 
+/** Validation message for a blank existing or draft lore section title. */
+internal const val LORE_SECTION_TITLE_ERROR = "Section title cannot be empty."
+
 /** Field identity for errors that belong beside an editable value in the screen. */
 sealed interface EditFileField {
   data object NewCharacterStatName : EditFileField
@@ -136,6 +139,10 @@ interface EditFileInterfaceVM {
   /** Removes the lore section identified by [sectionID]. */
   fun removeLoreSection(sectionID: String)
 
-  /** Validates and persists the current editor content to the loaded repository file. */
+  /**
+   * Validates and saves the confirmed editor content to the loaded file. A successful write sets
+   * [EditFileUiState.isSaved] if the confirmed content and draft inputs still match the state at
+   * the start of the write.
+   */
   fun saveJDRfile()
 }

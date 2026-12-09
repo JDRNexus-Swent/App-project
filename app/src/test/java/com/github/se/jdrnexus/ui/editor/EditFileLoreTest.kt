@@ -2,34 +2,55 @@
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.github.se.jdrnexus.ui.editor
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.sheet.LoreFile
+import com.github.se.jdrnexus.model.sheet.LoreSection
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
+import com.github.se.jdrnexus.ui.theme.LightColorScheme
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class EditFileLoreTest {
@@ -53,13 +74,7 @@ class EditFileLoreTest {
   fun offlineBannerShowsWhileScrolledToTheBottomAndHidesOnReconnect() {
     val viewModel = loadLore(longLore)
     var isOnline by mutableStateOf(true)
-    composeTestRule.setContent {
-      SampleAppTheme {
-        CompositionLocalProvider(LocalIsOnline provides isOnline) {
-          EditFileLore(viewModel = viewModel, onBack = {}, onSaved = {})
-        }
-      }
-    }
+    composeTestRule.setContent { ThemedLoreEditor(viewModel, isOnline = isOnline) }
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("save")
 
     composeTestRule.runOnIdle { isOnline = false }
@@ -75,22 +90,23 @@ class EditFileLoreTest {
   @Test
   fun newSectionShowsDraftErrorOnTheTitleAndForwardsInputAndConfirmation() {
     val viewModel = RecordingLoreEditor()
-    composeTestRule.setContent {
-      SampleAppTheme { EditFileLore(viewModel = viewModel, onBack = {}, onSaved = {}) }
-    }
+    composeTestRule.setContent { ThemedLoreEditor(viewModel) }
     enterSectionDraft(title = "  ", description = "A draft")
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_confirm_add_section).performClick()
+    composeTestRule.onNodeWithText("New section").assertIsDisplayed()
 
+    val draftControls =
+        listOf(C.Tag.edit_lore_new_section_description, C.Tag.edit_lore_confirm_add_section)
+    val offsets = verticalOffsets(C.Tag.edit_lore_new_section_title, draftControls)
     composeTestRule
-        .onNode(
-            hasText(SECTION_TITLE_ERROR) and
-                hasAnyAncestor(hasTestTag(C.Tag.edit_lore_new_section_title)),
-            useUnmergedTree = true,
-        )
-        .assertIsDisplayed()
+        .onNodeWithTag(C.Tag.edit_lore_confirm_add_section)
+        .assertTextContains("Confirm new section")
+        .performClick()
+
+    sectionTitleError(C.Tag.edit_lore_new_section_title).assertIsDisplayed()
     composeTestRule
         .onNodeWithTag(C.Tag.edit_lore_new_section_description)
         .assertTextContains("A draft")
+    assertEquals(offsets, verticalOffsets(C.Tag.edit_lore_new_section_title, draftControls))
     composeTestRule.runOnIdle {
       assertEquals(listOf("  "), viewModel.titleEdits)
       assertEquals(listOf("A draft"), viewModel.descriptionEdits)
@@ -99,13 +115,117 @@ class EditFileLoreTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun onlyNewSectionPanelUsesTheDarkerBackground() {
+    val section = LoreSection("history", "History", "First settlements")
+    val viewModel = RecordingLoreEditor(LoreFile("The Kingdom", listOf(section)))
+    composeTestRule.setContent { ThemedLoreEditor(viewModel) }
+
+    val existingBackground =
+        titleSupportingBackground(C.Tag.editLoreSectionTitle(section.sectionID))
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("add-section")
+    val newBackground = titleSupportingBackground(C.Tag.edit_lore_new_section_title)
+
+    assertEquals(LightColorScheme.background, existingBackground)
+    assertTrue(newBackground.luminance() < existingBackground.luminance())
+  }
+
+  /** Samples the blank supporting area below the title's outlined input. */
+  private fun titleSupportingBackground(tag: String): Color {
+    val pixels = composeTestRule.onNodeWithTag(tag).captureToImage().toPixelMap()
+    return pixels[pixels.width / 2, pixels.height - 2]
+  }
+
+  @Test
+  @Config(qualifiers = "w240dp-h960dp-xhdpi", fontScale = 2f)
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun wrappedSectionErrorKeepsContentAndRemoveButtonInPlace() {
+    val section = LoreSection("history", "", "First settlements")
+    val viewModel = RecordingLoreEditor(LoreFile("The Kingdom", listOf(section)))
+    composeTestRule.setContent { ThemedLoreEditor(viewModel) }
+    val title = C.Tag.editLoreSectionTitle(section.sectionID)
+    val error = sectionTitleError(title)
+    val controls =
+        listOf(
+            C.Tag.editLoreSectionDescription(section.sectionID),
+            C.Tag.editLoreRemoveSection(section.sectionID),
+        )
+    controls.forEach { composeTestRule.onNodeWithTag(it).assertIsDisplayed() }
+    error.assertDoesNotExist()
+    val offsets = verticalOffsets(title, controls)
+
+    composeTestRule.runOnIdle {
+      viewModel.uiState.value =
+          viewModel.uiState.value.copy(
+              fieldErrors =
+                  mapOf(EditFileField.LoreSectionTitle(section.sectionID) to SECTION_TITLE_ERROR)
+          )
+    }
+
+    val layouts = mutableListOf<TextLayoutResult>()
+    error.assertIsDisplayed().performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+      it(layouts)
+    }
+    val errorLayout = layouts.single()
+    assertTrue(errorLayout.lineCount > 1)
+    assertFalse(errorLayout.hasVisualOverflow)
+    assertEquals(SECTION_TITLE_ERROR.length, errorLayout.getLineEnd(errorLayout.lineCount - 1))
+    assertEquals(offsets, verticalOffsets(title, controls))
+  }
+
+  @Test
+  fun saveShowsProgressAndAllowsRetryAfterFailure() {
+    val viewModel = RecordingLoreEditor()
+    var saved = 0
+    composeTestRule.setContent { ThemedLoreEditor(viewModel, onSaved = { saved++ }) }
+    val list = composeTestRule.onNodeWithTag(C.Tag.edit_lore_list)
+    val save = composeTestRule.onNodeWithTag(C.Tag.edit_lore_save)
+    list.performScrollToKey("save")
+    save.assertIsEnabled().performClick()
+    composeTestRule.runOnIdle {
+      assertEquals(1, viewModel.saveRequests)
+      viewModel.uiState.value = viewModel.uiState.value.copy(isSaving = true)
+    }
+
+    save.assertIsNotEnabled()
+    composeTestRule
+        .onNode(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo) and
+                hasAnyAncestor(hasTestTag(C.Tag.edit_lore_save)),
+            useUnmergedTree = true,
+        )
+        .assertIsDisplayed()
+    composeTestRule.runOnIdle {
+      viewModel.uiState.value =
+          viewModel.uiState.value.copy(isSaving = false, error = "Write denied")
+    }
+    list.performScrollToKey("error")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_error).assertTextContains("Write denied")
+    composeTestRule.runOnIdle { assertEquals(0, saved) }
+
+    save.assertIsEnabled().performClick()
+    composeTestRule.runOnIdle {
+      assertEquals(2, viewModel.saveRequests)
+      viewModel.uiState.value = viewModel.uiState.value.copy(error = null, isSaved = true)
+    }
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_error).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals(1, saved) }
+  }
+
+  /** Measures control positions relative to the title so list scrolling does not affect them. */
+  private fun verticalOffsets(titleTag: String, controls: List<String>): List<Dp> {
+    val titleTop = composeTestRule.onNodeWithTag(titleTag).getUnclippedBoundsInRoot().top
+    return controls.map {
+      composeTestRule.onNodeWithTag(it).getUnclippedBoundsInRoot().top - titleTop
+    }
+  }
+
+  @Test
   fun newSectionInputSurvivesScreenRecreation() {
     val file = longLore.copy(content = """{"version":1,"type":"lore","title":"The Kingdom"}""")
     val viewModel = loadLore(file)
     val restorationTester = StateRestorationTester(composeTestRule)
-    restorationTester.setContent {
-      SampleAppTheme { EditFileLore(viewModel = viewModel, onBack = {}, onSaved = {}) }
-    }
+    restorationTester.setContent { ThemedLoreEditor(viewModel) }
     enterSectionDraft(title = "Geography", description = "Mountains")
     restorationTester.emulateSavedInstanceStateRestore()
 
@@ -115,6 +235,29 @@ class EditFileLoreTest {
         .onNodeWithTag(C.Tag.edit_lore_new_section_description)
         .assertTextContains("Mountains")
   }
+
+  /**
+   * Renders the editor with the app's light theme and the test's connectivity and save callbacks.
+   */
+  @Composable
+  private fun ThemedLoreEditor(
+      viewModel: EditFileInterfaceVM,
+      isOnline: Boolean = true,
+      onSaved: () -> Unit = {},
+  ) {
+    SampleAppTheme(darkTheme = false) {
+      CompositionLocalProvider(LocalIsOnline provides isOnline) {
+        EditFileLore(viewModel = viewModel, onBack = {}, onSaved = onSaved)
+      }
+    }
+  }
+
+  /** Finds the error under the title [tag]. */
+  private fun sectionTitleError(tag: String) =
+      composeTestRule.onNode(
+          hasText(SECTION_TITLE_ERROR) and hasAnyAncestor(hasTestTag(tag)),
+          useUnmergedTree = true,
+      )
 
   /** Scrolls to the new section form and fills its [title] and [description] fields. */
   private fun enterSectionDraft(title: String, description: String) {
@@ -134,13 +277,20 @@ class EditFileLoreTest {
   }
 
   /** Records screen actions and supplies the resulting state so the screen can render it. */
-  private class RecordingLoreEditor : EditFileInterfaceVM by EditFileViewModel() {
-    override val uiState =
-        MutableStateFlow(EditFileUiState(lore = LoreFile("The Kingdom", emptyList())))
+  private class RecordingLoreEditor(lore: LoreFile = LoreFile("The Kingdom", emptyList())) :
+      EditFileInterfaceVM by EditFileViewModel() {
+    override val uiState = MutableStateFlow(EditFileUiState(lore = lore))
     val titleEdits = mutableListOf<String>()
     val descriptionEdits = mutableListOf<String>()
     var confirmations = 0
       private set
+
+    var saveRequests = 0
+      private set
+
+    override fun saveJDRfile() {
+      saveRequests++
+    }
 
     override fun onAddLoreSectionTitleChange(title: String) {
       titleEdits.add(title)
