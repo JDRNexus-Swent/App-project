@@ -159,10 +159,6 @@
     <string name="workspace_show_description">Show %1$s</string>
     <string name="workspace_hide_description">Hide %1$s</string>
     <string name="workspace_open_description">Open %1$s</string>
-    <string name="workspace_back_description">Go back</string>
-    <string name="workspace_groups">Groups</string>
-    <string name="workspace_breadcrumb">%1$s%2$s</string>
-    <string name="workspace_breadcrumb_separator">"  ›  "</string>
     <plurals name="workspace_item_count">
         <item quantity="one">%1$d item · Shared group workspace</item>
         <item quantity="other">%1$d items · Shared group workspace</item>
