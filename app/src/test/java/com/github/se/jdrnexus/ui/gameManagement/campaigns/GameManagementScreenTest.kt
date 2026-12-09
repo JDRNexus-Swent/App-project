@@ -265,7 +265,9 @@ class GameManagementScreenTest {
     )
 
     composeTestRule.onNodeWithText("Couldn't load groups").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Unable to load groups.").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText("Check your connection, then try again. Your memberships haven't changed.")
+        .assertIsDisplayed()
     composeTestRule.onNodeWithText("Retry loading").performClick()
 
     assertEquals(1, retries)

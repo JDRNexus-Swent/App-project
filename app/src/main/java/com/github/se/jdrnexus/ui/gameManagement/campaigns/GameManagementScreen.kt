@@ -302,7 +302,6 @@ internal fun GameManagementScreenContent(
         GroupLoadState.Error ->
             item {
               GroupLoadError(
-                  message = stringResource(R.string.groups_error_load),
                   colors = colors,
                   onRetry = onRetryLoad,
               )
@@ -564,7 +563,6 @@ private fun GroupLoadingCard(colors: GameManagementColors) {
 /** Displays a group-loading error and lets the user retry. */
 @Composable
 private fun GroupLoadError(
-    message: String,
     colors: GameManagementColors,
     onRetry: () -> Unit,
 ) {
@@ -578,14 +576,13 @@ private fun GroupLoadError(
       verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Text(
-        "Couldn't load groups",
+        stringResource(R.string.groups_error_load),
         color = colors.text,
         fontFamily = FontFamily.Serif,
         fontSize = 21.sp,
     )
-    Text(message, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
     Text(
-        "Check your connection, then try again. Your memberships haven't changed.",
+        stringResource(R.string.groups_error_load_hint),
         color = colors.secondaryText,
         fontSize = 12.sp,
     )
@@ -1101,7 +1098,7 @@ private fun CreateGroupDialog(
       Text("Group name · Required", color = colors.text, fontSize = 11.sp)
       if (showRequiredError) {
         Text(
-            "A group name is required.",
+            stringResource(R.string.groups_create_name_required),
             color = MaterialTheme.colorScheme.error,
             fontSize = 11.sp,
         )

@@ -48,8 +48,10 @@
     <!-- Game management screen -->
     <string name="play_action">Play</string>
     <string name="enter_workspace_action">Enter workspace</string>
-    <string name="groups_error_load">Unable to load groups.</string>
+    <string name="groups_error_load">Couldn\'t load groups</string>
+    <string name="groups_error_load_hint">Check your connection, then try again. Your memberships haven\'t changed.</string>
     <string name="groups_created">%1$s was created.</string>
+    <string name="groups_create_name_required">A group name is required.</string>
     <string name="groups_create_not_signed_in">You must be signed in to create a group.</string>
     <string name="groups_create_failed">Couldn\'t create your group.</string>
     <string name="groups_create_failed_hint">Check your connection and try again. Your group name is still here.</string>
