@@ -58,8 +58,8 @@ import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
 /**
  * Shows the members of a campaign group and, for its Game Master, the buttons that remove a player
  * or delete the group, each behind a confirmation dialog, and the one that edits the group's
- * description in a dialog. Removing and deleting need the server: offline they are disabled, and a
- * "Needs a connection" line explains why.
+ * description in a dialog. All three need the server: offline they are disabled, and a "Needs a
+ * connection" line explains why.
  *
  * @param viewModel Provides the members, runs the removal and the deletion, holds and saves the
  *   description being edited, and retries a failed load.
@@ -125,7 +125,7 @@ fun GroupManagementScreen(
         NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.group_management_needs_connection)
         OutlinedButton(
             onClick = viewModel::openDescriptionEditor,
-            enabled = !state.isWorking,
+            enabled = actionsEnabled,
             modifier = Modifier.testTag(C.Tag.group_management_edit_description),
         ) {
           Text(stringResource(R.string.group_management_edit_description))
@@ -189,6 +189,7 @@ fun GroupManagementScreen(
             draft = draft,
             isSaving = state.isWorking,
             saveFailed = state.error == GroupManagementError.EDIT_FAILED,
+            isOnline = isOnline,
             renderAsWindow = renderDialogsAsWindow,
             onChange = viewModel::onDescriptionChange,
             onSave = viewModel::saveDescription,
@@ -338,7 +339,9 @@ private fun ConfirmDialog(
 /**
  * Lets the Game Master edit the group's description [draft], up to
  * [CampaignGroup.MAX_DESCRIPTION_LENGTH] characters. While [isSaving], nothing can be changed or
- * closed; [saveFailed] shows the failure under the field, with the text kept for a new try.
+ * closed; [saveFailed] shows the failure under the field, with the text kept for a new try. Saving
+ * needs the server: while not [isOnline], Save is disabled and a "Needs a connection" line says
+ * why, also when the connection drops with the dialog open.
  *
  * @param renderAsWindow whether the dialog opens in its own window; tests render it inline.
  */
@@ -347,6 +350,7 @@ private fun DescriptionDialog(
     draft: String,
     isSaving: Boolean,
     saveFailed: Boolean,
+    isOnline: Boolean,
     renderAsWindow: Boolean,
     onChange: (String) -> Unit,
     onSave: () -> Unit,
@@ -359,6 +363,7 @@ private fun DescriptionDialog(
       closeTag = C.Tag.group_management_description_close,
       renderAsWindow = renderAsWindow,
       onDismiss = onDismiss,
+      dismissEnabled = !isSaving,
   ) {
     // Scrolls when the window is too short, e.g. in landscape with the keyboard open.
     Column(
@@ -392,6 +397,10 @@ private fun DescriptionDialog(
             color = MaterialTheme.colorScheme.error,
         )
       }
+      NeedsConnectionHint(
+          isOnline = isOnline,
+          tag = C.Tag.group_management_description_needs_connection,
+      )
       Row(modifier = Modifier.align(Alignment.End)) {
         TextButton(
             onClick = onDismiss,
@@ -402,7 +411,7 @@ private fun DescriptionDialog(
         }
         TextButton(
             onClick = onSave,
-            enabled = !isSaving,
+            enabled = isOnline && !isSaving,
             modifier = Modifier.testTag(C.Tag.group_management_description_save),
         ) {
           Text(stringResource(R.string.group_management_save))

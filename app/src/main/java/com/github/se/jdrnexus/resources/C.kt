@@ -393,6 +393,8 @@ object C {
     const val group_management_description_save = "group_management_description_save"
     const val group_management_description_cancel = "group_management_description_cancel"
     const val group_management_needs_connection = "group_management_needs_connection"
+    const val group_management_description_needs_connection =
+        "group_management_description_needs_connection"
 
     /** Tag of the row of the group member [uid] on the group management screen. */
     fun groupManagementMember(uid: String) = "group_management_member_$uid"
