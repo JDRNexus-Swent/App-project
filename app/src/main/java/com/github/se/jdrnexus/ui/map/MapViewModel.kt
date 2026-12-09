@@ -10,6 +10,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.map.DeviceLocationError
+import com.github.se.jdrnexus.model.map.DeviceLocationException
 import com.github.se.jdrnexus.model.map.MapGame
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapLocationRepository
@@ -17,7 +19,6 @@ import com.github.se.jdrnexus.model.map.MapRepository
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
-import java.io.IOException
 import java.time.LocalDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -60,6 +61,15 @@ class MapViewModel(
   /** The next sessions of the signed-in user's groups, as last emitted. */
   private var ownSessions: List<PlannedSession> = emptyList()
   private var hasLoadedGames = false
+  /** True once the own sessions have been emitted at least once. */
+  private var hasReceivedOwnSessions = false
+  /**
+   * True while the camera follows the earliest visible session. It turns false once the own
+   * sessions have emitted and a public load has succeeded (a failed load does not count, so Retry
+   * still centres the Map), or as soon as a city is found, the device location arrives or a game is
+   * selected.
+   */
+  private var cameraFollowsEarliestSession = true
   private var gamesJob: Job? = null
   private var citySearchJob: Job? = null
   private var deviceLocationJob: Job? = null
@@ -68,8 +78,9 @@ class MapViewModel(
     viewModelScope.launch {
       observeOwnSessions().collect { sessions ->
         ownSessions = sessions
+        hasReceivedOwnSessions = true
         _uiState.update { it.withAllGames() }
-        centreOnFirstGameIfNoCamera()
+        centreOnEarliestGameIfAutomatic()
       }
     }
   }
@@ -93,7 +104,7 @@ class MapViewModel(
     if (query.isEmpty()) {
       finishOperation(
           MapOperation.CITY_SEARCH,
-          MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, "Enter a city name."),
+          MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, MapMessage.CITY_NAME_REQUIRED),
       )
       return
     }
@@ -101,17 +112,18 @@ class MapViewModel(
     cancelLocationRequests()
     beginOperation(MapOperation.CITY_SEARCH)
     citySearchJob =
-        launchOperation(MapOperation.CITY_SEARCH, CITY_SEARCH_ERROR) {
+        launchOperation(MapOperation.CITY_SEARCH, MapMessage.CITY_SEARCH_FAILED) {
           val location = locationRepository.searchCity(query)
           currentCoroutineContext().ensureActive()
           if (location == null) {
             finishOperation(
                 MapOperation.CITY_SEARCH,
-                MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, "City not found."),
+                MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, MapMessage.CITY_NOT_FOUND),
             )
             return@launchOperation
           }
 
+          cameraFollowsEarliestSession = false
           _uiState.update {
             it.copy(
                 searchedCity = location.toUi(),
@@ -124,10 +136,11 @@ class MapViewModel(
   }
 
   override fun selectGame(gameId: String?) {
+    val selected = gameId?.let { id -> _uiState.value.games.firstOrNull { it.id == id } }
+    if (selected != null) cameraFollowsEarliestSession = false
     _uiState.update { state ->
-      val selected = gameId?.let { id -> state.games.firstOrNull { it.id == id } }
       state.copy(
-          selectedGame = selected,
+          selectedGameId = selected?.id,
           camera = selected?.let { MapCamera(it.coordinates, GAME_ZOOM) } ?: state.camera,
       )
     }
@@ -143,7 +156,7 @@ class MapViewModel(
           MapStatus(
               MapOperation.DEVICE_LOCATION,
               MapStatusType.PERMISSION_DENIED,
-              PERMISSION_DENIED_MESSAGE,
+              MapMessage.PERMISSION_DENIED,
           ),
       )
       return
@@ -152,9 +165,10 @@ class MapViewModel(
     cancelLocationRequests()
     beginOperation(MapOperation.DEVICE_LOCATION)
     deviceLocationJob =
-        launchOperation(MapOperation.DEVICE_LOCATION, DEVICE_LOCATION_ERROR) {
+        launchOperation(MapOperation.DEVICE_LOCATION, MapMessage.DEVICE_LOCATION_FAILED) {
           val location = locationRepository.getDeviceLocation()
           currentCoroutineContext().ensureActive()
+          cameraFollowsEarliestSession = false
           _uiState.update {
             it.copy(
                 userLocation = location.toUi(),
@@ -172,35 +186,39 @@ class MapViewModel(
   }
 
   override fun onFiltersChange(filters: MapFilters) {
-    _uiState.update { it.copy(filters = filters) }
-  }
-
-  override fun applyFilters() {
-    _uiState.update { state -> state.copy(appliedFilters = state.filters).withAllGames() }
+    _uiState.update { state -> state.copy(filters = filters).withAllGames() }
   }
 
   private fun loadGamesNear(location: MapLocation?, operationAlreadyStarted: Boolean = false) {
     gamesJob?.cancel()
     if (!operationAlreadyStarted) beginOperation(MapOperation.GAMES)
     gamesJob =
-        launchOperation(MapOperation.GAMES, GAMES_ERROR) {
+        launchOperation(MapOperation.GAMES, MapMessage.GAMES_LOAD_FAILED) {
           val loaded = mapRepository.loadGamesNear(location)
           currentCoroutineContext().ensureActive()
           allGames = loaded.map { it.toUi() }
           hasLoadedGames = true
           _uiState.update { state -> state.finishLoading(MapOperation.GAMES).withAllGames() }
-          centreOnFirstGameIfNoCamera()
+          centreOnEarliestGameIfAutomatic()
         }
   }
 
-  /** Points the camera at the first visible game when nothing has set it yet. */
-  private fun centreOnFirstGameIfNoCamera() {
-    if (_uiState.value.camera == null) {
-      val firstGame = _uiState.value.games.firstOrNull()
-      if (firstGame != null) {
-        _uiState.update { it.copy(camera = MapCamera(firstGame.coordinates, CITY_ZOOM)) }
-      }
-    }
+  /**
+   * Points the camera at the visible game that starts first, while [cameraFollowsEarliestSession].
+   * Called whenever the own sessions or the public listings arrive, so whichever source answers
+   * first can be corrected by the other. Once the own sessions have emitted and a public load has
+   * succeeded, a later change (a session planned, cancelled or started) no longer moves the camera
+   * away from where the user looks. [MapUiState.games] holds no own session that has started, and
+   * the loaded public listings held none when they loaded.
+   */
+  private fun centreOnEarliestGameIfAutomatic() {
+    if (!cameraFollowsEarliestSession) return
+    _uiState.value.games
+        .minByOrNull { it.dateTime }
+        ?.let { earliest ->
+          _uiState.update { it.copy(camera = MapCamera(earliest.coordinates, CITY_ZOOM)) }
+        }
+    if (hasReceivedOwnSessions && hasLoadedGames) cameraFollowsEarliestSession = false
   }
 
   /**
@@ -231,12 +249,13 @@ class MapViewModel(
           .catch { emit(emptyList()) }
 
   /**
-   * Runs [block] for [operation]. A revoked permission is shown as a permission denial, and any
+   * Runs [block] for [operation]. A revoked permission is shown as a permission denial, a
+   * [DeviceLocationException] as the retryable error matching its [DeviceLocationError], and any
    * other failure as a retryable error with [errorMessage].
    */
   private fun launchOperation(
       operation: MapOperation,
-      errorMessage: String,
+      errorMessage: MapMessage,
       block: suspend () -> Unit,
   ): Job = viewModelScope.launch {
     try {
@@ -248,18 +267,20 @@ class MapViewModel(
     } catch (revoked: SecurityException) {
       finishOperation(
           operation,
-          MapStatus(operation, MapStatusType.PERMISSION_DENIED, PERMISSION_DENIED_MESSAGE),
+          MapStatus(operation, MapStatusType.PERMISSION_DENIED, MapMessage.PERMISSION_DENIED),
       )
     } catch (failure: Exception) {
-      // Device location errors are written for users; other messages (Firestore, Geocoder) are
-      // technical, so the fixed message is shown instead.
-      val userMessage =
-          (failure as? IOException)?.message?.takeIf {
-            operation == MapOperation.DEVICE_LOCATION && it.isNotBlank()
+      // The failure's type, never its text, picks the message: only the device location says
+      // which case happened, so every other failure (Firestore, Geocoder) gets the fixed message.
+      val message =
+          when ((failure as? DeviceLocationException)?.error) {
+            DeviceLocationError.PROVIDERS_DISABLED -> MapMessage.LOCATION_PROVIDERS_DISABLED
+            DeviceLocationError.NO_FIX -> MapMessage.LOCATION_UNAVAILABLE
+            null -> errorMessage
           }
       finishOperation(
           operation,
-          MapStatus(operation, MapStatusType.ERROR, userMessage ?: errorMessage, canRetry = true),
+          MapStatus(operation, MapStatusType.ERROR, message, canRetry = true),
       )
     }
   }
@@ -328,15 +349,12 @@ class MapViewModel(
     val visibleGames =
         own +
             source.filter { game ->
-              val matchesSystem =
-                  appliedFilters.gameSystem.isNullOrBlank() ||
-                      game.gameSystem.equals(appliedFilters.gameSystem.trim(), ignoreCase = true)
-              val hasSeats = !appliedFilters.onlyGamesWithAvailableSeats || game.availableSeats > 0
-              matchesSystem && hasSeats
+              !filters.onlyGamesWithAvailableSeats || game.availableSeats > 0
             }
-    val selected =
-        selectedGame?.id?.let { selectedId -> visibleGames.firstOrNull { it.id == selectedId } }
-    return copy(games = visibleGames, selectedGame = selected)
+    return copy(
+        games = visibleGames,
+        selectedGameId = selectedGameId?.takeIf { id -> visibleGames.any { it.id == id } },
+    )
   }
 
   private fun MapUiState.withEmptyStatus(
@@ -353,8 +371,8 @@ class MapViewModel(
         return this
     val emptyMessage =
         when {
-          loadedGames.isEmpty() -> "No public games near here."
-          games.none { !it.isOwnGroup } -> "No games match your filters."
+          loadedGames.isEmpty() -> MapMessage.NO_GAMES
+          games.none { !it.isOwnGroup } -> MapMessage.NO_GAMES_MATCH_FILTERS
           else -> null
         }
     return copy(
@@ -368,7 +386,6 @@ class MapViewModel(
           coordinates = MapCoordinates(latitude, longitude),
           title = title,
           gameMasterName = gameMasterName,
-          gameSystem = gameSystem,
           dateTime = dateTime,
           availableSeats = availableSeats,
           distanceKm = distanceKm,
@@ -380,7 +397,6 @@ class MapViewModel(
           coordinates = MapCoordinates(latitude, longitude),
           title = groupName,
           gameMasterName = gameMasterName,
-          gameSystem = gameSystem,
           dateTime = dateTime,
           availableSeats = freeSeats,
           distanceKm = distanceKm,
@@ -413,12 +429,6 @@ class MapViewModel(
         )
       }
     }
-
-    const val PERMISSION_DENIED_MESSAGE = "Location permission was denied."
-    const val CITY_SEARCH_ERROR =
-        "Unable to search for this city. Check your connection and try again."
-    const val DEVICE_LOCATION_ERROR = "Unable to get your location. Try again."
-    const val GAMES_ERROR = "Unable to load games. Check your connection and try again."
 
     const val CITY_ZOOM = 12f
     const val USER_LOCATION_ZOOM = 15f

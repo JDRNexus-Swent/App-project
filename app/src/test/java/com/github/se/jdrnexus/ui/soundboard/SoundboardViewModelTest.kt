@@ -16,6 +16,7 @@ import com.github.se.jdrnexus.utils.THUNDER
 import com.github.se.jdrnexus.utils.USER_ID
 import com.github.se.jdrnexus.utils.WIND
 import com.github.se.jdrnexus.utils.audio
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -275,19 +276,61 @@ internal class SoundboardViewModelTest : SoundboardViewModelTestFixture() {
     assertEquals(0.3f, sword.volume)
     assertEquals(board.copy(ambienceVolume = 0.4f, effectsVolume = 0.3f), state.soundboard)
     runCurrent()
-    assertEquals(emptyList<Pair<String, Soundboard>>(), repository.saves)
+    assertEquals(emptyList<VolumeSave>(), repository.volumeSaves)
     assertEquals(board, repository.board(BOARD_ID).value)
-
-    val edited = board.copy(name = "Edited board")
-    publishBoard(edited)
 
     vm.saveVolumes()
     runCurrent()
 
-    val saved = edited.copy(ambienceVolume = 0.4f, effectsVolume = 0.3f)
-    assertEquals(listOf(USER_ID to BOARD_ID), repository.observations)
-    assertEquals(listOf(USER_ID to saved), repository.saves)
+    val saved = board.copy(ambienceVolume = 0.4f, effectsVolume = 0.3f)
+    assertEquals(listOf(VolumeSave(USER_ID, BOARD_ID, 0.4f, 0.3f)), repository.volumeSaves)
+    assertEquals(emptyList<Pair<String, Soundboard>>(), repository.boardSaves)
     assertEquals(saved, repository.board(BOARD_ID).value)
+  }
+
+  @Test
+  fun volumeSaveKeepsContentEditedWhileTheWriteIsPending() = runTest {
+    load()
+    val pendingWrite = CompletableDeferred<Unit>()
+    repository.volumeSaveGate = pendingWrite
+    val edited = board.copy(name = "Edited board", effects = emptyList())
+
+    vm.setAmbienceVolume(0.4f)
+    vm.saveVolumes()
+    runCurrent()
+    assertEquals(listOf(VolumeSave(USER_ID, BOARD_ID, 0.4f, 0.6f)), repository.volumeSaves)
+    publishBoard(edited)
+    pendingWrite.complete(Unit)
+    runCurrent()
+
+    val saved = edited.copy(ambienceVolume = 0.4f)
+    assertEquals(saved, repository.board(BOARD_ID).value)
+    assertEquals(saved, state.soundboard)
+    assertEquals(emptyList<Pair<String, Soundboard>>(), repository.boardSaves)
+  }
+
+  @Test
+  fun queuedVolumeSavesPersistEachReleasedValueInOrder() = runTest {
+    load()
+    val pendingWrite = CompletableDeferred<Unit>()
+    repository.volumeSaveGate = pendingWrite
+    val first = VolumeSave(USER_ID, BOARD_ID, 0.4f, 0.6f)
+    val second = VolumeSave(USER_ID, BOARD_ID, 0.2f, 0.6f)
+
+    vm.setAmbienceVolume(0.4f)
+    vm.saveVolumes()
+    runCurrent()
+    vm.setAmbienceVolume(0.2f)
+    vm.saveVolumes()
+    vm.setAmbienceVolume(0.1f)
+    runCurrent()
+    assertEquals(listOf(first), repository.volumeSaves)
+    pendingWrite.complete(Unit)
+    runCurrent()
+
+    assertEquals(listOf(first, second), repository.volumeSaves)
+    assertEquals(board.copy(ambienceVolume = 0.2f), repository.board(BOARD_ID).value)
+    assertEquals(board.copy(ambienceVolume = 0.1f), state.soundboard)
   }
 
   @Test
@@ -317,7 +360,8 @@ internal class SoundboardViewModelTest : SoundboardViewModelTestFixture() {
     assertEquals(0.6f, sword.volume)
     assertEquals(0.6f, thunder.volume)
     runCurrent()
-    assertEquals(emptyList<Pair<String, Soundboard>>(), repository.saves)
+    assertEquals(emptyList<VolumeSave>(), repository.volumeSaves)
+    assertEquals(emptyList<Pair<String, Soundboard>>(), repository.boardSaves)
   }
 
   @Test
@@ -332,6 +376,17 @@ internal class SoundboardViewModelTest : SoundboardViewModelTestFixture() {
     assertEquals(board.copy(effectsVolume = 1f), state.soundboard)
     assertEquals(0.7f, fire.volume)
     assertEquals(1f, sword.volume)
+
+    vm.setAmbienceVolume(-0.2f)
+    vm.saveVolumes()
+    runCurrent()
+
+    assertEquals(listOf(VolumeSave(USER_ID, BOARD_ID, 0f, 1f)), repository.volumeSaves)
+    assertEquals(
+        board.copy(ambienceVolume = 0f, effectsVolume = 1f),
+        repository.board(BOARD_ID).value,
+    )
+    assertNull(state.error)
   }
 
   @Test
@@ -339,7 +394,7 @@ internal class SoundboardViewModelTest : SoundboardViewModelTestFixture() {
     load()
     val fire = playFire()
     vm.setAmbienceVolume(0.4f)
-    repository.saveFailure = SoundboardException(SoundboardError.STORAGE_FULL)
+    repository.volumeSaveFailure = SoundboardException(SoundboardError.STORAGE_FULL)
 
     vm.saveVolumes()
     runCurrent()
@@ -350,7 +405,7 @@ internal class SoundboardViewModelTest : SoundboardViewModelTestFixture() {
     assertEquals(0.4f, fire.volume)
     assertEquals(0.4f, state.soundboard?.ambienceVolume)
 
-    repository.saveFailure = null
+    repository.volumeSaveFailure = null
     vm.saveVolumes()
     runCurrent()
 

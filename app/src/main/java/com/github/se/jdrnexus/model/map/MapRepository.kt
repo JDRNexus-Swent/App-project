@@ -2,7 +2,22 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.map
 
+import java.io.IOException
 import java.time.LocalDateTime
+
+/** Why [MapLocationRepository.getDeviceLocation] could not return the device location. */
+enum class DeviceLocationError {
+  /** Every location provider (network and GPS) is turned off on the device. */
+  PROVIDERS_DISABLED,
+  /** At least one provider is on, but none returned a location in time. */
+  NO_FIX,
+}
+
+/**
+ * Thrown by [MapLocationRepository.getDeviceLocation] when it cannot return a location. It carries
+ * no message: read [error] for the reason.
+ */
+class DeviceLocationException(val error: DeviceLocationError) : IOException()
 
 /** A campaign session's location and details needed by the map feature. */
 data class MapGame(
@@ -11,7 +26,6 @@ data class MapGame(
     val longitude: Double,
     val title: String,
     val gameMasterName: String,
-    val gameSystem: String,
     val dateTime: LocalDateTime,
     val availableSeats: Int,
     val distanceKm: Double? = null,
@@ -40,8 +54,10 @@ interface MapLocationRepository {
   suspend fun searchCity(query: String): MapLocation?
 
   /**
-   * Returns the current device location. The Android implementation throws an `IOException` with a
-   * user-readable message when device location is disabled or unavailable.
+   * Returns the current device location. Throws a [DeviceLocationException] when there is none:
+   * [DeviceLocationError.PROVIDERS_DISABLED] if every location provider is turned off, and
+   * [DeviceLocationError.NO_FIX] if no enabled provider returns a location. A revoked location
+   * permission surfaces as a `SecurityException`.
    */
   suspend fun getDeviceLocation(): MapLocation
 }

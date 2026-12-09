@@ -81,7 +81,6 @@ class MapRepositoryFirestore(
         longitude = point.longitude,
         title = text(TITLE_FIELD) ?: return null,
         gameMasterName = text(GAME_MASTER_NAME_FIELD) ?: return null,
-        gameSystem = text(GAME_SYSTEM_FIELD) ?: return null,
         dateTime = LocalDateTime.ofInstant(start, zoneId),
         availableSeats = seats.toInt(),
         distanceKm = distanceKm,
