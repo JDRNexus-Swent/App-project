@@ -344,7 +344,7 @@ Concurrent writes (a player placing a document in a folder at the moment it leav
 | Read the game session (`gm_data`) | n/a | yes | yes | no |
 | Write the game session (`gm_data`) | n/a | yes | no | no |
 | Read the planned session (`sessions/next`, 1.10) | n/a | yes | yes | no |
-| Write the planned session and its listing (`map_sessions/{groupId}`) | n/a | yes | no | no |
+| Write the planned session and its listing (`map_sessions/{groupId}`); editing the group's name or description also updates the listing | n/a | yes | no | no |
 | Read a listing (`map_sessions`) | n/a | yes | yes | yes (signed in) |
 
 A `get` of an id that does not exist (in `documents` or `campaign_groups`), and an `update` of a missing id in `documents`, are allowed to any signed-in user, so the app receives "not found" instead of a denial. It only tells that the id does not exist, and an update never creates a document.
