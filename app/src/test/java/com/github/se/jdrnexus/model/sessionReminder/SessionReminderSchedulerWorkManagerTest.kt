@@ -166,6 +166,16 @@ class SessionReminderSchedulerWorkManagerTest {
   }
 
   @Test
+  fun aCancelledReminderIsScheduledAgain() = runTest {
+    scheduler.sync(USER_ID, listOf(session()))
+    scheduler.cancelAll()
+
+    scheduler.sync(USER_ID, listOf(session()))
+
+    assertEquals(WorkInfo.State.ENQUEUED, reminders().single { !it.state.isFinished }.state)
+  }
+
+  @Test
   fun cancelAllCancelsEveryReminder() = runTest {
     scheduler.sync(USER_ID, listOf(session(), session(groupId = OTHER_GROUP_ID)))
 

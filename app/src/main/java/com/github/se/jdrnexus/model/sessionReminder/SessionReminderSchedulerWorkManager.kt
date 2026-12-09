@@ -55,7 +55,9 @@ class SessionReminderSchedulerWorkManager(
     val scheduledFor = scheduledForTag(userId, session)
     val name = workName(session.groupId)
     val existing = workManager.getWorkInfosForUniqueWorkFlow(name).first()
-    if (existing.any { scheduledFor in it.tags }) return
+    // A cancelled job does not count: after a sign-out, or a session cancelled then planned again
+    // at the same time, the reminder is scheduled again.
+    if (existing.any { it.state != WorkInfo.State.CANCELLED && scheduledFor in it.tags }) return
     workManager.enqueueUniqueWork(
         name,
         ExistingWorkPolicy.REPLACE,
