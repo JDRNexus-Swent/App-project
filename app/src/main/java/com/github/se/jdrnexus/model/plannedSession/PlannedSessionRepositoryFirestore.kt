@@ -13,6 +13,7 @@ import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.DESCRIP
 import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.GAME_MASTER_NAME_FIELD
 import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.GEOHASH_FIELD
 import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.MAP_SESSIONS_COLLECTION
+import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.PLACE_NAME_FIELD
 import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.TITLE_FIELD
 import com.github.se.jdrnexus.model.profile.ProfileRepository
 import com.google.firebase.Timestamp
@@ -207,7 +208,6 @@ class PlannedSessionRepositoryFirestore(
     private const val GROUPS_COLLECTION = "campaign_groups"
     private const val NAME_FIELD = "name"
     private const val GROUP_DESCRIPTION_FIELD = "description"
-    private const val PLACE_NAME_FIELD = "placeName"
     private const val FREE_SEATS_FIELD = "freeSeats"
     private const val SHOW_ON_MAP_FIELD = "showOnMap"
     private const val GROUP_NAME_FIELD = "groupName"
