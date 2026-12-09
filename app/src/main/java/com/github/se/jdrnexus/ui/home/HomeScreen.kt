@@ -1,6 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.home
 
 import androidx.annotation.StringRes
@@ -173,7 +174,7 @@ fun HomeScreen(
           )
         },
     ) { contentPadding ->
-      // True when Recent groups may show: the user has groups and loading them did not fail.
+      // An empty group list or a group-load error replaces the group sections with a message card.
       val showGroupSections =
           groupLoadState != GroupLoadState.Empty && groupLoadState !is GroupLoadState.Error
       // The no-group card, the load-error card or the Upcoming sessions section, by
