@@ -1,7 +1,7 @@
-package com.github.se.jdrnexus.ui.editor
-
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
+package com.github.se.jdrnexus.ui.editor
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,13 +15,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,23 +28,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.sheet.LoreSection
-
-/** Test tags exposed by the lore editor for UI tests. */
-object EditFileLoreTestTags {
-  const val LIST = "edit_lore_list"
-  const val SECTIONS_LIST = "edit_lore_sections"
-  const val BACK = "edit_lore_back"
-}
+import com.github.se.jdrnexus.resources.C
 
 /**
  * Displays an editor for a lore file, including its title, sections, validation messages, and save
@@ -57,7 +49,7 @@ object EditFileLoreTestTags {
  */
 @Composable
 fun EditFileLore(
-    viewModel: EditFileViewModel,
+    viewModel: EditFileInterfaceVM,
     onBack: () -> Unit,
     onSaved: () -> Unit,
 ) {
@@ -70,29 +62,28 @@ fun EditFileLore(
       loadingMessage = stringResource(R.string.edit_lore_loading),
       hasContent = state.lore != null,
       screenTitle = stringResource(R.string.edit_lore_title),
-      backTestTag = EditFileLoreTestTags.BACK,
+      backTestTag = C.Tag.edit_lore_back,
       error = state.error,
       emptyMessage = stringResource(R.string.edit_lore_empty),
       onBack = onBack,
   ) {
     val lore = state.lore ?: return@EditFileScaffold
     val enabled = !state.isReadOnly
-    var newSectionTitle by remember { mutableStateOf("") }
-    var newSectionDescription by remember { mutableStateOf("") }
+    val newSectionTitleError = state.fieldErrors[EditFileField.NewLoreSectionTitle]
 
     LazyColumn(
         modifier =
             Modifier.fillMaxSize()
                 .imePadding()
                 .padding(horizontal = 12.dp, vertical = 8.dp)
-                .testTag(EditFileLoreTestTags.LIST),
+                .testTag(C.Tag.edit_lore_list),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       item(key = "lore-title") {
         OutlinedTextField(
             value = lore.title,
             onValueChange = viewModel::updateLoreTitle,
-            modifier = Modifier.fillMaxWidth().testTag("edit_lore_title"),
+            modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_lore_title),
             label = { Text(stringResource(R.string.edit_lore_title_label)) },
             singleLine = true,
             enabled = enabled,
@@ -102,7 +93,7 @@ fun EditFileLore(
         EditFileSectionHeading(
             title = stringResource(R.string.edit_lore_sections_title),
             count = lore.sections.size,
-            modifier = Modifier.fillMaxWidth().testTag(EditFileLoreTestTags.SECTIONS_LIST),
+            modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_lore_sections),
             singularCountLabel = stringResource(R.string.edit_lore_section_singular),
             pluralCountLabel = stringResource(R.string.edit_lore_section_plural),
         )
@@ -118,55 +109,39 @@ fun EditFileLore(
         )
       }
       item(key = "add-section") {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          OutlinedTextField(
-              value = newSectionTitle,
-              onValueChange = { newSectionTitle = it },
-              modifier = Modifier.fillMaxWidth().testTag("add_section_title"),
-              label = { Text(stringResource(R.string.edit_lore_section_title_label)) },
-              singleLine = true,
+        EditFileAddPanel(
+            title = stringResource(R.string.edit_lore_new_section),
+            confirmLabel = stringResource(R.string.edit_lore_add_section),
+            confirmTestTag = C.Tag.edit_lore_confirm_add_section,
+            enabled = enabled,
+            onConfirm = viewModel::addLoreSection,
+        ) {
+          LoreSectionTitleField(
+              value = state.newSectionTitle,
+              onValueChange = viewModel::onAddLoreSectionTitleChange,
+              modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_lore_new_section_title),
+              error = newSectionTitleError,
               enabled = enabled,
           )
           OutlinedTextField(
-              value = newSectionDescription,
-              onValueChange = { newSectionDescription = it },
-              modifier = Modifier.fillMaxWidth().testTag("add_section_description"),
+              value = state.newSectionDescription,
+              onValueChange = viewModel::onAddLoreSectionDescriptionChange,
+              modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_lore_new_section_description),
               label = { Text(stringResource(R.string.edit_lore_content_label)) },
               minLines = 2,
               enabled = enabled,
           )
-          OutlinedButton(
-              onClick = {
-                val title = newSectionTitle.trim()
-                val description = newSectionDescription
-                if (title.isBlank()) {
-                  return@OutlinedButton
-                }
-                viewModel.addLoreSection(title, description)
-                newSectionTitle = ""
-                newSectionDescription = ""
-              },
-              enabled = enabled,
-              modifier = Modifier.fillMaxWidth().testTag("confirm_add_section"),
-              shape = RoundedCornerShape(8.dp),
-          ) {
-            Icon(Icons.Default.Add, contentDescription = null)
-            Text(
-                stringResource(R.string.edit_lore_add_section),
-                modifier = Modifier.padding(start = 6.dp),
-            )
-          }
         }
       }
       item(key = "section-divider") { HorizontalDivider() }
       state.error?.let { error ->
-        item(key = "error") { EditFileErrorMessage(error, "edit_lore_error") }
+        item(key = "error") { EditFileErrorMessage(error, C.Tag.edit_lore_error) }
       }
       item(key = "save") {
         EditFileSaveButton(
             isSaving = state.isSaving,
             isSaved = state.isSaved,
-            testTag = "edit_lore_save",
+            testTag = C.Tag.edit_lore_save,
             onSave = viewModel::saveJDRfile,
             enabled = enabled,
         )
@@ -183,6 +158,7 @@ fun EditFileLore(
  * @param onTitleChange called when the title is edited.
  * @param onDescriptionChange called when the description is edited.
  * @param onRemove called when the user removes the section.
+ * @param enabled whether the section can be edited or removed.
  */
 @Composable
 private fun LoreSectionCard(
@@ -196,36 +172,84 @@ private fun LoreSectionCard(
   Surface(
       modifier = Modifier.fillMaxWidth(),
       shape = RoundedCornerShape(10.dp),
-      color = MaterialTheme.colorScheme.surfaceVariant,
-      tonalElevation = 1.dp,
+      color = MaterialTheme.colorScheme.background,
   ) {
     Column(modifier = Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
       Row(
           modifier = Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically,
+          verticalAlignment = Alignment.Top,
       ) {
-        OutlinedTextField(
+        LoreSectionTitleField(
             value = section.title,
             onValueChange = onTitleChange,
-            modifier = Modifier.weight(1f).testTag("section_title_${section.sectionID}"),
-            label = { Text(stringResource(R.string.edit_lore_section_title_label)) },
-            singleLine = true,
-            isError = titleError != null,
-            supportingText = titleError?.let { message -> ({ Text(message) }) },
+            modifier = Modifier.weight(1f).testTag(C.Tag.editLoreSectionTitle(section.sectionID)),
+            error = titleError,
             enabled = enabled,
         )
-        IconButton(onClick = onRemove, enabled = enabled, modifier = Modifier.size(40.dp)) {
+        IconButton(
+            onClick = onRemove,
+            enabled = enabled,
+            modifier =
+                Modifier.padding(top = 12.dp)
+                    .size(48.dp)
+                    .testTag(C.Tag.editLoreRemoveSection(section.sectionID)),
+        ) {
           Icon(Icons.Default.Close, contentDescription = "Remove ${section.title}")
         }
       }
       OutlinedTextField(
           value = section.description,
           onValueChange = onDescriptionChange,
-          modifier = Modifier.fillMaxWidth().testTag("section_description_${section.sectionID}"),
+          modifier =
+              Modifier.fillMaxWidth().testTag(C.Tag.editLoreSectionDescription(section.sectionID)),
           label = { Text(stringResource(R.string.edit_lore_content_label)) },
           minLines = 3,
           enabled = enabled,
       )
     }
   }
+}
+
+/**
+ * Shows the section title with space reserved for inline validation.
+ *
+ * @param value the current title.
+ * @param onValueChange called when the title is edited.
+ * @param modifier layout and semantics for the field.
+ * @param error validation message shown below the input, if any.
+ * @param enabled whether the title can be edited.
+ */
+@Composable
+private fun LoreSectionTitleField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier,
+    error: String?,
+    enabled: Boolean,
+) {
+  OutlinedTextField(
+      value = value,
+      onValueChange = onValueChange,
+      modifier = modifier,
+      label = { Text(stringResource(R.string.edit_lore_section_title_label)) },
+      singleLine = true,
+      isError = error != null,
+      supportingText = {
+        if (error != null) {
+          Text(error)
+        } else {
+          val textMeasurer = rememberTextMeasurer()
+          val style = LocalTextStyle.current
+          // Reserve the message's height without creating a text node.
+          Layout(content = {}) { _, constraints ->
+            val size =
+                textMeasurer
+                    .measure(LORE_SECTION_TITLE_ERROR, style, constraints = constraints)
+                    .size
+            layout(size.width, size.height) {}
+          }
+        }
+      },
+      enabled = enabled,
+  )
 }

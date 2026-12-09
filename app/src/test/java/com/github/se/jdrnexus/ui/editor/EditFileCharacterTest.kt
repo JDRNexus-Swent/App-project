@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.github.se.jdrnexus.ui.editor
 
 import androidx.compose.runtime.CompositionLocalProvider
@@ -67,6 +68,22 @@ class EditFileCharacterTest {
     composeTestRule.runOnIdle { isOnline = true }
 
     composeTestRule.onNodeWithTag(C.Tag.offline_banner, useUnmergedTree = true).assertDoesNotExist()
+  }
+
+  @Test
+  fun addButtonsDescribeConfirmingNewEntries() {
+    showLoadedEditor()
+    val list = composeTestRule.onNodeWithTag(C.Tag.edit_character_list)
+
+    list.performScrollToKey("add-stat")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_confirm_add_stat)
+        .assert(hasText("Confirm new stat"))
+
+    list.performScrollToKey("add-action")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_confirm_add_action)
+        .assert(hasText("Confirm new action"))
   }
 
   @Test
