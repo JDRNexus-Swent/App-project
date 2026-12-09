@@ -559,7 +559,7 @@ private fun MapStatusBanner(
       }
       status?.let {
         Text(
-            it.message,
+            stringResource(mapMessageRes(it.message)),
             modifier = Modifier.weight(1f).testTag(C.Tag.map_status_message),
             color =
                 if (it.type == MapStatusType.EMPTY) colors.onSurfaceVariant
