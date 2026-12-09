@@ -451,7 +451,7 @@
     <string name="soundboard_edit_discard_confirm">Discard</string>
     <string name="soundboard_edit_discard_cancel">Keep editing</string>
     <string name="home_section_upcoming">Upcoming sessions</string>
-    <string name="home_section_near_you">Games near you</string>
+    <string name="home_section_near_you">Adventures near you</string>
     <string name="home_section_recent">Recent groups</string>
     <string name="home_recent_manage">Manage</string>
     <string name="home_recent_loading">Loading your groups…</string>
