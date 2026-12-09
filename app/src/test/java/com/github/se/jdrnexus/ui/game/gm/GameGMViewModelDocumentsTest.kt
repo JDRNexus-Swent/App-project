@@ -11,6 +11,7 @@ import com.github.se.jdrnexus.model.sheet.LoreFile
 import com.github.se.jdrnexus.model.sheet.LoreSection
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
 import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
@@ -183,7 +184,14 @@ class GameGMViewModelDocumentsTest {
             throw IllegalStateException("offline")
           }
         }
-    val viewModel = GameViewModelGMViewModel(sessions, workspace, groupWithoutSheets, GROUP_ID)
+    val viewModel =
+        GameViewModelGMViewModel(
+            sessions,
+            workspace,
+            groupWithoutSheets,
+            GROUP_ID,
+            FakeConnectivityRepository(),
+        )
     advanceUntilIdle()
 
     assertTrue(viewModel.uiState.value.isLoading)
@@ -198,7 +206,13 @@ class GameGMViewModelDocumentsTest {
       NavigationGroupRepository(CampaignGroup(id = GROUP_ID, gameMasterId = "gm"))
 
   private fun createViewModel() =
-      GameViewModelGMViewModel(sessions, workspace, createGroupRepository(), GROUP_ID)
+      GameViewModelGMViewModel(
+          sessions,
+          workspace,
+          createGroupRepository(),
+          GROUP_ID,
+          FakeConnectivityRepository(),
+      )
 
   private fun loreFile(
       id: String,
