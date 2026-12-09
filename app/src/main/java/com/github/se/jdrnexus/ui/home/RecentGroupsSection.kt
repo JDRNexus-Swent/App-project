@@ -1,3 +1,4 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.home
@@ -24,7 +25,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GroupLoadState
@@ -88,7 +88,7 @@ private fun RecentGroupRow(
           color = colors.text,
           fontFamily = FontFamily.Serif,
           fontWeight = FontWeight.Bold,
-          fontSize = 20.sp,
+          style = MaterialTheme.typography.titleMedium,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
       )
