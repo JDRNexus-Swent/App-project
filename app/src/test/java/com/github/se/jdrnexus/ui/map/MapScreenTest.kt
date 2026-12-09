@@ -368,7 +368,6 @@ class MapScreenTest {
     assertEquals(themeColors().primary.toArgb(), selectedPinFill(isOwnGroup = false))
   }
 
-  /** The light theme's colors, read outside a composition. */
   /** Draws the Map with [game] selected and its details popup open. */
   private fun openDetailsFor(game: MapGameUiModel): FakeMapVM {
     val mapVM =
@@ -377,6 +376,7 @@ class MapScreenTest {
     return mapVM
   }
 
+  /** The light theme's colors, read outside a composition. */
   private fun themeColors() = LightColorScheme
 
   /**
