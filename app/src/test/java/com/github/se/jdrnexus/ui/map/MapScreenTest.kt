@@ -502,7 +502,6 @@ class MapScreenTest {
     assertEquals(themeColors().primary.toArgb(), selectedPinFill(isOwnGroup = false))
   }
 
-  /** The light theme's colors, read outside a composition. */
   /** Help records kept in memory, starting with [seen]; [seenTopics] lists every topic marked. */
   private class RecordingHelpSeenRepository(vararg seen: String) : HelpSeenRepository {
     val seenTopics = seen.toMutableList()
@@ -522,6 +521,7 @@ class MapScreenTest {
     return mapVM
   }
 
+  /** The light theme's colors, read outside a composition. */
   private fun themeColors() = LightColorScheme
 
   /**
