@@ -139,7 +139,7 @@ A Game Master plans the group's next session (one evening of play). A group has 
 | Where | Content | Who reads it |
 |---|---|---|
 | `campaign_groups/{groupId}/sessions/next` | `dateTime` (Timestamp), `placeName`, `coordinates` (GeoPoint), `freeSeats`, `showOnMap`, `groupName`, `gameMasterName` | the group's members |
-| `map_sessions/{groupId}`, only while `showOnMap` is true | the fields `MapRepositoryFirestore` reads: `coordinates`, `geohash`, `dateTime`, `title` (the group name), `gameMasterName`, `description` (the group's), `availableSeats` (the free seats); plus `placeName` | every signed-in user |
+| `map_sessions/{groupId}`, only while `showOnMap` is true | the fields `MapRepositoryFirestore` reads: `coordinates`, `geohash`, `dateTime`, `title` (the group name), `gameMasterName`, `description` (the group's), `availableSeats` (the free seats), `placeName` | every signed-in user |
 
 - **One document id each.** The session's id is always `next` and the listing's id is the group id, so a group can never have two sessions or two listings, and the Map tells a listing of one of the user's own groups by comparing its id with the group id.
 - **`PlannedSessionRepository` writes both together.** `saveNextSession` validates the session (`PlannedSession.validate`), then, in one transaction, reads the group, sets the session and either sets the listing (`showOnMap`) or deletes it; a change to the group before the commit makes Firestore run it again. `cancelNextSession` deletes both in one `WriteBatch`. When the group is deleted, both are deleted on the server (section 9).

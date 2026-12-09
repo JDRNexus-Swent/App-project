@@ -50,6 +50,7 @@ import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.components.DialogFrame
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.RoleBadge
@@ -357,7 +358,7 @@ private fun DescriptionDialog(
     onDismiss: () -> Unit,
 ) {
   val colors = gameManagementColors()
-  GameManagementDialogFrame(
+  DialogFrame(
       title = stringResource(R.string.group_management_edit_description),
       tag = C.Tag.group_management_description_dialog,
       closeTag = C.Tag.group_management_description_close,

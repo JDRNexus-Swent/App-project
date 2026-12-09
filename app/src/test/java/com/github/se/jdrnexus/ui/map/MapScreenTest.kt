@@ -244,10 +244,8 @@ class MapScreenTest {
 
   @Test
   fun viewGameDetailsOpensThePopupOfTheSelectedGame() {
-    val game = SUNKEN_CROWN.copy(description = "A drowned city.", placeName = "EPFL")
     val mapVM =
-        FakeMapVM(MapUiState(games = listOf(game), selectedGameId = game.id, isDetailsOpen = true))
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+        openDetailsFor(SUNKEN_CROWN.copy(description = "A drowned city.", placeName = "EPFL"))
 
     composeTestRule.onNodeWithTag(C.Tag.game_details_dialog).assertIsDisplayed()
     composeTestRule
@@ -264,10 +262,7 @@ class MapScreenTest {
 
   @Test
   fun theDetailsOfAnOwnSessionSayTheUserIsAMember() {
-    val game = SUNKEN_CROWN.copy(isOwnGroup = true)
-    val mapVM =
-        FakeMapVM(MapUiState(games = listOf(game), selectedGameId = game.id, isDetailsOpen = true))
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    openDetailsFor(SUNKEN_CROWN.copy(isOwnGroup = true))
 
     composeTestRule.onNodeWithTag(C.Tag.game_details_member).assertIsDisplayed()
   }
@@ -386,6 +381,22 @@ class MapScreenTest {
   }
 
   @Test
+  fun withoutADistanceTheDetailsShowOnlyThePlace() {
+    openDetailsFor(SUNKEN_CROWN.copy(placeName = "EPFL", distanceKm = null))
+
+    composeTestRule.onNodeWithTag(C.Tag.game_details_place).assertTextEquals("EPFL")
+  }
+
+  @Test
+  fun withoutAPlaceTheDetailsShowOnlyTheDistance() {
+    openDetailsFor(SUNKEN_CROWN.copy(placeName = "  "))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.game_details_place)
+        .assertTextEquals(context.getString(R.string.map_distance_from_you, 3.5))
+  }
+
+  @Test
   fun distanceIsMeasuredFromSearchedCity() {
     val mapVM =
         FakeMapVM(
@@ -474,6 +485,14 @@ class MapScreenTest {
   }
 
   /** The light theme's colors, read outside a composition. */
+  /** Draws the Map with [game] selected and its details popup open. */
+  private fun openDetailsFor(game: MapGameUiModel): FakeMapVM {
+    val mapVM =
+        FakeMapVM(MapUiState(games = listOf(game), selectedGameId = game.id, isDetailsOpen = true))
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    return mapVM
+  }
+
   private fun themeColors() = LightColorScheme
 
   /**

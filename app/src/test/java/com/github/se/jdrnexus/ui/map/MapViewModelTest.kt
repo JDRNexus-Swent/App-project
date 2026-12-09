@@ -1351,17 +1351,24 @@ class MapViewModelTest {
   }
 
   @Test
-  fun detailsCloseWhenTheSelectedGameIsFilteredOutOrDeselected() = runTest {
+  fun detailsCloseWhenTheSelectedGameIsFilteredOut() = runTest {
     val viewModel = publicGamesViewModel()
-
     viewModel.selectGame("full")
     viewModel.onDetailsOpenChange(true)
-    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
-    assertFalse(viewModel.uiState.value.isDetailsOpen)
 
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
+
+    assertFalse(viewModel.uiState.value.isDetailsOpen)
+  }
+
+  @Test
+  fun detailsCloseWhenTheGameIsDeselected() = runTest {
+    val viewModel = publicGamesViewModel()
     viewModel.selectGame("open")
     viewModel.onDetailsOpenChange(true)
+
     viewModel.selectGame(null)
+
     assertFalse(viewModel.uiState.value.isDetailsOpen)
   }
 
@@ -1378,7 +1385,7 @@ class MapViewModelTest {
   }
 
   @Test
-  fun anOwnSessionCarriesItsGroupDescriptionAndPlace() = runTest {
+  fun anOwnSessionCarriesItsGroupDescriptionLiveAndItsPlace() = runTest {
     sessions.saveNextSession(ownSession())
     val groupsWithDescription =
         FakeUserGroupsRepository(
@@ -1392,27 +1399,9 @@ class MapViewModelTest {
             now = { NOW },
         )
     runCurrent()
-
     val own = viewModel.uiState.value.games.single()
     assertEquals("Our tale.", own.description)
     assertEquals("Le Barbare, Lausanne", own.placeName)
-  }
-
-  @Test
-  fun aDescriptionEditedWhileTheMapIsOpenShowsAtOnce() = runTest {
-    sessions.saveNextSession(ownSession())
-    val groupsWithDescription =
-        FakeUserGroupsRepository(
-            mapOf(MEMBER.uid to listOf(CampaignGroup(id = OWN_ID, description = "Our tale.")))
-        )
-    val viewModel =
-        createViewModel(
-            sessions = sessions,
-            groups = groupsWithDescription,
-            auth = auth,
-            now = { NOW },
-        )
-    runCurrent()
 
     // Same group ids: only the description changes, so the sessions are not read again.
     groupsWithDescription.groupsOf.value =

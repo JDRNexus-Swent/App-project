@@ -413,6 +413,7 @@ internal fun GameManagementScreenContent(
             placeLine = null,
             isMember = false,
             onDismiss = onDismissGroupDetails,
+            renderAsWindow = renderDialogsAsWindow,
         )
       }
 
