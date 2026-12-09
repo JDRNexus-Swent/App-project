@@ -66,7 +66,8 @@ import com.github.se.jdrnexus.resources.C
  * @param onToggleVisibility Hides or shows the folder, or null when the user may not change it.
  * @param isHidden Whether the folder is hidden, which picks the visibility icon.
  * @param actionsEnabled Whether the actions can be clicked; false while an operation runs.
- * @param removeDescription Accessibility label of the remove action, taking the folder's name.
+ * @param removeDescription Accessibility label of the remove action, taking the folder's name. It
+ *   defaults to the Group Workspace's "Remove"; the Personal Space passes its "Delete".
  */
 @Composable
 fun FolderCard(
@@ -102,6 +103,9 @@ fun FolderCard(
  * files alike, and the Personal Space folder cards. It shows an icon in a lighter square, the type
  * label, title and description, the allowed actions ([ItemActions]) and, for a folder, the open
  * arrow. An action is shown only when its callback is not null.
+ *
+ * [removeDescription] is the accessibility label of the remove action, taking the item's name. It
+ * has no default, so a caller cannot forget it and say "Remove" where it means "Delete".
  */
 @Composable
 internal fun WorkspaceItemCard(
@@ -118,7 +122,7 @@ internal fun WorkspaceItemCard(
     onToggleVisibility: (() -> Unit)?,
     isHidden: Boolean,
     actionsEnabled: Boolean,
-    @StringRes removeDescription: Int = R.string.workspace_remove_description,
+    @StringRes removeDescription: Int,
 ) {
   val colors = MaterialTheme.colorScheme
   Card(
@@ -212,10 +216,10 @@ fun ItemActions(
     file: JDRFile,
     onEdit: (() -> Unit)?,
     onRemove: (() -> Unit)?,
+    @StringRes removeDescription: Int,
     onToggleVisibility: (() -> Unit)? = null,
     isHidden: Boolean = false,
     actionsEnabled: Boolean = true,
-    @StringRes removeDescription: Int = R.string.workspace_remove_description,
 ) {
   if (onEdit == null && onRemove == null && onToggleVisibility == null) return
   Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -368,6 +372,7 @@ data class ConfirmItemDialogTags(
     val confirm: String,
     val progress: String,
     val cancel: String,
+    val needsConnection: String,
 )
 
 /**
@@ -385,8 +390,8 @@ data class ConfirmItemDialogTags(
  * @param onConfirm Called when the user confirms.
  * @param onCancel Called when the user cancels or dismisses the dialog.
  * @param tags Test tags of the dialog and its parts.
- * @param isOnline Whether the device is online. The group workspace passes it, since its actions
- *   need the server: offline, a "Needs a connection" line is shown.
+ * @param isOnline Whether the device is online. A screen whose action needs the server passes it:
+ *   offline, a "Needs a connection" line tagged [ConfirmItemDialogTags.needsConnection] is shown.
  */
 @Composable
 fun ConfirmItemDialog(
@@ -416,7 +421,7 @@ fun ConfirmItemDialog(
             Text(text = errorMessage, color = MaterialTheme.colorScheme.error)
           }
           Text(message, modifier = Modifier.testTag(tags.message), color = color().onSecondary)
-          NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.workspace_dialog_needs_connection)
+          NeedsConnectionHint(isOnline = isOnline, tag = tags.needsConnection)
         }
       },
       confirmButton = {

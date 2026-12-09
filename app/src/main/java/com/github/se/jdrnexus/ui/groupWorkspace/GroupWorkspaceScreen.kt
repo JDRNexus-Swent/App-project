@@ -552,6 +552,7 @@ fun GroupWorkspaceScreen(
                       confirm = C.Tag.workspace_remove_item_confirm,
                       progress = C.Tag.workspace_remove_item_progress,
                       cancel = C.Tag.workspace_remove_item_cancel,
+                      needsConnection = C.Tag.workspace_dialog_needs_connection,
                   ),
               onConfirm = {
                 gwViewModel.clearError()
@@ -692,6 +693,7 @@ fun WorkspaceCard(
       onToggleVisibility = toggleVisibility,
       isHidden = isHidden,
       actionsEnabled = actionsEnabled,
+      removeDescription = R.string.workspace_remove_description,
   )
 }
 

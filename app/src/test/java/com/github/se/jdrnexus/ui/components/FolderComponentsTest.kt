@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.workspace.DocumentType
@@ -160,7 +161,14 @@ class FolderComponentsTest {
   @Test
   fun itemActionsShowOnlyTheGivenButtonsAndCallThem() {
     val calls = mutableListOf<String>()
-    setCard { ItemActions(file = folder, onEdit = { calls += "edit" }, onRemove = null) }
+    setCard {
+      ItemActions(
+          file = folder,
+          onEdit = { calls += "edit" },
+          onRemove = null,
+          removeDescription = R.string.workspace_remove_description,
+      )
+    }
 
     composeTestRule.onNodeWithTag(C.Tag.workspaceEdit("maps")).performClick()
 
@@ -172,7 +180,12 @@ class FolderComponentsTest {
   fun itemActionsLabelTheRemoveButtonWithTheGivenText() {
     setCard {
       Column {
-        ItemActions(file = folder, onEdit = null, onRemove = {})
+        ItemActions(
+            file = folder,
+            onEdit = null,
+            onRemove = {},
+            removeDescription = R.string.workspace_remove_description,
+        )
         ItemActions(
             file = folder.copy(id = "notes", name = "Notes"),
             onEdit = null,
@@ -195,6 +208,7 @@ class FolderComponentsTest {
           confirm = C.Tag.workspace_remove_item_confirm,
           progress = C.Tag.workspace_remove_item_progress,
           cancel = C.Tag.workspace_remove_item_cancel,
+          needsConnection = "remove_item_needs_connection",
       )
 
   private fun setDialog(
@@ -226,7 +240,7 @@ class FolderComponentsTest {
     composeTestRule.onNodeWithText("Remove Maps?").assertIsDisplayed()
     composeTestRule.onNodeWithTag(dialogTags.message).assertTextEquals("Maps will be removed.")
     composeTestRule.onNodeWithText("Refused.").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.workspace_dialog_needs_connection).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(dialogTags.needsConnection).assertDoesNotExist()
   }
 
   @Test
@@ -250,10 +264,33 @@ class FolderComponentsTest {
   }
 
   @Test
+  fun dismissingTheIdleDialogCancels() {
+    var cancels = 0
+    setDialog(onCancel = { cancels++ })
+
+    Espresso.pressBack()
+    composeTestRule.waitForIdle()
+
+    assertEquals(1, cancels)
+  }
+
+  @Test
+  fun theDialogCannotBeDismissedWhileInProgress() {
+    var cancels = 0
+    setDialog(isInProgress = true, onCancel = { cancels++ })
+
+    Espresso.pressBack()
+    composeTestRule.waitForIdle()
+
+    assertEquals(0, cancels)
+    composeTestRule.onNodeWithTag(dialogTags.dialog).assertIsDisplayed()
+  }
+
+  @Test
   fun offlineTheDialogSaysAConnectionIsNeeded() {
     setDialog(isOnline = false, confirmEnabled = false)
 
-    composeTestRule.onNodeWithTag(C.Tag.workspace_dialog_needs_connection).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(dialogTags.needsConnection).assertIsDisplayed()
     composeTestRule.onNodeWithTag(dialogTags.confirm).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(dialogTags.cancel).assertIsEnabled()
   }
