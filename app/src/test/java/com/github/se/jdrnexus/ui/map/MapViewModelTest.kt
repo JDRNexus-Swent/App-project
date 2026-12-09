@@ -1,5 +1,6 @@
 // Co-authored-by: OpenAI Codex
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.map
 
 import com.github.se.jdrnexus.model.authentication.AuthRepository
@@ -21,6 +22,7 @@ import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeAuthRepository
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeMapLocationRepository
+import com.github.se.jdrnexus.utils.FakeMapRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
@@ -1725,20 +1727,6 @@ class MapViewModelTest {
           dateTime = dateTime,
           availableSeats = seats,
       )
-
-  private class FakeMapRepository(
-      private val games: List<MapGame> = emptyList(),
-      var failure: Exception? = null,
-      var response: CompletableDeferred<List<MapGame>>? = null,
-  ) : MapRepository {
-    val requestedLocations = mutableListOf<MapLocation?>()
-
-    override suspend fun loadGamesNear(location: MapLocation?): List<MapGame> {
-      requestedLocations += location
-      failure?.let { throw it }
-      return response?.await() ?: games
-    }
-  }
 
   private fun MapLocation.toUi() = MapCoordinates(latitude, longitude, label)
 

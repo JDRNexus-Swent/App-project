@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.utils
 
@@ -44,7 +45,9 @@ class FakeUserGroupsRepository(groups: Map<String, List<CampaignGroup>> = emptyM
   override suspend fun removeUserFromGroup(groupId: String, userId: String): Result<Unit> =
       error("Not used")
 
-  override fun getGroupFlow(groupId: String): Flow<CampaignGroup?> = error("Not used")
+  override fun getGroupFlow(groupId: String): Flow<CampaignGroup?> = groupsOf.map { groups ->
+    groups.values.asSequence().flatten().firstOrNull { it.id == groupId }
+  }
 
   override suspend fun createInvitation(groupId: String, gameMasterId: String): Result<String> =
       error("Not used")
