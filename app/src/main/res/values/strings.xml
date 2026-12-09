@@ -466,4 +466,27 @@
     <string name="soundboard_edit_discard_body">Your unsaved changes and the sounds imported since the last save will be lost.</string>
     <string name="soundboard_edit_discard_confirm">Discard</string>
     <string name="soundboard_edit_discard_cancel">Keep editing</string>
+    <string name="home_section_upcoming">Upcoming sessions</string>
+    <string name="home_section_near_you">Near you</string>
+    <string name="home_section_recent">Recent groups</string>
+    <string name="home_recent_manage">Manage</string>
+    <string name="home_recent_loading">Loading your groups…</string>
+    <string name="home_dice">Dice</string>
+    <string name="home_soundboard">Soundboard</string>
+    <string name="home_no_group_title">You\'re not in any group yet</string>
+    <string name="home_no_group_message">Join or create one in Campaigns.</string>
+    <string name="home_no_group_action">Go to Campaigns</string>
+    <string name="home_groups_error_title">Couldn\'t load your groups</string>
+    <string name="home_groups_error_message">Check your connection, then try again.</string>
+    <string name="home_groups_error_retry">Retry</string>
+    <string name="home_upcoming_loading">Loading your sessions…</string>
+    <string name="home_upcoming_empty">No session planned</string>
+    <string name="home_upcoming_error">Couldn\'t load upcoming sessions</string>
+    <string name="near_you_location_off">Allow location access to see nearby adventures.</string>
+    <string name="near_you_open_map">Open the Map</string>
+    <string name="near_you_empty">No adventures within 5 km</string>
+    <string name="near_you_offline">Connect to see nearby adventures.</string>
+    <string name="near_you_error_location">Couldn\'t get your location</string>
+    <string name="near_you_error_load">Couldn\'t load adventures near you</string>
+    <string name="near_you_retry">Retry</string>
 </resources>

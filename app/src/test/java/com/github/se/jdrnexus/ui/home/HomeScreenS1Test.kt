@@ -1,32 +1,41 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.home
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -41,11 +50,12 @@ import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.authentication.AuthStatus
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.GroupLoadState
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.LandscapeTestSizes
 import com.github.se.jdrnexus.utils.PendingWritesWorkspaceRepository
-import com.github.se.jdrnexus.utils.anythingScrollsVertically
 import com.github.se.jdrnexus.utils.bounds
+import com.github.se.jdrnexus.utils.textLayout
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -56,6 +66,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class HomeScreenS1Test {
@@ -71,53 +82,6 @@ class HomeScreenS1Test {
     }
 
     composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
-  }
-
-  @Test
-  fun displaysTitleQuicktoolsAndSharedBottomBar() {
-    composeTestRule.setContent { SampleAppTheme { HomeScreen(createViewModel()) } }
-
-    composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.home_quick_tools).assertIsDisplayed()
-    composeTestRule.onNodeWithText("More features coming soon").assertIsDisplayed()
-    composeTestRule
-        .onNodeWithTag(com.github.se.jdrnexus.resources.C.Tag.shared_bottom_bar)
-        .assertIsDisplayed()
-    composeTestRule.onNodeWithText("Local Adventures").assertIsNotDisplayed()
-    composeTestRule.onNodeWithText("Adventure 1").assertIsNotDisplayed()
-  }
-
-  @Test
-  fun quickToolButtonsAreSquareAndClickable() {
-    var diceClicked = false
-    var soundboardClicked = false
-    composeTestRule.setContent {
-      SampleAppTheme {
-        HomeScreen(
-            viewModel = createViewModel(),
-            onDiceClick = { diceClicked = true },
-            onSoundboardClick = { soundboardClicked = true },
-        )
-      }
-    }
-
-    listOf(C.Tag.home_dice_button, C.Tag.home_soundboard_button).forEachIndexed { index, tag ->
-      val button = composeTestRule.onNodeWithTag(tag)
-      button.assertIsDisplayed()
-      composeTestRule
-          .onNodeWithTag(
-              listOf(C.Tag.home_dice_icon, C.Tag.home_soundboard_icon)[index],
-              useUnmergedTree = true,
-          )
-          .assertIsDisplayed()
-      composeTestRule.onNodeWithText("Dice").assertIsNotDisplayed()
-      composeTestRule.onNodeWithText("Group Management").assertIsNotDisplayed()
-      val bounds = button.fetchSemanticsNode().boundsInRoot
-      Assert.assertEquals(bounds.width, bounds.height, 1f)
-      button.performClick()
-    }
-    Assert.assertTrue(diceClicked)
-    Assert.assertTrue(soundboardClicked)
   }
 
   @Test
@@ -331,22 +295,6 @@ class HomeScreenS1Test {
   }
 
   @Test
-  fun personalSpaceButtonInvokesCallback() {
-    var clicked = false
-    composeTestRule.setContent {
-      SampleAppTheme { HomeScreen(createViewModel(), onPersonalSpaceClick = { clicked = true }) }
-    }
-
-    composeTestRule.onNodeWithTag(C.Tag.home_personal_space_button).performClick()
-    composeTestRule
-        .onNodeWithTag(C.Tag.home_personal_space_icon, useUnmergedTree = true)
-        .assertIsDisplayed()
-    composeTestRule.onNodeWithText("Personal Space").assertIsNotDisplayed()
-
-    Assert.assertTrue(clicked)
-  }
-
-  @Test
   fun mapTabInvokesCallback() {
     var clicked = false
     composeTestRule.setContent {
@@ -459,87 +407,6 @@ class HomeScreenS1Test {
 
   @Test
   @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
-  fun landscapeQuickToolsSitInTheBottomRightCornerAboveTheBottomBar() {
-    setHomeInWindow(LANDSCAPE_SIZES.first())
-
-    LANDSCAPE_SIZES.forEach { size ->
-      screenSize = size
-      composeTestRule.waitForIdle()
-
-      val bottomBar = bounds(C.Tag.shared_bottom_bar)
-      val placeholder = placeholderBounds()
-      QUICKTOOL_BUTTONS.forEach { tag ->
-        val button = bounds(tag)
-        assertEquals("$tag is not square at $size", button.width.value, button.height.value, 0.5f)
-        assertTrue("$tag is not above the bottom bar at $size", button.bottom <= bottomBar.top)
-        assertTrue("$tag is right of the placeholder at $size", button.left >= placeholder.right)
-      }
-      val last = bounds(QUICKTOOL_BUTTONS.last())
-      assertEquals(
-          "buttons not at the right edge at $size",
-          size.width.value - 16f,
-          last.right.value,
-          1f,
-      )
-      assertEquals(
-          "buttons not above the bottom bar at $size",
-          bottomBar.top.value - 16f,
-          last.bottom.value,
-          1f,
-      )
-      assertTrue(
-          "the label is not above the buttons at $size",
-          bounds(C.Tag.home_quick_tools).bottom <= last.top,
-      )
-    }
-  }
-
-  @Test
-  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
-  fun landscapeButtonsAreAtMostOneHundredTwentyDpOnATablet() {
-    setHomeInWindow(LandscapeTestSizes.TABLET)
-
-    QUICKTOOL_BUTTONS.forEach { assertEquals(120f, bounds(it).width.value, 0.5f) }
-  }
-
-  /**
-   * In a window this short (30% of the content height is below 48dp) the buttons keep their 48dp
-   * minimum, so the Quicktools block no longer fits and scrolls.
-   */
-  @Test
-  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
-  fun landscapeButtonsAreNeverSmallerThanFortyEightDpOnAVeryShortScreenAndTheBlockScrolls() {
-    setHomeInWindow(VERY_SHORT_SIZE)
-
-    QUICKTOOL_BUTTONS.forEach { assertEquals(48f, bounds(it).width.value, 0.5f) }
-    assertTrue(
-        "the Quicktools block does not scroll in a ${VERY_SHORT_SIZE.height} high window",
-        composeTestRule.anythingScrollsVertically(),
-    )
-    composeTestRule.onNodeWithTag(C.Tag.home_quick_tools).performScrollTo().assertIsDisplayed()
-  }
-
-  /** The Quicktools block takes at most half of the width left after the padding and the gap. */
-  @Test
-  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
-  fun landscapeQuickToolsTakeAtMostHalfOfTheWidthAndLeaveThePlaceholderOnTheLeft() {
-    setHomeInWindow(NARROW_LANDSCAPE_SIZE)
-
-    val first = bounds(QUICKTOOL_BUTTONS.first())
-    val last = bounds(QUICKTOOL_BUTTONS.last())
-    // (700 - 3 * 16) / 2 = 326
-    assertTrue(
-        "the buttons take ${last.right - first.left} of the 326dp available",
-        last.right - first.left <= 326.5.dp,
-    )
-    assertTrue(
-        "the placeholder is not left of the buttons",
-        placeholderBounds().right <= first.left,
-    )
-  }
-
-  @Test
-  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
   fun landscapeKeepsTheTopBarItemsAwayFromTheScreenEdges() {
     setHomeInWindow(LANDSCAPE_SIZES.first(), onProfileClick = {}, onNotificationsClick = {})
 
@@ -596,68 +463,6 @@ class HomeScreenS1Test {
     }
   }
 
-  @Test
-  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
-  fun landscapeQuickToolSideIsThirtyPercentOfTheContentHeightOnAPhone() {
-    setHomeInWindow(LandscapeTestSizes.PHONE)
-
-    val contentHeight = bounds(C.Tag.shared_bottom_bar).top - bounds(C.Tag.shared_top_bar).bottom
-    QUICKTOOL_BUTTONS.forEach {
-      assertEquals(0.3f * contentHeight.value, bounds(it).width.value, 0.5f)
-    }
-  }
-
-  @Test
-  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
-  fun landscapePlaceholderIsCenteredBetweenTheLeftPaddingAndTheButtons() {
-    setHomeInWindow(LandscapeTestSizes.PHONE)
-
-    val placeholder = placeholderBounds()
-    val contentTop = bounds(C.Tag.shared_top_bar).bottom
-    val contentBottom = bounds(C.Tag.shared_bottom_bar).top
-    // The placeholder's column runs from the 16dp left padding to 16dp before the first button.
-    val columnCenter = (16.dp + (bounds(QUICKTOOL_BUTTONS.first()).left - 16.dp)) / 2
-    assertEquals(columnCenter.value, ((placeholder.left + placeholder.right) / 2).value, 1f)
-    assertEquals(
-        ((contentTop + contentBottom) / 2).value,
-        ((placeholder.top + placeholder.bottom) / 2).value,
-        1f,
-    )
-  }
-
-  @Test
-  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
-  fun landscapeQuickToolButtonsInvokeTheirCallbacks() {
-    val clicks = mutableListOf<String>()
-    setHomeInWindow(
-        LANDSCAPE_SIZES.first(),
-        onDiceClick = { clicks += "dice" },
-        onSoundboardClick = { clicks += "soundboard" },
-        onPersonalSpaceClick = { clicks += "pspace" },
-    )
-
-    QUICKTOOL_BUTTONS.forEach { composeTestRule.onNodeWithTag(it).performClick() }
-
-    assertEquals(listOf("dice", "soundboard", "pspace"), clicks)
-  }
-
-  @Test
-  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
-  fun splitScreenKeepsThePortraitLayout() {
-    setHomeInWindow(LandscapeTestSizes.SPLIT_SCREEN)
-
-    val placeholder = placeholderBounds()
-    val label = bounds(C.Tag.home_quick_tools)
-    val first = bounds(QUICKTOOL_BUTTONS.first())
-    val last = bounds(QUICKTOOL_BUTTONS.last())
-    assertTrue("the placeholder is not above the label", placeholder.bottom <= label.top)
-    assertEquals(16f, first.left.value, 1f)
-    assertTrue(
-        "the buttons are not in the left two thirds: $last",
-        last.right <= LandscapeTestSizes.SPLIT_SCREEN.width * 2 / 3 + 16.dp,
-    )
-  }
-
   /**
    * Signing out locks the navigation; resizing the window to landscape, with Home staying composed,
    * must not unlock it. A rotation, which rebuilds the screen, is covered by the next test.
@@ -678,11 +483,11 @@ class HomeScreenS1Test {
 
     composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
     composeTestRule.waitUntil(SIGN_OUT_TIMEOUT_MS) { repository.signOutCalls == 1 }
-    QUICKTOOL_BUTTONS.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
+    TOOL_BUTTONS.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
     screenSize = LandscapeTestSizes.PHONE
     composeTestRule.waitForIdle()
 
-    QUICKTOOL_BUTTONS.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
+    TOOL_BUTTONS.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
     composeTestRule.onNodeWithTag(C.Tag.home_dice_button).performClick()
     assertEquals(0, diceClicks)
     signOutResult.complete(AuthResult.Success(Unit))
@@ -712,32 +517,243 @@ class HomeScreenS1Test {
     composeTestRule.waitUntil(SIGN_OUT_TIMEOUT_MS) { repository.signOutCalls == 1 }
     restorationTester.emulateSavedInstanceStateRestore()
 
-    QUICKTOOL_BUTTONS.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
+    TOOL_BUTTONS.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
     composeTestRule.onNodeWithTag(C.Tag.home_dice_button).performClick()
     assertEquals(0, diceClicks)
     signOutResult.complete(AuthResult.Success(Unit))
   }
 
+  @Test
+  fun displaysTitleToolBarAndSharedBottomBarWithoutThePlaceholder() {
+    composeTestRule.setContent { SampleAppTheme { HomeScreen(createViewModel()) } }
+
+    composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.home_tool_bar).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.shared_bottom_bar).assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("More features coming soon").assertCountEquals(0)
+  }
+
+  @Test
+  fun diceAndSoundboardAreLabelledAndInvokeTheirCallbacks() {
+    val clicks = mutableListOf<String>()
+    composeTestRule.setContent {
+      SampleAppTheme {
+        HomeScreen(
+            viewModel = createViewModel(),
+            onDiceClick = { clicks += "dice" },
+            onSoundboardClick = { clicks += "soundboard" },
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("Dice").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Soundboard").assertIsDisplayed()
+    TOOL_BUTTONS.forEach { composeTestRule.onNodeWithTag(it).performClick() }
+
+    assertEquals(listOf("dice", "soundboard"), clicks)
+  }
+
+  @Test
+  fun nullSectionsAreHiddenWithTheirHeaders() {
+    composeTestRule.setContent {
+      SampleAppTheme { HomeScreen(createViewModel(), nearYou = { Slot(NEAR_SLOT) }) }
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.home_section_near_you).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(NEAR_SLOT).assertIsDisplayed()
+    assertAbsent(C.Tag.home_section_upcoming)
+    assertAbsent(C.Tag.home_section_recent)
+  }
+
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun portraitOrdersSectionsAndKeepsToolBarFixedWhileScrolling() {
+    setHomeInWindow(LandscapeTestSizes.PORTRAIT_PHONE)
+
+    composeTestRule.onNodeWithTag(C.Tag.home_section_upcoming).assertTextEquals("Upcoming sessions")
+    composeTestRule.onNodeWithTag(C.Tag.home_section_near_you).assertTextEquals("Near you")
+    composeTestRule.onNodeWithTag(C.Tag.home_section_recent).assertTextEquals("Recent groups")
+    val toolBar = bounds(C.Tag.home_tool_bar)
+    val upcoming = bounds(UPCOMING_SLOT)
+    assertTrue("Near you is not below Upcoming", upcoming.bottom <= bounds(NEAR_SLOT).top)
+    assertTrue(
+        "the header is not above its section",
+        bounds(C.Tag.home_section_upcoming).bottom <= upcoming.top,
+    )
+    assertTrue(
+        "the tool bar is not above the bottom bar",
+        toolBar.bottom <= bounds(C.Tag.shared_bottom_bar).top,
+    )
+
+    composeTestRule.onNodeWithTag(RECENT_SLOT).performScrollTo().assertIsDisplayed()
+
+    assertTrue(
+        "Recent groups is not below Near you",
+        bounds(NEAR_SLOT).bottom <= bounds(RECENT_SLOT).top,
+    )
+    assertTrue("the last section is under the tool bar", bounds(RECENT_SLOT).bottom <= toolBar.top)
+    assertEquals("the tool bar moved with the scroll", toolBar, bounds(C.Tag.home_tool_bar))
+    assertTrue("the first section did not scroll away", bounds(UPCOMING_SLOT).top < upcoming.top)
+  }
+
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun landscapeUsesThreeColumnsBetweenTheBars() {
+    setHomeInWindow(LandscapeTestSizes.PHONE)
+
+    val upcoming = bounds(UPCOMING_SLOT)
+    val near = bounds(NEAR_SLOT)
+    val dice = bounds(C.Tag.home_dice_button)
+    val soundboard = bounds(C.Tag.home_soundboard_button)
+    assertTrue("Upcoming is not left of Near you", upcoming.right <= near.left)
+    assertTrue("Near you is not left of the tools", near.right <= dice.left)
+    assertTrue("Recent groups is not below Near you", near.bottom <= bounds(RECENT_SLOT).top)
+    assertTrue("Recent groups is not in the middle", upcoming.right <= bounds(RECENT_SLOT).left)
+    assertTrue("Dice is not above Soundboard", dice.bottom <= soundboard.top)
+    assertTrue("the tools are under the top bar", dice.top >= bounds(C.Tag.shared_top_bar).bottom)
+    assertTrue(
+        "the tools are under the bottom bar",
+        soundboard.bottom <= bounds(C.Tag.shared_bottom_bar).top,
+    )
+  }
+
   /**
-   * Offline, the top bar adds its banner and the content gets shorter: on the smallest two-pane
-   * phone every Quicktools button can still be scrolled to and shown whole.
+   * Offline, the top bar adds its banner and the content gets shorter; with the largest font on the
+   * smallest two-pane phone both tools can still be scrolled to and shown whole, and the middle
+   * column scrolls down to its last section.
    */
   @Test
   @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
-  fun everyQuickToolStaysReachableOnTheSmallestPhoneWithTheOfflineBanner() {
-    setHomeInWindow(LandscapeTestSizes.SMALL_PHONE, online = false)
+  fun landscapeToolsStayReachableOnTheSmallestPhoneOfflineAndWithLargeFont() {
+    setHomeInWindow(LandscapeTestSizes.SMALL_PHONE, online = false, fontScale = LARGE_FONT_SCALE)
 
     composeTestRule.onNodeWithTag(C.Tag.offline_banner).assertIsDisplayed()
     val bannerBottom = bounds(C.Tag.offline_banner).bottom
-    QUICKTOOL_BUTTONS.forEach { tag ->
+    TOOL_BUTTONS.forEach { tag ->
       composeTestRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
       val button = bounds(tag)
       assertTrue("$tag is under the offline banner", button.top >= bannerBottom)
-      assertTrue(
-          "$tag is cut at the bottom",
-          button.bottom <= LandscapeTestSizes.SMALL_PHONE.height,
-      )
+      assertTrue("$tag is cut at the bottom", button.bottom <= bounds(C.Tag.shared_bottom_bar).top)
     }
+    composeTestRule.onNodeWithTag(RECENT_SLOT).performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun splitScreenKeepsThePortraitLayout() {
+    setHomeInWindow(LandscapeTestSizes.SPLIT_SCREEN)
+
+    val dice = bounds(C.Tag.home_dice_button)
+    val soundboard = bounds(C.Tag.home_soundboard_button)
+    assertTrue(
+        "Upcoming is not above Near you",
+        bounds(UPCOMING_SLOT).bottom <= bounds(NEAR_SLOT).top,
+    )
+    assertTrue("Dice is not left of Soundboard", dice.right <= soundboard.left)
+    assertEquals("the tools are not on one row", dice.top.value, soundboard.top.value, 0.5f)
+    assertTrue(
+        "the tools are not above the bottom bar",
+        soundboard.bottom <= bounds(C.Tag.shared_bottom_bar).top,
+    )
+  }
+
+  @Test
+  fun noGroupReplacesUpcomingAndRecentButKeepsNearAndTools() {
+    var campaignsOpened = 0
+    setHomeInWindow(
+        LandscapeTestSizes.PORTRAIT_PHONE,
+        groupLoadState = GroupLoadState.Empty,
+        onGroupManagementClick = { campaignsOpened++ },
+    )
+
+    composeTestRule.onNodeWithText("You're not in any group yet").assertIsDisplayed()
+    assertAbsent(UPCOMING_SLOT)
+    assertAbsent(RECENT_SLOT)
+    assertAbsent(C.Tag.home_section_upcoming)
+    assertAbsent(C.Tag.home_section_recent)
+    composeTestRule.onNodeWithTag(NEAR_SLOT).assertExists()
+    composeTestRule.onNodeWithTag(C.Tag.home_tool_bar).assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag(C.Tag.home_no_group_button).performClick()
+
+    assertEquals(1, campaignsOpened)
+  }
+
+  @Test
+  fun loadingAndSignedOutShowNeitherCardAndKeepTheSections() {
+    var loadState by mutableStateOf<GroupLoadState>(GroupLoadState.Loading)
+    composeTestRule.setContent {
+      SampleAppTheme {
+        HomeScreen(
+            createViewModel(),
+            groupLoadState = loadState,
+            upcomingSessions = { Slot(UPCOMING_SLOT) },
+            recentGroups = { Slot(RECENT_SLOT) },
+        )
+      }
+    }
+
+    listOf(GroupLoadState.Loading, GroupLoadState.SignedOut).forEach { state ->
+      loadState = state
+      composeTestRule.waitForIdle()
+      assertAbsent(C.Tag.home_no_group)
+      assertAbsent(C.Tag.home_groups_error)
+      composeTestRule.onNodeWithTag(UPCOMING_SLOT).assertExists()
+      composeTestRule.onNodeWithTag(RECENT_SLOT).assertExists()
+    }
+    loadState = GroupLoadState.Empty
+    composeTestRule.onNodeWithTag(C.Tag.home_no_group).assertExists()
+    assertAbsent(UPCOMING_SLOT)
+    loadState = GroupLoadState.Success
+    composeTestRule.waitForIdle()
+    assertAbsent(C.Tag.home_no_group)
+    composeTestRule.onNodeWithTag(UPCOMING_SLOT).assertExists()
+  }
+
+  @Test
+  fun errorShowsOneCardWithRetryInsteadOfUpcomingAndRecent() {
+    var retries = 0
+    setHomeInWindow(
+        LandscapeTestSizes.PORTRAIT_PHONE,
+        groupLoadState = GroupLoadState.Error("offline"),
+        onRetryGroups = { retries++ },
+    )
+
+    composeTestRule.onAllNodesWithTag(C.Tag.home_groups_error).assertCountEquals(1)
+    composeTestRule.onNodeWithText("Couldn't load your groups").assertIsDisplayed()
+    assertAbsent(C.Tag.home_no_group)
+    assertAbsent(UPCOMING_SLOT)
+    assertAbsent(RECENT_SLOT)
+    composeTestRule.onNodeWithTag(NEAR_SLOT).assertExists()
+
+    composeTestRule.onNodeWithTag(C.Tag.home_groups_retry).performClick()
+
+    assertEquals(1, retries)
+  }
+
+  @Test
+  fun signOutLocksTheNoGroupButtonAndTheTools() {
+    val signOutResult = CompletableDeferred<AuthResult<Unit>>()
+    val repository = FakeAuthRepository { signOutResult.await() }
+    var campaignsOpened = 0
+    var diceClicks = 0
+    setHomeInWindow(
+        LandscapeTestSizes.PORTRAIT_PHONE,
+        groupLoadState = GroupLoadState.Empty,
+        onGroupManagementClick = { campaignsOpened++ },
+        onDiceClick = { diceClicks++ },
+        viewModel = AuthViewModel(repository),
+    )
+
+    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+    composeTestRule.waitUntil(SIGN_OUT_TIMEOUT_MS) { repository.signOutCalls == 1 }
+
+    composeTestRule.onNodeWithTag(C.Tag.home_no_group_button).assertIsNotEnabled().performClick()
+    TOOL_BUTTONS.forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
+    composeTestRule.onNodeWithTag(C.Tag.home_dice_button).performClick()
+    assertEquals(0, campaignsOpened)
+    assertEquals(0, diceClicks)
+    signOutResult.complete(AuthResult.Success(Unit))
   }
 
   private var screenSize by mutableStateOf(LANDSCAPE_SIZES.first())
@@ -745,7 +761,8 @@ class HomeScreenS1Test {
   /**
    * Shows Home in a [size] box inside the large test window, so no device orientation is needed.
    * Set [screenSize] afterwards to resize the box while Home stays composed. [online] false shows
-   * the offline banner, as the app does without a connection.
+   * the offline banner, as the app does without a connection; [fontScale] scales the text like the
+   * system font size. The three sections get stub contents of [SLOT_HEIGHT].
    */
   private fun setHomeInWindow(
       size: DpSize,
@@ -753,21 +770,35 @@ class HomeScreenS1Test {
       onNotificationsClick: (() -> Unit)? = null,
       onDiceClick: () -> Unit = {},
       onSoundboardClick: () -> Unit = {},
-      onPersonalSpaceClick: () -> Unit = {},
+      onGroupManagementClick: () -> Unit = {},
+      onRetryGroups: () -> Unit = {},
+      groupLoadState: GroupLoadState = GroupLoadState.Success,
+      viewModel: AuthViewModel = createViewModel(),
       online: Boolean = true,
+      fontScale: Float = 1f,
+      upcomingSessions: @Composable (Boolean) -> Unit = { Slot(UPCOMING_SLOT) },
   ) {
     screenSize = size
     composeTestRule.setContent {
+      val density = LocalDensity.current
       SampleAppTheme {
-        CompositionLocalProvider(LocalIsOnline provides online) {
+        CompositionLocalProvider(
+            LocalIsOnline provides online,
+            LocalDensity provides Density(density.density, fontScale),
+        ) {
           Box(Modifier.size(screenSize)) {
             HomeScreen(
-                createViewModel(),
+                viewModel,
                 onProfileClick = onProfileClick,
                 onNotificationsClick = onNotificationsClick,
                 onDiceClick = onDiceClick,
                 onSoundboardClick = onSoundboardClick,
-                onPersonalSpaceClick = onPersonalSpaceClick,
+                onGroupManagementClick = onGroupManagementClick,
+                groupLoadState = groupLoadState,
+                onRetryGroups = onRetryGroups,
+                upcomingSessions = upcomingSessions,
+                nearYou = { Slot(NEAR_SLOT) },
+                recentGroups = { Slot(RECENT_SLOT) },
             )
           }
         }
@@ -775,12 +806,77 @@ class HomeScreenS1Test {
     }
   }
 
+  @Test
+  fun recentGroupsSlotIsToldToDisableItsButtonsWhileSigningOut() {
+    val signOutResult = CompletableDeferred<AuthResult<Unit>>()
+    val viewModel =
+        AuthViewModel(
+            FakeAuthRepository { signOutResult.await() },
+            PendingWritesWorkspaceRepository(false),
+        )
+    var slotEnabled: Boolean? = null
+    composeTestRule.setContent {
+      SampleAppTheme {
+        HomeScreen(
+            viewModel,
+            recentGroups = { enabled ->
+              slotEnabled = enabled
+              Slot(RECENT_SLOT)
+            },
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    assertEquals(true, slotEnabled)
+
+    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(false, slotEnabled)
+    signOutResult.complete(AuthResult.Success(Unit))
+  }
+
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun soundboardLabelFitsOnTheSmallestLandscapePhone() {
+    setHomeInWindow(LandscapeTestSizes.SMALL_PHONE)
+
+    val label = composeTestRule.onNodeWithText("Soundboard", useUnmergedTree = true)
+    val layout = label.textLayout()
+    Assert.assertFalse(
+        "Soundboard must fit on one line at ${layout.size.width}px",
+        layout.isLineEllipsized(0),
+    )
+  }
+
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun upcomingSessionsReceivesTheCurrentLayoutOrientation() {
+    var receivedLandscape: Boolean? = null
+    setHomeInWindow(
+        LandscapeTestSizes.PORTRAIT_PHONE,
+        upcomingSessions = { landscape ->
+          SideEffect { receivedLandscape = landscape }
+          Slot(UPCOMING_SLOT)
+        },
+    )
+
+    composeTestRule.runOnIdle { assertEquals(false, receivedLandscape) }
+    screenSize = LandscapeTestSizes.PHONE
+    composeTestRule.runOnIdle { assertEquals(true, receivedLandscape) }
+  }
+
+  /** A stand-in for a section's content: a fixed-height box that [tag] identifies. */
+  @Composable
+  private fun Slot(tag: String) {
+    Box(Modifier.fillMaxWidth().height(SLOT_HEIGHT).testTag(tag)) { Text(tag) }
+  }
+
   private fun bounds(tag: String): DpRect = composeTestRule.bounds(tag)
 
-  private fun placeholderBounds(): DpRect =
-      composeTestRule
-          .onNodeWithText("More features coming soon", useUnmergedTree = true)
-          .getUnclippedBoundsInRoot()
+  private fun assertAbsent(tag: String) =
+      composeTestRule.onAllNodesWithTag(tag).assertCountEquals(0)
 
   private fun createViewModel() = AuthViewModel(FakeAuthRepository())
 
@@ -818,13 +914,19 @@ class HomeScreenS1Test {
     /** Longest wait for the sign-out request to reach the fake repository. */
     const val SIGN_OUT_TIMEOUT_MS = 5_000L
 
-    /** The three Quicktools buttons, in display order. */
-    val QUICKTOOL_BUTTONS =
-        listOf(
-            C.Tag.home_dice_button,
-            C.Tag.home_soundboard_button,
-            C.Tag.home_personal_space_button,
-        )
+    /** The Dice and Soundboard buttons, in display order. */
+    val TOOL_BUTTONS = listOf(C.Tag.home_dice_button, C.Tag.home_soundboard_button)
+
+    /** Tags of the stub section contents the tests pass to Home. */
+    const val UPCOMING_SLOT = "test_upcoming_slot"
+    const val NEAR_SLOT = "test_near_slot"
+    const val RECENT_SLOT = "test_recent_slot"
+
+    /** Height of each stub section, so a portrait column of three is taller than the screen. */
+    val SLOT_HEIGHT = 300.dp
+
+    /** Font scale of the largest system text size, for the reachability test. */
+    const val LARGE_FONT_SCALE = 2f
 
     /** Phones in landscape from the largest to the smallest, then a tablet. */
     val LANDSCAPE_SIZES =
@@ -834,11 +936,6 @@ class HomeScreenS1Test {
             LandscapeTestSizes.TABLET,
         )
 
-    /** Landscape and tall enough for 120dp buttons, but narrow enough for the half-width cap. */
-    val NARROW_LANDSCAPE_SIZE = DpSize(700.dp, 600.dp)
-
-    /** A landscape window so short that 30% of the content height is below 48dp. */
-    val VERY_SHORT_SIZE = DpSize(700.dp, 200.dp)
     const val PICTURE_URL = "https://example.com/alice.png"
   }
 }
