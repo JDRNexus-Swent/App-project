@@ -218,11 +218,13 @@ fun MapScreen(
             placeLine = placeLine,
             isMember = game.isOwnGroup,
             onDismiss = { mapVM.onDetailsOpenChange(false) },
+            dismissEnabled = !uiState.join.isJoining,
             actions = {
               if (!game.isOwnGroup) {
                 JoinSection(
                     game = game,
                     join = uiState.join,
+                    canJoin = uiState.canJoinSelectedGame,
                     isOnline = isOnline,
                     onJoin = mapVM::joinSelectedGame,
                 )
@@ -739,15 +741,16 @@ internal fun formatGameDate(dateTime: LocalDateTime, locale: Locale = Locale.get
 
 /**
  * The join part of the details popup of [game], for a group the user is not in: the question, the
- * Join button and, below it, why it is disabled or why the last join failed. The button is disabled
- * without seats ("No seats left"), offline, while [join] runs and for a game refused as no longer
- * available. [MapVM.joinSelectedGame] ignores the same cases, except offline, where the request
- * fails with the retry message. Internal because the Map help draws it too ([mapHelpPages]).
+ * Join button and, below it, why it is disabled or why the last join failed. The button is enabled
+ * when [canJoin] ([MapUiState.canJoinSelectedGame], the cases [MapVM.joinSelectedGame] accepts) and
+ * the device is online; without seats it says "No seats left". Internal because the Map help draws
+ * it too ([mapHelpPages]).
  */
 @Composable
 internal fun JoinSection(
     game: MapGameUiModel,
     join: MapJoinUiState,
+    canJoin: Boolean,
     isOnline: Boolean,
     onJoin: () -> Unit,
 ) {
@@ -761,7 +764,7 @@ internal fun JoinSection(
   )
   Button(
       onClick = onJoin,
-      enabled = hasSeats && isOnline && !join.isJoining && game.id !in join.unavailableGameIds,
+      enabled = canJoin && isOnline,
       modifier = Modifier.fillMaxWidth().testTag(C.Tag.map_join_button),
       colors =
           ButtonDefaults.buttonColors(

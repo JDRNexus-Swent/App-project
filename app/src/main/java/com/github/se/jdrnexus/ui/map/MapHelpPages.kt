@@ -100,7 +100,15 @@ private fun ExampleJoinDetails() {
       placeLine = null,
       isMember = false,
       onDismiss = {},
-      actions = { JoinSection(game = game, join = MapJoinUiState(), isOnline = true, onJoin = {}) },
+      actions = {
+        JoinSection(
+            game = game,
+            join = MapJoinUiState(),
+            canJoin = true,
+            isOnline = true,
+            onJoin = {},
+        )
+      },
       renderAsWindow = false,
   )
 }

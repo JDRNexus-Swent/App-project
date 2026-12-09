@@ -356,6 +356,13 @@ class MapScreenTest {
   }
 
   @Test
+  fun whileJoiningTheCloseButtonIsDisabled() {
+    setDetailsContent(join = MapJoinUiState(isJoining = true))
+
+    composeTestRule.onNodeWithTag(C.Tag.game_details_close).assertIsNotEnabled()
+  }
+
+  @Test
   fun eachJoinErrorShowsItsMessage() {
     val mapVM = setDetailsContent()
 

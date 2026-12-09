@@ -155,6 +155,20 @@ data class MapUiState(
    */
   val selectedGame: MapGameUiModel?
     get() = games.firstOrNull { it.id == selectedGameId }
+
+  /**
+   * Whether [MapVM.joinSelectedGame] sends a join for [selectedGame]: a game is selected, it is not
+   * one of the user's groups, it has a seat, it was not refused as no longer available, and no join
+   * runs. Being offline is not part of it: the join then fails with the retry message.
+   */
+  val canJoinSelectedGame: Boolean
+    get() =
+        selectedGame?.let {
+          !it.isOwnGroup &&
+              it.availableSeats > 0 &&
+              it.id !in join.unavailableGameIds &&
+              !join.isJoining
+        } ?: false
 }
 
 /** UI-facing contract for discovering and selecting nearby campaign sessions. */

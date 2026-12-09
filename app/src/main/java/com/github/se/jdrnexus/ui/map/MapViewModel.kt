@@ -165,24 +165,16 @@ class MapViewModel(
     _uiState.update {
       // The popup stays open while a join runs, so its result is never missed.
       if (!open && it.join.isJoining) it
-      else
-          it.copy(
-              isDetailsOpen = open && it.selectedGame != null,
-              join = if (open) it.join else it.join.copy(error = null),
-          )
+      else if (open) it.copy(isDetailsOpen = it.selectedGame != null)
+      // Filtered again: a game that filled up while its popup was open now follows the filters.
+      else it.copy(isDetailsOpen = false, join = it.join.copy(error = null)).withAllGames()
     }
   }
 
   override fun joinSelectedGame() {
     val state = _uiState.value
     val game = state.selectedGame ?: return
-    if (
-        state.join.isJoining ||
-            game.isOwnGroup ||
-            game.availableSeats <= 0 ||
-            game.id in state.join.unavailableGameIds
-    )
-        return
+    if (!state.canJoinSelectedGame) return
     _uiState.update { it.copy(join = it.join.copy(isJoining = true, error = null)) }
     viewModelScope.launch {
       val error =
@@ -198,17 +190,18 @@ class MapViewModel(
           } catch (offline: OfflineException) {
             MapJoinError.NETWORK
           }
-      if (error == MapJoinError.FULL) {
-        // The listing has no seat left: the game now shows "No seats left".
-        allGames = allGames.map { if (it.id == game.id) it.copy(availableSeats = 0) else it }
-      }
+      // The listing has no seat left: the game now shows "No seats left".
+      if (error == MapJoinError.FULL) allGames = allGames.withoutSeatsFor(game.id)
       _uiState.update { current ->
         val join = current.join.copy(isJoining = false, error = error)
         when (error) {
           null -> current.copy(isDetailsOpen = false, join = join.copy(joinedGame = game))
           MapJoinError.UNAVAILABLE ->
               current.copy(join = join.copy(unavailableGameIds = join.unavailableGameIds + game.id))
-          MapJoinError.FULL -> current.copy(join = join).withAllGames()
+          // Not filtered again yet: with "open seats" on, the game would vanish with its popup
+          // and the message. The list is filtered again when the popup closes.
+          MapJoinError.FULL ->
+              current.copy(join = join, games = current.games.withoutSeatsFor(game.id))
           else -> current.copy(join = join)
         }
       }
@@ -406,6 +399,11 @@ class MapViewModel(
 
   private fun MapUiState.finishLoading(operation: MapOperation) =
       copy(loadingOperations = loadingOperations - operation)
+
+  /** These games, with the game [id] showing no seat left. */
+  private fun List<MapGameUiModel>.withoutSeatsFor(id: String) = map {
+    if (it.id == id) it.copy(availableSeats = 0) else it
+  }
 
   /**
    * Shows the user's own group sessions and the loaded public listings. Own sessions come first,
