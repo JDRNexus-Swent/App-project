@@ -102,6 +102,8 @@ import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceViewModel
 import com.github.se.jdrnexus.ui.home.HomeScreen
 import com.github.se.jdrnexus.ui.home.NearYouSection
 import com.github.se.jdrnexus.ui.home.NearYouViewModel
+import com.github.se.jdrnexus.ui.home.UpcomingSessionsSection
+import com.github.se.jdrnexus.ui.home.toUpcomingSessionsState
 import com.github.se.jdrnexus.ui.image.ImageViewerScreen
 import com.github.se.jdrnexus.ui.image.ImageViewerViewModel
 import com.github.se.jdrnexus.ui.map.MapScreen
@@ -511,6 +513,9 @@ fun JDRNexusApp(
               viewModel = activeAuthViewModel,
               groupLoadState = gameManagementState.loadState,
               onRetryGroups = homeGameManagementViewModel::loadGroups,
+              upcomingSessions = { landscape ->
+                UpcomingSessionsSection(gameManagementState.toUpcomingSessionsState(), landscape)
+              },
               nearYou = {
                 NearYouSection(
                     state = nearYouState,

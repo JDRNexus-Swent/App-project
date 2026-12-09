@@ -1,6 +1,7 @@
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
 import androidx.compose.foundation.background
@@ -91,6 +92,7 @@ import com.github.se.jdrnexus.ui.profile.PROFILE_BUTTON_EDGE_INSET
 import com.github.se.jdrnexus.ui.profile.ProfileButton
 import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -764,11 +766,7 @@ internal fun CampaignGroupCard(
                   .campaignCardHighlight(null, highlighted, colors),
       )
       if (nextSession != null) {
-        // The phone's language decides how the date and the time are joined.
-        val startText =
-            nextSession.dateTime.format(
-                DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-            )
+        val startText = formatSessionStart(nextSession.dateTime)
         Text(
             text = stringResource(R.string.group_next_session, startText, nextSession.placeName),
             color = colors.text,
@@ -931,6 +929,13 @@ internal fun RoleBadge(
     )
   }
 }
+
+/**
+ * Formats [dateTime] with a medium date and a short time in the default locale, so the phone's
+ * language decides the order and the separator.
+ */
+internal fun formatSessionStart(dateTime: LocalDateTime): String =
+    dateTime.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
 
 /** Renders the decorative campaign banner using the selected theme colors. */
 @Composable

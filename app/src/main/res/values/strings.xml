@@ -468,6 +468,9 @@
     <string name="home_groups_error_title">Couldn\'t load your groups</string>
     <string name="home_groups_error_message">Check your connection, then try again.</string>
     <string name="home_groups_error_retry">Retry</string>
+    <string name="home_upcoming_loading">Loading your sessions…</string>
+    <string name="home_upcoming_empty">No session planned</string>
+    <string name="home_upcoming_error">Couldn\'t load upcoming sessions</string>
     <string name="near_you_location_off">Allow location access to see nearby adventures.</string>
     <string name="near_you_open_map">Open the Map</string>
     <string name="near_you_empty">No adventures within 5 km</string>
