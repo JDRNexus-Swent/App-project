@@ -1455,7 +1455,9 @@ class MapViewModelTest {
   // The signed-in MEMBER sees two public games, "open" (2 seats) and "full" (none), with the
   // details
   // of "open" open.
-  private fun TestScope.joinViewModel(): MapViewModel {
+  private fun TestScope.joinViewModel(
+      auth: AuthRepository = FakeAuthRepository(MEMBER)
+  ): MapViewModel {
     val repository =
         FakeMapRepository(games = listOf(game("open", seats = 2), game("full", seats = 0)))
     val viewModel =
@@ -1463,7 +1465,7 @@ class MapViewModelTest {
             repository,
             FakeMapLocationRepository(),
             groups = joinGroups,
-            auth = FakeAuthRepository(MEMBER),
+            auth = auth,
             now = { NOW },
             connectivity = connectivity,
         )
@@ -1569,26 +1571,82 @@ class MapViewModelTest {
   }
 
   @Test
-  fun joiningIsIgnoredForAnOwnGroupOrWithoutSeats() = runTest {
-    // Without seats.
+  fun joiningIsIgnoredWithoutSeats() = runTest {
     val viewModel = joinViewModel()
     viewModel.selectGame("full")
     viewModel.onDetailsOpenChange(true)
+
     viewModel.joinSelectedGame()
     advanceUntilIdle()
 
-    // An own group, with free seats so that only its being the user's own group stops the join.
+    assertEquals(emptyList<Pair<String, String>>(), joinGroups.joinCalls)
+  }
+
+  @Test
+  fun joiningIsIgnoredForAnOwnGroup() = runTest {
+    // Free seats, so that only its being the user's own group stops the join.
     sessions.saveNextSession(ownSession().copy(freeSeats = 2))
     val own = createViewModel(sessions = sessions, groups = groups, auth = auth, now = { NOW })
     runCurrent()
     own.selectGame(OWN_ID)
     own.onDetailsOpenChange(true)
+
     own.joinSelectedGame()
     advanceUntilIdle()
 
-    assertEquals(emptyList<Pair<String, String>>(), joinGroups.joinCalls)
     assertEquals(emptyList<Pair<String, String>>(), groups.joinCalls)
     assertNull(own.uiState.value.join.joinedGame)
+  }
+
+  @Test
+  fun aGameThatFillsUpUnderTheOpenSeatsFilterKeepsItsPopupAndMessage() = runTest {
+    val viewModel = joinViewModel()
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
+    joinGroups.joinResult = Result.failure(MapJoinException(MapJoinError.FULL))
+
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertTrue(state.isDetailsOpen)
+    assertEquals(MapJoinError.FULL, state.join.error)
+    assertEquals(0, state.selectedGame?.availableSeats)
+  }
+
+  @Test
+  fun aGameThatFilledUpFollowsTheFiltersOnceItsPopupCloses() = runTest {
+    val viewModel = joinViewModel()
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
+    joinGroups.joinResult = Result.failure(MapJoinException(MapJoinError.FULL))
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    viewModel.onDetailsOpenChange(false)
+
+    assertEquals(emptyList<String>(), viewModel.uiState.value.games.map { it.id })
+    assertNull(viewModel.uiState.value.selectedGameId)
+  }
+
+  @Test
+  fun joiningSignedOutFailsWithoutARequest() = runTest {
+    val viewModel = joinViewModel(auth = FakeAuthRepository(null))
+
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    assertEquals(MapJoinError.NOT_SIGNED_IN, viewModel.uiState.value.join.error)
+    assertEquals(emptyList<Pair<String, String>>(), joinGroups.joinCalls)
+  }
+
+  @Test
+  fun anUnexpectedJoinFailureAsksToRetry() = runTest {
+    val viewModel = joinViewModel()
+    joinGroups.joinResult = Result.failure(IllegalStateException("unexpected"))
+
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    assertEquals(MapJoinError.NETWORK, viewModel.uiState.value.join.error)
   }
 
   @Test
