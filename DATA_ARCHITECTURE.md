@@ -143,7 +143,7 @@ A Game Master plans the group's next session (one evening of play). A group has 
 
 - **One document id each.** The session's id is always `next` and the listing's id is the group id, so a group can never have two sessions or two listings, and the Map tells a listing of one of the user's own groups by comparing its id with the group id.
 - **`PlannedSessionRepository` writes both together.** `saveNextSession` validates the session (`PlannedSession.validate`), then, in one transaction, reads the group, sets the session and either sets the listing (`showOnMap`) or deletes it; a change to the group before the commit makes Firestore run it again. `cancelNextSession` deletes both in one `WriteBatch`. When the group is deleted, both are deleted on the server (section 9).
-- **Names are copies.** The repository fills `groupName` and `gameMasterName` when saving and stores them in both documents: the listing is public, and strangers cannot read the GM's profile (1.8); the session keeps the same copy so both documents match. Each copy is cut to 100 characters (`PlannedSession.MAX_TEXT_LENGTH`). The listing also copies the group's `description`, cut to 500 (`PlannedSession.MAX_DESCRIPTION_LENGTH`); the session does not, since members read it from the group. The GM's name is their profile `username`, else their Firebase Auth display name, else `"Game Master"`: the Map drops a listing whose `gameMasterName` is blank. A later profile rename only shows at the next save.
+- **Names are copies.** The repository fills `groupName` and `gameMasterName` when saving and stores them in both documents: the listing is public, and strangers cannot read the GM's profile (1.8); the session keeps the same copy so both documents match. Each copy is cut to 100 characters (`PlannedSession.MAX_TEXT_LENGTH`). The listing also copies the group's `description`, cut to 500 (`PlannedSession.MAX_DESCRIPTION_LENGTH`); the session does not, since members read it from the group. The GM's name is their profile `username`, else their Firebase Auth display name, else `"Game Master"`: the Map drops a listing whose `gameMasterName` is blank. A later profile rename only shows at the next save. A change to the group's name or description reaches the listing at once: `GroupRepository.updateGroup` updates the listing's `title` and `description` in its own transaction (section 2), and creates none when the group has no listing.
 - **Dates** are `LocalDateTime` in the app and Timestamps in Firestore, converted with the phone's time zone, like the Map.
 - **A session whose start has passed counts as none:** `observeNextSession` and `observeNextSessions` leave it out, and the next save replaces it. Its documents stay until then; the Map hides past listings itself. The start is checked each time a snapshot arrives, so a session that starts while it is observed stays until the next change; a screen that needs it gone at the exact time filters by time itself.
 - **Flow errors:** `observeNextSession` ends with a `PlannedSessionException` when its read fails, for example after the user leaves the group or signs out. `observeNextSessions` counts a group whose read is refused (`PERMISSION_DENIED`) as having no session and keeps the others; that group is not watched again until the flow is collected again. Signed out, every group is refused, so it emits an empty list and ends. Other errors end the flow.
@@ -159,7 +159,7 @@ Every campaign group has one root document, created with the group.
 - `ownerId` is the GM at creation time. **It is never used for authorization.** Authorization uses the group's `gameMasterId` / `participantIds`.
 - `name` is a **copy of the group name**. The group document is the source of truth.
 - **Creation:** `GroupRepository.createGroup` writes the group, its root and the GM's `users/{uid}` document (see 1.6) in **one batch**, so a group never exists without its root, nor a GM without membership.
-- **Renaming:** `GroupRepository.updateGroup` updates the group and renames the root in the same batch. It fails if the root does not exist (a group without root is a broken state, better seen than hidden).
+- **Editing the name or description:** `GroupRepository.updateGroup` writes only the group's `name` and `description` (`CampaignGroup.toMap()`), so a member added or removed meanwhile is kept. In the same transaction it renames the root and, if the group has a Map listing (1.10), copies the name (cut to 100) and the description into it. The listing is read in the transaction, so a session saved at the same moment makes Firestore run one of the two again and the listing never keeps an old copy. It fails if the root does not exist (a group without root is a broken state, better seen than hidden). The rules accept a description of at most 500 characters (`CampaignGroup.MAX_DESCRIPTION_LENGTH`), at creation and when edited.
 - `sharedGroupsIds == [groupId]` so members can read it through the standard group read rule.
 - `placements` is empty. This is the single exception to the invariant "keys of `placements` == `sharedGroupsIds`" (see 4).
 - It has **no functional personal placement**: its `personalParentId` defaults to `""` to satisfy the no-null rule, but it never appears in a user's personal space because personal queries (`getPersonalFolderFiles`) explicitly exclude `GROUP_ROOT` through a shared repository filter.
@@ -342,7 +342,7 @@ Concurrent writes (a player placing a document in a folder at the moment it leav
 | Read the game session (`gm_data`) | n/a | yes | yes | no |
 | Write the game session (`gm_data`) | n/a | yes | no | no |
 | Read the planned session (`sessions/next`, 1.10) | n/a | yes | yes | no |
-| Write the planned session and its listing (`map_sessions/{groupId}`) | n/a | yes | no | no |
+| Write the planned session and its listing (`map_sessions/{groupId}`); editing the group's name or description also updates the listing | n/a | yes | no | no |
 | Read a listing (`map_sessions`) | n/a | yes | yes | yes (signed in) |
 
 A `get` of an id that does not exist (in `documents` or `campaign_groups`), and an `update` of a missing id in `documents`, are allowed to any signed-in user, so the app receives "not found" instead of a denial. It only tells that the id does not exist, and an update never creates a document.
@@ -426,7 +426,6 @@ Rules and batch behavior must be tested with the **Firebase emulator** (member /
 
 ## 12. Known gaps
 
-- `updateGroup` writes `participantIds` from the group it is given: a member added at the same moment can be overwritten (same problem `updateFile` used to have).
 - Tolerant reads (7.7) are not implemented yet.
 - The client does not check who calls an operation: this is the job of the security rules.
 - Moving documents between folders is not supported yet.

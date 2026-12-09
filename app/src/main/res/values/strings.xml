@@ -370,6 +370,13 @@
     <string name="group_management_delete_failed">Couldn\'t delete the group. Try again.</string>
     <string name="group_management_needs_connection">The connection was lost. Try again.</string>
     <string name="group_management_too_many_documents">Too many shared documents to update at once. Remove some of them from the group, then try again. Nothing was changed.</string>
+    <string name="group_management_edit_description">Edit description</string>
+    <string name="group_management_save">Save</string>
+    <string name="create_group_description_title">Description · Optional</string>
+    <string name="create_group_description_placeholder">What is your campaign about?</string>
+    <string name="group_description_label">Description</string>
+    <string name="group_description_counter">%1$d/%2$d</string>
+    <string name="group_management_edit_failed">Couldn\'t save the description. Try again.</string>
 
     <!-- Soundboard screen -->
     <string name="soundboard_title">Soundboard</string>

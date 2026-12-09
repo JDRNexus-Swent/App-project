@@ -266,19 +266,22 @@ service cloud.firestore {
         && g.name is string
         && g.name.size() > 0
         && g.description is string
+        && g.description.size() <= 500
         && g.gameMasterId == uid()
         && g.participantIds == [uid()]
         && getAfter(docPath(groupId)).data.type == 'GROUP_ROOT'
         && groupId in getAfter(userPath(uid())).data.get('groupIds', []);
     }
 
-    // The GM edits name / description. The root is renamed in the same batch.
+    // The GM edits name / description. The root is renamed in the same transaction, which also
+    // updates the group's map listing (GroupRepositoryFirestore.updateGroup).
     function isGroupMetadataEdit(groupId) {
       return resource.data.gameMasterId == uid()
         && changedKeys().hasOnly(['name', 'description'])
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.description is string
+        && request.resource.data.description.size() <= 500
         && getAfter(docPath(groupId)).data.name == request.resource.data.name;
     }
 
@@ -436,7 +439,8 @@ service cloud.firestore {
 
     // Public listing of a group's planned session, read by every signed-in user
     // (DATA_ARCHITECTURE.md, 1.10). Its id is the group id, so a group has at most one, and only
-    // that group's GM writes it, in the same transaction as the session, with exactly these fields.
+    // that group's GM writes it, with exactly these fields: in the same transaction as the session,
+    // or when the group's name or description changes (GroupRepositoryFirestore.updateGroup).
     // The size limits mirror PlannedSession.MAX_TEXT_LENGTH / MAX_DESCRIPTION_LENGTH /
     // MAX_PLACE_LENGTH.
     function validListing() {

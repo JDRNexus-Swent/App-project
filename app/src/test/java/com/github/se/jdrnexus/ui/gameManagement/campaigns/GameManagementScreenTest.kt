@@ -345,6 +345,18 @@ class GameManagementScreenTest {
   }
 
   @Test
+  fun createDialogHasAnOptionalDescriptionWithACounter() {
+    setContent(uiState = stateFor().copy(isCreateDialogOpen = true, groupName = "Campaign"))
+
+    composeTestRule.onNodeWithText("0/500").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.game_management_create_group_confirm).assertIsEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.create_group_description).performTextInput("A city")
+    composeTestRule.mainClock.advanceTimeBy(100)
+
+    composeTestRule.onNodeWithText("6/500").assertIsDisplayed()
+  }
+
+  @Test
   fun createDialogShowsFailureAndAllowsRetry() {
     var attempts = 0
     setContent(
@@ -775,6 +787,9 @@ class GameManagementScreenTest {
             onCreateGroupClick = {},
             onGroupNameChanged = { name ->
               currentUiState.value = currentUiState.value.copy(groupName = name)
+            },
+            onGroupDescriptionChanged = { text ->
+              currentUiState.value = currentUiState.value.copy(groupDescription = text)
             },
             onCreateGroup = onCreateGroup,
             onDismissCreateDialog = onDismissCreateDialog,
