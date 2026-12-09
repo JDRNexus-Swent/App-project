@@ -590,7 +590,7 @@ class MapViewModelTest {
     viewModel.loadNearbyGames()
     advanceUntilIdle()
     viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
-    assertEquals("No games match your filters.", viewModel.uiState.value.status?.message)
+    assertEquals(MapMessage.NO_GAMES_MATCH_FILTERS, viewModel.uiState.value.status?.message)
 
     viewModel.onFiltersChange(MapFilters())
 
