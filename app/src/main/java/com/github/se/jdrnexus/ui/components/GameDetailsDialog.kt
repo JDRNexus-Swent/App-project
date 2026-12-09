@@ -34,6 +34,7 @@ import com.github.se.jdrnexus.resources.C
  * @param isMember whether to show the "You're a member of this group." line; the Map shows it for
  *   the user's own sessions, and Campaigns, where every group is the user's, leaves it out.
  * @param onDismiss called by the close button, back and a tap outside.
+ * @param dismissEnabled whether the close button is enabled; the Map disables it while a join runs.
  * @param actions shown at the bottom of the card; the Map puts the Join button there.
  * @param renderAsWindow whether to show the popup in its own window; tests render it inline, where
  *   its height can be bounded.
@@ -45,6 +46,7 @@ fun GameDetailsDialog(
     placeLine: String?,
     isMember: Boolean,
     onDismiss: () -> Unit,
+    dismissEnabled: Boolean = true,
     actions: @Composable ColumnScope.() -> Unit = {},
     renderAsWindow: Boolean = true,
 ) {
@@ -55,6 +57,7 @@ fun GameDetailsDialog(
       closeTag = C.Tag.game_details_close,
       renderAsWindow = renderAsWindow,
       onDismiss = onDismiss,
+      dismissEnabled = dismissEnabled,
   ) {
     // Takes the height left by the title and the actions, and scrolls within it.
     Column(
