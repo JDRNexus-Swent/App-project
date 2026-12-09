@@ -391,6 +391,26 @@ class PlannedSessionRepositoryFirestoreTest {
   }
 
   @Test
+  fun aGroupWithoutNameOrDescriptionIsCopiedAsEmptyTexts() = runBlocking {
+    // A group created before descriptions existed has no description field.
+    FirebaseEmulatorTestUtils.writeBypassingRules(
+        gm,
+        "campaign_groups/$groupId",
+        mapOf(
+            "id" to groupId,
+            "gameMasterId" to GM_ID,
+            "participantIds" to listOf(GM_ID, PLAYER_ID),
+        ),
+    )
+
+    assertEquals(Result.success(Unit), repository.saveNextSession(session))
+
+    assertEquals("", storedListing()?.get("description"))
+    assertEquals("", storedListing()?.get("title"))
+    assertEquals("", storedSession()?.get("groupName"))
+  }
+
+  @Test
   fun observeNextSessionsOfNoGroupEmitsAnEmptyList() = runBlocking {
     assertEquals(emptyList<PlannedSession>(), repository.observeNextSessions(emptyList()).first())
   }

@@ -185,6 +185,16 @@
     <string name="map_open_seats_only">Only games with open seats</string>
     <string name="map_use_device_location_description">Use device location</string>
     <string name="map_retry">Retry</string>
+    <string name="map_message_city_name_required">Enter a city name.</string>
+    <string name="map_message_city_not_found">City not found.</string>
+    <string name="map_message_no_games">No public games near here.</string>
+    <string name="map_message_no_games_match_filters">No games match your filters.</string>
+    <string name="map_message_permission_denied">Location permission was denied.</string>
+    <string name="map_message_city_search_failed">Unable to search for this city. Check your connection and try again.</string>
+    <string name="map_message_games_load_failed">Unable to load games. Check your connection and try again.</string>
+    <string name="map_message_device_location_failed">Unable to get your location. Try again.</string>
+    <string name="map_message_location_providers_disabled">Enable device location to find nearby games.</string>
+    <string name="map_message_location_unavailable">Device location is unavailable. Try again.</string>
     <string name="map_nearby_adventure">NEARBY ADVENTURE</string>
     <string name="map_your_group">YOUR GROUP</string>
     <plurals name="map_seats_open">

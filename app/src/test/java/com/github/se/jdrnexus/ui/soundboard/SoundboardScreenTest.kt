@@ -405,6 +405,23 @@ class SoundboardScreenTest {
   }
 
   @Test
+  fun loopingIconFollowsTheLoopingState() {
+    val vm = setContent(ready)
+    loopingIcon(C.Tag.soundboard_looping_on).assertIsDisplayed()
+    loopingIcon(C.Tag.soundboard_looping_off).assertDoesNotExist()
+
+    vm.state.value = ready.copy(isAmbienceLooping = false)
+
+    loopingIcon(C.Tag.soundboard_looping_off).assertIsDisplayed()
+    loopingIcon(C.Tag.soundboard_looping_on).assertDoesNotExist()
+
+    vm.state.value = ready
+
+    loopingIcon(C.Tag.soundboard_looping_on).assertIsDisplayed()
+    loopingIcon(C.Tag.soundboard_looping_off).assertDoesNotExist()
+  }
+
+  @Test
   fun trackPlaybackErrorIsShownUnderTheAmbience() {
     setContent(playing.copy(error = SoundboardPlaybackError.Playback("fire")))
 
@@ -529,6 +546,9 @@ class SoundboardScreenTest {
       composeTestRule
           .onNodeWithTag(C.Tag.soundboardEffect(effect.audio.id))
           .getUnclippedBoundsInRoot()
+
+  /** The Looping icon tagged [tag], found in the unmerged tree: the toggle merges its children. */
+  private fun loopingIcon(tag: String) = composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
 
   private fun androidx.compose.ui.test.SemanticsNodeInteraction.setProgress(value: Float) =
       performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
