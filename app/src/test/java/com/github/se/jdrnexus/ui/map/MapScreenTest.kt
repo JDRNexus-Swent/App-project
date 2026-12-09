@@ -240,7 +240,8 @@ class MapScreenTest {
 
   @Test
   fun selectedGameDetailsUseViewModelData() {
-    val mapVM = FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGame = SUNKEN_CROWN))
+    val mapVM =
+        FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGameId = SUNKEN_CROWN.id))
     var viewedGameId: String? = null
     composeTestRule.setContent {
       SampleAppTheme { MapScreen(mapVM, onViewGameDetails = { viewedGameId = it }) }
@@ -267,7 +268,7 @@ class MapScreenTest {
         FakeMapVM(
             MapUiState(
                 games = listOf(SUNKEN_CROWN),
-                selectedGame = SUNKEN_CROWN,
+                selectedGameId = SUNKEN_CROWN.id,
                 searchedCity = MapCoordinates(46.2044, 6.1432, label = "Geneva"),
             )
         )
@@ -287,7 +288,7 @@ class MapScreenTest {
         FakeMapVM(
             MapUiState(
                 games = listOf(SUNKEN_CROWN),
-                selectedGame = SUNKEN_CROWN,
+                selectedGameId = SUNKEN_CROWN.id,
                 searchedCity = MapCoordinates(46.2044, 6.1432),
             )
         )
@@ -302,7 +303,7 @@ class MapScreenTest {
   @Test
   fun singleOpenSeatIsWrittenInSingular() {
     val game = SUNKEN_CROWN.copy(availableSeats = 1)
-    val mapVM = FakeMapVM(MapUiState(games = listOf(game), selectedGame = game))
+    val mapVM = FakeMapVM(MapUiState(games = listOf(game), selectedGameId = game.id))
     composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
 
     composeTestRule.onNodeWithText("1 seat open").assertIsDisplayed()
@@ -311,7 +312,7 @@ class MapScreenTest {
   @Test
   fun aSessionOfTheUsersGroupSaysSo() {
     val own = SUNKEN_CROWN.copy(isOwnGroup = true)
-    val mapVM = FakeMapVM(MapUiState(games = listOf(own), selectedGame = own))
+    val mapVM = FakeMapVM(MapUiState(games = listOf(own), selectedGameId = own.id))
     composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
 
     composeTestRule
@@ -324,7 +325,8 @@ class MapScreenTest {
 
   @Test
   fun aPublicSessionIsANearbyAdventure() {
-    val mapVM = FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGame = SUNKEN_CROWN))
+    val mapVM =
+        FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGameId = SUNKEN_CROWN.id))
     composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
 
     composeTestRule
