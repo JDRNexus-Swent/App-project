@@ -58,6 +58,8 @@ import com.github.se.jdrnexus.model.game.GameSessionRepository
 import com.github.se.jdrnexus.model.game.GameSessionRepositoryFirestore
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.GroupRepositoryFirestore
+import com.github.se.jdrnexus.model.group.RecentGroupsRepository
+import com.github.se.jdrnexus.model.group.RecentGroupsRepositorySharedPreferences
 import com.github.se.jdrnexus.model.image.ImageRepository
 import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
@@ -102,6 +104,7 @@ import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceViewModel
 import com.github.se.jdrnexus.ui.home.HomeScreen
 import com.github.se.jdrnexus.ui.home.NearYouSection
 import com.github.se.jdrnexus.ui.home.NearYouViewModel
+import com.github.se.jdrnexus.ui.home.RecentGroupsSection
 import com.github.se.jdrnexus.ui.home.UpcomingSessionsSection
 import com.github.se.jdrnexus.ui.home.toUpcomingSessionsState
 import com.github.se.jdrnexus.ui.image.ImageViewerScreen
@@ -262,6 +265,19 @@ private object SoundboardEditRoute {
       else "$baseRoute?$soundboardIdArgument=${Uri.encode(soundboardId)}"
 }
 
+/**
+ * Route of the Campaigns screen ([AllRoutes.GroupManagement]) with an optional group to open it on.
+ * The plain [AllRoutes.GroupManagement] name still reaches it, with no group.
+ */
+private object CampaignsRoute {
+  const val groupIdArgument = "groupId"
+  val route = "${AllRoutes.GroupManagement.name}?$groupIdArgument={$groupIdArgument}"
+
+  /** Opens Campaigns scrolled to the card of [groupId] and marking it. */
+  fun createRoute(groupId: String): String =
+      "${AllRoutes.GroupManagement.name}?$groupIdArgument=${Uri.encode(groupId)}"
+}
+
 /** The first screen for the session found at launch, or null while it is still being checked. */
 internal fun launchRouteFor(session: SessionState): AllRoutes? =
     when (session) {
@@ -298,6 +314,7 @@ fun JDRNexusApp(
     soundboardEditViewModelFactory: ViewModelProvider.Factory? = null,
     plannedSessionRepository: PlannedSessionRepository? = null,
     imageRepository: ImageRepository? = null,
+    recentGroupsRepository: RecentGroupsRepository? = null,
 ) {
   val activeAuthViewModel = authViewModel ?: viewModel(factory = AuthViewModel.Factory)
   val activeAuthRepository = authRepository ?: AuthRepositoryFirebase()
@@ -326,6 +343,9 @@ fun JDRNexusApp(
   val activeConnectivityRepository =
       connectivityRepository
           ?: remember(context) { ConnectivityRepositoryProvider.repository(context) }
+  val activeRecentGroupsRepository =
+      recentGroupsRepository
+          ?: remember(context) { RecentGroupsRepositorySharedPreferences(context) }
   // Factory of the GameManagementViewModel that Home and Campaigns each create when no
   // gameManagementViewModel is injected.
   val gameManagementViewModelFactory = viewModelFactory {
@@ -335,6 +355,7 @@ fun JDRNexusApp(
           authRepository = activeAuthRepository,
           connectivityRepository = activeConnectivityRepository,
           plannedSessionRepository = activePlannedSessionRepository,
+          recentGroupsRepository = activeRecentGroupsRepository,
       )
     }
   }
@@ -533,6 +554,19 @@ fun JDRNexusApp(
                     onRetry = nearYouViewModel::retry,
                 )
               },
+              recentGroups = { enabled ->
+                RecentGroupsSection(
+                    groups = gameManagementState.recentGroups,
+                    loadState = gameManagementState.recentGroupsLoadState,
+                    enabled = enabled,
+                    onManage = { groupId ->
+                      navigation.navigate(
+                          route = CampaignsRoute.createRoute(groupId),
+                          onNavigated = { homeGameManagementViewModel.openGroup(groupId) },
+                      )
+                    },
+                )
+              },
               onPersonalSpaceClick = onPersonalSpaceClicked,
               onDiceClick = onDiceClicked,
               onSoundboardClick = { navigation.navigate(AllRoutes.Soundboard.name) },
@@ -654,16 +688,35 @@ fun JDRNexusApp(
           )
         }
 
-        composable(route = AllRoutes.GroupManagement.name) {
+        composable(
+            route = CampaignsRoute.route,
+            arguments =
+                listOf(
+                    navArgument(CampaignsRoute.groupIdArgument) {
+                      type = NavType.StringType
+                      nullable = true
+                      defaultValue = null
+                    }
+                ),
+        ) { backStackEntry ->
           val activeGameManagementViewModel =
               gameManagementViewModel ?: viewModel(factory = gameManagementViewModelFactory)
+          fun openCampaignDestination(groupId: String, route: String) {
+            if (navController.currentBackStackEntry != backStackEntry) return
+            navigation.navigate(
+                route = route,
+                onNavigated = { activeGameManagementViewModel.openGroup(groupId) },
+            ) {
+              launchSingleTop = true
+            }
+          }
+
           GameManagementScreen(
               gameManagementViewModel = activeGameManagementViewModel,
+              focusGroupId = backStackEntry.arguments?.getString(CampaignsRoute.groupIdArgument),
               profilePictureUrl = rememberProfilePictureUrl(activeProfilePictureViewModel),
               onEnterWorkspace = { groupId ->
-                navigation.navigate(GroupWorkspaceRoute.createRoute(groupId)) {
-                  launchSingleTop = true
-                }
+                openCampaignDestination(groupId, GroupWorkspaceRoute.createRoute(groupId))
               },
               onPlay = { groupId, role ->
                 val route =
@@ -671,7 +724,7 @@ fun JDRNexusApp(
                       GroupRole.GAME_MASTER -> GameMasterRoute.createRoute(groupId)
                       GroupRole.PLAYER -> GamePlayerRoute.createRoute(groupId)
                     }
-                navigation.navigate(route) { launchSingleTop = true }
+                openCampaignDestination(groupId, route)
               },
               onManageGroup = { groupId ->
                 navigation.navigate(ManageGroupRoute.createRoute(groupId)) {
@@ -709,9 +762,7 @@ fun JDRNexusApp(
           GroupManagementScreen(
               viewModel = groupManagementViewModel,
               onBack = { navigation.popBackStack() },
-              onGroupDeleted = {
-                navigation.popBackStack(AllRoutes.GroupManagement.name, inclusive = false)
-              },
+              onGroupDeleted = { navigation.popBackStack(CampaignsRoute.route, inclusive = false) },
               onTabSelected = navigation::navigateToTab,
           )
         }
