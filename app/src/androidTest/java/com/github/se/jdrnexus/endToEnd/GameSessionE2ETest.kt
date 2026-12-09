@@ -46,6 +46,8 @@ import com.github.se.jdrnexus.utils.waitForTag
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -73,6 +75,9 @@ class GameSessionE2ETest {
     private val PLACE_LOCATION = MapLocation(46.5197, 6.6323, PLACE)
     private const val STRONG_INITIATIVE = "15"
     private const val WEAK_INITIATIVE = "5"
+    // How the English date picker describes a day.
+    private val PICKER_DAY_FORMAT =
+        DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.ENGLISH)
 
     @BeforeClass @JvmStatic fun configureFirebaseEmulators() = TestFirebaseEmulators.configure()
   }
@@ -182,8 +187,10 @@ class GameSessionE2ETest {
     // The picker opens on the current month; next month's 15th is always in the future. Its
     // descriptions come from Material in the device's language, English on the CI emulator.
     composeRule.onNode(hasContentDescription("Change to next month")).performClick()
+    // A day is found by its full date ("Friday, January 15, 2027"): the picker also lays out the
+    // following month off screen, so the day number alone matches twice.
     composeRule
-        .onNode(hasText(" ${date.dayOfMonth}, ", substring = true) and hasClickAction())
+        .onNode(hasText(date.format(PICKER_DAY_FORMAT), substring = true) and hasClickAction())
         .performClick()
     confirmPicker()
     composeRule.onNodeWithTag(C.Tag.plan_session_time).performClick()
