@@ -315,7 +315,17 @@ class GroupManagementScreenTest {
   }
 
   @Test
-  fun theEditDialogShowsTheDraftAndForwardsItsActions() {
+  fun aPlayerNeverSeesTheEditDialog() {
+    viewModel.uiState.value = managed.copy(canManage = false, descriptionDraft = "Old")
+    setContent()
+
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.group_management_description_dialog)
+        .assertCountEquals(0)
+  }
+
+  @Test
+  fun theEditDialogShowsTheDraftAndItsCounter() {
     viewModel.uiState.value = managed.copy(descriptionDraft = "Old")
     setContent()
 
@@ -323,6 +333,13 @@ class GroupManagementScreenTest {
         .onNodeWithTag(C.Tag.group_management_description_field)
         .assertTextContains("Old")
     composeTestRule.onNodeWithText("3/500").assertIsDisplayed()
+  }
+
+  @Test
+  fun theEditDialogForwardsTypingSaveAndCancel() {
+    viewModel.uiState.value = managed.copy(descriptionDraft = "Old")
+    setContent()
+
     composeTestRule
         .onNodeWithTag(C.Tag.group_management_description_field)
         .performTextReplacement("New")
@@ -335,17 +352,50 @@ class GroupManagementScreenTest {
   }
 
   @Test
-  fun whileSavingTheDialogIsDisabledAndAFailureIsShownInIt() {
+  fun whileSavingNothingInTheDialogCanBeUsed() {
     viewModel.uiState.value = managed.copy(descriptionDraft = "New", isWorking = true)
     setContent()
 
     composeTestRule.onNodeWithTag(C.Tag.group_management_description_save).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.group_management_description_cancel).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_close).assertIsNotEnabled()
+  }
 
+  @Test
+  fun aFailedSaveIsShownInTheDialogWhichCanBeSavedAgain() {
     viewModel.uiState.value =
         managed.copy(descriptionDraft = "New", error = GroupManagementError.EDIT_FAILED)
+    setContent()
+
     composeTestRule.onNodeWithText("Couldn't save the description. Try again.").assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.group_management_description_save).assertIsEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_close).assertIsEnabled()
+  }
+
+  @Test
+  fun offlineTheDescriptionCannotBeEdited() {
+    viewModel.isOnline.value = false
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_edit_description).assertIsNotEnabled()
+  }
+
+  @Test
+  fun losingTheConnectionWithTheEditDialogOpenDisablesSaveAndSaysWhy() {
+    viewModel.uiState.value = managed.copy(descriptionDraft = "New")
+    setContent()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_save).assertIsEnabled()
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.group_management_description_needs_connection)
+        .assertCountEquals(0)
+
+    viewModel.isOnline.value = false
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_save).assertIsNotEnabled()
+    composeTestRule
+        .onNodeWithTag(C.Tag.group_management_description_needs_connection)
+        .assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_cancel).assertIsEnabled()
   }
 
   private fun setContent() = composeTestRule.setContent { Screen() }
