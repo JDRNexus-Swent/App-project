@@ -1,6 +1,7 @@
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus
 
 import android.content.Context
@@ -593,7 +594,6 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
     composeTestRule.onNodeWithTag(C.Tag.home_dice_button).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(C.Tag.home_personal_space_button).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.home_dice_button).performClick()
     composeTestRule.onAllNodesWithTag(C.Tag.dice_offline_screen).assertCountEquals(0)
     repository.signOutResult?.complete(AuthResult.Success(Unit))
@@ -1369,6 +1369,28 @@ class MainActivityNavigationTest {
     waitForTag(C.Tag.search_open)
     composeTestRule.onAllNodesWithTag(C.Tag.search_query).assertCountEquals(0)
     waitForText(folder.name)
+  }
+
+  @Test
+  fun homeWithoutGroupsOpensCampaignsFromTheNoGroupButton() {
+    val repository = FakeAuthRepository(initialUser = FakeAuthRepository.TEST_USER)
+    val authViewModel = AuthViewModel(repository)
+    composeTestRule.setContent {
+      JDRNexusApp(
+          authViewModel = authViewModel,
+          authRepository = repository,
+          groupRepository = FakeGroupRepository(),
+          workspaceRepository = NavigationWorkspaceRepository(),
+          notificationViewModel = FakeNotificationViewModel(),
+          connectivityRepository = FakeConnectivityRepository(),
+      )
+    }
+
+    waitForTag(C.Tag.home_no_group)
+    composeTestRule.onNodeWithTag(C.Tag.home_no_group_button).performClick()
+
+    waitForTag(C.Tag.game_management_create_group)
+    composeTestRule.onAllNodesWithTag(C.Tag.home_title).assertCountEquals(0)
   }
 
   @Test

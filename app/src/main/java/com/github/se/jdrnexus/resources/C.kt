@@ -1,5 +1,6 @@
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.resources
 
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
@@ -161,13 +162,32 @@ object C {
 
     const val home_title = "home_title"
     const val home_logout = "home_logout"
-    const val home_personal_space_button = "home_to_pspace"
     const val home_soundboard_button = "home_to_soundboard"
-    const val home_soundboard_icon = "home_soundboard_icon"
     const val home_dice_button = "home_to_dice"
-    const val home_dice_icon = "home_dice_icon"
-    const val home_personal_space_icon = "home_personal_space_icon"
-    const val home_quick_tools = "home_quicktools"
+
+    /** The bar holding the Dice and Soundboard buttons. */
+    const val home_tool_bar = "home_tool_bar"
+
+    /** Header of Home's Upcoming sessions section, drawn by the layout. */
+    const val home_section_upcoming = "home_section_upcoming"
+
+    /** Header of Home's Near you section, drawn by the layout. */
+    const val home_section_near_you = "home_section_near_you"
+
+    /** Header of Home's Recent groups section, drawn by the layout. */
+    const val home_section_recent = "home_section_recent"
+
+    /** Card Home shows instead of Upcoming and Recent when the user has no group. */
+    const val home_no_group = "home_no_group"
+
+    /** Button of the no-group card; opens Campaigns. */
+    const val home_no_group_button = "home_no_group_button"
+
+    /** Card Home shows instead of Upcoming and Recent when the groups failed to load. */
+    const val home_groups_error = "home_groups_error"
+
+    /** Retry button of the group-load error card. */
+    const val home_groups_retry = "home_groups_retry"
 
     /** The scrolling column holding the whole sign-in form. */
     const val sign_in_scroll_container = "sign_in_scroll_container"
@@ -194,9 +214,7 @@ object C {
     const val map_city_search_field = "map_city_search_field"
     const val map_city_search_button = "map_city_search_button"
     const val map_filters_toggle = "map_filters_toggle"
-    const val map_game_system_filter = "map_game_system_filter"
     const val map_available_seats_filter = "map_available_seats_filter"
-    const val map_apply_filters = "map_apply_filters"
     const val map_location_button = "map_location_button"
     const val map_status_message = "map_status_message"
     const val map_retry = "map_retry"
@@ -420,6 +438,8 @@ object C {
     const val soundboard_preparing = "soundboard_preparing"
     const val soundboard_elapsed = "soundboard_elapsed"
     const val soundboard_looping = "soundboard_looping"
+    const val soundboard_looping_on = "soundboard_looping_on"
+    const val soundboard_looping_off = "soundboard_looping_off"
     const val soundboard_ambience_error = "soundboard_ambience_error"
     const val soundboard_effects_grid = "soundboard_effects_grid"
     const val soundboard_effects_error = "soundboard_effects_error"

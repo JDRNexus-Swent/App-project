@@ -1,6 +1,7 @@
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus
 
 import android.net.Uri
@@ -321,6 +322,20 @@ fun JDRNexusApp(
   val activeConnectivityRepository =
       connectivityRepository
           ?: remember(context) { ConnectivityRepositoryProvider.repository(context) }
+  // Factory of the GameManagementViewModel that Home and Campaigns each create when no
+  // gameManagementViewModel is injected.
+  val gameManagementViewModelFactory = viewModelFactory {
+    initializer {
+      GameManagementViewModel(
+          groupRepository = activeGroupRepository,
+          authRepository = activeAuthRepository,
+          connectivityRepository = activeConnectivityRepository,
+          plannedSessionRepository = activePlannedSessionRepository,
+          notificationRepository = NotificationRepositoryProvider.repository,
+          profileRepository = profileRepository ?: ProfileRepositoryProvider.repository,
+      )
+    }
+  }
 
   // Create an editFileViewModel to be able to retrieve the file for the edition screens
   val activeEditFileViewModel =
@@ -483,8 +498,14 @@ fun JDRNexusApp(
           val onGroupManagementClicked = { navigation.navigate(AllRoutes.GroupManagement.name) }
           val onMapClicked = { navigation.navigate(AllRoutes.Map.name) }
           val notificationState by activeNotificationViewModel.notificationUiState.collectAsState()
+          val homeGameManagementViewModel =
+              gameManagementViewModel ?: viewModel(factory = gameManagementViewModelFactory)
+          val gameManagementState by
+              homeGameManagementViewModel.uiState.collectAsStateWithLifecycle()
           HomeScreen(
               viewModel = activeAuthViewModel,
+              groupLoadState = gameManagementState.loadState,
+              onRetryGroups = homeGameManagementViewModel::loadGroups,
               onPersonalSpaceClick = onPersonalSpaceClicked,
               onDiceClick = onDiceClicked,
               onSoundboardClick = { navigation.navigate(AllRoutes.Soundboard.name) },
@@ -608,24 +629,7 @@ fun JDRNexusApp(
 
         composable(route = AllRoutes.GroupManagement.name) {
           val activeGameManagementViewModel =
-              gameManagementViewModel
-                  ?: viewModel(
-                      factory =
-                          viewModelFactory {
-                            initializer {
-                              GameManagementViewModel(
-                                  groupRepository = activeGroupRepository,
-                                  authRepository = activeAuthRepository,
-                                  connectivityRepository = activeConnectivityRepository,
-                                  plannedSessionRepository = activePlannedSessionRepository,
-                                  notificationRepository =
-                                      NotificationRepositoryProvider.repository,
-                                  profileRepository =
-                                      profileRepository ?: ProfileRepositoryProvider.repository,
-                              )
-                            }
-                          }
-                  )
+              gameManagementViewModel ?: viewModel(factory = gameManagementViewModelFactory)
           GameManagementScreen(
               gameManagementViewModel = activeGameManagementViewModel,
               profilePictureUrl = rememberProfilePictureUrl(activeProfilePictureViewModel),

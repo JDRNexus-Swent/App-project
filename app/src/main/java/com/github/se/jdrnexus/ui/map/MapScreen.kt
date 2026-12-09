@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.map
 
 import android.Manifest
@@ -29,7 +30,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Person
@@ -156,7 +156,6 @@ fun MapScreen(
           onQueryChange = mapVM::onCityQueryChange,
           onSearch = mapVM::searchCity,
           onFiltersChange = mapVM::onFiltersChange,
-          onApplyFilters = mapVM::applyFilters,
           filtersExpanded = uiState.filtersExpanded,
           onToggleFilters = { mapVM.onFiltersExpandedChange(!uiState.filtersExpanded) },
           modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(OverlayInset),
@@ -246,7 +245,7 @@ private fun MapLayer(uiState: MapUiState, onSelectGame: (String) -> Unit, bottom
     uiState.games.forEach { game ->
       // One stable marker and marker state per game, even when filters or a reload change the list.
       key(game.id) {
-        val selected = game.id == uiState.selectedGame?.id
+        val selected = game.id == uiState.selectedGameId
         // The pin is drawn once into a bitmap and redrawn only when these keys change.
         MarkerComposable(
             selected,
@@ -360,8 +359,8 @@ internal fun UserLocationPin() {
  * Floating city search field, with a toggle revealing the game filters.
  *
  * The search icon and the keyboard action always forward to [onSearch]: the ViewModel validates the
- * query and reports a blank one in its status. Filter edits go to [onFiltersChange] and change the
- * visible games only once applied.
+ * query and reports a blank one in its status. Filter edits go to [onFiltersChange], which applies
+ * them at once.
  *
  * @param filtersExpanded whether the filter controls are shown, from [MapUiState.filtersExpanded].
  * @param onToggleFilters shows or hides the filter controls.
@@ -373,7 +372,6 @@ private fun MapSearchBar(
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     onFiltersChange: (MapFilters) -> Unit,
-    onApplyFilters: () -> Unit,
     filtersExpanded: Boolean,
     onToggleFilters: () -> Unit,
     modifier: Modifier = Modifier,
@@ -433,48 +431,19 @@ private fun MapSearchBar(
         MapFiltersPanel(
             filters = filters,
             onFiltersChange = onFiltersChange,
-            onApply = onApplyFilters,
         )
       }
     }
   }
 }
 
-/** Game-system field, open-seats switch, and the button applying them to the visible games. */
+/** The open-seats switch; each flip applies to the visible games at once. */
 @Composable
 private fun MapFiltersPanel(
     filters: MapFilters,
     onFiltersChange: (MapFilters) -> Unit,
-    onApply: () -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
-  Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-      verticalAlignment = Alignment.CenterVertically,
-  ) {
-    OutlinedTextField(
-        value = filters.gameSystem.orEmpty(),
-        onValueChange = { onFiltersChange(filters.copy(gameSystem = it.ifBlank { null })) },
-        modifier = Modifier.weight(1f).testTag(C.Tag.map_game_system_filter),
-        label = { Text(stringResource(R.string.map_game_system_label)) },
-        placeholder = { Text(stringResource(R.string.map_game_system_any)) },
-        singleLine = true,
-        colors =
-            OutlinedTextFieldDefaults.colors(
-                focusedTextColor = colors.onSurface,
-                unfocusedTextColor = colors.onSurface,
-                focusedBorderColor = colors.primary,
-                unfocusedBorderColor = colors.outline,
-                focusedLabelColor = colors.primary,
-                unfocusedLabelColor = colors.onSurfaceVariant,
-                cursorColor = colors.primary,
-            ),
-    )
-    TextButton(onClick = onApply, modifier = Modifier.testTag(C.Tag.map_apply_filters)) {
-      Text(stringResource(R.string.map_apply_filters), color = colors.primary)
-    }
-  }
   Row(
       modifier = Modifier.fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically,
@@ -559,7 +528,7 @@ private fun MapStatusBanner(
       }
       status?.let {
         Text(
-            it.message,
+            stringResource(mapMessageRes(it.message)),
             modifier = Modifier.weight(1f).testTag(C.Tag.map_status_message),
             color =
                 if (it.type == MapStatusType.EMPTY) colors.onSurfaceVariant
@@ -579,8 +548,8 @@ private fun MapStatusBanner(
 }
 
 /**
- * Card of the selected [game], laid out as in the mockup: seats, title, game master, game system,
- * distance, date, and a button opening the game's details.
+ * Card of the selected [game], laid out as in the mockup: seats, title, game master, distance,
+ * date, and a button opening the game's details.
  *
  * @param searchedCity the city the distance is measured from, from [MapUiState.searchedCity]; null
  *   when it is measured from the user.
@@ -635,34 +604,21 @@ private fun SelectedGameCard(
           modifier = Modifier.testTag(C.Tag.map_selected_game_title),
       )
       GameInfo(Icons.Default.Person, stringResource(R.string.map_game_master, game.gameMasterName))
-      Row(
-          modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Surface(shape = RoundedCornerShape(8.dp), color = colors.surface) {
-          GameInfo(
-              Icons.Default.Casino,
-              game.gameSystem,
-              modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-          )
-        }
-        game.distanceKm?.let { km ->
-          // The ViewModel measures distances from the searched city when there is one.
-          val distance =
-              if (searchedCity == null) stringResource(R.string.map_distance_from_you, km)
-              else
-                  stringResource(
-                      R.string.map_distance_from_place,
-                      km,
-                      searchedCity.label ?: stringResource(R.string.map_searched_city),
-                  )
-          GameInfo(
-              Icons.Default.LocationOn,
-              distance,
-              modifier = Modifier.testTag(C.Tag.map_selected_game_distance),
-          )
-        }
+      game.distanceKm?.let { km ->
+        // The ViewModel measures distances from the searched city when there is one.
+        val distance =
+            if (searchedCity == null) stringResource(R.string.map_distance_from_you, km)
+            else
+                stringResource(
+                    R.string.map_distance_from_place,
+                    km,
+                    searchedCity.label ?: stringResource(R.string.map_searched_city),
+                )
+        GameInfo(
+            Icons.Default.LocationOn,
+            distance,
+            modifier = Modifier.padding(top = 8.dp).testTag(C.Tag.map_selected_game_distance),
+        )
       }
       GameInfo(
           Icons.Default.CalendarToday,

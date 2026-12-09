@@ -608,7 +608,8 @@ class EditFileCharacterTests {
       return Result.success(Unit)
     }
 
-    override suspend fun deleteFile(fileId: String): Result<Unit> = Result.success(Unit)
+    override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> =
+        Result.success(emptyList())
 
     override suspend fun getFile(fileId: String): Result<JDRFile?> {
       loadGate?.await()
