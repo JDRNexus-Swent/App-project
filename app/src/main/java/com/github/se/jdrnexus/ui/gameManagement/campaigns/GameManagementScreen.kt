@@ -187,7 +187,7 @@ fun GameManagementScreen(
       onTabSelected = onTabSelected,
       isOnline = isOnline,
       showHelp = helpState.showHelp,
-      allowFocusHighlight = helpState.initialCheckComplete && !helpState.showHelp,
+      allowFocusHighlight = allowsFocusHighlight(helpState),
       onHelpClick = helpViewModel::onHelpClicked,
       onHelpDismiss = helpViewModel::onHelpDismissed,
       onProfileClick = onProfileClick,

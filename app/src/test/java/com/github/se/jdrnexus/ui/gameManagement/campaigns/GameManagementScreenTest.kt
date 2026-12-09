@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.help.HelpUiState
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.RecordingInvitationVM
 import com.github.se.jdrnexus.utils.campGroup
@@ -549,6 +550,7 @@ class GameManagementScreenTest {
       focusGroupId: String? = "g9",
       pauseClock: Boolean = true,
       showHelp: MutableState<Boolean> = mutableStateOf(false),
+      initialCheckComplete: MutableState<Boolean> = mutableStateOf(true),
   ) {
     composeTestRule.mainClock.autoAdvance = !pauseClock
     setContent(
@@ -556,6 +558,7 @@ class GameManagementScreenTest {
         isOnline = mutableStateOf(isOnline),
         uiStateHolder = holder,
         showHelpState = showHelp,
+        initialCheckComplete = initialCheckComplete,
         focusGroupId = focusGroupId,
     )
     if (pauseClock) composeTestRule.mainClock.advanceTimeBy(FRAME_MILLIS)
@@ -683,6 +686,26 @@ class GameManagementScreenTest {
   }
 
   @Test
+  fun highlightWaitsForTheHelpWhenTheFirstVisitCheckAnswersAfterTheGroupsLoad() {
+    val help = mutableStateOf(false)
+    val checked = mutableStateOf(false)
+    setFocusedContent(showHelp = help, initialCheckComplete = checked)
+    assertJumpedToNine()
+    focusBorder(9).assertDoesNotExist()
+
+    composeTestRule.runOnIdle {
+      checked.value = true
+      help.value = true
+    }
+    composeTestRule.mainClock.advanceTimeBy(FRAME_MILLIS * 2)
+    focusBorder(9).assertDoesNotExist()
+
+    composeTestRule.runOnIdle { help.value = false }
+    composeTestRule.mainClock.advanceTimeBy(FRAME_MILLIS * 2)
+    focusBorder(9).assertExists()
+  }
+
+  @Test
   fun highlightsOnlyAfterHelpClosesEvenIfHelpStaysOpenLongerThanTheFade() {
     val help = mutableStateOf(true)
     setFocusedContent(showHelp = help)
@@ -716,6 +739,7 @@ class GameManagementScreenTest {
       onDismissSuccess: () -> Unit = {},
       showHelp: Boolean = false,
       showHelpState: MutableState<Boolean> = mutableStateOf(showHelp),
+      initialCheckComplete: MutableState<Boolean> = mutableStateOf(true),
       onHelpClick: () -> Unit = {},
       isOnline: MutableState<Boolean> = mutableStateOf(true),
       onProfileClick: (() -> Unit)? = null,
@@ -748,6 +772,13 @@ class GameManagementScreenTest {
             onTabSelected = {},
             isOnline = isOnline.value,
             showHelp = showHelpState.value,
+            allowFocusHighlight =
+                allowsFocusHighlight(
+                    HelpUiState(
+                        showHelp = showHelpState.value,
+                        initialCheckComplete = initialCheckComplete.value,
+                    )
+                ),
             onHelpClick = onHelpClick,
             onProfileClick = onProfileClick,
             profilePictureUrl = profilePictureUrl,

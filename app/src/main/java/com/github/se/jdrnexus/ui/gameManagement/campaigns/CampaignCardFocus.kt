@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.help.HelpUiState
 import kotlinx.coroutines.launch
 
 /** Shape of a group card on Campaigns, shared by the card and the border marking it. */
@@ -34,6 +35,13 @@ private const val FOCUS_BORDER_FADE_MILLIS = 2_000
 
 /** The heading, actions and messages occupy one lazy item before the group cards. */
 private const val CAMPAIGN_HEADER_ITEM_COUNT = 1
+
+/**
+ * Whether the focused card may flash: only once the first-visit help check has answered and no help
+ * sheet is open, so the flash never starts and fades under a help sheet that opens late.
+ */
+internal fun allowsFocusHighlight(help: HelpUiState): Boolean =
+    help.initialCheckComplete && !help.showHelp
 
 /**
  * Jumps [listState] to [focusGroupId] after [loadState] reaches [GroupLoadState.Success]. A missing
