@@ -315,6 +315,16 @@ class GroupManagementScreenTest {
   }
 
   @Test
+  fun aPlayerNeverSeesTheEditDialog() {
+    viewModel.uiState.value = managed.copy(canManage = false, descriptionDraft = "Old")
+    setContent()
+
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.group_management_description_dialog)
+        .assertCountEquals(0)
+  }
+
+  @Test
   fun theEditDialogShowsTheDraftAndItsCounter() {
     viewModel.uiState.value = managed.copy(descriptionDraft = "Old")
     setContent()

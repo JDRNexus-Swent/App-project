@@ -565,6 +565,26 @@ class GroupManagementViewModelTest {
   }
 
   @Test
+  fun closingTheEditorKeepsALostConnectionError() = runTest {
+    val connectivity = FakeConnectivityRepository()
+    // Never released: the save hangs, as a Firestore request does offline.
+    groups.gate = CompletableDeferred()
+    val viewModel = viewModel(connectivity = connectivity)
+    advanceUntilIdle()
+    viewModel.openDescriptionEditor()
+    viewModel.saveDescription()
+    runCurrent()
+    connectivity.online.value = false
+    advanceUntilIdle()
+    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
+
+    viewModel.closeDescriptionEditor()
+
+    assertNull(viewModel.state.descriptionDraft)
+    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
+  }
+
+  @Test
   fun aPlayerCannotEditTheDescription() = runTest {
     val viewModel = viewModel(AuthUser("p1", null, "Bob"))
     advanceUntilIdle()

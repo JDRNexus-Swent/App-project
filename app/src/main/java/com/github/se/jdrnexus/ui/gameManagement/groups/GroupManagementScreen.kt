@@ -393,7 +393,7 @@ private fun DescriptionDialog(
       )
       if (saveFailed) {
         Text(
-            stringResource(R.string.group_management_edit_failed),
+            stringResource(GroupManagementError.EDIT_FAILED.messageId()),
             color = MaterialTheme.colorScheme.error,
         )
       }
