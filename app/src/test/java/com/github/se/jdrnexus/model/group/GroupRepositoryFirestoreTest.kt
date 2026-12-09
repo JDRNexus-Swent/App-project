@@ -3,6 +3,7 @@
 package com.github.se.jdrnexus.model.group
 
 import android.os.Looper
+import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.Placement
@@ -133,14 +134,8 @@ class GroupRepositoryFirestoreTest {
   /** Tests updating an existing group's metadata. */
   @Test
   fun testUpdateGroup() = runBlocking {
-    val groupId = UUID.randomUUID().toString()
-    val group =
-        CampaignGroup(
-            id = groupId,
-            name = "Old Name",
-            gameMasterId = GM_ID,
-            participantIds = listOf(GM_ID),
-        )
+    val group = gmGroup()
+    val groupId = group.id
     repository.createGroup(group)
 
     val updatedGroup = group.copy(name = "New Name", description = "New Desc")
@@ -192,13 +187,7 @@ class GroupRepositoryFirestoreTest {
   /** Renaming a group renames its root folder too. */
   @Test
   fun testUpdateGroup_alsoRenamesItsRootFile() = runBlocking {
-    val group =
-        CampaignGroup(
-            id = UUID.randomUUID().toString(),
-            name = "Old Name",
-            gameMasterId = GM_ID,
-            participantIds = listOf(GM_ID),
-        )
+    val group = gmGroup()
     repository.createGroup(group)
 
     val result = repository.updateGroup(group.copy(name = "New Name"))
@@ -218,13 +207,7 @@ class GroupRepositoryFirestoreTest {
   /** If the root folder is missing, the whole update fails and the group keeps its old name. */
   @Test
   fun testUpdateGroup_withoutRootFile_changesNothing() = runBlocking {
-    val group =
-        CampaignGroup(
-            id = UUID.randomUUID().toString(),
-            name = "Old Name",
-            gameMasterId = GM_ID,
-            participantIds = listOf(GM_ID),
-        )
+    val group = gmGroup()
     // Written directly, without the root folder that createGroup would have added.
     FirebaseEmulatorTestUtils.writeBypassingRules(firestore, "campaign_groups/${group.id}", group)
 
@@ -233,6 +216,15 @@ class GroupRepositoryFirestoreTest {
     assertTrue("updateGroup should fail without a root folder", result.isFailure)
     assertEquals("Old Name", repository.getGroup(group.id).getOrNull()?.name)
   }
+
+  /** A group of [GM_ID] alone, named [name], with a fresh id. */
+  private fun gmGroup(name: String = "Old Name") =
+      CampaignGroup(
+          id = UUID.randomUUID().toString(),
+          name = name,
+          gameMasterId = GM_ID,
+          participantIds = listOf(GM_ID),
+      )
 
   /** A valid map listing, as the session save writes it, titled [title]. */
   private fun listingOf(title: String) =
@@ -250,13 +242,7 @@ class GroupRepositoryFirestoreTest {
   /** The group's listing on the map gets its new name and description in the same update. */
   @Test
   fun updateGroupSetsTheListingTitleAndDescription() = runBlocking {
-    val group =
-        CampaignGroup(
-            id = UUID.randomUUID().toString(),
-            name = "Old Name",
-            gameMasterId = GM_ID,
-            participantIds = listOf(GM_ID),
-        )
+    val group = gmGroup()
     repository.createGroup(group)
     FirebaseEmulatorTestUtils.writeBypassingRules(
         firestore,
@@ -273,16 +259,29 @@ class GroupRepositoryFirestoreTest {
     assertEquals(3L, listing.getLong("availableSeats"))
   }
 
+  /** The listing's title is cut to the 100 characters the map_sessions rule accepts. */
+  @Test
+  fun updateGroupCutsALongNameInTheListingTitle() = runBlocking {
+    val group = gmGroup()
+    repository.createGroup(group)
+    FirebaseEmulatorTestUtils.writeBypassingRules(
+        firestore,
+        "map_sessions/${group.id}",
+        listingOf("Old Name"),
+    )
+    val longName = "n".repeat(PlannedSession.MAX_TEXT_LENGTH + 1)
+
+    val result = repository.updateGroup(group.copy(name = longName))
+
+    assertTrue("updateGroup should succeed", result.isSuccess)
+    val listing = firestore.collection("map_sessions").document(group.id).get().await()
+    assertEquals(longName.take(PlannedSession.MAX_TEXT_LENGTH), listing.getString("title"))
+  }
+
   /** A group without a planned session gets no listing from an update. */
   @Test
   fun updateGroupCreatesNoListingWhenThereIsNone() = runBlocking {
-    val group =
-        CampaignGroup(
-            id = UUID.randomUUID().toString(),
-            name = "Old Name",
-            gameMasterId = GM_ID,
-            participantIds = listOf(GM_ID),
-        )
+    val group = gmGroup()
     repository.createGroup(group)
 
     val result = repository.updateGroup(group.copy(description = "New Desc"))
@@ -294,13 +293,7 @@ class GroupRepositoryFirestoreTest {
   /** The update writes only the name and description: a player added meanwhile stays. */
   @Test
   fun updateGroupKeepsParticipantsAddedMeanwhile() = runBlocking {
-    val group =
-        CampaignGroup(
-            id = UUID.randomUUID().toString(),
-            name = "Old Name",
-            gameMasterId = GM_ID,
-            participantIds = listOf(GM_ID),
-        )
+    val group = gmGroup()
     repository.createGroup(group)
     assertTrue(repository.addUserToGroup(group.id, "player1").isSuccess)
 

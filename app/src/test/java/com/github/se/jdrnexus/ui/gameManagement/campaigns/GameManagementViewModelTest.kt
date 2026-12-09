@@ -567,17 +567,27 @@ class GameManagementViewModelTest {
   }
 
   @Test
-  fun createGroupStoresTheTrimmedDescriptionCutToTheMaximumLength() = runTest {
+  fun aTypedDescriptionIsCutToTheMaximumLength() = runTest {
+    val viewModel =
+        createViewModel(FakeGroupRepository { flowOf(emptyList()) }, FakeAuthRepository())
+    advanceUntilIdle()
+
+    viewModel.openCreateDialog()
+    viewModel.onGroupDescriptionChanged("a".repeat(CampaignGroup.MAX_DESCRIPTION_LENGTH + 1))
+
+    assertEquals(
+        "a".repeat(CampaignGroup.MAX_DESCRIPTION_LENGTH),
+        viewModel.uiState.value.groupDescription,
+    )
+  }
+
+  @Test
+  fun createGroupStoresTheTrimmedDescription() = runTest {
     val repository = FakeGroupRepository { flowOf(emptyList()) }
     val viewModel = createViewModel(repository, FakeAuthRepository())
     advanceUntilIdle()
 
     viewModel.openCreateDialog()
-    viewModel.onGroupDescriptionChanged("a".repeat(CampaignGroup.MAX_DESCRIPTION_LENGTH + 1))
-    assertEquals(
-        "a".repeat(CampaignGroup.MAX_DESCRIPTION_LENGTH),
-        viewModel.uiState.value.groupDescription,
-    )
     viewModel.onGroupDescriptionChanged("  A drowned city.  ")
     viewModel.onGroupNameChanged("Campaign")
     viewModel.createGroup()
