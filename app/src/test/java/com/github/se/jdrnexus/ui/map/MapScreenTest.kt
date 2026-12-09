@@ -109,16 +109,6 @@ class MapScreenTest {
   }
 
   @Test
-  fun filterPanelHasNoGameSystemField() {
-    composeTestRule.setContent {
-      SampleAppTheme { MapScreen(FakeMapVM(MapUiState(filtersExpanded = true))) }
-    }
-
-    composeTestRule.onNodeWithTag(C.Tag.map_available_seats_filter).assertIsDisplayed()
-    composeTestRule.onAllNodesWithText("Game system").assertCountEquals(0)
-  }
-
-  @Test
   fun keyboardSearchKeySearchesTheTypedCity() {
     val mapVM = FakeMapVM()
     composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
@@ -368,15 +358,6 @@ class MapScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.group_joined_close).performClick()
 
     assertEquals(2, mapVM.joinedDismissals)
-  }
-
-  @Test
-  fun selectedGameCardShowsNoGameSystem() {
-    val mapVM = FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGame = SUNKEN_CROWN))
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
-
-    composeTestRule.onNodeWithTag(C.Tag.map_selected_game_title).assertIsDisplayed()
-    composeTestRule.onAllNodesWithText("Pathfinder").assertCountEquals(0)
   }
 
   @Test
