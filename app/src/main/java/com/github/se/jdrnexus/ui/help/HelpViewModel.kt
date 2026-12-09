@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.help
 
@@ -17,8 +18,9 @@ import kotlinx.coroutines.launch
  * State of a screen's help.
  *
  * @property showHelp whether the screen shows its [HelpSheet].
+ * @property initialCheckComplete whether the first-visit decision has been made.
  */
-data class HelpUiState(val showHelp: Boolean = false)
+data class HelpUiState(val showHelp: Boolean = false, val initialCheckComplete: Boolean = false)
 
 /**
  * Decides when a screen shows its help. The screen draws a [HelpSheet] while [HelpUiState.showHelp]
@@ -42,9 +44,8 @@ class HelpViewModel(
 
   init {
     viewModelScope.launch {
-      if (!repository.hasSeen(topic)) {
-        _uiState.update { it.copy(showHelp = true) }
-      }
+      val seen = repository.hasSeen(topic)
+      _uiState.update { it.copy(showHelp = it.showHelp || !seen, initialCheckComplete = true) }
     }
   }
 

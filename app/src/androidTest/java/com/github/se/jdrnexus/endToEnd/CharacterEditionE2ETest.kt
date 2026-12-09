@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.endToEnd
 
 import android.util.Log
@@ -97,7 +98,7 @@ class CharacterEditionE2ETest {
 
     val fileId = seedCharacter()
 
-    composeRule.onNodeWithTag(C.Tag.home_personal_space_button).performClick()
+    composeRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
     composeRule.waitForText("CHARACTER SHEET") // collect file from firestore
     composeRule.onNodeWithText("1 items").assertIsDisplayed()
 
@@ -171,7 +172,7 @@ class CharacterEditionE2ETest {
 
   private fun openPersonalSpace() {
     composeRule.waitForTag(C.Tag.home_title)
-    composeRule.onNodeWithTag(C.Tag.home_personal_space_button).performClick()
+    composeRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
     waitForContentDescription("Add item")
   }
 
