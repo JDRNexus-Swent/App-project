@@ -57,6 +57,8 @@ import com.github.se.jdrnexus.model.game.GameSessionRepository
 import com.github.se.jdrnexus.model.game.GameSessionRepositoryFirestore
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.GroupRepositoryFirestore
+import com.github.se.jdrnexus.model.image.ImageRepository
+import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
 import com.github.se.jdrnexus.model.notification.Notification
 import com.github.se.jdrnexus.model.notification.NotificationRepositoryProvider
@@ -97,6 +99,8 @@ import com.github.se.jdrnexus.ui.gameManagement.sessions.PlanSessionViewModel
 import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceScreen
 import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceViewModel
 import com.github.se.jdrnexus.ui.home.HomeScreen
+import com.github.se.jdrnexus.ui.image.ImageViewerScreen
+import com.github.se.jdrnexus.ui.image.ImageViewerViewModel
 import com.github.se.jdrnexus.ui.map.MapScreen
 import com.github.se.jdrnexus.ui.map.MapViewModel
 import com.github.se.jdrnexus.ui.notification.NotificationDestination
@@ -223,6 +227,15 @@ object ManageGroupRoute {
   fun createRoute(groupId: String): String = "manage_group/${Uri.encode(groupId)}"
 }
 
+/** Route of the full-screen viewer of one image file, from the personal or a group space. */
+object ImageViewerRoute {
+  const val route = "image_viewer/{fileId}"
+  const val fileIdArgument = "fileId"
+
+  /** Builds the route opening the image file [fileId] in the viewer. */
+  fun createRoute(fileId: String): String = "image_viewer/${Uri.encode(fileId)}"
+}
+
 /** Route of the screen where a group's Game Master plans, edits or cancels its next session. */
 object PlanSessionRoute {
   const val route = "plan_session/{groupId}"
@@ -279,6 +292,7 @@ fun JDRNexusApp(
     profileRepository: ProfileRepository? = null,
     soundboardEditViewModelFactory: ViewModelProvider.Factory? = null,
     plannedSessionRepository: PlannedSessionRepository? = null,
+    imageRepository: ImageRepository? = null,
 ) {
   val activeAuthViewModel = authViewModel ?: viewModel(factory = AuthViewModel.Factory)
   val activeAuthRepository = authRepository ?: AuthRepositoryFirebase()
@@ -351,13 +365,18 @@ fun JDRNexusApp(
               }
       )
   val openDocument: (JDRFile, String?) -> Unit = { document, groupId ->
-    activeEditFileViewModel.loadFile(document.id, groupId)
     when (document.type) {
-      DocumentType.CHARACTER -> navigation.navigate(AllRoutes.EditChar.name)
-      DocumentType.TEXT -> navigation.navigate(AllRoutes.EditLore.name)
+      DocumentType.CHARACTER -> {
+        activeEditFileViewModel.loadFile(document.id, groupId)
+        navigation.navigate(AllRoutes.EditChar.name)
+      }
+      DocumentType.TEXT -> {
+        activeEditFileViewModel.loadFile(document.id, groupId)
+        navigation.navigate(AllRoutes.EditLore.name)
+      }
+      DocumentType.IMAGE -> navigation.navigate(ImageViewerRoute.createRoute(document.id))
       DocumentType.FOLDER,
-      DocumentType.GROUP_ROOT,
-      DocumentType.IMAGE -> Unit
+      DocumentType.GROUP_ROOT -> Unit
     }
   }
   val openNotification: (Notification) -> Unit = { notification ->
@@ -942,6 +961,30 @@ fun JDRNexusApp(
                   backStackEntry.arguments?.getString(SoundboardEditRoute.soundboardIdArgument),
               onDone = { navigation.popBackStack() },
               onTabSelected = navigation::navigateToTab,
+          )
+        }
+
+        composable(route = ImageViewerRoute.route) { backStackEntry ->
+          val fileId =
+              requireNotNull(backStackEntry.arguments?.getString(ImageViewerRoute.fileIdArgument))
+          // Scoped to this entry: the loaded image survives rotation, and back returns to the
+          // folder it was opened from, whose screen keeps its own ViewModel.
+          val imageViewerViewModel: ImageViewerViewModel =
+              viewModel(
+                  factory =
+                      viewModelFactory {
+                        initializer {
+                          ImageViewerViewModel(
+                              fileId = fileId,
+                              imageRepository =
+                                  imageRepository ?: ImageRepositoryProvider.repository,
+                          )
+                        }
+                      }
+              )
+          ImageViewerScreen(
+              viewModel = imageViewerViewModel,
+              onBack = { navigation.popBackStack() },
           )
         }
 

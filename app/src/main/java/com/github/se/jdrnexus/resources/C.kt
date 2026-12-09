@@ -59,6 +59,9 @@ object C {
     const val edit_character_error = "edit_character_error"
     const val edit_character_save = "edit_character_save"
 
+    /** Tag of the remove button of the lore section with [sectionId]. */
+    fun editLoreRemoveSection(sectionId: String) = "remove_section_$sectionId"
+
     /** Tag of the name field of the character stat with [statId]. */
     fun editCharacterStatName(statId: String) = "stat_name_$statId"
 
@@ -116,6 +119,10 @@ object C {
     const val sign_out_unsynced_confirm = "sign_out_unsynced_confirm"
     const val personal_space_new_character = "personal_space_new_character"
     const val personal_space_new_lore = "personal_space_new_lore"
+    const val sort_order_button = "sort_order_button"
+
+    fun sortOrderOption(order: String) = "sort_order_option_$order"
+
     const val search_open = "document_search_open"
     const val search_query = "document_search_query"
     const val search_clear = "document_search_clear"
@@ -134,6 +141,10 @@ object C {
     const val image_leave_dialog = "image_leave_dialog"
     const val image_leave_confirm = "image_leave_confirm"
     const val image_leave_stay = "image_leave_stay"
+    const val image_viewer_loading = "image_viewer_loading"
+    const val image_viewer_picture = "image_viewer_picture"
+    const val image_viewer_error = "image_viewer_error"
+    const val image_viewer_retry = "image_viewer_retry"
     const val profile_retry = "profile_retry"
     const val profile_loading = "profile_loading"
     const val profile_saving = "profile_saving"
@@ -265,6 +276,7 @@ object C {
     const val workspace_create_item_folder = "create_item_folder"
     const val workspace_create_item_character = "create_item_character"
     const val workspace_create_item_text = "create_item_text"
+    const val workspace_create_item_image = "create_item_image"
     const val workspace_create_item_cancel = "create_item_cancel"
     const val workspace_add_file = "workspace_add_file"
     const val workspace_add_files_dialog = "add_files_dialog"
