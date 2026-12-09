@@ -170,6 +170,8 @@ data class GameManagementUiState(
  * @param connectivityRepository Tells whether the device is online.
  * @param plannedSessionRepository Provides the next session of each of the user's groups.
  * @param notificationRepository Tells a group's Game Master when the user joins it.
+ * @param profileRepository Only names the user in that join notification, with their profile name
+ *   as the members screen shows it.
  */
 class GameManagementViewModel(
     private val groupRepository: GroupRepository,
