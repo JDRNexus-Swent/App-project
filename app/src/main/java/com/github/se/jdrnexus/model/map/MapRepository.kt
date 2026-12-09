@@ -19,17 +19,22 @@ enum class DeviceLocationError {
  */
 class DeviceLocationException(val error: DeviceLocationError) : IOException()
 
-/** A campaign session's location and details needed by the map feature. */
+/**
+ * A campaign session's location and details needed by the map feature.
+ *
+ * @property description The group's description, as copied into the public listing; "" when the
+ *   listing has none.
+ */
 data class MapGame(
     val id: String,
     val latitude: Double,
     val longitude: Double,
     val title: String,
     val gameMasterName: String,
-    val gameSystem: String,
     val dateTime: LocalDateTime,
     val availableSeats: Int,
     val distanceKm: Double? = null,
+    val description: String = "",
 )
 
 /** A geographic point returned by city search or device location. */

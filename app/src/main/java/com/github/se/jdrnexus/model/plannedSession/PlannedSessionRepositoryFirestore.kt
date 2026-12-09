@@ -9,8 +9,8 @@ import com.github.se.jdrnexus.model.firestore.safeFirestoreRequest
 import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.AVAILABLE_SEATS_FIELD
 import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.COORDINATES_FIELD
 import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.DATE_FIELD
+import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.DESCRIPTION_FIELD
 import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.GAME_MASTER_NAME_FIELD
-import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.GAME_SYSTEM_FIELD
 import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.GEOHASH_FIELD
 import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.MAP_SESSIONS_COLLECTION
 import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.TITLE_FIELD
@@ -41,7 +41,8 @@ import kotlinx.coroutines.tasks.await
  * The signed-in user comes from [authRepository]. The Game Master's name is their profile name from
  * [profileRepository], else their sign-up name, else [DEFAULT_GAME_MASTER_NAME], so the Map never
  * drops the listing for a blank name. The group name and the Game Master's name are cut to
- * [PlannedSession.MAX_TEXT_LENGTH] characters before they are stored. Dates are converted in
+ * [PlannedSession.MAX_TEXT_LENGTH] characters before they are stored. The listing also copies the
+ * group's description, cut to [PlannedSession.MAX_DESCRIPTION_LENGTH]. Dates are converted in
  * [zoneId]; [now] decides which sessions have already started.
  */
 class PlannedSessionRepositoryFirestore(
@@ -86,56 +87,58 @@ class PlannedSessionRepositoryFirestore(
     val user =
         authRepository.authState.firstOrNull()
             ?: throw PlannedSessionException(PlannedSessionError.PERMISSION_DENIED)
-    val groupName =
-        groups
-            .document(session.groupId)
-            .get()
-            .await()
-            .getString(NAME_FIELD)
-            .orEmpty()
-            .take(PlannedSession.MAX_TEXT_LENGTH)
     val gameMasterName = gameMasterName(user).take(PlannedSession.MAX_TEXT_LENGTH)
     val start = session.dateTime.atZone(zoneId).toInstant()
     val dateTime = Timestamp(start.epochSecond, start.nano)
     val coordinates = GeoPoint(session.latitude, session.longitude)
 
-    // The session and its listing change together: nothing is half-saved.
-    val batch = firestore.batch()
-    batch.set(
-        sessionRef(session.groupId),
-        mapOf(
-            DATE_FIELD to dateTime,
-            PLACE_NAME_FIELD to session.placeName,
-            COORDINATES_FIELD to coordinates,
-            GAME_SYSTEM_FIELD to session.gameSystem,
-            FREE_SEATS_FIELD to session.freeSeats,
-            SHOW_ON_MAP_FIELD to session.showOnMap,
-            GROUP_NAME_FIELD to groupName,
-            GAME_MASTER_NAME_FIELD to gameMasterName,
-        ),
-    )
-    val listing = listingRef(session.groupId)
-    if (session.showOnMap) {
-      batch.set(
-          listing,
-          mapOf(
-              COORDINATES_FIELD to coordinates,
-              GEOHASH_FIELD to
-                  GeoFireUtils.getGeoHashForLocation(
-                      GeoLocation(session.latitude, session.longitude)
-                  ),
-              DATE_FIELD to dateTime,
-              TITLE_FIELD to groupName,
-              GAME_MASTER_NAME_FIELD to gameMasterName,
-              GAME_SYSTEM_FIELD to session.gameSystem,
-              AVAILABLE_SEATS_FIELD to session.freeSeats,
-              PLACE_NAME_FIELD to session.placeName,
-          ),
-      )
-    } else {
-      batch.delete(listing)
-    }
-    batch.commit().await()
+    // The session and its listing change together: nothing is half-saved. The group is read in the
+    // same transaction: if it changes before the commit, Firestore runs it again, so the listing
+    // always holds the group's current name and description.
+    firestore
+        .runTransaction { transaction ->
+          val group = transaction.get(groups.document(session.groupId))
+          val groupName = group.getString(NAME_FIELD).orEmpty().take(PlannedSession.MAX_TEXT_LENGTH)
+          val description =
+              group
+                  .getString(GROUP_DESCRIPTION_FIELD)
+                  .orEmpty()
+                  .take(PlannedSession.MAX_DESCRIPTION_LENGTH)
+          transaction.set(
+              sessionRef(session.groupId),
+              mapOf(
+                  DATE_FIELD to dateTime,
+                  PLACE_NAME_FIELD to session.placeName,
+                  COORDINATES_FIELD to coordinates,
+                  FREE_SEATS_FIELD to session.freeSeats,
+                  SHOW_ON_MAP_FIELD to session.showOnMap,
+                  GROUP_NAME_FIELD to groupName,
+                  GAME_MASTER_NAME_FIELD to gameMasterName,
+              ),
+          )
+          val listing = listingRef(session.groupId)
+          if (session.showOnMap) {
+            transaction.set(
+                listing,
+                mapOf(
+                    COORDINATES_FIELD to coordinates,
+                    GEOHASH_FIELD to
+                        GeoFireUtils.getGeoHashForLocation(
+                            GeoLocation(session.latitude, session.longitude)
+                        ),
+                    DATE_FIELD to dateTime,
+                    TITLE_FIELD to groupName,
+                    GAME_MASTER_NAME_FIELD to gameMasterName,
+                    DESCRIPTION_FIELD to description,
+                    AVAILABLE_SEATS_FIELD to session.freeSeats,
+                    PLACE_NAME_FIELD to session.placeName,
+                ),
+            )
+          } else {
+            transaction.delete(listing)
+          }
+        }
+        .await()
   }
 
   override suspend fun cancelNextSession(groupId: String): Result<Unit> = sessionRequest {
@@ -174,7 +177,6 @@ class PlannedSessionRepositoryFirestore(
         placeName = get(PLACE_NAME_FIELD) as? String ?: return null,
         latitude = point.latitude,
         longitude = point.longitude,
-        gameSystem = get(GAME_SYSTEM_FIELD) as? String ?: return null,
         freeSeats = (get(FREE_SEATS_FIELD) as? Number)?.toInt() ?: return null,
         showOnMap = get(SHOW_ON_MAP_FIELD) as? Boolean ?: return null,
         groupName = get(GROUP_NAME_FIELD) as? String ?: "",
@@ -204,6 +206,7 @@ class PlannedSessionRepositoryFirestore(
     private const val DEFAULT_GAME_MASTER_NAME = "Game Master"
     private const val GROUPS_COLLECTION = "campaign_groups"
     private const val NAME_FIELD = "name"
+    private const val GROUP_DESCRIPTION_FIELD = "description"
     private const val PLACE_NAME_FIELD = "placeName"
     private const val FREE_SEATS_FIELD = "freeSeats"
     private const val SHOW_ON_MAP_FIELD = "showOnMap"

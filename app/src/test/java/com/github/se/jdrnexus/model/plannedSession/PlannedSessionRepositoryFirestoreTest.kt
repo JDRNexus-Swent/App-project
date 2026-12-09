@@ -65,7 +65,6 @@ class PlannedSessionRepositoryFirestoreTest {
           placeName = "Lausanne",
           latitude = 46.52,
           longitude = 6.63,
-          gameSystem = "Pathfinder",
           freeSeats = 2,
           showOnMap = true,
       )
@@ -77,7 +76,6 @@ class PlannedSessionRepositoryFirestoreTest {
           "dateTime" to Timestamp(Instant.parse("2026-11-05T18:30:00Z").epochSecond, 0),
           "placeName" to "Lausanne",
           "coordinates" to GeoPoint(46.52, 6.63),
-          "gameSystem" to "Pathfinder",
           "freeSeats" to 2L,
           "showOnMap" to true,
           "groupName" to GROUP_NAME,
@@ -169,7 +167,7 @@ class PlannedSessionRepositoryFirestoreTest {
             "dateTime",
             "title",
             "gameMasterName",
-            "gameSystem",
+            "description",
             "availableSeats",
             "placeName",
         ),
@@ -184,7 +182,6 @@ class PlannedSessionRepositoryFirestoreTest {
             longitude = 6.63,
             title = GROUP_NAME,
             gameMasterName = PROFILE_NAME,
-            gameSystem = "Pathfinder",
             dateTime = LocalDateTime.of(2026, 11, 5, 18, 30),
             availableSeats = 2,
             distanceKm = 0.0,
@@ -287,7 +284,6 @@ class PlannedSessionRepositoryFirestoreTest {
             "dateTime" to "tomorrow",
             "coordinates" to "Lausanne",
             "placeName" to 42L,
-            "gameSystem" to 42L,
             "freeSeats" to "two",
             "showOnMap" to "yes",
         )
@@ -374,6 +370,43 @@ class PlannedSessionRepositoryFirestoreTest {
     assertEquals(gameMasterName, storedSession()?.get("gameMasterName"))
     assertEquals(groupName, storedListing()?.get("title"))
     assertEquals(gameMasterName, storedListing()?.get("gameMasterName"))
+  }
+
+  @Test
+  fun savingCopiesTheGroupDescriptionIntoTheListingShortenedToTheMaximumLength() = runBlocking {
+    FirebaseEmulatorTestUtils.writeGroupBypassingRules(
+        gm,
+        groupId,
+        GM_ID,
+        listOf(GM_ID, PLAYER_ID),
+        GROUP_NAME,
+        description = "d".repeat(600),
+    )
+
+    assertEquals(Result.success(Unit), repository.saveNextSession(session))
+
+    assertEquals("d".repeat(500), storedListing()?.get("description"))
+    assertEquals(false, storedSession()?.containsKey("description"))
+  }
+
+  @Test
+  fun aGroupWithoutNameOrDescriptionIsCopiedAsEmptyTexts() = runBlocking {
+    // A group created before descriptions existed has no description field.
+    FirebaseEmulatorTestUtils.writeBypassingRules(
+        gm,
+        "campaign_groups/$groupId",
+        mapOf(
+            "id" to groupId,
+            "gameMasterId" to GM_ID,
+            "participantIds" to listOf(GM_ID, PLAYER_ID),
+        ),
+    )
+
+    assertEquals(Result.success(Unit), repository.saveNextSession(session))
+
+    assertEquals("", storedListing()?.get("description"))
+    assertEquals("", storedListing()?.get("title"))
+    assertEquals("", storedSession()?.get("groupName"))
   }
 
   @Test

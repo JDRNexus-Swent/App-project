@@ -26,7 +26,6 @@ data class PlannedSession(
     val placeName: String,
     val latitude: Double,
     val longitude: Double,
-    val gameSystem: String,
     val freeSeats: Int,
     val showOnMap: Boolean,
     val groupName: String = "",
@@ -34,10 +33,9 @@ data class PlannedSession(
 ) {
 
   /**
-   * Checks that the session can be stored: a group id, a place and a game system that are not
-   * blank, a game system of at most [MAX_TEXT_LENGTH] characters, a place of at most
-   * [MAX_PLACE_LENGTH], coordinates on the globe, and no negative seats. A date in the past is not
-   * checked here, because only the caller knows the current time.
+   * Checks that the session can be stored: a group id and a place that are not blank, a place of at
+   * most [MAX_PLACE_LENGTH] characters, coordinates on the globe, and no negative seats. A date in
+   * the past is not checked here, because only the caller knows the current time.
    *
    * @return success, or a [PlannedSessionException] with [PlannedSessionError.INVALID_SESSION] when
    *   any check fails, without saying which.
@@ -46,8 +44,6 @@ data class PlannedSession(
     val valid =
         groupId.isNotBlank() &&
             placeName.isNotBlank() &&
-            gameSystem.isNotBlank() &&
-            gameSystem.length <= MAX_TEXT_LENGTH &&
             placeName.length <= MAX_PLACE_LENGTH &&
             latitude in -90.0..90.0 &&
             longitude in -180.0..180.0 &&
@@ -58,11 +54,16 @@ data class PlannedSession(
 
   companion object {
     /**
-     * Longest game system, group name and Game Master name, in characters. The `map_sessions` rule
-     * in `firestore.rules` applies the same limit to the listing's `title`, `gameMasterName` and
-     * `gameSystem`.
+     * Longest group name and Game Master name, in characters. The `map_sessions` rule in
+     * `firestore.rules` applies the same limit to the listing's `title` and `gameMasterName`.
      */
     const val MAX_TEXT_LENGTH = 100
+
+    /**
+     * Longest group description copied to the listing, in characters. The `map_sessions` rule
+     * applies the same limit.
+     */
+    const val MAX_DESCRIPTION_LENGTH = 500
 
     /** Longest place name, in characters. The `map_sessions` rule applies the same limit. */
     const val MAX_PLACE_LENGTH = 200

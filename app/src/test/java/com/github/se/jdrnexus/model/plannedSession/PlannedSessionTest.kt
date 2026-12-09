@@ -15,7 +15,6 @@ class PlannedSessionTest {
           placeName = "Lausanne",
           latitude = 46.52,
           longitude = 6.63,
-          gameSystem = "D&D 5e",
           freeSeats = 0,
           showOnMap = true,
       )
@@ -37,7 +36,6 @@ class PlannedSessionTest {
   fun blankTextFieldsAreInvalid() {
     assertInvalid(valid.copy(groupId = " "))
     assertInvalid(valid.copy(placeName = ""))
-    assertInvalid(valid.copy(gameSystem = "  "))
   }
 
   @Test
@@ -51,14 +49,6 @@ class PlannedSessionTest {
     assertInvalid(valid.copy(latitude = -90.1))
     assertInvalid(valid.copy(longitude = 180.1))
     assertInvalid(valid.copy(longitude = -180.1))
-  }
-
-  @Test
-  fun aGameSystemIsValidUpToTheMaximumLength() {
-    assertTrue(
-        valid.copy(gameSystem = "g".repeat(PlannedSession.MAX_TEXT_LENGTH)).validate().isSuccess
-    )
-    assertInvalid(valid.copy(gameSystem = "g".repeat(PlannedSession.MAX_TEXT_LENGTH + 1)))
   }
 
   @Test
