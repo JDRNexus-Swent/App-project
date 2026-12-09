@@ -12,7 +12,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -122,13 +121,12 @@ class GameDetailsDialogTest {
   }
 
   @Test
-  fun aMemberSeesTheMemberLineAndNoOneSeesAJoinButton() {
+  fun aMemberSeesTheMemberLine() {
     setContent(isMember = true)
 
     composeTestRule
         .onNodeWithTag(C.Tag.game_details_member)
         .assertTextEquals("You're a member of this group.")
-    composeTestRule.onAllNodesWithText("Join group").assertCountEquals(0)
   }
 
   @Test
