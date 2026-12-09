@@ -59,7 +59,7 @@ import com.github.se.jdrnexus.model.game.GameSessionRepositoryFirestore
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.GroupRepositoryFirestore
 import com.github.se.jdrnexus.model.group.RecentGroupsRepository
-import com.github.se.jdrnexus.model.group.RecentGroupsRepositoryProvider
+import com.github.se.jdrnexus.model.group.RecentGroupsRepositorySharedPreferences
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
 import com.github.se.jdrnexus.model.notification.Notification
 import com.github.se.jdrnexus.model.notification.NotificationRepositoryProvider
@@ -92,7 +92,6 @@ import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel
 import com.github.se.jdrnexus.ui.game.player.GameScreenPlayer
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementScreen
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewModel
-import com.github.se.jdrnexus.ui.gameManagement.campaigns.GroupLoadState
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GroupRole
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupManagementScreen
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupManagementViewModel
@@ -328,7 +327,7 @@ fun JDRNexusApp(
           ?: remember(context) { ConnectivityRepositoryProvider.repository(context) }
   val activeRecentGroupsRepository =
       recentGroupsRepository
-          ?: remember(context) { RecentGroupsRepositoryProvider.repository(context) }
+          ?: remember(context) { RecentGroupsRepositorySharedPreferences(context) }
   // Factory of the GameManagementViewModel that Home and Campaigns each create when no
   // gameManagementViewModel is injected.
   val gameManagementViewModelFactory = viewModelFactory {
@@ -510,18 +509,13 @@ fun JDRNexusApp(
               recentGroups = { enabled ->
                 RecentGroupsSection(
                     groups = gameManagementState.recentGroups,
-                    // The groups are listed in a fixed order only once the opened ids are known.
-                    loadState =
-                        if (
-                            gameManagementState.recentGroupIds == null &&
-                                gameManagementState.loadState == GroupLoadState.Success
-                        )
-                            GroupLoadState.Loading
-                        else gameManagementState.loadState,
+                    loadState = gameManagementState.recentGroupsLoadState,
                     enabled = enabled,
                     onManage = { groupId ->
-                      homeGameManagementViewModel.openGroup(groupId)
-                      navigation.navigate(CampaignsRoute.createRoute(groupId))
+                      navigation.navigate(
+                          route = CampaignsRoute.createRoute(groupId),
+                          onNavigated = { homeGameManagementViewModel.openGroup(groupId) },
+                      )
                     },
                 )
               },
@@ -659,14 +653,22 @@ fun JDRNexusApp(
         ) { backStackEntry ->
           val activeGameManagementViewModel =
               gameManagementViewModel ?: viewModel(factory = gameManagementViewModelFactory)
+          fun openCampaignDestination(groupId: String, route: String) {
+            if (navController.currentBackStackEntry != backStackEntry) return
+            navigation.navigate(
+                route = route,
+                onNavigated = { activeGameManagementViewModel.openGroup(groupId) },
+            ) {
+              launchSingleTop = true
+            }
+          }
+
           GameManagementScreen(
               gameManagementViewModel = activeGameManagementViewModel,
               focusGroupId = backStackEntry.arguments?.getString(CampaignsRoute.groupIdArgument),
               profilePictureUrl = rememberProfilePictureUrl(activeProfilePictureViewModel),
               onEnterWorkspace = { groupId ->
-                navigation.navigate(GroupWorkspaceRoute.createRoute(groupId)) {
-                  launchSingleTop = true
-                }
+                openCampaignDestination(groupId, GroupWorkspaceRoute.createRoute(groupId))
               },
               onPlay = { groupId, role ->
                 val route =
@@ -674,7 +676,7 @@ fun JDRNexusApp(
                       GroupRole.GAME_MASTER -> GameMasterRoute.createRoute(groupId)
                       GroupRole.PLAYER -> GamePlayerRoute.createRoute(groupId)
                     }
-                navigation.navigate(route) { launchSingleTop = true }
+                openCampaignDestination(groupId, route)
               },
               onManageGroup = { groupId ->
                 navigation.navigate(ManageGroupRoute.createRoute(groupId)) {

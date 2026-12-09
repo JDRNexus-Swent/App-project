@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -32,7 +33,7 @@ import com.github.se.jdrnexus.ui.gameManagement.campaigns.RoleBadge
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.UserGroup
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
 
-/** Below this width, the Manage button sits under the group name and role. */
+/** Minimum width for an inline Manage button at the default font scale. */
 private val MIN_INLINE_MANAGE_WIDTH = 240.dp
 
 /**
@@ -60,7 +61,8 @@ internal fun RecentGroupsSection(
         )
     GroupLoadState.Success ->
         BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-          val stackManage = maxWidth < MIN_INLINE_MANAGE_WIDTH
+          val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+          val stackManage = maxWidth < MIN_INLINE_MANAGE_WIDTH * fontScale
           Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             groups.forEach { RecentGroupRow(it, enabled, onManage, stackManage) }
           }

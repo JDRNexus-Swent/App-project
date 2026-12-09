@@ -1,19 +1,26 @@
+// Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.group
 
 import android.content.Context
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 
 // Robolectric clears the shared preferences before each test: every test starts from an empty
 // recent_groups file.
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class RecentGroupsRepositorySharedPreferencesTest {
   private val context = ApplicationProvider.getApplicationContext<Context>()
@@ -86,17 +93,23 @@ class RecentGroupsRepositorySharedPreferencesTest {
   }
 
   @Test
-  fun observeFollowsLaterOpens() = runTest {
-    val repository = repository()
-    repository.open(USER, "a")
+  fun activeObserverReceivesAnOpeningFromAnotherInstance() = runTest {
+    val observer = repository()
+    val writer = repository()
+    writer.open(USER, "a")
     val seen = mutableListOf<List<String>>()
-    val first = repository.observe(USER)
-    // The first emission is the stored list.
-    seen += first.first()
+    backgroundScope.launch { observer.observe(USER).collect { seen += it } }
+    runCurrent()
+    assertEquals(listOf(listOf("a")), seen)
 
-    repository.open(USER, "b")
-    seen += first.first()
+    writer.open("another-user", "x")
+    shadowOf(Looper.getMainLooper()).idle()
+    runCurrent()
+    assertEquals(listOf(listOf("a")), seen)
 
+    writer.open(USER, "b")
+    shadowOf(Looper.getMainLooper()).idle()
+    runCurrent()
     assertEquals(listOf(listOf("a"), listOf("b", "a")), seen)
   }
 

@@ -1,17 +1,19 @@
+// Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.group
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.core.content.edit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /** Name of the preferences file where [RecentGroupsRepositorySharedPreferences] keeps its lists. */
@@ -23,9 +25,8 @@ private const val ID_SEPARATOR = "/"
 /**
  * [RecentGroupsRepository] kept in the app's preferences on this device: one string per user id
  * holding that user's group ids, newest first, joined by "/". The file is read and written on
- * [ioDispatcher], off the main thread. The lists loaded so far are also kept in memory, and
- * [observe] follows them, so every collector of this instance sees an [open] made through it. Use
- * one instance for the whole process ([RecentGroupsRepositoryProvider]).
+ * [ioDispatcher], off the main thread. Collectors follow changes to the same preferences file,
+ * including writes made through a different repository instance.
  */
 class RecentGroupsRepositorySharedPreferences(
     context: Context,
@@ -37,29 +38,31 @@ class RecentGroupsRepositorySharedPreferences(
           Context.MODE_PRIVATE,
       )
 
-  /** The lists read or written so far, by user id; changed only while holding [lock]. */
-  private val lists = MutableStateFlow<Map<String, List<String>>>(emptyMap())
-  private val lock = Any()
-
-  override fun observe(userId: String): Flow<List<String>> = flow {
-    withContext(ioDispatcher) {
-      synchronized(lock) {
-        if (userId !in lists.value) lists.update { it + (userId to read(userId)) }
-      }
+  override fun observe(userId: String): Flow<List<String>> = callbackFlow {
+    val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+      if (key == userId || key == null) trySend(Unit)
     }
-    emitAll(lists.map { it.getValue(userId) }.distinctUntilChanged())
+    preferences.registerOnSharedPreferenceChangeListener(listener)
+    trySend(Unit)
+    awaitClose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
   }
+      .conflate()
+      .map { read(userId) }
+      .distinctUntilChanged()
+      .flowOn(ioDispatcher)
 
   override suspend fun open(userId: String, groupId: String) {
     withContext(ioDispatcher) {
-      synchronized(lock) {
-        // Reads the file when this user's list was not loaded yet, so it is extended, not replaced.
-        val current = lists.value[userId] ?: read(userId)
-        val updated = current.withOpened(groupId)
+      synchronized(writeLock) {
+        val updated = read(userId).withOpened(groupId)
         preferences.edit { putString(userId, updated.joinToString(ID_SEPARATOR)) }
-        lists.update { it + (userId to updated) }
       }
     }
+  }
+
+  private companion object {
+    // SharedPreferences protects individual operations. The read and write must stay together.
+    val writeLock = Any()
   }
 
   /** The stored ids of [userId], newest first; empty when nothing is stored. */

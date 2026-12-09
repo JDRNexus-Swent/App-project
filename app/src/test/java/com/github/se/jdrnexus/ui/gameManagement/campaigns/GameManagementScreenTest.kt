@@ -548,12 +548,14 @@ class GameManagementScreenTest {
       holder: MutableState<GameManagementUiState> = mutableStateOf(uiState),
       focusGroupId: String? = "g9",
       pauseClock: Boolean = true,
+      showHelp: MutableState<Boolean> = mutableStateOf(false),
   ) {
     composeTestRule.mainClock.autoAdvance = !pauseClock
     setContent(
         uiState = uiState,
         isOnline = mutableStateOf(isOnline),
         uiStateHolder = holder,
+        showHelpState = showHelp,
         focusGroupId = focusGroupId,
     )
     if (pauseClock) composeTestRule.mainClock.advanceTimeBy(FRAME_MILLIS)
@@ -681,6 +683,20 @@ class GameManagementScreenTest {
   }
 
   @Test
+  fun highlightsOnlyAfterHelpClosesEvenIfHelpStaysOpenLongerThanTheFade() {
+    val help = mutableStateOf(true)
+    setFocusedContent(showHelp = help)
+
+    composeTestRule.mainClock.advanceTimeBy(2_500)
+    focusBorder(9).assertDoesNotExist()
+
+    composeTestRule.runOnIdle { help.value = false }
+    composeTestRule.mainClock.advanceTimeBy(FRAME_MILLIS * 2)
+    assertJumpedToNine()
+    focusBorder(9).assertExists()
+  }
+
+  @Test
   fun onlyTheFocusedCardIsBordered() {
     setFocusedContent()
 
@@ -699,6 +715,7 @@ class GameManagementScreenTest {
       onRetryLoad: () -> Unit = {},
       onDismissSuccess: () -> Unit = {},
       showHelp: Boolean = false,
+      showHelpState: MutableState<Boolean> = mutableStateOf(showHelp),
       onHelpClick: () -> Unit = {},
       isOnline: MutableState<Boolean> = mutableStateOf(true),
       onProfileClick: (() -> Unit)? = null,
@@ -730,7 +747,7 @@ class GameManagementScreenTest {
             invitationVM = RecordingInvitationVM(),
             onTabSelected = {},
             isOnline = isOnline.value,
-            showHelp = showHelp,
+            showHelp = showHelpState.value,
             onHelpClick = onHelpClick,
             onProfileClick = onProfileClick,
             profilePictureUrl = profilePictureUrl,

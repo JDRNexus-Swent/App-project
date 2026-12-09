@@ -4,10 +4,12 @@ package com.github.se.jdrnexus.ui.home
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.group.CampaignGroup
@@ -87,6 +90,29 @@ class RecentGroupsSectionTest {
       SampleAppTheme {
         Box(Modifier.width(180.dp)) {
           RecentGroupsSection(groups.take(1), GroupLoadState.Success, enabled = true, onManage = {})
+        }
+      }
+    }
+
+    val role = composeTestRule.onNodeWithText("GameMaster").getUnclippedBoundsInRoot()
+    val manage = composeTestRule.bounds(C.Tag.recentGroupManage("a"))
+    assertTrue(role.bottom <= manage.top)
+  }
+
+  @Test
+  fun largerTextPutsManageBelowTheBadgeEvenOnAWiderCard() {
+    composeTestRule.setContent {
+      val density = LocalDensity.current.density
+      CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
+        SampleAppTheme {
+          Box(Modifier.width(300.dp)) {
+            RecentGroupsSection(
+                groups.take(1),
+                GroupLoadState.Success,
+                enabled = true,
+                onManage = {},
+            )
+          }
         }
       }
     }

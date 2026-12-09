@@ -113,10 +113,10 @@ sealed interface GroupLoadState {
 }
 
 /**
- * Read-only state consumed by the group-management screen.
+ * Read-only state for Campaigns and Home.
  *
- * The screen can collect [GameManagementViewModel.uiState] and render [loadState] alongside the
- * [groups] list. Each row includes its [UserGroup.role].
+ * Campaigns renders [loadState] and [groups]. Home uses [recentGroupsLoadState] and
+ * [recentGroups] for the Recent groups section. Each group includes the current user's role.
  */
 data class GameManagementUiState(
     val groups: List<UserGroup> = emptyList(),
@@ -144,6 +144,12 @@ data class GameManagementUiState(
       val openedGroups = opened.mapNotNull(byId::get)
       return (openedGroups + (groups - openedGroups.toSet())).take(RECENT_GROUPS_SHOWN)
     }
+
+  /** Waits for saved openings before Home can display groups in their final order. */
+  val recentGroupsLoadState: GroupLoadState
+    get() =
+        if (loadState == GroupLoadState.Success && recentGroupIds == null) GroupLoadState.Loading
+        else loadState
 
   /** Compatibility state consumed by the Game Management screen. */
   val isCreatingGroup: Boolean
@@ -197,7 +203,7 @@ class GameManagementViewModel(
   /** The one active group subscription; canceled when the user changes, signs out, or retries. */
   private var groupsJob: Job? = null
 
-  /** The one active subscription to the opened groups; stopped with [groupsJob]. */
+  /** Observes the current account's recent IDs. A group-load retry keeps this subscription. */
   private var recentJob: Job? = null
 
   private var createJob: Job? = null
@@ -265,8 +271,8 @@ class GameManagementViewModel(
   }
 
   /**
-   * Records that the user opened the group [groupId], so it comes first in
-   * [GameManagementUiState.recentGroups]. Ignored while signed out.
+   * Records an opening for the current account. Home ranks the group first while the user is
+   * still a member. Calls while signed out are ignored.
    */
   fun openGroup(groupId: String) {
     val userId = currentUserId ?: return

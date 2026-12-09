@@ -36,14 +36,11 @@ private const val FOCUS_BORDER_FADE_MILLIS = 2_000
 private const val CAMPAIGN_HEADER_ITEM_COUNT = 1
 
 /**
- * Jumps [listState] to the card of [focusGroupId], once, and starts [borderAlpha]'s fade. Waits
- * while [loadState] is not [GroupLoadState.Success], so Retry then jumps. The jump is instant, not
- * animated. A group missing from [groups] leaves the list where it is. Either way the focus is used
- * up: it is saved, so neither a rotation nor coming back from another screen jumps again. Does
- * nothing when [focusGroupId] is null.
+ * Jumps [listState] to [focusGroupId] after [loadState] reaches [GroupLoadState.Success].
+ * A missing group leaves the list where it is. A null ID leaves the list alone.
  *
- * The effect runs after the composition that brought the groups into the list, so the list already
- * has the card to scroll to.
+ * A successful jump queues the [borderAlpha] fade until [allowHighlight] is true.
+ * Saved state keeps the jump from repeating and preserves any pending fade across recreation.
  */
 @Composable
 internal fun CampaignCardFocusEffect(
@@ -52,16 +49,25 @@ internal fun CampaignCardFocusEffect(
     groups: List<UserGroup>,
     listState: LazyListState,
     borderAlpha: Animatable<Float, AnimationVector1D>,
+    allowHighlight: Boolean,
 ) {
   var used by rememberSaveable(focusGroupId) { mutableStateOf(false) }
-  // The fade has its own scope: it must not restart when the groups change during the two seconds.
+  var highlightPending by rememberSaveable(focusGroupId) { mutableStateOf(false) }
   val fadeScope = rememberCoroutineScope()
+
   LaunchedEffect(focusGroupId, loadState, groups) {
     if (focusGroupId == null || used || loadState != GroupLoadState.Success) return@LaunchedEffect
-    used = true
     val index = groups.indexOfFirst { it.group.id == focusGroupId }
-    if (index < 0) return@LaunchedEffect
-    listState.scrollToItem(CAMPAIGN_HEADER_ITEM_COUNT + index)
+    if (index >= 0) {
+      listState.scrollToItem(CAMPAIGN_HEADER_ITEM_COUNT + index)
+      highlightPending = true
+    }
+    used = true
+  }
+
+  LaunchedEffect(focusGroupId, highlightPending, allowHighlight) {
+    if (focusGroupId == null || !highlightPending || !allowHighlight) return@LaunchedEffect
+    highlightPending = false
     fadeScope.launch {
       borderAlpha.snapTo(1f)
       borderAlpha.animateTo(0f, tween(FOCUS_BORDER_FADE_MILLIS, easing = LinearEasing))

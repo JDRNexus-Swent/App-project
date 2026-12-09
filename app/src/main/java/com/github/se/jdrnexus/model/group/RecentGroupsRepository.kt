@@ -1,9 +1,13 @@
+// Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.group
 
 import kotlinx.coroutines.flow.Flow
 
-/** How many opened groups a [RecentGroupsRepository] remembers for each user. */
+/**
+ * History size per account. Keeping more IDs than Home shows lets it skip groups the user left
+ * and still fill the visible list with previously opened groups.
+ */
 const val MAX_STORED_RECENT_GROUPS = 10
 
 /**
@@ -14,7 +18,7 @@ const val MAX_STORED_RECENT_GROUPS = 10
 interface RecentGroupsRepository {
   /**
    * The ids of the groups [userId] opened, newest first, at most [MAX_STORED_RECENT_GROUPS]. Emits
-   * the remembered list first (empty when none) and again after each [open] for that user.
+   * the remembered list first (empty when none), then follows changes for that user.
    */
   fun observe(userId: String): Flow<List<String>>
 

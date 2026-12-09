@@ -1854,6 +1854,7 @@ class MainActivityNavigationTest {
     showApp(
         groupRepository = FakeUserGroupsRepository(mapOf("user-1" to twelveCampGroups)),
         recentGroupsRepository = FakeRecentGroupsRepository(recent),
+        gameSessionRepository = NavigationGameSessionRepository(),
     )
     signIn()
     waitForTag(C.Tag.recentGroupRow("g11"))
@@ -1903,6 +1904,40 @@ class MainActivityNavigationTest {
     waitForTag(C.Tag.recentGroupRow("g9"))
     assertTrue(
         composeTestRule.bounds(C.Tag.recentGroupRow("g9")).top <
+            composeTestRule.bounds(C.Tag.recentGroupRow("g11")).top
+    )
+  }
+
+  @Test
+  fun playingACampaignOutsideTheRecentListMovesItToTheTop() {
+    openCampaignFromRecentGroupsTest(C.Tag.play_button)
+    waitForTag(C.Tag.game_gm_start_game)
+    returnFromCampaignAndCheckRecentOrder()
+  }
+
+  @Test
+  fun enteringAWorkspaceOutsideTheRecentListMovesItToTheTop() {
+    openCampaignFromRecentGroupsTest(C.Tag.enter_workspace_button)
+    waitForTagToDisappear(C.Tag.enter_workspace_button)
+    returnFromCampaignAndCheckRecentOrder()
+  }
+
+  private fun openCampaignFromRecentGroupsTest(actionTag: String) {
+    showHomeWithRecentGroups()
+    composeTestRule.onNodeWithTag(C.Tag.recentGroupRow("g1")).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
+    waitForTag(C.Tag.help_sheet)
+    closeHelpWithGotIt()
+    composeTestRule.onAllNodesWithTag(actionTag)[0].performClick()
+  }
+
+  private fun returnFromCampaignAndCheckRecentOrder() {
+    Espresso.pressBack()
+    waitForTag(C.Tag.play_button)
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
+    waitForTag(C.Tag.recentGroupRow("g1"))
+    assertTrue(
+        composeTestRule.bounds(C.Tag.recentGroupRow("g1")).top <
             composeTestRule.bounds(C.Tag.recentGroupRow("g11")).top
     )
   }

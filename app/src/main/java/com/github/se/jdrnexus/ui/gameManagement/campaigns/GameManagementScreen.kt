@@ -143,7 +143,8 @@ internal fun gameManagementColors(): GameManagementColors {
  * itself on the first visit on this device, then when the top bar's help button is tapped. The top
  * bar's profile button, shown only when [onProfileClick] is given, invokes it and shows
  * [profilePictureUrl], the signed-in user's picture (empty for none). A [focusGroupId] opens the
- * list on that group's card, marked with a border that fades out.
+ * list on that group's card. A border fades out after the first-visit help check finishes and
+ * any open help sheet closes.
  */
 @Composable
 fun GameManagementScreen(
@@ -186,6 +187,7 @@ fun GameManagementScreen(
       onTabSelected = onTabSelected,
       isOnline = isOnline,
       showHelp = helpState.showHelp,
+      allowFocusHighlight = helpState.initialCheckComplete && !helpState.showHelp,
       onHelpClick = helpViewModel::onHelpClicked,
       onHelpDismiss = helpViewModel::onHelpDismissed,
       onProfileClick = onProfileClick,
@@ -203,6 +205,7 @@ fun GameManagementScreen(
  * @param isOnline whether the device is online. Offline, creating, joining and inviting need the
  *   server, so their buttons are disabled with a "Needs a connection" line; the groups stay
  *   visible.
+ * @param allowFocusHighlight whether first-visit help has been checked and is closed.
  * @param showHelp whether the help sheet with [campaignHelpPages] is shown.
  * @param onHelpClick called by the top bar's help button.
  * @param onHelpDismiss called once the help sheet has been closed.
@@ -210,8 +213,8 @@ fun GameManagementScreen(
  * @param profilePictureUrl the signed-in user's picture shown by the profile button; empty for
  *   none.
  * @param renderDialogsAsWindow whether dialogs open in their own window; tests render them inline.
- * @param focusGroupId the group whose card the list jumps to, with a border that fades out, once
- *   its groups are loaded; null opens the list at the top.
+ * @param focusGroupId the group whose card the list jumps to once the groups load. Its border
+ *   starts when [allowFocusHighlight] is true. Null opens the list at the top.
  */
 @Composable
 internal fun GameManagementScreenContent(
@@ -230,6 +233,7 @@ internal fun GameManagementScreenContent(
     onTabSelected: (String) -> Unit,
     isOnline: Boolean = true,
     showHelp: Boolean = false,
+    allowFocusHighlight: Boolean = !showHelp,
     onHelpClick: () -> Unit = {},
     onHelpDismiss: () -> Unit = {},
     onProfileClick: (() -> Unit)? = null,
@@ -269,6 +273,7 @@ internal fun GameManagementScreenContent(
         groups = uiState.groups,
         listState = listState,
         borderAlpha = focusBorderAlpha,
+        allowHighlight = allowFocusHighlight,
     )
     val itemSpacing = Arrangement.spacedBy(CAMPAIGN_LIST_ITEM_GAP)
     LazyColumn(

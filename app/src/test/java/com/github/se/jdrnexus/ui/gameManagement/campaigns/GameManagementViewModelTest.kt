@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: OpenAI Codex
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
@@ -76,7 +77,7 @@ class GameManagementViewModelTest {
   private fun GameManagementViewModel.recentIds() = uiState.value.recentGroups.map { it.group.id }
 
   @Test
-  fun recentGroupIdsAreNullUntilTheRepositoryAnswers() = runTest {
+  fun recentGroupsStayLoadingUntilTheRepositoryAnswers() = runTest {
     val gate = CompletableDeferred<Unit>()
     val recent =
         object : RecentGroupsRepository {
@@ -91,12 +92,15 @@ class GameManagementViewModelTest {
     advanceUntilIdle()
 
     assertEquals(null, viewModel.uiState.value.recentGroupIds)
+    assertEquals(GroupLoadState.Success, viewModel.uiState.value.loadState)
+    assertEquals(GroupLoadState.Loading, viewModel.uiState.value.recentGroupsLoadState)
     assertEquals(emptyList<String>(), viewModel.recentIds())
 
     gate.complete(Unit)
     advanceUntilIdle()
 
     assertEquals(listOf("b"), viewModel.uiState.value.recentGroupIds)
+    assertEquals(GroupLoadState.Success, viewModel.uiState.value.recentGroupsLoadState)
     assertEquals(listOf("b", "a"), viewModel.recentIds())
   }
 
