@@ -1362,6 +1362,17 @@ class MapViewModelTest {
   }
 
   @Test
+  fun detailsStayOpenWhenTheSelectedGameIsStillShown() = runTest {
+    val viewModel = publicGamesViewModel()
+    viewModel.selectGame("open")
+    viewModel.onDetailsOpenChange(true)
+
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
+
+    assertTrue(viewModel.uiState.value.isDetailsOpen)
+  }
+
+  @Test
   fun detailsCloseWhenTheGameIsDeselected() = runTest {
     val viewModel = publicGamesViewModel()
     viewModel.selectGame("open")
