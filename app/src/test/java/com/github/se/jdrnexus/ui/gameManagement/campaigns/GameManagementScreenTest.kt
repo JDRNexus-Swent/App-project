@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -363,29 +364,39 @@ class GameManagementScreenTest {
 
   @Test
   fun theGroupDetailsPopupShowsTheGroupNameAndDescription() {
-    var dismissals = 0
-    val group =
-        CampaignGroup(
-            id = "group",
-            name = "Moonfall",
-            description = "A drowned city.",
-            gameMasterId = "gm",
-        )
-    setContent(
-        uiState = stateFor(group).copy(detailsGroupId = "group"),
-        onDismissGroupDetails = { dismissals++ },
-    )
+    setContent(uiState = stateFor(moonfall).copy(detailsGroupId = "group"))
 
     composeTestRule.onNodeWithTag(C.Tag.game_details_dialog).assertIsDisplayed()
+    composeTestRule
+        .onNode(hasText("Moonfall") and hasAnyAncestor(hasTestTag(C.Tag.game_details_dialog)))
+        .assertIsDisplayed()
     composeTestRule
         .onNodeWithTag(C.Tag.game_details_description)
         .assertTextEquals("A drowned city.")
     composeTestRule.onAllNodesWithTag(C.Tag.game_details_place).assertCountEquals(0)
     composeTestRule.onAllNodesWithTag(C.Tag.game_details_member).assertCountEquals(0)
+  }
+
+  @Test
+  fun closingTheGroupDetailsPopupIsForwarded() {
+    var dismissals = 0
+    setContent(
+        uiState = stateFor(moonfall).copy(detailsGroupId = "group"),
+        onDismissGroupDetails = { dismissals++ },
+    )
+
     composeTestRule.onNodeWithTag(C.Tag.game_details_close).performClick()
 
     assertEquals(1, dismissals)
   }
+
+  private val moonfall =
+      CampaignGroup(
+          id = "group",
+          name = "Moonfall",
+          description = "A drowned city.",
+          gameMasterId = "gm",
+      )
 
   @Test
   fun createDialogShowsFailureAndAllowsRetry() {
