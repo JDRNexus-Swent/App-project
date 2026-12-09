@@ -102,6 +102,20 @@ class MapRepositoryFirestoreTest {
   }
 
   @Test
+  fun theListingPlaceIsRead() = runBlocking {
+    seed("one" to session(overrides = mapOf("placeName" to "EPFL")))
+
+    assertEquals("EPFL", repository.loadGamesNear(null).single().placeName)
+  }
+
+  @Test
+  fun aListingWithoutAPlaceReadsItAsEmpty() = runBlocking {
+    seed("one" to session(overrides = mapOf("placeName" to null)))
+
+    assertEquals("", repository.loadGamesNear(null).single().placeName)
+  }
+
+  @Test
   fun sessionsThatAlreadyStartedAreExcluded() = runBlocking {
     seed(
         "past" to session(date = "2026-10-31T23:59:00Z"),

@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -60,6 +61,8 @@ class MapViewModel(
   private var allGames: List<MapGameUiModel> = emptyList()
   /** The next sessions of the signed-in user's groups, as last emitted. */
   private var ownSessions: List<PlannedSession> = emptyList()
+  /** The descriptions of the signed-in user's groups, by group id, as last emitted. */
+  private var ownDescriptions: Map<String, String> = emptyMap()
   private var hasLoadedGames = false
   /** True once the own sessions have been emitted at least once. */
   private var hasReceivedOwnSessions = false
@@ -142,8 +145,13 @@ class MapViewModel(
       state.copy(
           selectedGameId = selected?.id,
           camera = selected?.let { MapCamera(it.coordinates, GAME_ZOOM) } ?: state.camera,
+          isDetailsOpen = state.isDetailsOpen && selected != null,
       )
     }
+  }
+
+  override fun onDetailsOpenChange(open: Boolean) {
+    _uiState.update { it.copy(isDetailsOpen = open && it.selectedGame != null) }
   }
 
   override fun onLocationPermissionResult(granted: Boolean) {
@@ -225,9 +233,10 @@ class MapViewModel(
    * The next sessions of the signed-in user's groups: [AuthRepository.authState] gives the user,
    * [GroupRepository.getUserGroups] their groups, and
    * [PlannedSessionRepository.observeNextSessions] the groups' sessions, each step following the
-   * changes of the one before. A failure gives no own sessions and never ends the Map's public
-   * listings; a failed session read is tried again when the user's group ids change (for example,
-   * the group the user was removed from leaving the list).
+   * changes of the one before. The groups' descriptions are kept in [ownDescriptions] on the way. A
+   * failure gives no own sessions and never ends the Map's public listings; a failed session read
+   * is tried again when the user's group ids change (for example, the group the user was removed
+   * from leaving the list).
    */
   @OptIn(ExperimentalCoroutinesApi::class)
   private fun observeOwnSessions(): Flow<List<PlannedSession>> =
@@ -239,6 +248,12 @@ class MapViewModel(
             else
                 groupRepository
                     .getUserGroups(uid)
+                    .onEach { groups ->
+                      // A description edited while the Map is open shows at once, even though
+                      // the group ids, and so the sessions, do not change.
+                      ownDescriptions = groups.associate { it.id to it.description }
+                      _uiState.update { it.withAllGames() }
+                    }
                     .map { groups -> groups.map { it.id } }
                     .distinctUntilChanged()
                     .flatMapLatest { ids ->
@@ -351,9 +366,12 @@ class MapViewModel(
             source.filter { game ->
               !filters.onlyGamesWithAvailableSeats || game.availableSeats > 0
             }
+    val selectedId = selectedGameId?.takeIf { id -> visibleGames.any { it.id == id } }
+    // The details popup shows the selected game: it closes when that game is no longer shown.
     return copy(
         games = visibleGames,
-        selectedGameId = selectedGameId?.takeIf { id -> visibleGames.any { it.id == id } },
+        selectedGameId = selectedId,
+        isDetailsOpen = isDetailsOpen && selectedId != null,
     )
   }
 
@@ -389,6 +407,8 @@ class MapViewModel(
           dateTime = dateTime,
           availableSeats = availableSeats,
           distanceKm = distanceKm,
+          description = description,
+          placeName = placeName,
       )
 
   private fun PlannedSession.toUi(distanceKm: Double?) =
@@ -401,6 +421,9 @@ class MapViewModel(
           availableSeats = freeSeats,
           distanceKm = distanceKm,
           isOwnGroup = true,
+          // The session does not copy the description: members read it from their group.
+          description = ownDescriptions[groupId].orEmpty(),
+          placeName = placeName,
       )
 
   private fun MapLocation.toUi() = MapCoordinates(latitude, longitude, label)

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -355,6 +356,55 @@ class GameManagementScreenTest {
 
     composeTestRule.onNodeWithText("6/500").assertIsDisplayed()
   }
+
+  @Test
+  fun theInfoButtonOfACardOpensItsGroupDetails() {
+    val shown = mutableListOf<String>()
+    setContent(
+        uiState = stateFor(CampaignGroup(id = "group", name = "Moonfall", gameMasterId = "gm")),
+        onShowGroupDetails = { shown += it },
+    )
+
+    composeTestRule.onNodeWithTag(C.Tag.campaignGroupDetails("group")).performClick()
+
+    assertEquals(listOf("group"), shown)
+  }
+
+  @Test
+  fun theGroupDetailsPopupShowsTheGroupNameAndDescription() {
+    setContent(uiState = stateFor(moonfall).copy(detailsGroupId = "group"))
+
+    composeTestRule.onNodeWithTag(C.Tag.game_details_dialog).assertIsDisplayed()
+    composeTestRule
+        .onNode(hasText("Moonfall") and hasAnyAncestor(hasTestTag(C.Tag.game_details_dialog)))
+        .assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.game_details_description)
+        .assertTextEquals("A drowned city.")
+    composeTestRule.onAllNodesWithTag(C.Tag.game_details_place).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.game_details_member).assertCountEquals(0)
+  }
+
+  @Test
+  fun closingTheGroupDetailsPopupIsForwarded() {
+    var dismissals = 0
+    setContent(
+        uiState = stateFor(moonfall).copy(detailsGroupId = "group"),
+        onDismissGroupDetails = { dismissals++ },
+    )
+
+    composeTestRule.onNodeWithTag(C.Tag.game_details_close).performClick()
+
+    assertEquals(1, dismissals)
+  }
+
+  private val moonfall =
+      CampaignGroup(
+          id = "group",
+          name = "Moonfall",
+          description = "A drowned city.",
+          gameMasterId = "gm",
+      )
 
   @Test
   fun createDialogShowsFailureAndAllowsRetry() {
@@ -772,6 +822,8 @@ class GameManagementScreenTest {
       isOnline: MutableState<Boolean> = mutableStateOf(true),
       onProfileClick: (() -> Unit)? = null,
       profilePictureUrl: String = "",
+      onShowGroupDetails: (String) -> Unit = {},
+      onDismissGroupDetails: () -> Unit = {},
       focusGroupId: String? = null,
       // The state the screen shows; a test changes its value to emit a new state.
       uiStateHolder: MutableState<GameManagementUiState> = mutableStateOf(uiState),
@@ -791,6 +843,8 @@ class GameManagementScreenTest {
             onGroupDescriptionChanged = { text ->
               currentUiState.value = currentUiState.value.copy(groupDescription = text)
             },
+            onShowGroupDetails = onShowGroupDetails,
+            onDismissGroupDetails = onDismissGroupDetails,
             onCreateGroup = onCreateGroup,
             onDismissCreateDialog = onDismissCreateDialog,
             onRetryLoad = onRetryLoad,

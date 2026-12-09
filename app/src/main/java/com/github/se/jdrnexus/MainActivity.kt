@@ -81,7 +81,6 @@ import com.github.se.jdrnexus.ui.authentication.SessionState
 import com.github.se.jdrnexus.ui.authentication.SignInScreen
 import com.github.se.jdrnexus.ui.authentication.SignUpScreen
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
-import com.github.se.jdrnexus.ui.components.showComingSoon
 import com.github.se.jdrnexus.ui.dice.DiceOfflineScreen
 import com.github.se.jdrnexus.ui.dice.DiceViewModel
 import com.github.se.jdrnexus.ui.dice.DiceViewModelFactory
@@ -958,8 +957,6 @@ fun JDRNexusApp(
                           )
                   ),
               onTabSelected = navigation::navigateToTab,
-              // No game details screen yet.
-              onViewGameDetails = { showComingSoon(context, "Game details") },
           )
         }
 

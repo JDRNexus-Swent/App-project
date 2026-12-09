@@ -222,10 +222,7 @@ class MapScreenTest {
   fun selectedGameDetailsUseViewModelData() {
     val mapVM =
         FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGameId = SUNKEN_CROWN.id))
-    var viewedGameId: String? = null
-    composeTestRule.setContent {
-      SampleAppTheme { MapScreen(mapVM, onViewGameDetails = { viewedGameId = it }) }
-    }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
 
     composeTestRule.onNodeWithTag(C.Tag.map_selected_game_title).assertIsDisplayed()
     composeTestRule.onNodeWithText("The Sunken Crown").assertIsDisplayed()
@@ -239,7 +236,48 @@ class MapScreenTest {
         .onNodeWithText(context.getString(R.string.map_distance_from_you, 3.5))
         .assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.map_view_game_details).performClick()
-    assertEquals("session-1", viewedGameId)
+    assertEquals(listOf(true), mapVM.detailsOpenChanges)
+  }
+
+  @Test
+  fun viewGameDetailsOpensThePopupOfTheSelectedGame() {
+    val mapVM =
+        openDetailsFor(SUNKEN_CROWN.copy(description = "A drowned city.", placeName = "EPFL"))
+
+    composeTestRule.onNodeWithTag(C.Tag.game_details_dialog).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.game_details_place)
+        .assertTextEquals("EPFL · " + context.getString(R.string.map_distance_from_you, 3.5))
+    composeTestRule
+        .onNodeWithTag(C.Tag.game_details_description)
+        .assertTextEquals("A drowned city.")
+    composeTestRule.onAllNodesWithTag(C.Tag.game_details_member).assertCountEquals(0)
+    composeTestRule.onNodeWithTag(C.Tag.game_details_close).performClick()
+
+    assertEquals(listOf(false), mapVM.detailsOpenChanges)
+  }
+
+  @Test
+  fun theDetailsOfAnOwnSessionSayTheUserIsAMember() {
+    openDetailsFor(SUNKEN_CROWN.copy(isOwnGroup = true))
+
+    composeTestRule.onNodeWithTag(C.Tag.game_details_member).assertIsDisplayed()
+  }
+
+  @Test
+  fun withoutADistanceTheDetailsShowOnlyThePlace() {
+    openDetailsFor(SUNKEN_CROWN.copy(placeName = "EPFL", distanceKm = null))
+
+    composeTestRule.onNodeWithTag(C.Tag.game_details_place).assertTextEquals("EPFL")
+  }
+
+  @Test
+  fun withoutAPlaceTheDetailsShowOnlyTheDistance() {
+    openDetailsFor(SUNKEN_CROWN.copy(placeName = "  "))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.game_details_place)
+        .assertTextEquals(context.getString(R.string.map_distance_from_you, 3.5))
   }
 
   @Test
@@ -328,6 +366,14 @@ class MapScreenTest {
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun aPublicPinIsFilledWithThePrimaryColor() {
     assertEquals(themeColors().primary.toArgb(), selectedPinFill(isOwnGroup = false))
+  }
+
+  /** Draws the Map with [game] selected and its details popup open. */
+  private fun openDetailsFor(game: MapGameUiModel): FakeMapVM {
+    val mapVM =
+        FakeMapVM(MapUiState(games = listOf(game), selectedGameId = game.id, isDetailsOpen = true))
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    return mapVM
   }
 
   /** The light theme's colors, read outside a composition. */
@@ -440,6 +486,12 @@ class MapScreenTest {
 
     override fun onFiltersChange(filters: MapFilters) {
       state.value = state.value.copy(filters = filters)
+    }
+
+    val detailsOpenChanges = mutableListOf<Boolean>()
+
+    override fun onDetailsOpenChange(open: Boolean) {
+      detailsOpenChanges += open
     }
   }
 }

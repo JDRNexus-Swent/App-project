@@ -95,6 +95,7 @@ private fun ExampleCampaignCard(highlighted: Set<CampaignCardElement>) {
       onPlanSession = {},
       onInvite = {},
       inviteEnabled = true,
+      onShowDetails = {},
       highlighted = highlighted,
   )
 }

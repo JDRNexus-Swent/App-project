@@ -10,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Refresh
@@ -33,8 +31,6 @@ import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -58,18 +54,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.InvitationCodes
 import com.github.se.jdrnexus.model.group.InvitationError
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.DialogFrame
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementColors
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.InvitationState
@@ -162,7 +157,7 @@ internal fun InviteDialog(
   val clipLabel = stringResource(R.string.invite_code_label)
   val shareText = stringResource(R.string.invite_share_text, code.orEmpty())
 
-  GameManagementDialogFrame(
+  DialogFrame(
       title = stringResource(R.string.invite_dialog_title),
       tag = C.Tag.invite_dialog,
       closeTag = C.Tag.invite_close,
@@ -305,7 +300,7 @@ internal fun JoinGroupDialog(
   val isJoining = state == JoinState.Joining
   val error = (state as? JoinState.Error)?.error
 
-  GameManagementDialogFrame(
+  DialogFrame(
       title = stringResource(R.string.join_dialog_title),
       tag = C.Tag.join_dialog,
       closeTag = C.Tag.join_close,
@@ -373,66 +368,6 @@ internal fun JoinGroupDialog(
     ) {
       Text(stringResource(R.string.invitation_cancel))
     }
-  }
-}
-
-/**
- * The card, serif title and close button shared by the invite, join and description dialogs. The
- * close button and, in a window, back or a tap outside call [onDismiss].
- *
- * @param tag test tag of the card.
- * @param closeTag test tag of the close button.
- * @param renderAsWindow whether to show the dialog in its own window; tests render it inline.
- * @param dismissEnabled whether the close button is enabled, e.g. false while the dialog saves.
- * @param content the dialog's body, placed under the title.
- */
-@Composable
-internal fun GameManagementDialogFrame(
-    title: String,
-    tag: String,
-    closeTag: String,
-    renderAsWindow: Boolean,
-    onDismiss: () -> Unit,
-    dismissEnabled: Boolean = true,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-  val colors = gameManagementColors()
-  val card: @Composable () -> Unit = {
-    Column(
-        modifier =
-            Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(colors.card)
-                .border(1.dp, colors.outline, RoundedCornerShape(18.dp))
-                .padding(18.dp)
-                .testTag(tag),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = title,
-            color = colors.text,
-            fontFamily = FontFamily.Serif,
-            fontSize = 23.sp,
-            letterSpacing = 1.sp,
-            modifier = Modifier.weight(1f),
-        )
-        IconButton(
-            onClick = onDismiss,
-            enabled = dismissEnabled,
-            colors = IconButtonDefaults.iconButtonColors(contentColor = colors.secondaryText),
-            modifier = Modifier.testTag(closeTag),
-        ) {
-          Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.dialog_close))
-        }
-      }
-      content()
-    }
-  }
-  if (renderAsWindow) {
-    Dialog(onDismissRequest = onDismiss) { card() }
-  } else {
-    card()
   }
 }
 

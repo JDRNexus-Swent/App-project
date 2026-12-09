@@ -24,6 +24,8 @@ class DeviceLocationException(val error: DeviceLocationError) : IOException()
  *
  * @property description The group's description, as copied into the public listing; "" when the
  *   listing has none.
+ * @property placeName The name of the session's place, as written in the listing; "" when it has
+ *   none.
  */
 data class MapGame(
     val id: String,
@@ -35,6 +37,7 @@ data class MapGame(
     val availableSeats: Int,
     val distanceKm: Double? = null,
     val description: String = "",
+    val placeName: String = "",
 )
 
 /** A geographic point returned by city search or device location. */
