@@ -2321,7 +2321,6 @@ class MainActivityNavigationTest {
     composeTestRule.onAllNodesWithTag(gameScreenTag).assertCountEquals(0)
   }
 
-  /** Closes the open Campaigns help through its pages and "Got it", then waits for it to go. */
   /** Goes through the [pageCount] pages of the open help sheet and closes it with "Got it". */
   private fun closeHelpWithGotIt(pageCount: Int = 3) {
     repeat(pageCount - 1) { composeTestRule.onNodeWithTag(C.Tag.help_next).performClick() }
