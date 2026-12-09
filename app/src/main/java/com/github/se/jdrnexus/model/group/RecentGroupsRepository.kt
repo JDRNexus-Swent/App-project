@@ -5,8 +5,8 @@ package com.github.se.jdrnexus.model.group
 import kotlinx.coroutines.flow.Flow
 
 /**
- * History size per account. Keeping more IDs than Home shows lets it skip groups the user left
- * and still fill the visible list with previously opened groups.
+ * History size per account. Keeping more IDs than Home shows lets it skip groups the user left and
+ * still fill the visible list with previously opened groups.
  */
 const val MAX_STORED_RECENT_GROUPS = 10
 

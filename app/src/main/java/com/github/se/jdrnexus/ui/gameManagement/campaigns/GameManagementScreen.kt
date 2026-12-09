@@ -143,8 +143,8 @@ internal fun gameManagementColors(): GameManagementColors {
  * itself on the first visit on this device, then when the top bar's help button is tapped. The top
  * bar's profile button, shown only when [onProfileClick] is given, invokes it and shows
  * [profilePictureUrl], the signed-in user's picture (empty for none). A [focusGroupId] opens the
- * list on that group's card. A border fades out after the first-visit help check finishes and
- * any open help sheet closes.
+ * list on that group's card. A border fades out after the first-visit help check finishes and any
+ * open help sheet closes.
  */
 @Composable
 fun GameManagementScreen(

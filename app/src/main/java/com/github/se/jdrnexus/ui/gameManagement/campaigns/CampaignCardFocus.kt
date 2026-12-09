@@ -36,11 +36,11 @@ private const val FOCUS_BORDER_FADE_MILLIS = 2_000
 private const val CAMPAIGN_HEADER_ITEM_COUNT = 1
 
 /**
- * Jumps [listState] to [focusGroupId] after [loadState] reaches [GroupLoadState.Success].
- * A missing group leaves the list where it is. A null ID leaves the list alone.
+ * Jumps [listState] to [focusGroupId] after [loadState] reaches [GroupLoadState.Success]. A missing
+ * group leaves the list where it is. A null ID leaves the list alone.
  *
- * A successful jump queues the [borderAlpha] fade until [allowHighlight] is true.
- * Saved state keeps the jump from repeating and preserves any pending fade across recreation.
+ * A successful jump queues the [borderAlpha] fade until [allowHighlight] is true. Saved state keeps
+ * the jump from repeating and preserves any pending fade across recreation.
  */
 @Composable
 internal fun CampaignCardFocusEffect(
