@@ -305,19 +305,23 @@ private fun AmbienceEditor(
     }
     if (draft.playlists.isEmpty()) EmptyHint(R.string.soundboard_edit_no_playlist)
     if (selected != null) {
-      OutlinedTextField(
-          value = selected.name,
-          onValueChange = { viewModel.renamePlaylist(selected.id, it) },
-          enabled = canEdit,
-          label = { Text(stringResource(R.string.soundboard_edit_playlist_name)) },
-          isError = selected.name.isBlank(),
-          supportingText =
-              if (selected.name.isBlank()) {
-                { Text(stringResource(R.string.soundboard_edit_name_required)) }
-              } else null,
-          singleLine = true,
-          modifier = Modifier.fillMaxWidth().testTag(C.Tag.soundboard_edit_playlist_name),
-      )
+      // Keyed by playlist: switching to another playlist, new or existing, starts a fresh field
+      // (cursor at the start, no focus) instead of keeping the previous playlist's cursor.
+      key(selected.id) {
+        OutlinedTextField(
+            value = selected.name,
+            onValueChange = { viewModel.renamePlaylist(selected.id, it) },
+            enabled = canEdit,
+            label = { Text(stringResource(R.string.soundboard_edit_playlist_name)) },
+            isError = selected.name.isBlank(),
+            supportingText =
+                if (selected.name.isBlank()) {
+                  { Text(stringResource(R.string.soundboard_edit_name_required)) }
+                } else null,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag(C.Tag.soundboard_edit_playlist_name),
+        )
+      }
       if (selected.tracks.isEmpty()) EmptyHint(R.string.soundboard_no_tracks)
       selected.tracks.forEach { track ->
         // Keyed by sound, so a field keeps its focus on its own sound when a row above is removed.

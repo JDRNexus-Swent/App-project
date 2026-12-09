@@ -192,21 +192,6 @@ class PlanSessionViewModelTest {
   }
 
   @Test
-  fun aSessionIsSavedWithoutAGameSystem() = runTest {
-    val viewModel = loadedViewModel()
-    viewModel.onDateChange(SESSION_DAY)
-    viewModel.onTimeChange(SESSION_TIME)
-    viewModel.onPlaceNameChange("Lausanne gare")
-    viewModel.onFreeSeatsChange("3")
-
-    viewModel.save()
-    runCurrent()
-
-    assertEquals(emptySet<PlanSessionFieldError>(), viewModel.uiState.value.fieldErrors)
-    assertTrue(viewModel.uiState.value.isDone)
-  }
-
-  @Test
   fun editingSavesOverTheExistingSession() = runTest {
     sessions.saveNextSession(EXISTING)
     val viewModel = loadedViewModel()

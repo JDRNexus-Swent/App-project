@@ -432,6 +432,8 @@ object C {
     const val soundboard_preparing = "soundboard_preparing"
     const val soundboard_elapsed = "soundboard_elapsed"
     const val soundboard_looping = "soundboard_looping"
+    const val soundboard_looping_on = "soundboard_looping_on"
+    const val soundboard_looping_off = "soundboard_looping_off"
     const val soundboard_ambience_error = "soundboard_ambience_error"
     const val soundboard_effects_grid = "soundboard_effects_grid"
     const val soundboard_effects_error = "soundboard_effects_error"

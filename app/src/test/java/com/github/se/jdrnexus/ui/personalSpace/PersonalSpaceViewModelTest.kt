@@ -180,7 +180,8 @@ class PersonalSpaceViewModelTest {
         )
 
     /** This operation is unrelated to the tested list, creation and rename interactions. */
-    override suspend fun deleteFile(fileId: String): Result<Unit> = Result.success(Unit)
+    override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> =
+        Result.success(emptyList())
 
     override suspend fun removeItemFromGroup(
         itemId: String,
