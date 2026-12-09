@@ -1159,6 +1159,21 @@ class GroupRepositoryFirestoreTest {
     assertEquals(1L, storedSeats("campaign_groups/$MAP_GROUP_ID/sessions/next", "freeSeats"))
   }
 
+  /** A user already in other groups joins too, and keeps those groups. */
+  @Test
+  fun joinGroupFromMapKeepsTheUsersOtherGroups() = runBlocking {
+    seedMapGroup(seats = 2)
+    FirebaseEmulatorTestUtils.writeUserGroupIdsBypassingRules(firestore, JOINER_ID, "other-group")
+
+    val result = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, JOINER_ID)
+
+    assertTrue("joinGroupFromMap should succeed: $result", result.isSuccess)
+    assertEquals(
+        listOf("other-group", MAP_GROUP_ID),
+        FirebaseEmulatorTestUtils.userGroupIds(JOINER_ID),
+    )
+  }
+
   /** A listing without a free seat refuses the join with FULL and nothing changes. */
   @Test
   fun joinGroupFromMapFailsWithFullWhenNoSeatIsLeft() = runBlocking {
