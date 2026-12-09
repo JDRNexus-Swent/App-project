@@ -227,8 +227,9 @@ private val INITIAL_CAMERA = CameraPosition.fromLatLngZoom(LatLng(0.0, 0.0), 2f)
  * Google map styled for the current theme, with a pin per game and the user's position, as in the
  * mockups (a searched city only moves the camera). Tapping a game pin selects that game.
  *
- * The camera follows [MapUiState.camera], which the ViewModel moves after a city search, a device
- * location or a game selection.
+ * The camera follows [MapUiState.camera]. The ViewModel moves it to a found city, the device
+ * location or a selected game; until then, while the Map opens, it points at the visible session
+ * that starts first, or stays on the world view when there is none.
  *
  * @param bottomPadding height covered by the bottom overlay: the map keeps Google's logo above it
  *   and centers the camera in the part left visible.

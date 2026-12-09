@@ -167,6 +167,70 @@ class ImageRepositoryFirebaseFailurePathsTest {
   }
 
   @Test
+  fun downloadLinkWithoutAnswerIsNetworkAfter10Seconds() = runTest {
+    every { picture.downloadUrl } returns TaskCompletionSource<Uri>().task
+
+    val link = async { repository.getDownloadUrl(stored) }
+    advanceTimeBy(9.seconds)
+    runCurrent()
+    assertTrue(link.isActive)
+    advanceTimeBy(2.seconds)
+    runCurrent()
+    assertTrue(link.isCompleted)
+
+    assertEquals(ImageError.NETWORK, errorOf(link.await()))
+  }
+
+  @Test
+  fun imageGivesTheFileNameAndItsLink() = runTest {
+    coEvery { workspace.getFile("map") } returns Result.success(stored)
+    every { picture.downloadUrl } returns Tasks.forResult(Uri.parse("https://storage.test/map"))
+
+    assertEquals(
+        ImageLink(stored.name, "https://storage.test/map"),
+        repository.getImage("map").getOrThrow(),
+    )
+  }
+
+  // The error getImage reports when reading the image file answers [read].
+  private suspend fun imageErrorForRead(read: Result<JDRFile?>): ImageError? {
+    coEvery { workspace.getFile("map") } returns read
+    return errorOf(repository.getImage("map"))
+  }
+
+  private fun firestoreFailure(code: FirebaseFirestoreException.Code) =
+      Result.failure<JDRFile?>(FirebaseFirestoreException(code.name, code))
+
+  @Test
+  fun imageOfAMissingFileIsNotFound() = runTest {
+    assertEquals(ImageError.NOT_FOUND, imageErrorForRead(Result.success(null)))
+  }
+
+  @Test
+  fun imageWhoseReadIsRefusedIsPermissionDenied() = runTest {
+    assertEquals(
+        ImageError.PERMISSION_DENIED,
+        imageErrorForRead(firestoreFailure(FirebaseFirestoreException.Code.PERMISSION_DENIED)),
+    )
+  }
+
+  @Test
+  fun imageReadOfflineIsNetwork() = runTest {
+    assertEquals(
+        ImageError.NETWORK,
+        imageErrorForRead(firestoreFailure(FirebaseFirestoreException.Code.UNAVAILABLE)),
+    )
+  }
+
+  @Test
+  fun imageOfAFileThatIsNotAnImageIsRefused() = runTest {
+    assertEquals(
+        ImageError.NOT_AN_IMAGE,
+        imageErrorForRead(Result.success(stored.copy(type = DocumentType.TEXT))),
+    )
+  }
+
+  @Test
   fun deleteImageOfflineIsNetwork() = runTest {
     coEvery { workspace.getFile("map") } returns
         Result.failure(
