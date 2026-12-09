@@ -207,6 +207,30 @@ object C {
     /** Picture of an Upcoming sessions card. */
     const val home_upcoming_image = "home_upcoming_image"
 
+    /** Placeholder of Home's Near you section while it loads. */
+    const val near_you_loading = "near_you_loading"
+
+    /** Text of Near you when no open adventure is within 5 km. */
+    const val near_you_empty = "near_you_empty"
+
+    /** Text of Near you when the location permission is not granted. */
+    const val near_you_location_off = "near_you_location_off"
+
+    /** Button of Near you that opens the Map. */
+    const val near_you_open_map = "near_you_open_map"
+
+    /** Text of Near you when there is no connection. */
+    const val near_you_offline = "near_you_offline"
+
+    /** Text of Near you when the location or the adventures could not be loaded. */
+    const val near_you_error = "near_you_error"
+
+    /** Retry button of Near you's error state. */
+    const val near_you_retry = "near_you_retry"
+
+    /** The row of the adventure with the given [id] in Near you. */
+    fun nearYouAdventure(id: String) = "near_you_adventure_$id"
+
     /** The scrolling column holding the whole sign-in form. */
     const val sign_in_scroll_container = "sign_in_scroll_container"
     const val sign_in_email = "auth_sign_in_email"

@@ -468,4 +468,11 @@
     <string name="home_upcoming_loading">Loading your sessions…</string>
     <string name="home_upcoming_empty">No session planned</string>
     <string name="home_upcoming_error">Couldn\'t load upcoming sessions</string>
+    <string name="near_you_location_off">Allow location access to see nearby adventures.</string>
+    <string name="near_you_open_map">Open the Map</string>
+    <string name="near_you_empty">No adventures within 5 km</string>
+    <string name="near_you_offline">Connect to see nearby adventures.</string>
+    <string name="near_you_error_location">Couldn\'t get your location</string>
+    <string name="near_you_error_load">Couldn\'t load adventures near you</string>
+    <string name="near_you_retry">Retry</string>
 </resources>
