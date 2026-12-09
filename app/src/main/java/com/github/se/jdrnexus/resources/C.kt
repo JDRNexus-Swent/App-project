@@ -60,6 +60,9 @@ object C {
     const val edit_character_error = "edit_character_error"
     const val edit_character_save = "edit_character_save"
 
+    /** Tag of the remove button of the lore section with [sectionId]. */
+    fun editLoreRemoveSection(sectionId: String) = "remove_section_$sectionId"
+
     /** Tag of the name field of the character stat with [statId]. */
     fun editCharacterStatName(statId: String) = "stat_name_$statId"
 
@@ -117,6 +120,10 @@ object C {
     const val sign_out_unsynced_confirm = "sign_out_unsynced_confirm"
     const val personal_space_new_character = "personal_space_new_character"
     const val personal_space_new_lore = "personal_space_new_lore"
+    const val sort_order_button = "sort_order_button"
+
+    fun sortOrderOption(order: String) = "sort_order_option_$order"
+
     const val search_open = "document_search_open"
     const val search_query = "document_search_query"
     const val search_clear = "document_search_clear"
@@ -130,10 +137,20 @@ object C {
     const val profile_save = "profile_save"
     const val profile_cancel = "profile_cancel"
     const val profile_pick_picture = "profile_pick_picture"
+    const val personal_new_image = "personal_new_image"
+    const val image_upload_progress = "image_upload_progress"
+    const val image_leave_dialog = "image_leave_dialog"
+    const val image_leave_confirm = "image_leave_confirm"
+    const val image_leave_stay = "image_leave_stay"
+    const val image_viewer_loading = "image_viewer_loading"
+    const val image_viewer_picture = "image_viewer_picture"
+    const val image_viewer_error = "image_viewer_error"
+    const val image_viewer_retry = "image_viewer_retry"
     const val profile_retry = "profile_retry"
     const val profile_loading = "profile_loading"
     const val profile_saving = "profile_saving"
     const val profile_error = "profile_error"
+    const val profile_needs_connection = "profile_needs_connection"
     /** Dialog asking to confirm leaving the profile while a save or picture upload runs. */
     const val profile_leave_dialog = "profile_leave_dialog"
     const val profile_leave_confirm = "profile_leave_confirm"
@@ -221,9 +238,7 @@ object C {
     const val map_city_search_field = "map_city_search_field"
     const val map_city_search_button = "map_city_search_button"
     const val map_filters_toggle = "map_filters_toggle"
-    const val map_game_system_filter = "map_game_system_filter"
     const val map_available_seats_filter = "map_available_seats_filter"
-    const val map_apply_filters = "map_apply_filters"
     const val map_location_button = "map_location_button"
     const val map_status_message = "map_status_message"
     const val map_retry = "map_retry"
@@ -303,6 +318,7 @@ object C {
     const val workspace_create_item_folder = "create_item_folder"
     const val workspace_create_item_character = "create_item_character"
     const val workspace_create_item_text = "create_item_text"
+    const val workspace_create_item_image = "create_item_image"
     const val workspace_create_item_cancel = "create_item_cancel"
     const val workspace_add_file = "workspace_add_file"
     const val workspace_add_files_dialog = "add_files_dialog"
@@ -365,6 +381,8 @@ object C {
     const val game_gm_initiative_save = "game_gm_initiative_save"
     const val game_gm_start_game = "game_gm_start_game"
     const val game_gm_start_game_progress = "game_gm_start_game_progress"
+    const val game_gm_needs_connection = "game_gm_needs_connection"
+    const val game_gm_combat_needs_connection = "game_gm_combat_needs_connection"
     const val game_gm_game_in_progress = "game_gm_game_in_progress"
     const val game_gm_start_combat = "game_gm_start_combat"
     const val game_gm_next_turn = "game_gm_next_turn"
@@ -412,6 +430,7 @@ object C {
     const val group_management_confirm = "group_management_confirm"
     const val group_management_cancel = "group_management_cancel"
     const val group_management_retry = "group_management_retry"
+    const val group_management_needs_connection = "group_management_needs_connection"
 
     /** Tag of the row of the group member [uid] on the group management screen. */
     fun groupManagementMember(uid: String) = "group_management_member_$uid"
@@ -443,6 +462,8 @@ object C {
     const val soundboard_preparing = "soundboard_preparing"
     const val soundboard_elapsed = "soundboard_elapsed"
     const val soundboard_looping = "soundboard_looping"
+    const val soundboard_looping_on = "soundboard_looping_on"
+    const val soundboard_looping_off = "soundboard_looping_off"
     const val soundboard_ambience_error = "soundboard_ambience_error"
     const val soundboard_effects_grid = "soundboard_effects_grid"
     const val soundboard_effects_error = "soundboard_effects_error"

@@ -87,7 +87,6 @@ class MapRepositoryFirestoreTest {
             longitude = 0.0,
             title = "Campaign",
             gameMasterName = "Alex",
-            gameSystem = "Pathfinder",
             dateTime = LocalDateTime.of(2026, 11, 5, 18, 30),
             availableSeats = 2,
         )
@@ -177,7 +176,6 @@ class MapRepositoryFirestoreTest {
             mapOf("coordinates" to null),
             mapOf("title" to " "),
             mapOf("gameMasterName" to 1L),
-            mapOf("gameSystem" to null),
             mapOf("dateTime" to "tomorrow"),
             mapOf("availableSeats" to -1L),
             mapOf("availableSeats" to -0.5),

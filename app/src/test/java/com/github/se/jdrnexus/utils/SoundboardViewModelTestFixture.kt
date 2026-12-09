@@ -22,6 +22,7 @@ import com.github.se.jdrnexus.model.soundboard.SoundboardPlayer
 import com.github.se.jdrnexus.model.soundboard.SoundboardPlayer.Event
 import com.github.se.jdrnexus.model.soundboard.SoundboardRepository
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -166,13 +167,22 @@ internal abstract class SoundboardViewModelTestFixture {
     override suspend fun signOut(): AuthResult<Unit> = error("Playback cannot sign out")
   }
 
+  protected data class VolumeSave(
+      val userId: String,
+      val soundboardId: String,
+      val ambienceVolume: Float,
+      val effectsVolume: Float,
+  )
+
   protected class FakeRepository : SoundboardRepository {
     private val boards = mutableMapOf<Pair<String, String>, MutableStateFlow<Soundboard?>>()
     val savedBoards = MutableStateFlow<List<Soundboard>>(emptyList())
     val observations = mutableListOf<Pair<String, String>>()
-    val saves = mutableListOf<Pair<String, Soundboard>>()
+    val boardSaves = mutableListOf<Pair<String, Soundboard>>()
+    val volumeSaves = mutableListOf<VolumeSave>()
     var observationFailure: Exception? = null
-    var saveFailure: SoundboardException? = null
+    var volumeSaveFailure: SoundboardException? = null
+    var volumeSaveGate: CompletableDeferred<Unit>? = null
 
     fun board(id: String, userId: String = USER_ID): MutableStateFlow<Soundboard?> =
         boards.getOrPut(userId to id) { MutableStateFlow(null) }
@@ -186,10 +196,7 @@ internal abstract class SoundboardViewModelTestFixture {
     }
 
     override suspend fun saveSoundboard(userId: String, soundboard: Soundboard): Result<Unit> {
-      saves.add(userId to soundboard)
-      saveFailure?.let {
-        return Result.failure(it)
-      }
+      boardSaves.add(userId to soundboard)
       board(soundboard.id, userId).value = soundboard
       return Result.success(Unit)
     }
@@ -199,7 +206,20 @@ internal abstract class SoundboardViewModelTestFixture {
         soundboardId: String,
         ambienceVolume: Float,
         effectsVolume: Float,
-    ): Result<Unit> = Result.failure(SoundboardException(SoundboardError.UNKNOWN))
+    ): Result<Unit> {
+      volumeSaves.add(VolumeSave(userId, soundboardId, ambienceVolume, effectsVolume))
+      volumeSaveGate?.await()
+      volumeSaveFailure?.let {
+        return Result.failure(it)
+      }
+      val savedBoard = board(soundboardId, userId)
+      val current =
+          savedBoard.value
+              ?: return Result.failure(SoundboardException(SoundboardError.SOUNDBOARD_NOT_FOUND))
+      savedBoard.value =
+          current.copy(ambienceVolume = ambienceVolume, effectsVolume = effectsVolume)
+      return Result.success(Unit)
+    }
 
     override fun getNewSoundboardId(): String = error("Playback cannot create boards")
 

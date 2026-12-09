@@ -61,26 +61,37 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
         if (waitForServer) write.await() else awaitLocalWrite(write, "updateFile(${edit.id})")
       }
 
-  override suspend fun deleteFile(fileId: String): Result<Unit> = safeFirestoreRequest {
+  override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> = safeFirestoreRequest {
     val file = getFile(fileId).getOrThrow() ?: throw IllegalArgumentException("Item not found.")
     check(file.type != DocumentType.GROUP_ROOT) { "A group root cannot be deleted." }
 
     // A file has no content below it: nothing to unshare or reattach.
     if (!file.isContainer()) {
       awaitLocalWrite(collection.document(fileId).delete(), "deleteFile($fileId)")
-      return@safeFirestoreRequest
+      return@safeFirestoreRequest listOf(file)
     }
 
-    // The folder and its personal content are deleted, and leave every group they are in.
-    // TODO(offline): offline, the listings below come from the local cache only. Content that was
+    // The folder and its personal content are deleted, and leave every group they are in. Each
+    // tree is read once from the server, not through the first values of listeners: those can
+    // come from the local cache alone, which would miss items of other members and leave them
+    // placed in a deleted folder.
+    // TODO(offline): offline, the reads below come from the local cache only. Content that was
     //  never loaded on this device is missing from them, so it is neither deleted nor reattached.
-    val deleted = collectPersonalSubtree(file)
+    val personalContent = fetchAllPersonalFiles(file.ownerId).groupBy { it.personalParentId }
+    val deleted = subtreeOf(file) { personalContent[it.id].orEmpty() }
     val deletedIds = deleted.map { it.id }.toSet()
+    val groupContent = mutableMapOf<String, Map<String?, List<JDRFile>>>()
     val removals =
         planDeletion(
             deleted,
             isParentHidden = { folderId, groupId -> isHiddenIn(folderId, groupId) },
-            childrenOf = { folder, groupId -> getGroupFolderFiles(folder.id, groupId).first() },
+            childrenOf = { folder, groupId ->
+              groupContent
+                  .getOrPut(groupId) {
+                    fetchAllGroupFiles(groupId).groupBy { it.placements[groupId]?.folderId }
+                  }[folder.id]
+                  .orEmpty()
+            },
         )
 
     // Files that are deleted anyway do not need an update.
@@ -107,6 +118,7 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
       }
     }
     awaitLocalWrite(batch.commit(), "deleteFile($fileId)")
+    deleted
   }
 
   // toObject is null for a missing document.

@@ -46,7 +46,6 @@ class NearYouViewModelTest {
           longitude = 6.63,
           title = "Campaign $id",
           gameMasterName = "GM $id",
-          gameSystem = "Pathfinder",
           dateTime = LocalDateTime.of(2026, 12, 20, 18, 0),
           availableSeats = seats,
           distanceKm = km,

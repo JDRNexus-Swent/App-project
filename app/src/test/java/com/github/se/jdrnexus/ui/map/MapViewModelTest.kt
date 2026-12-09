@@ -7,6 +7,8 @@ import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.map.DeviceLocationError
+import com.github.se.jdrnexus.model.map.DeviceLocationException
 import com.github.se.jdrnexus.model.map.MapGame
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapLocationRepository
@@ -26,6 +28,7 @@ import java.time.LocalDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -111,14 +114,10 @@ class MapViewModelTest {
     assertTrue(own.isOwnGroup)
     assertEquals("Our Group", own.title)
     assertEquals("Morgane", own.gameMasterName)
-    assertEquals("D&D 5e", own.gameSystem)
     assertEquals(OWN_START, own.dateTime)
     assertEquals(0, own.availableSeats)
     assertEquals(MapCoordinates(46.0, 6.0), own.coordinates)
-    assertEquals(
-        MapCamera(MapCoordinates(46.0, 6.0), MapViewModel.CITY_ZOOM),
-        viewModel.uiState.value.camera,
-    )
+    assertEquals(ownCamera, viewModel.uiState.value.camera)
   }
 
   @Test
@@ -138,17 +137,15 @@ class MapViewModelTest {
   fun anOwnSessionIsShownWhateverTheFilters() = runTest {
     sessions.saveNextSession(ownSession())
     val viewModel =
-        loadedMemberViewModel(
-            FakeMapRepository(games = listOf(game("public", "Pathfinder", seats = 1)))
-        )
+        loadedMemberViewModel(FakeMapRepository(games = listOf(game("public", seats = 0))))
 
-    viewModel.onFiltersChange(
-        MapFilters(gameSystem = "Cthulhu", onlyGamesWithAvailableSeats = true)
-    )
-    viewModel.applyFilters()
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
 
     assertEquals(listOf(OWN_ID), viewModel.uiState.value.games.map(MapGameUiModel::id))
-    assertEquals("No games match your filters.", viewModel.uiState.value.status?.message)
+    assertEquals(
+        MapMessage.NO_GAMES_MATCH_FILTERS,
+        viewModel.uiState.value.status?.message,
+    )
   }
 
   @Test
@@ -158,7 +155,7 @@ class MapViewModelTest {
     val viewModel = loadedMemberViewModel(FakeMapRepository())
 
     assertEquals(listOf(OWN_ID), viewModel.uiState.value.games.map(MapGameUiModel::id))
-    assertEquals("No public games near here.", viewModel.uiState.value.status?.message)
+    assertEquals(MapMessage.NO_GAMES, viewModel.uiState.value.status?.message)
   }
 
   @Test
@@ -175,7 +172,7 @@ class MapViewModelTest {
 
     assertEquals(listOf(OWN_ID), viewModel.uiState.value.games.map(MapGameUiModel::id))
     assertEquals(
-        MapStatus(MapOperation.GAMES, MapStatusType.EMPTY, "No public games near here."),
+        MapStatus(MapOperation.GAMES, MapStatusType.EMPTY, MapMessage.NO_GAMES),
         viewModel.uiState.value.status,
     )
   }
@@ -228,7 +225,7 @@ class MapViewModelTest {
     secondLoad.complete(emptyList())
     advanceUntilIdle()
 
-    assertEquals("No public games near here.", viewModel.uiState.value.status?.message)
+    assertEquals(MapMessage.NO_GAMES, viewModel.uiState.value.status?.message)
   }
 
   @Test
@@ -278,13 +275,20 @@ class MapViewModelTest {
   }
 
   @Test
-  fun anOwnSessionThatHasStartedIsHidden() = runTest {
+  fun anOwnSessionThatHasStartedIsHiddenAndNotCentredOn() = runTest {
     // The repository checks the start time only when it emits; the Map checks it again.
     sessions.saveNextSession(ownSession())
-    val viewModel = memberViewModel(now = { OWN_START.plusMinutes(1) })
+    val viewModel =
+        memberViewModel(
+            FakeMapRepository(listOf(laterPublicGame)),
+            now = { OWN_START.plusMinutes(1) },
+        )
     runCurrent()
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
 
-    assertTrue(viewModel.uiState.value.games.isEmpty())
+    assertEquals(listOf("public"), viewModel.uiState.value.games.map { it.id })
+    assertEquals(publicCamera, viewModel.uiState.value.camera)
   }
 
   @Test
@@ -322,6 +326,199 @@ class MapViewModelTest {
   }
 
   // ==========================================
+  // FIRST CAMERA POSITION
+  // ==========================================
+
+  /** A public listing that starts a day after the own session, away from it (latitude 47.0). */
+  private val laterPublicGame = game("public", dateTime = OWN_START.plusDays(1), latitude = 47.0)
+
+  /** A public listing that starts a day before the own session, away from it (latitude 47.0). */
+  private val earlierPublicGame = game("public", dateTime = OWN_START.minusDays(1), latitude = 47.0)
+
+  /** The camera centred on the own session, and on a public game at latitude 47.0. */
+  private val ownCamera = MapCamera(MapCoordinates(46.0, 6.0), MapViewModel.CITY_ZOOM)
+  private val publicCamera = MapCamera(MapCoordinates(47.0, 6.63), MapViewModel.CITY_ZOOM)
+
+  /** Own sessions that arrive only when the test emits them, after the public listings. */
+  private val lateOwnSessions = MutableSharedFlow<List<PlannedSession>>(replay = 1)
+  private val lateSessions =
+      object : PlannedSessionRepository by sessions {
+        override fun observeNextSessions(groupIds: List<String>) = lateOwnSessions
+      }
+
+  @Test
+  fun theMapOpensOnTheSessionThatStartsFirstWhateverTheOrder() = runTest {
+    val repository =
+        FakeMapRepository(
+            listOf(
+                game("later", dateTime = NOW.plusDays(3), latitude = 47.0),
+                game("earliest", dateTime = NOW.plusDays(1), latitude = 45.0),
+                game("middle", dateTime = NOW.plusDays(2), latitude = 46.5),
+            )
+        )
+    val viewModel = createViewModel(repository, now = { NOW })
+
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+
+    // The earliest is neither first nor last in the list.
+    assertEquals(
+        listOf("later", "earliest", "middle"),
+        viewModel.uiState.value.games.map { it.id },
+    )
+    assertEquals(
+        MapCamera(MapCoordinates(45.0, 6.63), MapViewModel.CITY_ZOOM),
+        viewModel.uiState.value.camera,
+    )
+  }
+
+  @Test
+  fun withNoSessionTheCameraStaysUnset() = runTest {
+    val viewModel = createViewModel()
+
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+
+    assertTrue(viewModel.uiState.value.games.isEmpty())
+    // The load ran and found nothing.
+    assertEquals(MapStatusType.EMPTY, viewModel.uiState.value.status?.type)
+    assertNull(viewModel.uiState.value.camera)
+  }
+
+  @Test
+  fun anEarlierOwnSessionArrivingAfterThePublicListingsMovesTheCamera() = runTest {
+    val viewModel =
+        createViewModel(
+            FakeMapRepository(listOf(laterPublicGame)),
+            sessions = lateSessions,
+            groups = groups,
+            auth = auth,
+            now = { NOW },
+        )
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+    assertEquals(publicCamera, viewModel.uiState.value.camera)
+
+    lateOwnSessions.emit(listOf(ownSession()))
+    runCurrent()
+
+    assertEquals(listOf(OWN_ID, "public"), viewModel.uiState.value.games.map { it.id })
+    assertEquals(ownCamera, viewModel.uiState.value.camera)
+  }
+
+  @Test
+  fun anEarlierPublicListingArrivingLaterMovesTheCamera() = runTest {
+    sessions.saveNextSession(ownSession())
+    val viewModel = memberViewModel(FakeMapRepository(listOf(earlierPublicGame)))
+    runCurrent()
+    assertEquals(ownCamera, viewModel.uiState.value.camera)
+
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+
+    assertEquals(listOf(OWN_ID, "public"), viewModel.uiState.value.games.map { it.id })
+    assertEquals(publicCamera, viewModel.uiState.value.camera)
+  }
+
+  @Test
+  fun aLateOwnSessionDoesNotMoveTheCameraAwayFromASearchedCity() = runTest {
+    val city = MapLocation(47.37, 8.54, "Zurich")
+    val viewModel =
+        createViewModel(
+            locations = FakeMapLocationRepository(city = city),
+            sessions = lateSessions,
+            groups = groups,
+            auth = auth,
+            now = { NOW },
+        )
+    viewModel.onCityQueryChange("Zurich")
+    viewModel.searchCity()
+    advanceUntilIdle()
+    val cityCamera = MapCamera(city.toUi(), MapViewModel.CITY_ZOOM)
+    assertEquals(cityCamera, viewModel.uiState.value.camera)
+
+    lateOwnSessions.emit(listOf(ownSession()))
+    runCurrent()
+
+    assertEquals(listOf(OWN_ID), viewModel.uiState.value.games.map { it.id })
+    assertEquals(cityCamera, viewModel.uiState.value.camera)
+  }
+
+  @Test
+  fun aLateOwnSessionDoesNotMoveTheCameraAwayFromTheDeviceLocation() = runTest {
+    val device = MapLocation(47.0, 7.0, "Current location")
+    val viewModel =
+        createViewModel(
+            locations = FakeMapLocationRepository(deviceLocation = device),
+            sessions = lateSessions,
+            groups = groups,
+            auth = auth,
+            now = { NOW },
+        )
+    viewModel.onLocationPermissionResult(true)
+    advanceUntilIdle()
+    val deviceCamera = MapCamera(device.toUi(), MapViewModel.USER_LOCATION_ZOOM)
+    assertEquals(deviceCamera, viewModel.uiState.value.camera)
+
+    lateOwnSessions.emit(listOf(ownSession()))
+    runCurrent()
+
+    assertEquals(listOf(OWN_ID), viewModel.uiState.value.games.map { it.id })
+    assertEquals(deviceCamera, viewModel.uiState.value.camera)
+  }
+
+  @Test
+  fun aLatePublicListingDoesNotMoveTheCameraAwayFromASelectedGame() = runTest {
+    sessions.saveNextSession(ownSession())
+    val viewModel = memberViewModel(FakeMapRepository(listOf(earlierPublicGame)))
+    runCurrent()
+    viewModel.selectGame(OWN_ID)
+    val selectedCamera = MapCamera(MapCoordinates(46.0, 6.0), MapViewModel.GAME_ZOOM)
+    assertEquals(selectedCamera, viewModel.uiState.value.camera)
+
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+
+    assertEquals(listOf(OWN_ID, "public"), viewModel.uiState.value.games.map { it.id })
+    assertEquals(OWN_ID, viewModel.uiState.value.selectedGame?.id)
+    assertEquals(selectedCamera, viewModel.uiState.value.camera)
+  }
+
+  @Test
+  fun aSessionPlannedOnceBothSourcesAnsweredDoesNotMoveTheCamera() = runTest {
+    val viewModel = loadedMemberViewModel(FakeMapRepository(listOf(laterPublicGame)))
+    assertEquals(publicCamera, viewModel.uiState.value.camera)
+
+    sessions.saveNextSession(ownSession())
+    runCurrent()
+
+    assertEquals(listOf(OWN_ID, "public"), viewModel.uiState.value.games.map { it.id })
+    assertEquals(publicCamera, viewModel.uiState.value.camera)
+  }
+
+  @Test
+  fun aRetryAfterAFailedFirstLoadStillMovesTheCamera() = runTest {
+    sessions.saveNextSession(ownSession())
+    val repository =
+        FakeMapRepository(
+            listOf(earlierPublicGame),
+            failure = IOException("offline"),
+        )
+    val viewModel = memberViewModel(repository)
+    runCurrent()
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+    assertEquals(ownCamera, viewModel.uiState.value.camera)
+
+    repository.failure = null
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+
+    assertEquals(listOf(OWN_ID, "public"), viewModel.uiState.value.games.map { it.id })
+    assertEquals(publicCamera, viewModel.uiState.value.camera)
+  }
+
+  // ==========================================
   // PUBLIC LISTINGS
   // ==========================================
 
@@ -346,7 +543,7 @@ class MapViewModelTest {
     advanceUntilIdle()
 
     assertEquals(
-        MapStatus(MapOperation.GAMES, MapStatusType.EMPTY, "No public games near here."),
+        MapStatus(MapOperation.GAMES, MapStatusType.EMPTY, MapMessage.NO_GAMES),
         viewModel.uiState.value.status,
     )
     assertTrue(viewModel.uiState.value.games.isEmpty())
@@ -365,26 +562,42 @@ class MapViewModelTest {
   }
 
   @Test
-  fun applyingFiltersUsesTheDraftAndClearsASelectionThatIsFilteredOut() = runTest {
+  fun openSeatsFilterKeepsAVisibleSelectionAndClearsAHiddenOne() = runTest {
     val repository =
-        FakeMapRepository(
-            games = listOf(game("open", system = "D&D", seats = 2), game("full", seats = 0))
-        )
+        FakeMapRepository(games = listOf(game("open", seats = 2), game("full", seats = 0)))
     val viewModel = createViewModel(repository, FakeMapLocationRepository())
     viewModel.loadNearbyGames()
     advanceUntilIdle()
 
     viewModel.selectGame("open")
-    viewModel.onFiltersChange(MapFilters(gameSystem = "d&d", onlyGamesWithAvailableSeats = true))
-    assertEquals(2, viewModel.uiState.value.games.size)
-    viewModel.applyFilters()
-
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
     assertEquals(listOf("open"), viewModel.uiState.value.games.map(MapGameUiModel::id))
     assertEquals("open", viewModel.uiState.value.selectedGame?.id)
 
-    viewModel.onFiltersChange(MapFilters(gameSystem = "Pathfinder"))
-    viewModel.applyFilters()
+    viewModel.onFiltersChange(MapFilters())
+    assertEquals(listOf("open", "full"), viewModel.uiState.value.games.map(MapGameUiModel::id))
+
+    viewModel.selectGame("full")
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
     assertNull(viewModel.uiState.value.selectedGame)
+  }
+
+  @Test
+  fun turningOffOpenSeatsClearsTheNoMatchMessage() = runTest {
+    val viewModel =
+        createViewModel(
+            FakeMapRepository(games = listOf(game("full", seats = 0))),
+            FakeMapLocationRepository(),
+        )
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
+    assertEquals(MapMessage.NO_GAMES_MATCH_FILTERS, viewModel.uiState.value.status?.message)
+
+    viewModel.onFiltersChange(MapFilters())
+
+    assertEquals(listOf("full"), viewModel.uiState.value.games.map(MapGameUiModel::id))
+    assertNull(viewModel.uiState.value.status)
   }
 
   @Test
@@ -417,7 +630,7 @@ class MapViewModelTest {
 
     assertTrue(locations.searchQueries.isEmpty())
     assertEquals(
-        MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, "Enter a city name."),
+        MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, MapMessage.CITY_NAME_REQUIRED),
         viewModel.uiState.value.status,
     )
   }
@@ -449,7 +662,7 @@ class MapViewModelTest {
     advanceUntilIdle()
 
     assertEquals(
-        MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, "City not found."),
+        MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, MapMessage.CITY_NOT_FOUND),
         viewModel.uiState.value.status,
     )
   }
@@ -466,7 +679,7 @@ class MapViewModelTest {
         MapStatus(
             MapOperation.DEVICE_LOCATION,
             MapStatusType.PERMISSION_DENIED,
-            MapViewModel.PERMISSION_DENIED_MESSAGE,
+            MapMessage.PERMISSION_DENIED,
         ),
         viewModel.uiState.value.status,
     )
@@ -530,34 +743,26 @@ class MapViewModelTest {
 
   @Test
   fun deviceLocationFailureIsExposedToScreen() = runTest {
-    val locations =
-        FakeMapLocationRepository(deviceLocationFailure = IllegalStateException("offline"))
-    val viewModel = createViewModel(FakeMapRepository(), locations)
-
-    viewModel.onLocationPermissionResult(true)
-    advanceUntilIdle()
-
-    assertEquals(
-        MapStatus(
-            MapOperation.DEVICE_LOCATION,
-            MapStatusType.ERROR,
-            MapViewModel.DEVICE_LOCATION_ERROR,
-            canRetry = true,
-        ),
-        viewModel.uiState.value.status,
+    assertDeviceLocationFailureShows(
+        IllegalStateException("offline"),
+        MapMessage.DEVICE_LOCATION_FAILED,
     )
   }
 
   @Test
-  fun deviceLocationMessageWrittenForUsersIsShownAsIs() = runTest {
-    val message = "Enable device location to find nearby games."
-    val locations = FakeMapLocationRepository(deviceLocationFailure = IOException(message))
-    val viewModel = createViewModel(FakeMapRepository(), locations)
+  fun disabledLocationProvidersAreExposedAsTheirOwnMessage() = runTest {
+    assertDeviceLocationFailureShows(
+        DeviceLocationException(DeviceLocationError.PROVIDERS_DISABLED),
+        MapMessage.LOCATION_PROVIDERS_DISABLED,
+    )
+  }
 
-    viewModel.onLocationPermissionResult(true)
-    advanceUntilIdle()
-
-    assertEquals(message, viewModel.uiState.value.status?.message)
+  @Test
+  fun missingLocationFixIsExposedAsUnavailableLocation() = runTest {
+    assertDeviceLocationFailureShows(
+        DeviceLocationException(DeviceLocationError.NO_FIX),
+        MapMessage.LOCATION_UNAVAILABLE,
+    )
   }
 
   @Test
@@ -573,7 +778,7 @@ class MapViewModelTest {
         MapStatus(
             MapOperation.DEVICE_LOCATION,
             MapStatusType.PERMISSION_DENIED,
-            MapViewModel.PERMISSION_DENIED_MESSAGE,
+            MapMessage.PERMISSION_DENIED,
         ),
         viewModel.uiState.value.status,
     )
@@ -592,7 +797,7 @@ class MapViewModelTest {
     viewModel.searchCity()
     advanceUntilIdle()
 
-    assertEquals(MapViewModel.CITY_SEARCH_ERROR, viewModel.uiState.value.status?.message)
+    assertEquals(MapMessage.CITY_SEARCH_FAILED, viewModel.uiState.value.status?.message)
   }
 
   @Test
@@ -612,7 +817,7 @@ class MapViewModelTest {
         MapStatus(
             MapOperation.GAMES,
             MapStatusType.ERROR,
-            MapViewModel.GAMES_ERROR,
+            MapMessage.GAMES_LOAD_FAILED,
             canRetry = true,
         ),
         viewModel.uiState.value.status,
@@ -626,7 +831,7 @@ class MapViewModelTest {
     advanceUntilIdle()
     viewModel.onLocationPermissionResult(false)
 
-    viewModel.applyFilters()
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
 
     assertEquals(MapStatusType.PERMISSION_DENIED, viewModel.uiState.value.status?.type)
   }
@@ -699,7 +904,7 @@ class MapViewModelTest {
         MapStatus(
             MapOperation.CITY_SEARCH,
             MapStatusType.ERROR,
-            MapViewModel.CITY_SEARCH_ERROR,
+            MapMessage.CITY_SEARCH_FAILED,
             canRetry = true,
         ),
         viewModel.uiState.value.status,
@@ -779,7 +984,6 @@ class MapViewModelTest {
             MapCoordinates(46.52, 6.63),
             "Campaign one",
             "GM",
-            "Pathfinder",
             LocalDateTime.of(2026, 11, 1, 18, 30),
             1,
             2.5,
@@ -831,12 +1035,14 @@ class MapViewModelTest {
   }
 
   @Test
-  fun applyingFiltersBeforeFirstLoadDoesNotClaimEmptyResult() = runTest {
+  fun filteringBeforeFirstLoadDoesNotClaimEmptyResult() = runTest {
     val viewModel =
-        createViewModel(FakeMapRepository(games = listOf(game("one"))), FakeMapLocationRepository())
-    viewModel.onFiltersChange(MapFilters(gameSystem = "Other"))
+        createViewModel(
+            FakeMapRepository(games = listOf(game("one", seats = 0))),
+            FakeMapLocationRepository(),
+        )
 
-    viewModel.applyFilters()
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
 
     assertNull(viewModel.uiState.value.status)
   }
@@ -844,33 +1050,19 @@ class MapViewModelTest {
   @Test
   fun filtersMatchingNoLoadedGameExposeFilteredEmptyStatus() = runTest {
     val viewModel =
-        createViewModel(FakeMapRepository(games = listOf(game("one"))), FakeMapLocationRepository())
-    viewModel.onFiltersChange(MapFilters(gameSystem = "Other"))
-    viewModel.applyFilters()
+        createViewModel(
+            FakeMapRepository(games = listOf(game("one", seats = 0))),
+            FakeMapLocationRepository(),
+        )
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
 
     viewModel.loadNearbyGames()
     advanceUntilIdle()
 
     assertEquals(
-        MapStatus(MapOperation.GAMES, MapStatusType.EMPTY, "No games match your filters."),
+        MapStatus(MapOperation.GAMES, MapStatusType.EMPTY, MapMessage.NO_GAMES_MATCH_FILTERS),
         viewModel.uiState.value.status,
     )
-  }
-
-  @Test
-  fun blankGameSystemFilterRestoresAllGames() = runTest {
-    val viewModel =
-        createViewModel(FakeMapRepository(games = listOf(game("one"))), FakeMapLocationRepository())
-    viewModel.onFiltersChange(MapFilters(gameSystem = "Other"))
-    viewModel.applyFilters()
-    viewModel.loadNearbyGames()
-    advanceUntilIdle()
-
-    viewModel.onFiltersChange(MapFilters(gameSystem = "  "))
-    viewModel.applyFilters()
-
-    assertEquals(listOf("one"), viewModel.uiState.value.games.map(MapGameUiModel::id))
-    assertNull(viewModel.uiState.value.status)
   }
 
   @Test
@@ -900,6 +1092,46 @@ class MapViewModelTest {
 
     assertEquals(camera, viewModel.uiState.value.camera)
     assertEquals("one", viewModel.uiState.value.selectedGame?.id)
+  }
+
+  @Test
+  fun selectedGameShowsTheReloadedDetails() = runTest {
+    val repository = FakeMapRepository(games = listOf(game("one")))
+    val viewModel = createViewModel(repository, FakeMapLocationRepository())
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+    viewModel.selectGame("one")
+    assertEquals("Campaign one", viewModel.uiState.value.selectedGame?.title)
+
+    repository.response = CompletableDeferred(listOf(game("one").copy(title = "Renamed")))
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+
+    assertEquals("Renamed", viewModel.uiState.value.selectedGame?.title)
+  }
+
+  @Test
+  fun selectionDoesNotReappearAfterItsGameLeavesAndReturns() = runTest {
+    val repository = FakeMapRepository(games = listOf(game("one")))
+    val viewModel = createViewModel(repository, FakeMapLocationRepository())
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+    viewModel.selectGame("one")
+    assertEquals("one", viewModel.uiState.value.selectedGame?.id)
+
+    repository.response = CompletableDeferred(emptyList())
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+
+    assertEquals(emptyList<String>(), viewModel.uiState.value.games.map(MapGameUiModel::id))
+    assertNull(viewModel.uiState.value.selectedGameId)
+
+    repository.response = CompletableDeferred(listOf(game("one")))
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+
+    assertEquals(listOf("one"), viewModel.uiState.value.games.map(MapGameUiModel::id))
+    assertNull(viewModel.uiState.value.selectedGame)
   }
 
   @Test
@@ -946,14 +1178,8 @@ class MapViewModelTest {
   }
 
   @Test
-  fun blankDeviceLocationMessageIsReplacedByFixedMessage() = runTest {
-    val locations = FakeMapLocationRepository(deviceLocationFailure = IOException(" "))
-    val viewModel = createViewModel(FakeMapRepository(), locations)
-
-    viewModel.onLocationPermissionResult(true)
-    advanceUntilIdle()
-
-    assertEquals(MapViewModel.DEVICE_LOCATION_ERROR, viewModel.uiState.value.status?.message)
+  fun otherDeviceLocationIOExceptionShowsTheFixedMessage() = runTest {
+    assertDeviceLocationFailureShows(IOException("x"), MapMessage.DEVICE_LOCATION_FAILED)
   }
 
   @Test
@@ -1085,21 +1311,42 @@ class MapViewModelTest {
     assertFalse(viewModel.uiState.value.isLoading)
   }
 
+  /**
+   * Grants the location permission while the device location request throws [failure], and checks
+   * that the screen gets a retryable device location error with [expected].
+   */
+  private fun TestScope.assertDeviceLocationFailureShows(failure: Exception, expected: MapMessage) {
+    val locations = FakeMapLocationRepository(deviceLocationFailure = failure)
+    val viewModel = createViewModel(FakeMapRepository(), locations)
+
+    viewModel.onLocationPermissionResult(true)
+    advanceUntilIdle()
+
+    assertEquals(
+        MapStatus(MapOperation.DEVICE_LOCATION, MapStatusType.ERROR, expected, canRetry = true),
+        viewModel.uiState.value.status,
+    )
+  }
+
   /** Drops consecutive duplicates, so the test checks transitions rather than emission count. */
   private fun List<Boolean>.distinctUntilChangedValues(): List<Boolean> =
       filterIndexed { index, value ->
         index == 0 || value != this[index - 1]
       }
 
-  private fun game(id: String, system: String = "Pathfinder", seats: Int = 1) =
+  private fun game(
+      id: String,
+      seats: Int = 1,
+      dateTime: LocalDateTime = LocalDateTime.of(2026, 11, 1, 18, 30),
+      latitude: Double = 46.52,
+  ) =
       MapGame(
           id = id,
-          latitude = 46.52,
+          latitude = latitude,
           longitude = 6.63,
           title = "Campaign $id",
           gameMasterName = "GM",
-          gameSystem = system,
-          dateTime = LocalDateTime.of(2026, 11, 1, 18, 30),
+          dateTime = dateTime,
           availableSeats = seats,
       )
 
