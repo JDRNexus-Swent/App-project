@@ -467,6 +467,8 @@
     <string name="home_section_upcoming">Upcoming sessions</string>
     <string name="home_section_near_you">Near you</string>
     <string name="home_section_recent">Recent groups</string>
+    <string name="home_recent_manage">Manage</string>
+    <string name="home_recent_loading">Loading your groups…</string>
     <string name="home_dice">Dice</string>
     <string name="home_soundboard">Soundboard</string>
     <string name="home_no_group_title">You\'re not in any group yet</string>

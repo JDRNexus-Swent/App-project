@@ -807,6 +807,36 @@ class HomeScreenS1Test {
   }
 
   @Test
+  fun recentGroupsSlotIsToldToDisableItsButtonsWhileSigningOut() {
+    val signOutResult = CompletableDeferred<AuthResult<Unit>>()
+    val viewModel =
+        AuthViewModel(
+            FakeAuthRepository { signOutResult.await() },
+            PendingWritesWorkspaceRepository(false),
+        )
+    var slotEnabled: Boolean? = null
+    composeTestRule.setContent {
+      SampleAppTheme {
+        HomeScreen(
+            viewModel,
+            recentGroups = { enabled ->
+              slotEnabled = enabled
+              Slot(RECENT_SLOT)
+            },
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    assertEquals(true, slotEnabled)
+
+    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(false, slotEnabled)
+    signOutResult.complete(AuthResult.Success(Unit))
+  }
+
+  @Test
   @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun soundboardLabelFitsOnTheSmallestLandscapePhone() {
