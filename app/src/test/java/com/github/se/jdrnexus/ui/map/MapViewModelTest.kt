@@ -365,11 +365,11 @@ class MapViewModelTest {
 
     viewModel.selectGame("open")
     viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
+    assertEquals(listOf("open"), viewModel.uiState.value.games.map(MapGameUiModel::id))
     assertEquals("open", viewModel.uiState.value.selectedGame?.id)
 
     viewModel.onFiltersChange(MapFilters())
     assertEquals(listOf("open", "full"), viewModel.uiState.value.games.map(MapGameUiModel::id))
-    assertNull(viewModel.uiState.value.status)
 
     viewModel.selectGame("full")
     viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
@@ -377,16 +377,21 @@ class MapViewModelTest {
   }
 
   @Test
-  fun turningOnOpenSeatsAppliesAtOnce() = runTest {
-    val repository =
-        FakeMapRepository(games = listOf(game("open", seats = 2), game("full", seats = 0)))
-    val viewModel = createViewModel(repository, FakeMapLocationRepository())
+  fun turningOffOpenSeatsClearsTheNoMatchMessage() = runTest {
+    val viewModel =
+        createViewModel(
+            FakeMapRepository(games = listOf(game("full", seats = 0))),
+            FakeMapLocationRepository(),
+        )
     viewModel.loadNearbyGames()
     advanceUntilIdle()
-
     viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
+    assertEquals("No games match your filters.", viewModel.uiState.value.status?.message)
 
-    assertEquals(listOf("open"), viewModel.uiState.value.games.map(MapGameUiModel::id))
+    viewModel.onFiltersChange(MapFilters())
+
+    assertEquals(listOf("full"), viewModel.uiState.value.games.map(MapGameUiModel::id))
+    assertNull(viewModel.uiState.value.status)
   }
 
   @Test
