@@ -11,7 +11,7 @@ import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeImageRepository
 import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
-import com.github.se.jdrnexus.utils.PersonalFilesWorkspaceRepository
+import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -61,7 +61,7 @@ class PersonalSpaceViewModelDeletionTest {
   ): PersonalSpaceViewModel {
     val viewModel =
         PersonalSpaceViewModel(
-            repository = PersonalFilesWorkspaceRepository(items.toList()),
+            repository = NavigationWorkspaceRepository(items.toList()),
             authRepository = FakeAuthRepository(AuthUser(OWNER_ID, null, null)),
             connectivityRepository = connectivity,
             groupRepository = groups,
@@ -102,7 +102,7 @@ class PersonalSpaceViewModelDeletionTest {
   }
 
   @Test
-  fun aGroupMissingFromTheUserGroupsIsNamedUnknownGroup() = runTest {
+  fun aGroupMissingFromTheUserGroupsHasNoName() = runTest {
     val viewModel = viewModel()
     val inLostGroup = sharedFile.copy(sharedGroupsIds = listOf(CROWN_ID, "lost-group"))
 
@@ -110,7 +110,7 @@ class PersonalSpaceViewModelDeletionTest {
     runCurrent()
 
     assertEquals(
-        listOf("The Sunken Crown", PersonalSpaceViewModel.UNKNOWN_GROUP),
+        listOf("The Sunken Crown", null),
         viewModel.uiState.value.deleteRequest?.groupNames,
     )
   }
@@ -124,7 +124,7 @@ class PersonalSpaceViewModelDeletionTest {
     runCurrent()
 
     assertEquals(
-        listOf(PersonalSpaceViewModel.UNKNOWN_GROUP, PersonalSpaceViewModel.UNKNOWN_GROUP),
+        listOf(null, null),
         viewModel.uiState.value.deleteRequest?.groupNames,
     )
   }
@@ -208,6 +208,20 @@ class PersonalSpaceViewModelDeletionTest {
     viewModel.onDeleteDialogDismissed()
 
     assertEquals(DeleteRequest(folder, emptyList()), viewModel.uiState.value.deleteRequest)
+  }
+
+  @Test
+  fun selectingAnotherItemWhileTheDeleteRunsKeepsTheRunningRequest() = runTest {
+    val viewModel = viewModel()
+    images.deleteGate = CompletableDeferred()
+    openDialog(viewModel, folder)
+    viewModel.confirmDelete()
+    runCurrent()
+
+    openDialog(viewModel, unsharedFile)
+
+    assertEquals(DeleteRequest(folder, emptyList()), viewModel.uiState.value.deleteRequest)
+    assertTrue(viewModel.uiState.value.isDeleting)
   }
 
   @Test

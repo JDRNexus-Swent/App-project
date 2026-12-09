@@ -91,9 +91,9 @@ data class PersonalSpaceUiState(
  *
  * @property groupNames The names of the groups the item is shared with, in the order of its
  *   `sharedGroupsIds`: empty when it is shared with none, null until the device is online and they
- *   have been read.
+ *   have been read. A group whose name cannot be read is a null entry, which the screen names.
  */
-data class DeleteRequest(val item: JDRFile, val groupNames: List<String>?)
+data class DeleteRequest(val item: JDRFile, val groupNames: List<String?>?)
 
 // ============ Definition of the ViewModel ============
 /**
@@ -497,9 +497,8 @@ class PersonalSpaceViewModel(
    * Opens the delete dialog for [item]. Deleting needs the server, so nothing is read before the
    * device is online: until then [DeleteRequest.groupNames] stays null and the screen says a
    * connection is needed. Once online, the names of the groups the item is shared with are read
-   * from the user's groups (empty when it is shared with none); a group that cannot be found is
-   * named [UNKNOWN_GROUP]. Group roots cannot be deleted, and a call while an item is being deleted
-   * is ignored.
+   * from the user's groups (empty when it is shared with none); a group that cannot be found is a
+   * null name. Group roots cannot be deleted, and a call while an item is being deleted is ignored.
    */
   fun onDeleteSelected(item: JDRFile) {
     if (item.type == DocumentType.GROUP_ROOT || _uiState.value.isDeleting) return
@@ -516,24 +515,17 @@ class PersonalSpaceViewModel(
             try {
               val nameOf =
                   groupRepository.getUserGroups(requireUid()).first().associate { it.id to it.name }
-              groupIds.map { nameOf[it]?.takeIf(String::isNotBlank) ?: UNKNOWN_GROUP }
+              groupIds.map { nameOf[it]?.takeIf(String::isNotBlank) }
             } catch (e: CancellationException) {
               throw e
             } catch (e: Exception) {
               // The user must still be told that the item is shared, even without the names.
-              groupIds.map { UNKNOWN_GROUP }
+              groupIds.map { null }
             }
           }
+      // Closing the dialog, opening it for another item or a user change cancels this job first.
       currentCoroutineContext().ensureActive()
-      _uiState.update { state ->
-        val request = state.deleteRequest
-        // The dialog may have been closed, or opened for another item, meanwhile.
-        if (request?.item?.id == item.id) {
-          state.copy(deleteRequest = request.copy(groupNames = names))
-        } else {
-          state
-        }
-      }
+      _uiState.update { it.copy(deleteRequest = DeleteRequest(item, names)) }
     }
   }
 
@@ -638,7 +630,6 @@ class PersonalSpaceViewModel(
   }
 
   internal companion object {
-    const val UNKNOWN_GROUP = "Unknown group"
     const val DELETE_ERROR = "Unable to delete the item."
     const val DELETE_NOT_OWNER_ERROR = "You cannot delete an item that you do not own."
     const val NOT_A_FOLDER_ERROR = "Only folders can be renamed here."
