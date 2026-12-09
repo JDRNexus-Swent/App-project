@@ -14,6 +14,9 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -87,8 +90,13 @@ class GroupWorkspaceScreenInstrumentedTest {
     composeTestRule.onNodeWithText("PLAYER").assertIsDisplayed()
     composeTestRule.onNodeWithText("No files yet").assertIsDisplayed()
 
-    // Verify the breadcrumb keeps the spaces around its separator.
-    composeTestRule.onNodeWithText("  ›  Ashen Realms").assertIsDisplayed()
+    // Verify the shared top bar shows the group name.
+    composeTestRule
+        .onNode(
+            hasText("Ashen Realms") and hasAnyAncestor(hasTestTag(C.Tag.shared_top_bar)),
+            useUnmergedTree = true,
+        )
+        .assertIsDisplayed()
   }
 
   @Test
@@ -114,7 +122,7 @@ class GroupWorkspaceScreenInstrumentedTest {
   }
 
   @Test
-  fun offlineBannerShowsUnderTheHeaderOnlyWhileOffline() {
+  fun offlineBannerShowsUnderTheTopBarOnlyWhileOffline() {
     val isOnline = mutableStateOf(false)
     showScreen(WorkspaceFakeRepository(), Role.PLAYER, isOnline = isOnline)
 
@@ -123,13 +131,13 @@ class GroupWorkspaceScreenInstrumentedTest {
             .onNodeWithTag(C.Tag.offline_banner, useUnmergedTree = true)
             .assertIsDisplayed()
             .getUnclippedBoundsInRoot()
-    val header = composeTestRule.onNodeWithTag(C.Tag.workspace_header).getUnclippedBoundsInRoot()
+    val topBar = composeTestRule.onNodeWithTag(C.Tag.shared_top_bar).getUnclippedBoundsInRoot()
     val content =
         composeTestRule
             .onNodeWithTag(C.Tag.workspace_empty)
             .assertIsDisplayed()
             .getUnclippedBoundsInRoot()
-    assertTrue("the banner overlaps the header", banner.top >= header.bottom)
+    assertTrue("the banner overlaps the top bar", banner.top >= topBar.bottom)
     assertTrue("the banner overlaps the content", banner.bottom <= content.top)
 
     composeTestRule.runOnIdle { isOnline.value = true }
@@ -164,7 +172,7 @@ class GroupWorkspaceScreenInstrumentedTest {
     var navigatedBack = false
     showScreen(WorkspaceFakeRepository(), Role.PLAYER, onBack = { navigatedBack = true })
 
-    composeTestRule.onNodeWithContentDescription("Go back").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
 
     assertTrue(navigatedBack)
   }
@@ -180,7 +188,7 @@ class GroupWorkspaceScreenInstrumentedTest {
     composeTestRule.onNodeWithTag(C.Tag.workspaceItem("folder"), true).performClick()
     composeTestRule.waitUntil(5_000) { viewModel.uiState.value.currentFolderId == folder.id }
     composeTestRule.onNodeWithTag(C.Tag.workspaceItem("nested"), true).assertIsDisplayed()
-    composeTestRule.onNodeWithContentDescription("Go back").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
     composeTestRule.waitUntil(5_000) { viewModel.uiState.value.currentFolderId.isEmpty() }
     composeTestRule.onNodeWithTag(C.Tag.workspaceItem("folder"), true).assertIsDisplayed()
   }
@@ -233,7 +241,7 @@ class GroupWorkspaceScreenInstrumentedTest {
     composeTestRule.onNodeWithTag(C.Tag.workspaceItem("folder"), true).performClick()
     composeTestRule.waitUntil(5_000) { viewModel.uiState.value.currentFolderId == folder.id }
     restorationTester.emulateSavedInstanceStateRestore()
-    composeTestRule.onNodeWithContentDescription("Go back").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
 
     composeTestRule.waitUntil(5_000) { viewModel.uiState.value.currentFolderId.isEmpty() }
     composeTestRule.onNodeWithTag(C.Tag.workspaceItem("folder"), true).assertIsDisplayed()
