@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -19,7 +20,10 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.espresso.Espresso
@@ -289,6 +293,39 @@ class SoundboardEditScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_playlist_name).performTextReplacement("Inn")
 
     assertEquals(listOf("renamePlaylist(tavern, Inn)"), vm.callsAfterLoad())
+  }
+
+  @Test
+  fun newPlaylistNameFieldStartsWithTheCursorAtTheStart() {
+    val vm = setContent(ready)
+    moveSelectedPlaylistCursorTo(3)
+    val added = AmbiencePlaylist("new", "New playlist")
+
+    vm.state.value =
+        ready.copy(
+            draft = draft.copy(playlists = listOf(tavern, dungeon, added)),
+            selectedPlaylistId = "new",
+        )
+
+    val field =
+        composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_playlist_name).fetchSemanticsNode()
+    assertEquals("New playlist", field.config[SemanticsProperties.EditableText].text)
+    assertEquals(TextRange(0), field.config[SemanticsProperties.TextSelectionRange])
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_playlist_name).performTextInput("A ")
+    assertEquals(listOf("renamePlaylist(new, A New playlist)"), vm.callsAfterLoad())
+  }
+
+  @Test
+  fun selectedPlaylistNameFieldStartsWithTheCursorAtTheStart() {
+    val vm = setContent(ready)
+    moveSelectedPlaylistCursorTo(3)
+
+    vm.state.value = ready.copy(selectedPlaylistId = "dungeon")
+
+    val field =
+        composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_playlist_name).fetchSemanticsNode()
+    assertEquals("Dungeon", field.config[SemanticsProperties.EditableText].text)
+    assertEquals(TextRange(0), field.config[SemanticsProperties.TextSelectionRange])
   }
 
   @Test
@@ -618,6 +655,14 @@ class SoundboardEditScreenTest {
         )
         .forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
     assertDraftControls(enabled = true)
+  }
+
+  /** Focuses the selected playlist's name field and puts its cursor at [index]. */
+  private fun moveSelectedPlaylistCursorTo(index: Int) {
+    composeTestRule
+        .onNodeWithTag(C.Tag.soundboard_edit_playlist_name)
+        .performClick()
+        .performTextInputSelection(TextRange(index))
   }
 
   /** Answers the last picker launch with [uri], or as cancelled when it is null. */

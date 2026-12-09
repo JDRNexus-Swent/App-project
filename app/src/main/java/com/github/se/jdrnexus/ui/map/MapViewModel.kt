@@ -16,6 +16,8 @@ import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.MapJoinError
 import com.github.se.jdrnexus.model.group.MapJoinException
+import com.github.se.jdrnexus.model.map.DeviceLocationError
+import com.github.se.jdrnexus.model.map.DeviceLocationException
 import com.github.se.jdrnexus.model.map.MapGame
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapLocationRepository
@@ -23,7 +25,6 @@ import com.github.se.jdrnexus.model.map.MapRepository
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
-import java.io.IOException
 import java.time.LocalDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -116,7 +117,7 @@ class MapViewModel(
     if (query.isEmpty()) {
       finishOperation(
           MapOperation.CITY_SEARCH,
-          MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, "Enter a city name."),
+          MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, MapMessage.CITY_NAME_REQUIRED),
       )
       return
     }
@@ -124,13 +125,13 @@ class MapViewModel(
     cancelLocationRequests()
     beginOperation(MapOperation.CITY_SEARCH)
     citySearchJob =
-        launchOperation(MapOperation.CITY_SEARCH, CITY_SEARCH_ERROR) {
+        launchOperation(MapOperation.CITY_SEARCH, MapMessage.CITY_SEARCH_FAILED) {
           val location = locationRepository.searchCity(query)
           currentCoroutineContext().ensureActive()
           if (location == null) {
             finishOperation(
                 MapOperation.CITY_SEARCH,
-                MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, "City not found."),
+                MapStatus(MapOperation.CITY_SEARCH, MapStatusType.ERROR, MapMessage.CITY_NOT_FOUND),
             )
             return@launchOperation
           }
@@ -152,7 +153,7 @@ class MapViewModel(
     if (selected != null) cameraFollowsEarliestSession = false
     _uiState.update { state ->
       state.copy(
-          selectedGame = selected,
+          selectedGameId = selected?.id,
           camera = selected?.let { MapCamera(it.coordinates, GAME_ZOOM) } ?: state.camera,
           isDetailsOpen = state.isDetailsOpen && selected != null,
           join = state.join.copy(error = null),
@@ -228,7 +229,7 @@ class MapViewModel(
           MapStatus(
               MapOperation.DEVICE_LOCATION,
               MapStatusType.PERMISSION_DENIED,
-              PERMISSION_DENIED_MESSAGE,
+              MapMessage.PERMISSION_DENIED,
           ),
       )
       return
@@ -237,7 +238,7 @@ class MapViewModel(
     cancelLocationRequests()
     beginOperation(MapOperation.DEVICE_LOCATION)
     deviceLocationJob =
-        launchOperation(MapOperation.DEVICE_LOCATION, DEVICE_LOCATION_ERROR) {
+        launchOperation(MapOperation.DEVICE_LOCATION, MapMessage.DEVICE_LOCATION_FAILED) {
           val location = locationRepository.getDeviceLocation()
           currentCoroutineContext().ensureActive()
           cameraFollowsEarliestSession = false
@@ -265,7 +266,7 @@ class MapViewModel(
     gamesJob?.cancel()
     if (!operationAlreadyStarted) beginOperation(MapOperation.GAMES)
     gamesJob =
-        launchOperation(MapOperation.GAMES, GAMES_ERROR) {
+        launchOperation(MapOperation.GAMES, MapMessage.GAMES_LOAD_FAILED) {
           val loaded = mapRepository.loadGamesNear(location)
           currentCoroutineContext().ensureActive()
           allGames = loaded.map { it.toUi() }
@@ -328,12 +329,13 @@ class MapViewModel(
           .catch { emit(emptyList()) }
 
   /**
-   * Runs [block] for [operation]. A revoked permission is shown as a permission denial, and any
+   * Runs [block] for [operation]. A revoked permission is shown as a permission denial, a
+   * [DeviceLocationException] as the retryable error matching its [DeviceLocationError], and any
    * other failure as a retryable error with [errorMessage].
    */
   private fun launchOperation(
       operation: MapOperation,
-      errorMessage: String,
+      errorMessage: MapMessage,
       block: suspend () -> Unit,
   ): Job = viewModelScope.launch {
     try {
@@ -345,18 +347,20 @@ class MapViewModel(
     } catch (revoked: SecurityException) {
       finishOperation(
           operation,
-          MapStatus(operation, MapStatusType.PERMISSION_DENIED, PERMISSION_DENIED_MESSAGE),
+          MapStatus(operation, MapStatusType.PERMISSION_DENIED, MapMessage.PERMISSION_DENIED),
       )
     } catch (failure: Exception) {
-      // Device location errors are written for users; other messages (Firestore, Geocoder) are
-      // technical, so the fixed message is shown instead.
-      val userMessage =
-          (failure as? IOException)?.message?.takeIf {
-            operation == MapOperation.DEVICE_LOCATION && it.isNotBlank()
+      // The failure's type, never its text, picks the message: only the device location says
+      // which case happened, so every other failure (Firestore, Geocoder) gets the fixed message.
+      val message =
+          when ((failure as? DeviceLocationException)?.error) {
+            DeviceLocationError.PROVIDERS_DISABLED -> MapMessage.LOCATION_PROVIDERS_DISABLED
+            DeviceLocationError.NO_FIX -> MapMessage.LOCATION_UNAVAILABLE
+            null -> errorMessage
           }
       finishOperation(
           operation,
-          MapStatus(operation, MapStatusType.ERROR, userMessage ?: errorMessage, canRetry = true),
+          MapStatus(operation, MapStatusType.ERROR, message, canRetry = true),
       )
     }
   }
@@ -427,13 +431,12 @@ class MapViewModel(
             source.filter { game ->
               !filters.onlyGamesWithAvailableSeats || game.availableSeats > 0
             }
-    val selected =
-        selectedGame?.id?.let { selectedId -> visibleGames.firstOrNull { it.id == selectedId } }
+    val selectedId = selectedGameId?.takeIf { id -> visibleGames.any { it.id == id } }
     // The details popup shows the selected game: it closes when that game is no longer shown.
     return copy(
         games = visibleGames,
-        selectedGame = selected,
-        isDetailsOpen = isDetailsOpen && selected != null,
+        selectedGameId = selectedId,
+        isDetailsOpen = isDetailsOpen && selectedId != null,
     )
   }
 
@@ -451,8 +454,8 @@ class MapViewModel(
         return this
     val emptyMessage =
         when {
-          loadedGames.isEmpty() -> "No public games near here."
-          games.none { !it.isOwnGroup } -> "No games match your filters."
+          loadedGames.isEmpty() -> MapMessage.NO_GAMES
+          games.none { !it.isOwnGroup } -> MapMessage.NO_GAMES_MATCH_FILTERS
           else -> null
         }
     return copy(
@@ -516,12 +519,6 @@ class MapViewModel(
         )
       }
     }
-
-    const val PERMISSION_DENIED_MESSAGE = "Location permission was denied."
-    const val CITY_SEARCH_ERROR =
-        "Unable to search for this city. Check your connection and try again."
-    const val DEVICE_LOCATION_ERROR = "Unable to get your location. Try again."
-    const val GAMES_ERROR = "Unable to load games. Check your connection and try again."
 
     const val CITY_ZOOM = 12f
     const val USER_LOCATION_ZOOM = 15f

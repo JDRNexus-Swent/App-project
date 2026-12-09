@@ -1,4 +1,5 @@
 // Co-authored-by: OpenAI Codex
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.map
 
 import android.annotation.SuppressLint
@@ -6,7 +7,6 @@ import android.location.Geocoder
 import android.location.LocationManager
 import android.os.CancellationSignal
 import androidx.core.location.LocationManagerCompat
-import java.io.IOException
 import java.util.concurrent.Executor
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
@@ -37,14 +37,14 @@ class MapLocationRepositoryAndroid(
 
   override suspend fun getDeviceLocation(): MapLocation {
     val providers = PROVIDERS.filter(locationManager::isProviderEnabled)
-    if (providers.isEmpty()) throw IOException("Enable device location to find nearby games.")
+    if (providers.isEmpty()) throw DeviceLocationException(DeviceLocationError.PROVIDERS_DISABLED)
     // An enabled provider can still fail to get a fix, so fall back to the next one.
     for (provider in providers) {
       currentLocation(provider)?.let {
         return it
       }
     }
-    throw IOException("Device location is unavailable. Try again.")
+    throw DeviceLocationException(DeviceLocationError.NO_FIX)
   }
 
   /** The current location from [provider], or null if it has none or times out. */
