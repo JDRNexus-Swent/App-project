@@ -103,7 +103,7 @@ class FakeImageRepository(
     return getDownloadUrl(file).map { ImageLink(file.name, it) }
   }
 
-  override suspend fun deleteImage(fileId: String): Result<Unit> = error("Not used")
+  override suspend fun deleteItemAndPictures(fileId: String): Result<Unit> = error("Not used")
 }
 
 /** The download link [FakeImageRepository] returns for [file]. */

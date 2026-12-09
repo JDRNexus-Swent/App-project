@@ -183,7 +183,7 @@ class WorkspaceRepositoryFirestoreTest {
               file.placements + (groupId to file.placements.getValue(groupId).copy(isHidden = true))
       )
 
-  private fun assertFailureWith(result: Result<Unit>, type: Class<out Throwable>, message: String) {
+  private fun assertFailureWith(result: Result<*>, type: Class<out Throwable>, message: String) {
     assertTrue(result.isFailure)
     assertEquals(type, result.exceptionOrNull()?.javaClass)
     assertEquals(message, result.exceptionOrNull()?.message)
@@ -887,7 +887,7 @@ class WorkspaceRepositoryFirestoreTest {
 
     val result = delete("file")
 
-    assertTrue(result.isSuccess)
+    assertEquals(listOf("file"), result.getOrThrow().map { it.id })
     assertEquals(listOf("group", "other", "second"), storedIds())
     assertEquals(other, getPersistedFile("other"))
   }
@@ -904,7 +904,7 @@ class WorkspaceRepositoryFirestoreTest {
 
     val result = delete("folder")
 
-    assertTrue(result.isSuccess)
+    assertEquals(setOf("folder", "sub", "deep"), result.getOrThrow().map { it.id }.toSet())
     listOf("folder", "sub", "deep").forEach { assertNull(it, getPersistedFile(it)) }
     assertEquals(unrelated, getPersistedFile("unrelated"))
   }
@@ -1071,7 +1071,8 @@ class WorkspaceRepositoryFirestoreTest {
 
     val result = delete("folder")
 
-    assertTrue(result.isSuccess)
+    // Only A's items are reported deleted: B's file is moved, not deleted.
+    assertEquals(setOf("folder", "mine"), result.getOrThrow().map { it.id }.toSet())
     assertEquals(listOf("campaign", "group", "theirs"), storedIds())
     assertEquals(
         theirs.copy(placements = mapOf("group" to Placement("campaign"))),

@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.map
 
 import android.Manifest
@@ -244,7 +245,7 @@ private fun MapLayer(uiState: MapUiState, onSelectGame: (String) -> Unit, bottom
     uiState.games.forEach { game ->
       // One stable marker and marker state per game, even when filters or a reload change the list.
       key(game.id) {
-        val selected = game.id == uiState.selectedGame?.id
+        val selected = game.id == uiState.selectedGameId
         // The pin is drawn once into a bitmap and redrawn only when these keys change.
         MarkerComposable(
             selected,
@@ -527,7 +528,7 @@ private fun MapStatusBanner(
       }
       status?.let {
         Text(
-            it.message,
+            stringResource(mapMessageRes(it.message)),
             modifier = Modifier.weight(1f).testTag(C.Tag.map_status_message),
             color =
                 if (it.type == MapStatusType.EMPTY) colors.onSurfaceVariant

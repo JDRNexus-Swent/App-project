@@ -56,7 +56,7 @@ class GroupFilesWorkspaceRepository(
     return updateResult
   }
 
-  override suspend fun deleteFile(fileId: String): Result<Unit> = error("Not used")
+  override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> = error("Not used")
 
   override suspend fun getFile(fileId: String): Result<JDRFile?> = error("Not used")
 
