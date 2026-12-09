@@ -296,6 +296,7 @@ class GroupManagementScreenTest {
             GroupManagementError.LOAD_FAILED to "Couldn't load the group.",
             GroupManagementError.REMOVE_FAILED to "Couldn't remove the player. Try again.",
             GroupManagementError.DELETE_FAILED to "Couldn't delete the group. Try again.",
+            GroupManagementError.LEAVE_FAILED to "Couldn't leave the group. Try again.",
             GroupManagementError.TOO_MANY_DOCUMENTS to
                 "Too many shared documents to update at once. Remove some of them from the group, " +
                     "then try again. Nothing was changed.",

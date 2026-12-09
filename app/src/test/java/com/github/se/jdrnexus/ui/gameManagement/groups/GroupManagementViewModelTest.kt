@@ -106,6 +106,19 @@ class GroupManagementViewModelTest {
   }
 
   @Test
+  fun aSignedOutUserCanNeitherManageNorLeave() = runTest {
+    val viewModel = viewModel(user = null)
+    advanceUntilIdle()
+
+    viewModel.leaveGroup()
+    advanceUntilIdle()
+
+    assertFalse(viewModel.state.canManage)
+    assertFalse(viewModel.state.canLeave)
+    assertEquals(emptyList<String>(), groups.removed)
+  }
+
+  @Test
   fun theListFollowsTheGroup() = runTest {
     val viewModel = viewModel()
     advanceUntilIdle()
