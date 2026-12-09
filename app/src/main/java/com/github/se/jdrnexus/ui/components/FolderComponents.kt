@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -418,6 +419,29 @@ fun SortOrderButton(
         )
       }
     }
+  }
+}
+
+/**
+ * The actions of the Personal space and Group workspace top bars: the [SortOrderButton], then the
+ * search button. Meant for `AppTopBar`'s `trailingContent`.
+ *
+ * @param sortOrder The order the list follows now.
+ * @param onSortOrderSelected Called with the order chosen in the sort menu.
+ * @param onSearchClicked Called when the search button is pressed.
+ */
+@Composable
+fun SortAndSearchActions(
+    sortOrder: FileSortOrder,
+    onSortOrderSelected: (FileSortOrder) -> Unit,
+    onSearchClicked: () -> Unit,
+) {
+  SortOrderButton(sortOrder = sortOrder, onSortOrderSelected = onSortOrderSelected)
+  IconButton(onClick = onSearchClicked, modifier = Modifier.testTag(C.Tag.search_open)) {
+    Icon(
+        imageVector = Icons.Filled.Search,
+        contentDescription = stringResource(R.string.search_open),
+    )
   }
 }
 

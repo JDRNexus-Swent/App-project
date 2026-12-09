@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -42,7 +41,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -79,7 +77,7 @@ import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.OperationButtonContent
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
-import com.github.se.jdrnexus.ui.components.SortOrderButton
+import com.github.se.jdrnexus.ui.components.SortAndSearchActions
 import com.github.se.jdrnexus.ui.components.WorkspaceItemCard
 import com.github.se.jdrnexus.ui.components.color
 import com.github.se.jdrnexus.ui.components.workspaceFieldColors
@@ -188,19 +186,11 @@ fun GroupWorkspaceScreen(
             title = if (uiState.currentFolderId.isEmpty()) groupName else uiState.currentFolderName,
             onBack = { navigateBack() },
             trailingContent = {
-              SortOrderButton(
+              SortAndSearchActions(
                   sortOrder = uiState.sortOrder,
                   onSortOrderSelected = gwViewModel::onSortOrderSelected,
+                  onSearchClicked = onSearchClicked,
               )
-              IconButton(
-                  onClick = onSearchClicked,
-                  modifier = Modifier.testTag(C.Tag.search_open),
-              ) {
-                Icon(
-                    imageVector = Icons.Filled.Search,
-                    contentDescription = stringResource(R.string.search_open),
-                )
-              }
             },
         )
       },
