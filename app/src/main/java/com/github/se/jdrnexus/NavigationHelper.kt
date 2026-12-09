@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus
@@ -25,10 +26,15 @@ class NavigationHelper(private val navController: NavHostController) {
   val canGoBack: Boolean
     get() = navController.previousBackStackEntry != null
 
-  /** Navigates to [route], or does nothing if a transition is in progress. */
-  fun navigate(route: String, options: NavOptionsBuilder.() -> Unit = {}) {
+  /** Navigates to [route], then invokes [onNavigated]. Both are skipped during a transition. */
+  fun navigate(
+      route: String,
+      onNavigated: (() -> Unit)? = null,
+      options: NavOptionsBuilder.() -> Unit = {},
+  ) {
     if (!canNavigate()) return
     navController.navigate(route, navOptions(options), null)
+    onNavigated?.invoke()
   }
 
   /**

@@ -1,5 +1,7 @@
+// Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: OpenAI Codex
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
 import androidx.lifecycle.ViewModelStore
@@ -11,10 +13,15 @@ import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.InvitationError
 import com.github.se.jdrnexus.model.group.InvitationException
+import com.github.se.jdrnexus.model.group.RecentGroupsRepository
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionError
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
+import com.github.se.jdrnexus.ui.home.UpcomingSessionsState
+import com.github.se.jdrnexus.ui.home.toUpcomingSessionsState
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
+import com.github.se.jdrnexus.utils.FakeRecentGroupsRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.plannedSession
 import java.time.LocalDateTime
@@ -23,6 +30,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -46,9 +54,11 @@ class GameManagementViewModelTest {
       groupRepository: GroupRepository,
       authRepository: AuthRepository,
       connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
-      sessions: FakePlannedSessionRepository = FakePlannedSessionRepository(),
-  ) = GameManagementViewModel(groupRepository, authRepository, connectivity, sessions)
+      sessions: PlannedSessionRepository = FakePlannedSessionRepository(),
+      recent: RecentGroupsRepository = FakeRecentGroupsRepository(),
+  ) = GameManagementViewModel(groupRepository, authRepository, connectivity, sessions, recent)
 
+  // ===================================
   // ==========================================
   // NEXT SESSIONS
   // ==========================================
@@ -130,6 +140,98 @@ class GameManagementViewModelTest {
     advanceUntilIdle()
 
     assertEquals(mapOf("a" to plannedSession("a")), viewModel.uiState.value.nextSessions)
+  }
+
+  @Test
+  fun nextSessionsAreNotLoadedUntilTheFirstSessionsEmission() = runTest {
+    val sessions = GatedSessions(FakePlannedSessionRepository(now = sessionClock))
+    val viewModel =
+        createViewModel(
+            FakeGroupRepository { flowOf(listOf(GM_GROUP)) },
+            FakeAuthRepository(GM),
+            sessions = sessions,
+        )
+    runCurrent()
+
+    // The groups are listed while the sessions listener has not answered yet.
+    assertEquals(GroupLoadState.Success, viewModel.uiState.value.loadState)
+    assertFalse(viewModel.uiState.value.nextSessionsLoaded)
+
+    sessions.gate.complete(Unit)
+    runCurrent()
+
+    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+  }
+
+  @Test
+  fun nextSessionsAreNotLoadedWhenTheGroupsChange() = runTest {
+    val groups = MutableStateFlow(listOf(GM_GROUP))
+    val sessions = GatedSessions(FakePlannedSessionRepository(now = sessionClock))
+    sessions.gate.complete(Unit)
+    val viewModel =
+        createViewModel(FakeGroupRepository { groups }, FakeAuthRepository(GM), sessions = sessions)
+    advanceUntilIdle()
+    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+
+    sessions.gate = CompletableDeferred()
+    groups.value = listOf(GM_GROUP, CampaignGroup(id = "new", gameMasterId = GM.uid))
+    runCurrent()
+
+    assertFalse(viewModel.uiState.value.nextSessionsLoaded)
+
+    sessions.gate.complete(Unit)
+    runCurrent()
+
+    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+  }
+
+  @Test
+  fun aUserWithoutGroupsHasTheirNextSessionsLoaded() = runTest {
+    val viewModel =
+        createViewModel(FakeGroupRepository { flowOf(emptyList()) }, FakeAuthRepository(GM))
+    advanceUntilIdle()
+
+    assertEquals(GroupLoadState.Empty, viewModel.uiState.value.loadState)
+    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+  }
+
+  @Test
+  fun nextSessionsFailureDoesNotLookLikeAnEmptySchedule() = runTest {
+    val sessions = FakePlannedSessionRepository(now = sessionClock)
+    sessions.observeFailure = PlannedSessionError.UNKNOWN
+    val viewModel =
+        createViewModel(
+            FakeGroupRepository { flowOf(listOf(GM_GROUP)) },
+            FakeAuthRepository(GM),
+            sessions = sessions,
+        )
+    advanceUntilIdle()
+
+    assertEquals(listOf(GM_GROUP.id), viewModel.uiState.value.groups.map { it.group.id })
+    assertEquals(UpcomingSessionsState.Error, viewModel.uiState.value.toUpcomingSessionsState())
+  }
+
+  @Test
+  fun retryAfterAGroupsFailureMakesTheSessionsNotLoadedAgain() = runTest {
+    var requests = 0
+    val groupRepository = FakeGroupRepository {
+      requests += 1
+      if (requests == 1) flow { throw IllegalStateException("offline") }
+      else flowOf(listOf(GM_GROUP))
+    }
+    val sessions = GatedSessions(FakePlannedSessionRepository(now = sessionClock))
+    sessions.gate.complete(Unit)
+    val viewModel = createViewModel(groupRepository, FakeAuthRepository(GM), sessions = sessions)
+    advanceUntilIdle()
+    assertTrue(viewModel.uiState.value.loadState is GroupLoadState.Error)
+    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+
+    sessions.gate = CompletableDeferred()
+    viewModel.loadGroups()
+    runCurrent()
+
+    assertEquals(GroupLoadState.Success, viewModel.uiState.value.loadState)
+    assertFalse(viewModel.uiState.value.nextSessionsLoaded)
   }
 
   @Test
@@ -1262,6 +1364,20 @@ class GameManagementViewModelTest {
     }
 
     override fun getUserGroups(userId: String): Flow<List<CampaignGroup>> = groups(userId)
+  }
+
+  /**
+   * A [PlannedSessionRepository] whose [observeNextSessions] emits nothing until [gate] is
+   * completed, so a test can hold the sessions back while the groups arrive.
+   */
+  private class GatedSessions(private val delegate: FakePlannedSessionRepository) :
+      PlannedSessionRepository by delegate {
+    var gate = CompletableDeferred<Unit>()
+
+    override fun observeNextSessions(groupIds: List<String>): Flow<List<PlannedSession>> = flow {
+      gate.await()
+      emitAll(delegate.observeNextSessions(groupIds))
+    }
   }
 
   private class TrackingGroupRepository : GroupRepository by UnusedGroupRepository {

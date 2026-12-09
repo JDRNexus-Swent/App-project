@@ -1,6 +1,7 @@
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,7 @@ import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.group.RecentGroupsRepository
 import com.github.se.jdrnexus.model.help.HelpSeenRepository
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
@@ -381,6 +383,12 @@ class GameManagementScreenTest {
               override suspend fun saveNextSession(session: PlannedSession) = Result.success(Unit)
 
               override suspend fun cancelNextSession(groupId: String) = Result.success(Unit)
+            },
+            // Nothing was opened recently.
+            object : RecentGroupsRepository {
+              override fun observe(userId: String) = flowOf(emptyList<String>())
+
+              override suspend fun open(userId: String, groupId: String) = Unit
             },
         )
     // Already seen: the help would otherwise open by itself and cover the screen.
