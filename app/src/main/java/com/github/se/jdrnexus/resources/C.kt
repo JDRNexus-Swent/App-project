@@ -59,6 +59,9 @@ object C {
     const val edit_character_error = "edit_character_error"
     const val edit_character_save = "edit_character_save"
 
+    /** Tag of the remove button of the lore section with [sectionId]. */
+    fun editLoreRemoveSection(sectionId: String) = "remove_section_$sectionId"
+
     /** Tag of the name field of the character stat with [statId]. */
     fun editCharacterStatName(statId: String) = "stat_name_$statId"
 
@@ -418,6 +421,8 @@ object C {
     const val soundboard_preparing = "soundboard_preparing"
     const val soundboard_elapsed = "soundboard_elapsed"
     const val soundboard_looping = "soundboard_looping"
+    const val soundboard_looping_on = "soundboard_looping_on"
+    const val soundboard_looping_off = "soundboard_looping_off"
     const val soundboard_ambience_error = "soundboard_ambience_error"
     const val soundboard_effects_grid = "soundboard_effects_grid"
     const val soundboard_effects_error = "soundboard_effects_error"

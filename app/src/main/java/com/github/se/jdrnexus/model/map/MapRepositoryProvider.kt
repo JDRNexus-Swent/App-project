@@ -12,10 +12,8 @@ import com.google.firebase.firestore.firestore
  * Provides the map repositories used by the app. [mapRepository] is mutable for testing purposes.
  */
 object MapRepositoryProvider {
-  private val _mapRepository: MapRepository by lazy { MapRepositoryFirestore(Firebase.firestore) }
-
   /** Campaign sessions shown on the map, read from Firestore. */
-  var mapRepository: MapRepository = _mapRepository
+  var mapRepository: MapRepository = MapRepositoryFirestore(Firebase.firestore)
 
   /**
    * City search and device location backed by the platform services of [context].

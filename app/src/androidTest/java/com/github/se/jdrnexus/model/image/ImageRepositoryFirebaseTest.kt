@@ -228,7 +228,7 @@ class ImageRepositoryFirebaseTest {
     assertNull(storedRecord())
   }
 
-  // A picture already gone counts as deleted, so a second call completes a half-finished delete.
+  // A picture that is already gone does not fail the call or keep the record.
   @Test
   fun deletingAnImageItemCompletesWhenThePictureIsAlreadyGone() = runBlocking {
     upload().getOrThrow()
