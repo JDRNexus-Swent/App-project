@@ -2,6 +2,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.groupWorkspace
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
@@ -10,21 +11,29 @@ import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.image.ImageError
+import com.github.se.jdrnexus.model.image.ImageRepository
+import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
+import com.github.se.jdrnexus.model.image.toImageError
 import com.github.se.jdrnexus.model.sheet.DEFAULT_CHARACTER_NAME
 import com.github.se.jdrnexus.model.sheet.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileCodecException
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.sheet.renameCharacterSheet
+import com.github.se.jdrnexus.model.workspace.DEFAULT_FILE_SORT_ORDER
 import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.isContainer
+import com.github.se.jdrnexus.model.workspace.sortedFor
 import com.github.se.jdrnexus.model.workspace.toEdit
 import com.github.se.jdrnexus.ui.components.ItemErrors
 import com.github.se.jdrnexus.ui.components.LoadState
+import com.github.se.jdrnexus.ui.image.ImageUploadState
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -61,13 +70,15 @@ data class GroupWorkspaceUiState(
     val isOperationInProgress: Boolean = false,
     val errorMessage: String = "",
     val isGameMaster: Boolean = false,
-    val canEditItems: Boolean = false,
     val currentFolderName: String = "",
     val folderHistory: List<String> = emptyList(),
     val groupId: String = "",
     val groupName: String = "",
     val personalFiles: List<JDRFile> = emptyList(),
     val personalFilesError: String = "",
+    /** The image being added by [GroupWorkspaceViewModel.uploadImage]. */
+    val imageUpload: ImageUploadState = ImageUploadState(),
+    val sortOrder: FileSortOrder = DEFAULT_FILE_SORT_ORDER,
 )
 
 /**
@@ -77,6 +88,9 @@ data class GroupWorkspaceUiState(
  * [com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION] when [connectivityRepository]
  * reports the device offline, or when the connection drops while it runs. Content already loaded
  * stays visible offline.
+ *
+ * @param imageRepository Stores added images; null uses [ImageRepositoryProvider.repository],
+ *   resolved at the first upload so that a ViewModel built without Firebase never touches it.
  */
 class GroupWorkspaceViewModel(
     private val groupId: String,
@@ -84,7 +98,12 @@ class GroupWorkspaceViewModel(
     private val repository: WorkspaceRepository = WorkspaceRepositoryProvider.repository,
     private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
     private val connectivityRepository: ConnectivityRepository,
+    imageRepository: ImageRepository? = null,
 ) : ViewModel() {
+
+  private val images: ImageRepository by lazy {
+    imageRepository ?: ImageRepositoryProvider.repository
+  }
 
   private var role: GroupWorkspaceRole? = null
   private val _uiState = MutableStateFlow(GroupWorkspaceUiState())
@@ -316,26 +335,7 @@ class GroupWorkspaceViewModel(
             }
 
         if (newRole == null) {
-          role = null
-          pendingFolderOpen = null
-          fetchJob?.cancel()
-          fetchGeneration++
-
-          _uiState.update {
-            it.copy(
-                items = emptyList(),
-                currentFolderId = "",
-                currentFolderName = "",
-                folderHistory = emptyList(),
-                isGameMaster = false,
-                canEditItems = false,
-                loadState = LoadState.Error("You are no longer a member of this group."),
-                groupId = "",
-                groupName = "",
-            )
-          }
-          personalFilesJob?.cancel()
-          personalFilesJob = null
+          clearAccess("You are no longer a member of this group.")
           return@collect
         }
 
@@ -345,7 +345,6 @@ class GroupWorkspaceViewModel(
         _uiState.update {
           it.copy(
               isGameMaster = newRole == GroupWorkspaceRole.GAME_MASTER,
-              canEditItems = newRole == GroupWorkspaceRole.GAME_MASTER,
               groupId = groupId,
               groupName = group?.name.orEmpty(),
           )
@@ -366,21 +365,34 @@ class GroupWorkspaceViewModel(
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      role = null
-      fetchJob?.cancel()
-      fetchGeneration++
-      _uiState.update {
-        it.copy(
-            currentUserId = "",
-            items = emptyList(),
-            currentFolderId = "",
-            currentFolderName = "",
-            folderHistory = emptyList(),
-            isGameMaster = false,
-            canEditItems = false,
-            loadState = LoadState.Error(e.message ?: "Unable to verify group membership."),
-        )
-      }
+      clearAccess(e.message ?: "Unable to verify group membership.")
+    }
+  }
+
+  /**
+   * Takes away the user's access to the workspace, when they are no longer a member or their
+   * membership cannot be read: forgets their role, stops the loads, and clears the user, the group
+   * and the open folder. The screen shows [message].
+   */
+  private fun clearAccess(message: String) {
+    role = null
+    pendingFolderOpen = null
+    fetchJob?.cancel()
+    fetchGeneration++
+    personalFilesJob?.cancel()
+    personalFilesJob = null
+    _uiState.update {
+      it.copy(
+          currentUserId = "",
+          items = emptyList(),
+          currentFolderId = "",
+          currentFolderName = "",
+          folderHistory = emptyList(),
+          isGameMaster = false,
+          loadState = LoadState.Error(message),
+          groupId = "",
+          groupName = "",
+      )
     }
   }
 
@@ -448,6 +460,11 @@ class GroupWorkspaceViewModel(
         }
         files
       }
+
+  /** Orders the items by [order] right away; the folders opened next follow it too. */
+  fun onSortOrderSelected(order: FileSortOrder) {
+    _uiState.update { it.copy(sortOrder = order, items = it.items.sortedFor(order)) }
+  }
 
   /** Opens a child folder and records the current folder for back navigation. */
   fun openFolder(folderId: String) {
@@ -566,7 +583,7 @@ class GroupWorkspaceViewModel(
 
             _uiState.update {
               it.copy(
-                  items = visibleItems,
+                  items = visibleItems.sortedFor(it.sortOrder),
                   currentFolderName = latestFolderName,
                   loadState = LoadState.Success,
               )
@@ -675,6 +692,23 @@ class GroupWorkspaceViewModel(
       type: DocumentType,
       content: String = "",
   ): JDRFile {
+    val item = newItemInFolder(parentId, name, type, content)
+    // The Group Workspace only works online: wait for the server so a refusal is shown.
+    repository.createFile(item, waitForServer = true).getOrThrow()
+    return item
+  }
+
+  /**
+   * Builds, without saving it, an item owned by the current user placed directly in this group's
+   * folder [parentId] ("" for the group root). The parent folder must be accessible to the user,
+   * and its hidden state is inherited.
+   */
+  private suspend fun newItemInFolder(
+      parentId: String,
+      name: String,
+      type: DocumentType,
+      content: String = "",
+  ): JDRFile {
     requireMember()
     val uid = requireUid()
     val parent =
@@ -684,32 +718,69 @@ class GroupWorkspaceViewModel(
           null
         }
 
-    val itemId = repository.getNewUid()
     val isHidden = parent?.placements?.get(groupId)?.isHidden == true
-    val item =
-        JDRFile(
-                id = itemId,
-                name = name,
-                ownerId = uid,
-                sharedGroupsIds = listOf(groupId),
-                personalParentId = PERSONAL_ROOT_ID,
-                type = type,
-                content = content,
-            )
-            .withPlacement(groupId, Placement(parentId.ifEmpty { groupId }, isHidden))
+    return JDRFile(
+            id = repository.getNewUid(),
+            name = name,
+            ownerId = uid,
+            sharedGroupsIds = listOf(groupId),
+            personalParentId = PERSONAL_ROOT_ID,
+            type = type,
+            content = content,
+        )
+        .withPlacement(groupId, Placement(parentId.ifEmpty { groupId }, isHidden))
+  }
 
-    // The Group Workspace only works online: wait for the server so a refusal is shown.
-    repository.createFile(item, waitForServer = true).getOrThrow()
-    return item
+  /**
+   * Call when the user picked the picture [image] from the "Image" option. Adds it as an image file
+   * named [name] to the currently displayed folder through [ImageRepository.uploadImage], with the
+   * same placement rules as [createFolder]. Does nothing while another upload runs, so a double tap
+   * uploads once.
+   *
+   * [GroupWorkspaceUiState.imageUpload] holds the progress while it runs; an upload failure is kept
+   * there as an [ImageError] until [clearImageUploadError], while a membership or folder failure is
+   * shown through [GroupWorkspaceUiState.errorMessage] like the other operations. Leaving the Group
+   * Workspace screen for an earlier screen (back at the root or any bottom-bar tab: this clears the
+   * ViewModel; [GroupWorkspaceScreen] asks first) cancels the upload, and the repository then
+   * deletes the partial picture. Opening a file keeps it running.
+   */
+  fun uploadImage(image: Uri, name: String): Job? {
+    if (_uiState.value.imageUpload.isUploading) return null
+    val parentId = _uiState.value.currentFolderId
+    _uiState.update { it.copy(imageUpload = ImageUploadState(progress = 0f)) }
+    return viewModelScope.launch {
+      var error: ImageError? = null
+      try {
+        performOperation {
+          val item = newItemInFolder(parentId, name, DocumentType.IMAGE)
+          error =
+              images
+                  .uploadImage(item, image) { progress ->
+                    _uiState.update { it.copy(imageUpload = ImageUploadState(progress = progress)) }
+                  }
+                  .exceptionOrNull()
+                  ?.toImageError()
+        }
+      } finally {
+        _uiState.update { it.copy(imageUpload = ImageUploadState(error = error)) }
+      }
+    }
+  }
+
+  /** Call once the screen has shown [GroupWorkspaceUiState.imageUpload]'s error. */
+  fun clearImageUploadError() {
+    _uiState.update { it.copy(imageUpload = it.imageUpload.copy(error = null)) }
   }
 
   /**
    * Shares an existing, user-owned Personal Space item into the selected group folder. A folder is
    * shared with all its personal content, keeping the same structure.
+   *
+   * @param itemId The id of the personal file or folder to share.
    */
-  fun shareItem(fileId: String): Job? {
-    if (fileId.isBlank()) {
-      showError("File ID cannot be empty.")
+  fun shareItem(itemId: String): Job? {
+    if (itemId.isBlank()) {
+      showError("Item ID cannot be empty.")
       return null
     }
 
@@ -718,24 +789,26 @@ class GroupWorkspaceViewModel(
 
     return viewModelScope.launch {
       performOperation {
+        // At the group root no folder check runs, so this is what stops a removed member.
+        requireMember()
         val uid = requireUid()
 
         if (parentId.isNotEmpty()) {
           requireAccessibleFolder(parentId, uid)
         }
 
-        val file = getItem(fileId, "Item not found")
+        val item = getItem(itemId, "Item not found")
 
-        check(file.type != DocumentType.GROUP_ROOT) { "A group root cannot be added here." }
-        check(file.ownerId == uid) { "You can only share items that you own." }
-        check(groupId !in file.sharedGroupsIds) { "This item is already in the group." }
+        check(item.type != DocumentType.GROUP_ROOT) { "A group root cannot be added here." }
+        check(item.ownerId == uid) { "You can only share items that you own." }
+        check(groupId !in item.sharedGroupsIds) { "This item is already in the group." }
         repository
             .addItemToGroup(
-                itemId = file.id,
+                itemId = item.id,
                 groupId = groupId,
                 folderId = existingParent,
                 isHidden = false,
-                includeContent = file.type == DocumentType.FOLDER,
+                includeContent = item.type == DocumentType.FOLDER,
             )
             .getOrThrow()
         refreshPersonalFiles(uid)

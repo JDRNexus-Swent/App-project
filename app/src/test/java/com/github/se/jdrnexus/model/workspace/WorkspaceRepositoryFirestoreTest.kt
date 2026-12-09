@@ -183,7 +183,7 @@ class WorkspaceRepositoryFirestoreTest {
               file.placements + (groupId to file.placements.getValue(groupId).copy(isHidden = true))
       )
 
-  private fun assertFailureWith(result: Result<Unit>, type: Class<out Throwable>, message: String) {
+  private fun assertFailureWith(result: Result<*>, type: Class<out Throwable>, message: String) {
     assertTrue(result.isFailure)
     assertEquals(type, result.exceptionOrNull()?.javaClass)
     assertEquals(message, result.exceptionOrNull()?.message)
@@ -876,12 +876,19 @@ class WorkspaceRepositoryFirestoreTest {
   @Test
   fun deleteFile_deletesAFileAndNothingElse() = runBlocking {
     val other = JDRFile(id = "other", ownerId = "A")
-    persistFiles(JDRFile(id = "file", ownerId = "A"), other)
+    val shared =
+        JDRFile(
+            id = "file",
+            ownerId = "A",
+            sharedGroupsIds = listOf("group", "second"),
+            placements = mapOf("group" to Placement("group"), "second" to Placement("second")),
+        )
+    persistFiles(groupRootOf("group"), groupRootOf("second"), shared, other)
 
     val result = delete("file")
 
-    assertTrue(result.isSuccess)
-    assertNull(getPersistedFile("file"))
+    assertEquals(listOf("file"), result.getOrThrow().map { it.id })
+    assertEquals(listOf("group", "other", "second"), storedIds())
     assertEquals(other, getPersistedFile("other"))
   }
 
@@ -897,7 +904,7 @@ class WorkspaceRepositoryFirestoreTest {
 
     val result = delete("folder")
 
-    assertTrue(result.isSuccess)
+    assertEquals(setOf("folder", "sub", "deep"), result.getOrThrow().map { it.id }.toSet())
     listOf("folder", "sub", "deep").forEach { assertNull(it, getPersistedFile(it)) }
     assertEquals(unrelated, getPersistedFile("unrelated"))
   }
@@ -1014,22 +1021,18 @@ class WorkspaceRepositoryFirestoreTest {
   /** [file], placed in the personal folder [parent] of its owner too. */
   private fun underPersonal(file: JDRFile, parent: String) = file.copy(personalParentId = parent)
 
-  @Test
-  fun deleteFile_deletesAFileSharedWithGroupsAndLeavesNoPlacementBehind() = runBlocking {
-    val shared =
-        JDRFile(
-            id = "file",
-            ownerId = "A",
-            sharedGroupsIds = listOf("group", "other"),
-            placements = mapOf("group" to Placement("group"), "other" to Placement("other")),
-        )
-    persistFiles(groupRootOf("group"), groupRootOf("other"), shared)
-
-    val result = delete("file")
-
-    assertTrue(result.isSuccess)
-    assertEquals(listOf("group", "other"), storedIds())
-  }
+  /**
+   * Stores the tree the "moves … up" tests delete from, with [content]: in "group", A's folder
+   * "campaign" holds A's folder "folder", the one deleted, which is also in A's "campaign" in A's
+   * Personal Space.
+   */
+  private suspend fun persistCampaignWithFolder(vararg content: JDRFile) =
+      persistFiles(
+          groupRootOf("group"),
+          inGroup("campaign", "group", "group", DocumentType.FOLDER),
+          underPersonal(inGroup("folder", "group", "campaign", DocumentType.FOLDER), "campaign"),
+          *content,
+      )
 
   @Test
   fun deleteFile_deletesAnEmptyFolder() = runBlocking {
@@ -1057,20 +1060,19 @@ class WorkspaceRepositoryFirestoreTest {
     assertEquals(listOf("group"), storedIds())
   }
 
+  /**
+   * Regression test: `mine` is read with the personal tree, so it is cached when the group's
+   * content is read. A listener's first, cache-only value then lacked `theirs`.
+   */
   @Test
   fun deleteFile_movesTheFilesOfAnotherMemberUpToTheParentOfTheDeletedFolder() = runBlocking {
     val theirs = inGroup("theirs", "group", "folder", ownerId = "B")
-    persistFiles(
-        groupRootOf("group"),
-        inGroup("campaign", "group", "group", DocumentType.FOLDER),
-        underPersonal(inGroup("folder", "group", "campaign", DocumentType.FOLDER), "campaign"),
-        underPersonal(inGroup("mine", "group", "folder"), "folder"),
-        theirs,
-    )
+    persistCampaignWithFolder(underPersonal(inGroup("mine", "group", "folder"), "folder"), theirs)
 
     val result = delete("folder")
 
-    assertTrue(result.isSuccess)
+    // Only A's items are reported deleted: B's file is moved, not deleted.
+    assertEquals(setOf("folder", "mine"), result.getOrThrow().map { it.id }.toSet())
     assertEquals(listOf("campaign", "group", "theirs"), storedIds())
     assertEquals(
         theirs.copy(placements = mapOf("group" to Placement("campaign"))),
@@ -1081,10 +1083,7 @@ class WorkspaceRepositoryFirestoreTest {
   @Test
   fun deleteFile_movesAFileOfAnotherMemberInADeletedSubfolderToTheNearestSurvivingAncestor() =
       runBlocking {
-        persistFiles(
-            groupRootOf("group"),
-            inGroup("campaign", "group", "group", DocumentType.FOLDER),
-            underPersonal(inGroup("folder", "group", "campaign", DocumentType.FOLDER), "campaign"),
+        persistCampaignWithFolder(
             underPersonal(inGroup("sub", "group", "folder", DocumentType.FOLDER), "folder"),
             inGroup("theirs", "group", "sub", ownerId = "B"),
         )
@@ -1100,10 +1099,7 @@ class WorkspaceRepositoryFirestoreTest {
   @Test
   fun deleteFile_movesAFolderOfAnotherMemberUpWithItsContentIntact() = runBlocking {
     val coin = inGroup("coin", "group", "loot", ownerId = "B")
-    persistFiles(
-        groupRootOf("group"),
-        inGroup("campaign", "group", "group", DocumentType.FOLDER),
-        underPersonal(inGroup("folder", "group", "campaign", DocumentType.FOLDER), "campaign"),
+    persistCampaignWithFolder(
         inGroup("loot", "group", "folder", DocumentType.FOLDER, ownerId = "B"),
         coin,
     )
