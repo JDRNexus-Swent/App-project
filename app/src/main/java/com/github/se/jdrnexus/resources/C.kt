@@ -124,6 +124,7 @@ object C {
     const val personal_space_delete_confirm = "personal_space_delete_confirm"
     const val personal_space_delete_progress = "personal_space_delete_progress"
     const val personal_space_delete_cancel = "personal_space_delete_cancel"
+    const val personal_space_delete_needs_connection = "personal_space_delete_needs_connection"
     const val sort_order_button = "sort_order_button"
 
     fun sortOrderOption(order: String) = "sort_order_option_$order"

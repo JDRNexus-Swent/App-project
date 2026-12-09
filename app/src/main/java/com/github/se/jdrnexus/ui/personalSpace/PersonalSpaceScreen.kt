@@ -433,6 +433,8 @@ fun PersonalSpaceScreen(
           !isOnline -> stringResource(R.string.personal_space_delete_offline)
           groupNames == null -> stringResource(R.string.personal_space_delete_loading_groups)
           else -> {
+            val unknownGroup = stringResource(R.string.personal_space_unknown_group)
+            val names = groupNames.joinToString(", ") { it ?: unknownGroup }
             val sharing =
                 when {
                   groupNames.isEmpty() && isFolder ->
@@ -441,12 +443,12 @@ fun PersonalSpaceScreen(
                   isFolder ->
                       stringResource(
                           R.string.personal_space_delete_folder_shared,
-                          groupNames.joinToString(", "),
+                          names,
                       )
                   else ->
                       stringResource(
                           R.string.personal_space_delete_shared,
-                          groupNames.joinToString(", "),
+                          names,
                       )
                 }
             if (isFolder) {
@@ -473,6 +475,7 @@ fun PersonalSpaceScreen(
                 confirm = C.Tag.personal_space_delete_confirm,
                 progress = C.Tag.personal_space_delete_progress,
                 cancel = C.Tag.personal_space_delete_cancel,
+                needsConnection = C.Tag.personal_space_delete_needs_connection,
             ),
     )
   }

@@ -22,7 +22,7 @@ import com.github.se.jdrnexus.utils.FakeAuthRepository
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeImageRepository
 import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
-import com.github.se.jdrnexus.utils.PersonalFilesWorkspaceRepository
+import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -70,8 +70,7 @@ class PersonalSpaceScreenTest {
   private fun setScreen(shownFolder: JDRFile = folder) {
     val viewModel =
         PersonalSpaceViewModel(
-            repository =
-                PersonalFilesWorkspaceRepository(listOf(shownFolder, lore, character, image)),
+            repository = NavigationWorkspaceRepository(listOf(shownFolder, lore, character, image)),
             authRepository = FakeAuthRepository(AuthUser(OWNER_ID, null, null)),
             connectivityRepository = connectivity,
             groupRepository =
@@ -207,6 +206,21 @@ class PersonalSpaceScreenTest {
   }
 
   @Test
+  fun deleteDialogNamesAGroupItCannotFindUnknownGroup() {
+    setScreen(folder.copy(sharedGroupsIds = listOf("lost-group", ASHES_ID)))
+
+    clickDelete(folder)
+
+    message()
+        .assertTextEquals(
+            "Are you sure you want to delete this? This folder is shared with: Unknown group, " +
+                "Ashes of Ys. Deleting it will immediately unshare it from these groups. " +
+                "Everything it contains will also be deleted and unshared from its groups. " +
+                "Items that other members added to it stay in their groups."
+        )
+  }
+
+  @Test
   fun offlineTheDialogOnlySaysAConnectionIsNeededAndCannotDelete() {
     connectivity.online.value = false
     setScreen()
@@ -214,7 +228,7 @@ class PersonalSpaceScreenTest {
     clickDelete(lore)
 
     message().assertTextEquals("You can delete this once you are back online.")
-    composeTestRule.onNodeWithTag(C.Tag.workspace_dialog_needs_connection).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.personal_space_delete_needs_connection).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.personal_space_delete_confirm).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.personal_space_delete_cancel).assertIsEnabled()
   }
@@ -233,7 +247,7 @@ class PersonalSpaceScreenTest {
             "Are you sure you want to delete this? This file is shared with: The Sunken Crown, " +
                 "Ashes of Ys. Deleting it will immediately unshare it from these groups."
         )
-    composeTestRule.onNodeWithTag(C.Tag.workspace_dialog_needs_connection).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.personal_space_delete_needs_connection).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.personal_space_delete_confirm).assertIsEnabled()
   }
 

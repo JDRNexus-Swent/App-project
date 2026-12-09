@@ -222,6 +222,7 @@
     <string name="personal_space_delete_folder_content">Everything it contains will also be deleted and unshared from its groups. Items that other members added to it stay in their groups.</string>
     <string name="personal_space_delete">Delete</string>
     <string name="personal_space_delete_description">Delete %1$s</string>
+    <string name="personal_space_unknown_group">Unknown group</string>
     <string name="search_open">Search documents</string>
     <string name="sort_order_button">Sort files</string>
     <string name="sort_order_name">Name</string>
