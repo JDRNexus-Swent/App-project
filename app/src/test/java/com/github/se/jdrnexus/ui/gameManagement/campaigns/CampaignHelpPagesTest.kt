@@ -65,7 +65,7 @@ class CampaignHelpPagesTest {
 
     composeTestRule.onNodeWithText("The Sunken Crown").assertIsDisplayed()
     composeTestRule.onNodeWithText("GameMaster").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Fantasy campaign · 3 members").assertIsDisplayed()
+    composeTestRule.onNodeWithText("3 members").assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.invite_button).assertIsDisplayed()
   }
 

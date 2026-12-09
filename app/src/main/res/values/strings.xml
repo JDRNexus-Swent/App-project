@@ -295,7 +295,6 @@
     <string name="campaign_help_workspace_title">Workspace and play</string>
     <string name="campaign_help_workspace_body">\"Enter workspace\" opens the group\'s shared files: your personal files (Files tab) stay private until you share them, and a hidden file is seen only by its owner and the GameMaster. \"Play\" opens the game: the session screen for the GameMaster, their character for players.</string>
     <string name="campaign_help_example_name">The Sunken Crown</string>
-    <string name="campaign_help_example_system">Fantasy campaign</string>
     <string name="image_type">IMAGE</string>
     <string name="image_default_name">Image</string>
     <string name="image_action">Image</string>
@@ -330,7 +329,6 @@
     <string name="plan_session_date_label">Date</string>
     <string name="plan_session_time_label">Time</string>
     <string name="plan_session_place_label">Place (address or city)</string>
-    <string name="plan_session_game_system_label">Game system</string>
     <string name="plan_session_seats_label">Free seats</string>
     <string name="plan_session_show_on_map">Show on the map</string>
     <string name="plan_session_show_on_map_hint">Every signed-in user can see this session on the Map.</string>
@@ -348,7 +346,6 @@
     <string name="plan_session_error_date_in_past">The session must start in the future.</string>
     <string name="plan_session_error_place_blank">Enter a place.</string>
     <string name="plan_session_error_place_not_found">This place could not be found.</string>
-    <string name="plan_session_error_game_system_blank">Enter a game system.</string>
     <string name="plan_session_error_seats_missing">Enter the number of free seats.</string>
     <string name="plan_session_error_load_failed">Couldn\'t load the session.</string>
     <string name="plan_session_error_place_search_failed">Couldn\'t search for this place. Check your connection.</string>
