@@ -228,7 +228,6 @@
     <string name="invite_action">Invite</string>
     <string name="join_group_action">Join a group</string>
     <string name="dialog_close">Close</string>
-    <string name="game_details_header">Game details</string>
     <string name="game_details_about">About the adventure</string>
     <string name="game_details_no_description">The Game Master hasn\'t written a description yet.</string>
     <string name="game_details_member">You\'re a member of this group.</string>
