@@ -9,8 +9,6 @@ import com.github.se.jdrnexus.model.firestore.safeFirestoreRequest
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
-import com.github.se.jdrnexus.model.workspace.isContainer
-import com.github.se.jdrnexus.model.workspace.subtreeOf
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageException
@@ -77,63 +75,32 @@ class ImageRepositoryFirebase(
   }
 
   override suspend fun getDownloadUrl(file: JDRFile): Result<String> = imageRequest {
-    requireImage(file)
-    storage.reference.child(file.content).downloadUrl.await().toString()
+    downloadLink(file)
   }
 
-  override suspend fun deleteImage(fileId: String): Result<Unit> = imageRequest {
-    val file =
-        workspaceRepository.getFile(fileId).getOrThrow()
-            ?: throw ImageException(ImageError.NOT_FOUND)
-    requireImage(file)
-    try {
-      storage.reference.child(file.content).delete().await()
-    } catch (e: StorageException) {
-      // Already gone counts as deleted, so calling again completes a half-finished delete.
-      if (e.errorCode != StorageException.ERROR_OBJECT_NOT_FOUND) throw e
-    }
-    workspaceRepository.deleteFile(fileId).getOrThrow()
+  override suspend fun getImage(fileId: String): Result<ImageLink> = imageRequest {
+    val file = readFile(fileId)
+    ImageLink(file.name, downloadLink(file))
   }
 
   override suspend fun deleteItemAndPictures(fileId: String): Result<Unit> = safeFirestoreRequest {
-    val item =
-        workspaceRepository.getFile(fileId).getOrThrow()
-            ?: throw IllegalArgumentException("Item not found.")
-    val pictures = picturesDeletedWith(item)
-    workspaceRepository.deleteFile(fileId).getOrThrow()
+    val deleted = workspaceRepository.deleteFile(fileId).getOrThrow()
     // The item is gone: its pictures are only clean-up, so their failures are logged, not returned.
     coroutineScope {
-      pictures
-          .map { path ->
+      deleted
+          .filter { it.type == DocumentType.IMAGE && it.content.isNotBlank() }
+          .map { image ->
             async {
-              if (deletePictureWithinLimit(storage.reference.child(path)) != true) {
-                Log.w(TAG, "The picture $path stays in Storage after its file was deleted")
+              if (deletePictureWithinLimit(storage.reference.child(image.content)) != true) {
+                Log.w(
+                    TAG,
+                    "The picture ${image.content} stays in Storage after its file was deleted",
+                )
               }
             }
           }
           .awaitAll()
     }
-  }
-
-  /**
-   * The Storage paths of the pictures that `WorkspaceRepository.deleteFile` deletes with [item]:
-   * its own, or for a folder those of the image files in its subtree of its owner's personal space.
-   */
-  private suspend fun picturesDeletedWith(item: JDRFile): List<String> {
-    val deleted =
-        if (item.isContainer()) {
-          // One read of the owner's space, instead of one per folder.
-          val byFolder =
-              workspaceRepository.fetchAllPersonalFiles(item.ownerId).groupBy {
-                it.personalParentId
-              }
-          subtreeOf(item) { byFolder[it.id].orEmpty() }
-        } else {
-          listOf(item)
-        }
-    return deleted
-        .filter { it.type == DocumentType.IMAGE && it.content.isNotBlank() }
-        .map { it.content }
   }
 
   /**
@@ -154,6 +121,18 @@ class ImageRepositoryFirebase(
               )
         }
       }
+
+  // The image file [fileId]; a missing file is NOT_FOUND, a failed read keeps its Firestore cause.
+  private suspend fun readFile(fileId: String): JDRFile =
+      workspaceRepository.getFile(fileId).getOrThrow() ?: throw ImageException(ImageError.NOT_FOUND)
+
+  // Offline, Storage retries the link request for two minutes: give up sooner, as NETWORK.
+  private suspend fun downloadLink(file: JDRFile): String {
+    requireImage(file)
+    return withTimeoutOrNull(LINK_LIMIT_MS) {
+      storage.reference.child(file.content).downloadUrl.await().toString()
+    } ?: throw ImageException(ImageError.NETWORK)
+  }
 
   private fun requireImage(file: JDRFile) {
     if (file.type != DocumentType.IMAGE) throw ImageException(ImageError.NOT_AN_IMAGE)
@@ -244,6 +223,7 @@ class ImageRepositoryFirebase(
     // Progress comes once per chunk, and a 4 MiB chunk takes about 34 seconds at 1 Mbit/s.
     const val STALL_LIMIT_MS = 60_000L
     const val CLEANUP_LIMIT_MS = 10_000L
+    const val LINK_LIMIT_MS = 10_000L
     // A picture's path never changes, so phones may cache it for 30 days.
     const val CACHE_CONTROL = "public, max-age=2592000"
   }

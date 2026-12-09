@@ -187,7 +187,7 @@ class WorkspaceRepositoryFirestoreOfflineTest {
 
     val result = promptly("deleteFile") { repository.deleteFile("file") }
 
-    assertEquals(Result.success(Unit), result)
+    assertEquals(listOf("file"), result.getOrThrow().map { it.id })
     assertEquals(
         FirebaseFirestoreException.Code.UNAVAILABLE,
         promptly("getFile") { errorCode(repository.getFile("file")) },
@@ -213,7 +213,7 @@ class WorkspaceRepositoryFirestoreOfflineTest {
 
         val result = promptly("deleteFile") { repository.deleteFile("folder") }
 
-        assertEquals(Result.success(Unit), result)
+        assertEquals(setOf("folder", "sub", "deep"), result.getOrThrow().map { it.id }.toSet())
         assertEquals(listOf(kept), personalFolder(PERSONAL_ROOT_ID) { it == listOf(kept) })
         listOf("folder", "sub", "deep").forEach {
           assertEquals(

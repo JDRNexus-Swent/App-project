@@ -5,7 +5,6 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
-import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -29,7 +28,8 @@ internal abstract class SoundboardDao {
   @Insert abstract suspend fun insertAudioFile(audioFile: AudioFileEntity)
 
   /**
-   * Saves [soundboard] for [userId], creating it or replacing its content, all at once.
+   * Saves [soundboard] for [userId], creating it or replacing its content, all at once. Its volumes
+   * are left out: a new soundboard starts at [DEFAULT_VOLUME], an existing one keeps its own.
    *
    * @throws SoundboardException with [SoundboardError.AUDIO_NOT_FOUND] if a track or effect uses an
    *   audio file the user did not import. Nothing is saved then.
@@ -44,21 +44,22 @@ internal abstract class SoundboardDao {
       throw SoundboardException(SoundboardError.AUDIO_NOT_FOUND)
     }
 
-    val row =
-        SoundboardEntity(
-            userId = userId,
-            id = soundboard.id,
-            name = soundboard.name,
-            ambienceVolume = soundboard.ambienceVolume,
-            effectsVolume = soundboard.effectsVolume,
-        )
     val existingKey = findSoundboardKey(userId, soundboard.id)
     val soundboardKey =
         if (existingKey == null) {
-          insertSoundboard(row)
+          insertSoundboard(
+              SoundboardEntity(
+                  userId = userId,
+                  id = soundboard.id,
+                  name = soundboard.name,
+                  ambienceVolume = DEFAULT_VOLUME,
+                  effectsVolume = DEFAULT_VOLUME,
+              )
+          )
         } else {
-          // Updating the row in place keeps its key, and so its place in the creation order.
-          updateSoundboard(row.copy(soundboardKey = existingKey))
+          // Only the name changes: the row keeps its key, and so its place in the creation order,
+          // and its volumes, which only updateVolumes writes.
+          renameSoundboard(existingKey, soundboard.name)
           deleteContent(existingKey)
           existingKey
         }
@@ -101,6 +102,24 @@ internal abstract class SoundboardDao {
     return audioIds
   }
 
+  /**
+   * Sets the volumes of the user's soundboard with [soundboardId].
+   *
+   * @return How many soundboards changed: 0 if the user has none with that id.
+   */
+  @Query(
+      """
+      UPDATE soundboards SET ambienceVolume = :ambienceVolume, effectsVolume = :effectsVolume
+      WHERE userId = :userId AND id = :soundboardId
+      """
+  )
+  abstract suspend fun updateVolumes(
+      userId: String,
+      soundboardId: String,
+      ambienceVolume: Float,
+      effectsVolume: Float,
+  ): Int
+
   /** Ids of the user's audio files that no track or effect uses. */
   @Query(
       """
@@ -138,7 +157,8 @@ internal abstract class SoundboardDao {
   /** Returns the key Room generated for the new row. */
   @Insert protected abstract suspend fun insertSoundboard(soundboard: SoundboardEntity): Long
 
-  @Update protected abstract suspend fun updateSoundboard(soundboard: SoundboardEntity)
+  @Query("UPDATE soundboards SET name = :name WHERE soundboardKey = :soundboardKey")
+  protected abstract suspend fun renameSoundboard(soundboardKey: Long, name: String)
 
   /** Returns the key Room generated for the new row. */
   @Insert protected abstract suspend fun insertPlaylist(playlist: PlaylistEntity): Long

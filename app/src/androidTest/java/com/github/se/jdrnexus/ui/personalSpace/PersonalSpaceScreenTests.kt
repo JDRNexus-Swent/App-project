@@ -589,6 +589,7 @@ class PersonalSpaceScreenTests {
     var openedDocument: JDRFile? = null
     setScreen(onDocumentClicked = { openedDocument = it })
 
+    scrollToItem(hasText("Elara Moonwhisper"))
     // Tap the name itself, as a user does: the card's centre may be on its edit and delete
     // buttons.
     composeTestRule.onNodeWithText("Elara Moonwhisper", useUnmergedTree = true).performClick()
@@ -675,7 +676,8 @@ class PersonalSpaceScreenTests {
       return Result.success(Unit)
     }
 
-    override suspend fun deleteFile(fileId: String): Result<Unit> = Result.success(Unit)
+    override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> =
+        Result.success(emptyList())
 
     override suspend fun getFile(fileId: String): Result<JDRFile?> =
         Result.success(stored?.value?.firstOrNull { it.id == fileId })

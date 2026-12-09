@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -27,11 +28,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.isContainer
@@ -92,16 +95,16 @@ fun FolderItem(
                   DocumentType.FOLDER,
                   DocumentType.GROUP_ROOT -> Icons.Filled.Folder
                   DocumentType.CHARACTER -> Icons.Filled.Person
-                  DocumentType.TEXT,
-                  DocumentType.IMAGE -> Icons.AutoMirrored.Filled.MenuBook
+                  DocumentType.TEXT -> Icons.AutoMirrored.Filled.MenuBook
+                  DocumentType.IMAGE -> Icons.Filled.Image
                 },
             contentDescription =
                 when (folder.type) {
                   DocumentType.FOLDER,
                   DocumentType.GROUP_ROOT -> "Folder"
                   DocumentType.CHARACTER -> "Character"
-                  DocumentType.TEXT,
-                  DocumentType.IMAGE -> "Text document"
+                  DocumentType.TEXT -> "Text document"
+                  DocumentType.IMAGE -> stringResource(R.string.image_default_name)
                 },
             tint = accentColor,
             modifier = Modifier.size(iconSize.icon),
@@ -114,8 +117,8 @@ fun FolderItem(
                   DocumentType.FOLDER,
                   DocumentType.GROUP_ROOT -> "FOLDER"
                   DocumentType.CHARACTER -> "CHARACTER SHEET"
-                  DocumentType.TEXT,
-                  DocumentType.IMAGE -> "TEXT DOCUMENT"
+                  DocumentType.TEXT -> "TEXT DOCUMENT"
+                  DocumentType.IMAGE -> stringResource(R.string.image_type)
                 },
             color = secondaryText,
             fontSize = 9.sp,

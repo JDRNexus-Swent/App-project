@@ -376,8 +376,8 @@ class SoundboardViewModel(
   }
 
   /**
-   * Saves the slider values by replacing the whole board. An editor save that has yet to reach the
-   * ViewModel's board observer could be overwritten.
+   * Saves only the slider values captured on release through [SoundboardRepository.saveVolumes].
+   * Queued saves are skipped if their board session has ended.
    */
   override fun saveVolumes() {
     val session = boardSession ?: return
@@ -385,15 +385,13 @@ class SoundboardViewModel(
     viewModelScope.launch {
       volumeSaveLock.withLock {
         if (boardSession !== session) return@withLock
-        val board = state.value.soundboard ?: return@withLock
         try {
           repository
-              .saveSoundboard(
-                  session.userId,
-                  board.copy(
-                      ambienceVolume = released.ambienceVolume,
-                      effectsVolume = released.effectsVolume,
-                  ),
+              .saveVolumes(
+                  userId = session.userId,
+                  soundboardId = released.id,
+                  ambienceVolume = released.ambienceVolume,
+                  effectsVolume = released.effectsVolume,
               )
               .getOrThrow()
           if (boardSession === session) {
