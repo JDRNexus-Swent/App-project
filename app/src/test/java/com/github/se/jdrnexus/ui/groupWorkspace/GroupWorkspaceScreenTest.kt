@@ -255,6 +255,42 @@ class GroupWorkspaceScreenTest {
     composeTestRule.onAllNodesWithTag(C.Tag.workspace_create_item_dialog).assertCountEquals(0)
   }
 
+  // Whatever the user creates here also lands at the root of their personal Files: the dialog says
+  // so, then gives the tip on its own line.
+  @Test
+  fun createDialogSaysTheItemIsAlsoAddedToThePersonalRootAndGivesTheTip() {
+    val group =
+        CampaignGroup(id = GROUP_ID, gameMasterId = USER_ID, participantIds = listOf(USER_ID))
+    val viewModel =
+        GroupWorkspaceViewModel(
+            GROUP_ID,
+            NavigationGroupRepository(group),
+            NavigationWorkspaceRepository(),
+            SignedInAuthRepository,
+            FakeConnectivityRepository(),
+        )
+    composeTestRule.setContent {
+      SampleAppTheme {
+        GroupWorkspaceScreen(gwViewModel = viewModel, groupId = GROUP_ID, groupName = "Crown")
+      }
+    }
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithTag(C.Tag.workspace_actions_fab).fetchSemanticsNodes().size == 1
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.workspace_actions_fab).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item).performClick()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspace_create_item_personal_root_hint, useUnmergedTree = true)
+        .assertIsDisplayed()
+        .assertTextEquals("Also added to the root of your Files.")
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspace_create_item_share_tip, useUnmergedTree = true)
+        .assertIsDisplayed()
+        .assertTextEquals("Tip: create it in a Files folder, then add it here with Share.")
+  }
+
   @Test
   fun folderCardKeepsItsFileNameAndOpenFolderDescription() {
     setCard(JDRFile(id = CARD_ID, name = "Maps", type = DocumentType.FOLDER))

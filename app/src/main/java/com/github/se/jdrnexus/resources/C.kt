@@ -337,6 +337,8 @@ object C {
     const val workspace_create_item_text = "create_item_text"
     const val workspace_create_item_image = "create_item_image"
     const val workspace_create_item_cancel = "create_item_cancel"
+    const val workspace_create_item_personal_root_hint = "create_item_personal_root_hint"
+    const val workspace_create_item_share_tip = "create_item_share_tip"
     const val workspace_add_file = "workspace_add_file"
     const val workspace_add_files_dialog = "add_files_dialog"
     const val workspace_add_files_list = "add_files_list"
