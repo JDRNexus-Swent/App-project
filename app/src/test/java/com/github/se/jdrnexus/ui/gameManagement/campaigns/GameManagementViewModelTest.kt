@@ -355,6 +355,20 @@ class GameManagementViewModelTest {
   }
 
   @Test
+  fun groupDetailsStayOpenWhenTheGroupsAreSentAgain() = runTest {
+    val user = AuthUser("player-1", null, null)
+    val groups = MutableStateFlow(listOf(CampaignGroup(id = "one", gameMasterId = "gm")))
+    val viewModel = createViewModel(FakeGroupRepository { groups }, FakeAuthRepository(user))
+    advanceUntilIdle()
+    viewModel.openGroupDetails("one")
+
+    groups.value = listOf(CampaignGroup(id = "one", name = "Renamed", gameMasterId = "gm"))
+    advanceUntilIdle()
+
+    assertEquals("one", viewModel.uiState.value.detailsGroupId)
+  }
+
+  @Test
   fun groupDetailsCloseWhenTheGroupIsGone() = runTest {
     val user = AuthUser("player-1", null, null)
     val groups = MutableStateFlow(listOf(CampaignGroup(id = "one", gameMasterId = "gm")))
