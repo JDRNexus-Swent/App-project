@@ -1,32 +1,25 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.home
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Casino
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -38,9 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -52,10 +43,28 @@ import com.github.se.jdrnexus.ui.authentication.AuthViewModel
 import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.components.useLandscapeLayout
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.GroupLoadState
 import com.github.se.jdrnexus.ui.notification.NotificationBell
 import com.github.se.jdrnexus.ui.profile.PROFILE_BUTTON_EDGE_INSET
 import com.github.se.jdrnexus.ui.profile.ProfileButton
 
+/**
+ * Home: the top and bottom bars around three sections (Upcoming sessions, Near you, Recent groups)
+ * and the Dice and Soundboard buttons. Portrait shows the sections in one scrolling column above a
+ * fixed tool bar; landscape shows Upcoming on the left, Near you and Recent groups in the middle
+ * and the tools on the right.
+ *
+ * Each section's content is a slot that draws no header, no padding and no vertical scroll
+ * container; a null slot hides the section with its header. [upcomingSessions] receives whether the
+ * landscape layout is used. [groupLoadState] decides what replaces the group sections:
+ * [GroupLoadState.Empty] shows a card offering Campaigns (through [onGroupManagementClick]) instead
+ * of Upcoming sessions and Recent groups, [GroupLoadState.Error] shows a card whose button calls
+ * [onRetryGroups]; every other state, [GroupLoadState.Success] by default, shows the slots. In the
+ * two card states [upcomingSessions] and [recentGroups] are not shown. Near you and the tools are
+ * never replaced. While a sign-out is pending the top bar buttons, the tabs, the tools and the
+ * no-group button do nothing; the retry button stays enabled because it navigates nowhere.
+ * [onPersonalSpaceClick] serves the Files tab of the bottom bar.
+ */
 @Composable
 fun HomeScreen(
     viewModel: AuthViewModel,
@@ -73,6 +82,11 @@ fun HomeScreen(
     onProfileClick: (() -> Unit)? = null,
     // URL of the signed-in user's profile picture, shown by the profile button; empty for none.
     profilePictureUrl: String = "",
+    groupLoadState: GroupLoadState = GroupLoadState.Success,
+    onRetryGroups: () -> Unit = {},
+    upcomingSessions: (@Composable (landscape: Boolean) -> Unit)? = null,
+    nearYou: (@Composable () -> Unit)? = null,
+    recentGroups: (@Composable () -> Unit)? = null,
 ) {
 
   val uiState by viewModel.uiState.collectAsState()
@@ -159,108 +173,90 @@ fun HomeScreen(
           )
         },
     ) { contentPadding ->
-      val quickTools: @Composable (Modifier) -> Unit = { buttonModifier ->
-        QuickToolButton(
-            icon = Icons.Filled.Casino,
-            tag = C.Tag.home_dice_button,
-            iconTag = C.Tag.home_dice_icon,
-            enabled = canNavigate(),
-            onClick = { if (canNavigate()) onDiceClick() },
-            modifier = buttonModifier,
-        )
-        QuickToolButton(
-            icon = Icons.Filled.Mic,
-            tag = C.Tag.home_soundboard_button,
-            iconTag = C.Tag.home_soundboard_icon,
-            enabled = canNavigate(),
-            onClick = { if (canNavigate()) onSoundboardClick() },
-            modifier = buttonModifier,
-        )
-        QuickToolButton(
-            icon = Icons.Filled.Edit,
-            tag = C.Tag.home_personal_space_button,
-            iconTag = C.Tag.home_personal_space_icon,
-            enabled = canNavigate(),
-            onClick = { if (canNavigate()) onPersonalSpaceClick() },
-            modifier = buttonModifier,
-        )
-      }
-      val placeholder: @Composable () -> Unit = {
-        // Placeholder until more Home screen features are available.
-        Text(
-            text = "More features coming soon",
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.onSurfaceVariant,
-        )
-      }
-      val quickToolsLabel: @Composable () -> Unit = {
-        Text(
-            text = "Quicktools",
-            modifier = Modifier.testTag(C.Tag.home_quick_tools),
-            style = MaterialTheme.typography.headlineSmall,
-            color = colors.onSurface,
-        )
-      }
-      BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(contentPadding)) {
-        val contentHeight = maxHeight
-        if (isLandscape) {
-          // Square buttons sized from the content height. The block (3 buttons + 2 gaps) takes at
-          // most half of the width left after the padding on both sides and the column gap.
-          val side =
-              minOf(
-                  (contentHeight * QUICKTOOL_HEIGHT_FRACTION).coerceIn(
-                      MIN_QUICKTOOL_SIDE,
-                      MAX_QUICKTOOL_SIDE,
-                  ),
-                  ((maxWidth - LANDSCAPE_EDGE_INSET * 3) / 2 - QUICKTOOL_GAP * 2) / 3,
+      // An empty group list or a group-load error replaces the group sections with a message card.
+      val showGroupSections =
+          groupLoadState != GroupLoadState.Empty && groupLoadState !is GroupLoadState.Error
+      // The no-group card, the load-error card or the Upcoming sessions section, by
+      // [groupLoadState].
+      val upcoming: @Composable (Boolean) -> Unit = { landscape ->
+        when (groupLoadState) {
+          GroupLoadState.Empty ->
+              NoGroupCard(
+                  enabled = canNavigate(),
+                  onGoToCampaigns = { if (canNavigate()) onGroupManagementClick() },
               )
-          // The Quicktools block is always in the bottom-right corner, on tablets too; the
-          // placeholder is centered in the space to its left.
-          Row(
-              modifier = Modifier.fillMaxSize().padding(LANDSCAPE_EDGE_INSET),
-              horizontalArrangement = Arrangement.spacedBy(LANDSCAPE_EDGE_INSET),
-          ) {
-            Box(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                contentAlignment = Alignment.Center,
-            ) {
-              placeholder()
-            }
-            BoxWithConstraints(
-                modifier = Modifier.width(side * 3 + QUICKTOOL_GAP * 2).fillMaxHeight()
-            ) {
-              // The column scrolls when the label grows (large font) or the window is very short;
-              // the minimum height keeps the block at the bottom otherwise.
-              Column(
-                  modifier =
-                      Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
-                  verticalArrangement = Arrangement.Bottom,
-              ) {
-                quickToolsLabel()
-                Row(
-                    modifier = Modifier.padding(top = QUICKTOOL_GAP),
-                    horizontalArrangement = Arrangement.spacedBy(QUICKTOOL_GAP),
-                ) {
-                  quickTools(Modifier.size(side))
+          is GroupLoadState.Error -> GroupsErrorCard(onRetry = onRetryGroups)
+          else ->
+              upcomingSessions?.let {
+                HomeSection(R.string.home_section_upcoming, C.Tag.home_section_upcoming) {
+                  it(landscape)
                 }
               }
+        }
+      }
+      val near: @Composable () -> Unit = {
+        nearYou?.let {
+          HomeSection(R.string.home_section_near_you, C.Tag.home_section_near_you, it)
+        }
+      }
+      val recent: @Composable () -> Unit = {
+        if (showGroupSections) {
+          recentGroups?.let {
+            HomeSection(R.string.home_section_recent, C.Tag.home_section_recent, it)
+          }
+        }
+      }
+      val toolBar: @Composable (Boolean, Modifier) -> Unit = { landscape, toolModifier ->
+        HomeToolBar(
+            landscape = landscape,
+            enabled = canNavigate(),
+            onDiceClick = { if (canNavigate()) onDiceClick() },
+            onSoundboardClick = { if (canNavigate()) onSoundboardClick() },
+            modifier = toolModifier,
+        )
+      }
+      Box(modifier = Modifier.fillMaxSize().padding(contentPadding)) {
+        if (isLandscape) {
+          // Upcoming on the left, Near you and Recent groups in the middle, the tools on the right.
+          Row(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier =
+                    Modifier.width(LANDSCAPE_UPCOMING_WIDTH)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = LANDSCAPE_EDGE_INSET)
+                        .padding(start = LANDSCAPE_EDGE_INSET)
+            ) {
+              upcoming(true)
             }
+            Column(
+                modifier =
+                    Modifier.weight(1f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .padding(LANDSCAPE_EDGE_INSET),
+                verticalArrangement = Arrangement.spacedBy(SECTION_GAP),
+            ) {
+              near()
+              recent()
+            }
+            toolBar(true, Modifier.fillMaxHeight())
           }
         } else {
-          Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            Box(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentAlignment = Alignment.Center,
+          Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier =
+                    Modifier.weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(PORTRAIT_CONTENT_PADDING),
+                verticalArrangement = Arrangement.spacedBy(SECTION_GAP),
             ) {
-              placeholder()
+              upcoming(false)
+              near()
+              recent()
             }
-            quickToolsLabel()
-            Row(
-                modifier = Modifier.fillMaxWidth(2f / 3f).padding(top = QUICKTOOL_GAP),
-                horizontalArrangement = Arrangement.spacedBy(QUICKTOOL_GAP),
-            ) {
-              quickTools(Modifier.weight(1f).aspectRatio(1f))
-            }
+            toolBar(false, Modifier)
           }
         }
       }
@@ -315,55 +311,37 @@ internal fun UnsyncedChangesSignOutDialog(onCancel: () -> Unit, onConfirm: () ->
 }
 
 /**
- * Share of the content height (the space between the top and bottom bars) that a landscape quick
- * tool button's side starts from, before the 48-120dp clamp and the half-width limit.
- */
-private const val QUICKTOOL_HEIGHT_FRACTION = 0.30f
-
-/**
  * Space kept between the landscape top bar's first and last items and the screen edge; the
- * landscape content uses it for its padding and the gap between its two columns.
+ * landscape content uses it for its padding.
  */
 private val LANDSCAPE_EDGE_INSET = 16.dp
 
-/** Gap between the Quicktools label and buttons, and between the buttons (both orientations). */
-private val QUICKTOOL_GAP = 12.dp
+/** Width of the landscape column holding Upcoming sessions, including its left padding. */
+private val LANDSCAPE_UPCOMING_WIDTH = 332.dp
 
-/** Largest side of a landscape quick tool button, so tablets do not get huge buttons. */
-private val MAX_QUICKTOOL_SIDE = 120.dp
+/** Padding around the portrait column of sections. */
+private val PORTRAIT_CONTENT_PADDING = 16.dp
 
-/** Smallest side of a landscape quick tool button, the minimum touch target. */
-private val MIN_QUICKTOOL_SIDE = 48.dp
+/** Gap between two sections, and between a section's header and its content. */
+private val SECTION_GAP = 16.dp
 
 /**
- * A quick tool button showing [icon]. It is not square by itself: the caller's [modifier] sets its
- * size, so a square modifier makes a square button. [tag] and [iconTag] identify the button and its
- * icon in tests. [onClick] runs when the button is tapped while [enabled].
+ * A section of Home: a header with the text of [titleRes], identified by [headerTag] in tests,
+ * above its [content]. The header belongs to the layout, so the content never draws one.
  */
 @Composable
-private fun QuickToolButton(
-    icon: ImageVector,
-    tag: String,
-    iconTag: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+private fun HomeSection(
+    @StringRes titleRes: Int,
+    headerTag: String,
+    content: @Composable () -> Unit,
 ) {
-  Button(
-      onClick = onClick,
-      enabled = enabled,
-      modifier = modifier.testTag(tag),
-      shape = RoundedCornerShape(8.dp),
-      colors =
-          ButtonDefaults.buttonColors(
-              containerColor = MaterialTheme.colorScheme.surface,
-              contentColor = MaterialTheme.colorScheme.primary,
-          ),
-  ) {
-    Icon(
-        imageVector = icon,
-        contentDescription = null,
-        modifier = Modifier.size(32.dp).testTag(iconTag),
+  Column(verticalArrangement = Arrangement.spacedBy(SECTION_GAP / 2)) {
+    Text(
+        text = stringResource(titleRes),
+        modifier = Modifier.testTag(headerTag),
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onSurface,
     )
+    content()
   }
 }

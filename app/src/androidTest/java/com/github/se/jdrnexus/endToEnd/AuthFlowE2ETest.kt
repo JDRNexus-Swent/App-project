@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.endToEnd
 
 import android.util.Log
@@ -88,7 +89,8 @@ class AuthFlowE2ETest {
     waitForTag(C.Tag.home_title)
     assertEquals(email, FirebaseAuth.getInstance().currentUser?.email)
     composeRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
-    composeRule.onNodeWithTag(C.Tag.home_personal_space_button).assertIsDisplayed()
+    composeRule.onNodeWithTag(C.Tag.home_dice_button).assertIsDisplayed()
+    waitForTag(C.Tag.home_no_group)
     composeRule.onNodeWithTag(C.Tag.sign_up_submit).assertDoesNotExist()
 
     // 3. Log out

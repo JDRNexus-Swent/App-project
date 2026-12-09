@@ -1,6 +1,7 @@
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus
 
 import android.content.Context
@@ -29,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -591,7 +593,6 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
     composeTestRule.onNodeWithTag(C.Tag.home_dice_button).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(C.Tag.home_personal_space_button).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.home_dice_button).performClick()
     composeTestRule.onAllNodesWithTag(C.Tag.dice_offline_screen).assertCountEquals(0)
     repository.signOutResult?.complete(AuthResult.Success(Unit))
@@ -755,8 +756,9 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.searchResult(loreFile.id)).performClick()
 
     waitForTag(C.Tag.edit_lore_list)
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_title).assertTextContains("Dragon Lore")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).assertIsNotEnabled()
   }
 
   @Test
@@ -768,8 +770,9 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.searchResult(loreFile.id)).performClick()
 
     waitForTag(C.Tag.edit_lore_list)
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).assertIsEnabled()
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_title).assertTextContains("Dragon Lore")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).assertIsEnabled()
   }
 
   @Test
@@ -982,6 +985,7 @@ class MainActivityNavigationTest {
     waitForTag(C.Tag.edit_lore_list)
 
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_title).performTextReplacement("Dragon Atlas")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("save")
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).performClick()
     waitForTag(C.Tag.search_open)
     composeTestRule.onNodeWithTag(C.Tag.search_open).performClick()
@@ -1362,6 +1366,28 @@ class MainActivityNavigationTest {
     waitForTag(C.Tag.search_open)
     composeTestRule.onAllNodesWithTag(C.Tag.search_query).assertCountEquals(0)
     waitForText(folder.name)
+  }
+
+  @Test
+  fun homeWithoutGroupsOpensCampaignsFromTheNoGroupButton() {
+    val repository = FakeAuthRepository(initialUser = FakeAuthRepository.TEST_USER)
+    val authViewModel = AuthViewModel(repository)
+    composeTestRule.setContent {
+      JDRNexusApp(
+          authViewModel = authViewModel,
+          authRepository = repository,
+          groupRepository = FakeGroupRepository(),
+          workspaceRepository = NavigationWorkspaceRepository(),
+          notificationViewModel = FakeNotificationViewModel(),
+          connectivityRepository = FakeConnectivityRepository(),
+      )
+    }
+
+    waitForTag(C.Tag.home_no_group)
+    composeTestRule.onNodeWithTag(C.Tag.home_no_group_button).performClick()
+
+    waitForTag(C.Tag.game_management_create_group)
+    composeTestRule.onAllNodesWithTag(C.Tag.home_title).assertCountEquals(0)
   }
 
   @Test
