@@ -79,6 +79,7 @@ import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.ConfirmItemDialog
 import com.github.se.jdrnexus.ui.components.ConfirmItemDialogTags
 import com.github.se.jdrnexus.ui.components.EditItemDialog
+import com.github.se.jdrnexus.ui.components.FileCard
 import com.github.se.jdrnexus.ui.components.FolderCard
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
 import com.github.se.jdrnexus.ui.components.LoadState
@@ -87,7 +88,6 @@ import com.github.se.jdrnexus.ui.components.OfflineBanner
 import com.github.se.jdrnexus.ui.components.OperationButtonContent
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.components.SortOrderButton
-import com.github.se.jdrnexus.ui.components.WorkspaceItemCard
 import com.github.se.jdrnexus.ui.components.color
 import com.github.se.jdrnexus.ui.components.workspaceFieldColors
 import com.github.se.jdrnexus.ui.image.ImageUploadErrorEffect
@@ -613,7 +613,7 @@ fun GroupWorkspaceScreen(
 }
 
 /**
- * Displays a file or folder in the workspace. A folder is shown with the shared [FolderCard].
+ * Displays a file or folder in the workspace, with the shared [FolderCard] or [FileCard].
  *
  * @param file File or folder to display.
  * @param canEdit Whether the item can be edited.
@@ -662,38 +662,15 @@ fun WorkspaceCard(
     return
   }
 
-  // A character's content is its sheet JSON: show what it holds, never the JSON itself.
-  val character =
-      if (file.type == DocumentType.CHARACTER) {
-        remember(file.content) { characterSheetSummary(file.content) }
-      } else {
-        null
-      }
-  WorkspaceItemCard(
+  FileCard(
       file = file,
-      icon =
-          when (file.type) {
-            DocumentType.IMAGE -> Icons.Filled.Image
-            DocumentType.TEXT -> Icons.Default.Description
-            else -> Icons.Default.People
-          },
-      typeLabel = stringResource(file.type.labelResource),
-      title =
-          if (character == null) file.name
-          else character.name ?: stringResource(R.string.workspace_new_character),
-      // Only a character's HP is shown: a lore's content is JSON and an image's a storage path.
-      description =
-          character?.hp?.let { stringResource(R.string.workspace_character_hp, it.current, it.max) }
-              ?: "",
-      emptyDescription = stringResource(R.string.workspace_no_description),
-      showOpenArrow = false,
       onOpen = onOpen,
       onEdit = edit,
       onRemove = remove,
+      removeDescription = R.string.workspace_remove_description,
       onToggleVisibility = toggleVisibility,
       isHidden = isHidden,
       actionsEnabled = actionsEnabled,
-      removeDescription = R.string.workspace_remove_description,
   )
 }
 
@@ -1164,16 +1141,6 @@ fun availableItemsToShare(
         groupId !in item.sharedGroupsIds
   }
 }
-
-private val DocumentType.labelResource: Int
-  get() =
-      when (this) {
-        DocumentType.FOLDER -> R.string.workspace_folder_type
-        DocumentType.TEXT -> R.string.workspace_text_type
-        DocumentType.IMAGE -> R.string.image_type
-        DocumentType.CHARACTER -> R.string.workspace_character_type
-        DocumentType.GROUP_ROOT -> R.string.workspace_group_root_type
-      }
 
 /** [GroupWorkspaceScreen]'s pending exit for back at the group root (top-bar or system back). */
 private const val BACK_EXIT = "back"

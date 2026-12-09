@@ -150,7 +150,6 @@
     <string name="workspace_folder_type">FOLDER</string>
     <string name="workspace_text_type">TEXT</string>
     <string name="workspace_character_type">CHARACTER</string>
-    <string name="workspace_group_root_type">GROUP ROOT</string>
     <string name="workspace_open_folder_description">Open folder to view its contents</string>
     <string name="workspace_no_description">No description available</string>
     <string name="workspace_new_character">New character</string>
@@ -215,7 +214,7 @@
     <string name="personal_space_delete_title">Delete %1$s?</string>
     <string name="personal_space_delete_not_shared">Are you sure you want to delete this? This file is not shared with any group.</string>
     <string name="personal_space_delete_shared">Are you sure you want to delete this? This file is shared with: %1$s. Deleting it will immediately unshare it from these groups.</string>
-    <string name="personal_space_delete_loading_groups">Checking the groups this file is shared with…</string>
+    <string name="personal_space_delete_loading_groups">Checking the groups this is shared with…</string>
     <string name="personal_space_delete_offline">You can delete this once you are back online.</string>
     <string name="personal_space_delete_folder_not_shared">Are you sure you want to delete this? This folder is not shared with any group.</string>
     <string name="personal_space_delete_folder_shared">Are you sure you want to delete this? This folder is shared with: %1$s. Deleting it will immediately unshare it from these groups.</string>

@@ -60,11 +60,8 @@ import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.ConfirmItemDialog
 import com.github.se.jdrnexus.ui.components.ConfirmItemDialogTags
 import com.github.se.jdrnexus.ui.components.EditItemDialog
+import com.github.se.jdrnexus.ui.components.FileCard
 import com.github.se.jdrnexus.ui.components.FolderCard
-import com.github.se.jdrnexus.ui.components.FolderCardHeight
-import com.github.se.jdrnexus.ui.components.FolderItem
-import com.github.se.jdrnexus.ui.components.ItemActions
-import com.github.se.jdrnexus.ui.components.ItemIconSize
 import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.components.SortOrderButton
@@ -87,8 +84,6 @@ fun PersonalSpaceScreen(
   val personalSpaceItems = uiState.items
 
   val themeColors = MaterialTheme.colorScheme
-  val cardColor = themeColors.surface
-  val iconBackground = themeColors.surfaceContainerLowest
   val primaryText = themeColors.onSurface
   val secondaryText = themeColors.onSurfaceVariant
   val borderColor = themeColors.outline
@@ -295,70 +290,51 @@ fun PersonalSpaceScreen(
                   modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
               )
             } else {
-              // File cards are as tall as folder cards, measured on this device.
-              FolderCardHeight(
-                  horizontalPadding = 24.dp,
+              LazyColumn(
                   modifier = Modifier.fillMaxWidth().weight(1f),
-              ) { folderCardHeight ->
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                  items(personalSpaceItems, key = { it.id }) { item ->
-                    val open = { personalSpaceViewModel.onItemClicked(item, onDocumentClicked) }
-                    // The same buttons as the Group Workspace: every folder and file can be
-                    // deleted, a folder is renamed and a sheet opens in its editor. Folders use
-                    // the Group Workspace's card too, documents keep their own. Group roots have
-                    // no actions.
-                    val delete =
-                        if (item.type != DocumentType.GROUP_ROOT) {
-                          { personalSpaceViewModel.onDeleteSelected(item) }
-                        } else {
-                          null
-                        }
-                    val actionsEnabled = !uiState.isRenaming && !uiState.isDeleting
-                    if (item.isContainer()) {
-                      FolderCard(
-                          folder = item,
-                          onOpen = open,
-                          onEdit =
-                              if (item.type == DocumentType.FOLDER) {
-                                { personalSpaceViewModel.onRenameSelected(item) }
-                              } else {
-                                null
-                              },
-                          onRemove = delete,
-                          actionsEnabled = actionsEnabled,
-                          removeDescription = R.string.personal_space_delete_description,
-                      )
-                    } else {
-                      FolderItem(
-                          folder = item,
-                          onFolderClicked = open,
-                          cardColor = cardColor,
-                          iconBackground = iconBackground,
-                          primaryText = primaryText,
-                          secondaryText = secondaryText,
-                          borderColor = borderColor,
-                          accentColor = accentColor,
-                          iconSize = ItemIconSize.WORKSPACE,
-                          minHeight = folderCardHeight,
-                          actions = {
-                            ItemActions(
-                                file = item,
-                                onEdit =
-                                    open.takeIf {
-                                      item.type == DocumentType.CHARACTER ||
-                                          item.type == DocumentType.TEXT
-                                    },
-                                onRemove = delete,
-                                actionsEnabled = actionsEnabled,
-                                removeDescription = R.string.personal_space_delete_description,
-                            )
-                          },
-                      )
-                    }
+                  contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 20.dp),
+                  verticalArrangement = Arrangement.spacedBy(12.dp),
+              ) {
+                items(personalSpaceItems, key = { it.id }) { item ->
+                  val open = { personalSpaceViewModel.onItemClicked(item, onDocumentClicked) }
+                  // The same cards and buttons as the Group Workspace: every folder and file can be
+                  // deleted, a folder is renamed and a sheet opens in its editor. Group roots have
+                  // no actions.
+                  val delete =
+                      if (item.type != DocumentType.GROUP_ROOT) {
+                        { personalSpaceViewModel.onDeleteSelected(item) }
+                      } else {
+                        null
+                      }
+                  val actionsEnabled = !uiState.isRenaming && !uiState.isDeleting
+                  if (item.isContainer()) {
+                    FolderCard(
+                        folder = item,
+                        onOpen = open,
+                        onEdit =
+                            if (item.type == DocumentType.FOLDER) {
+                              { personalSpaceViewModel.onRenameSelected(item) }
+                            } else {
+                              null
+                            },
+                        onRemove = delete,
+                        actionsEnabled = actionsEnabled,
+                        removeDescription = R.string.personal_space_delete_description,
+                    )
+                  } else {
+                    FileCard(
+                        file = item,
+                        onOpen = open,
+                        onEdit =
+                            open.takeIf {
+                              item.type == DocumentType.CHARACTER || item.type == DocumentType.TEXT
+                            },
+                        onRemove = delete,
+                        removeDescription = R.string.personal_space_delete_description,
+                        onToggleVisibility = null,
+                        isHidden = false,
+                        actionsEnabled = actionsEnabled,
+                    )
                   }
                 }
               }

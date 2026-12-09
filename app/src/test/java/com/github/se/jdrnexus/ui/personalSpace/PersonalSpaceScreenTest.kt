@@ -66,6 +66,17 @@ class PersonalSpaceScreenTest {
   private val connectivity = FakeConnectivityRepository()
   private val openedDocuments = mutableListOf<JDRFile>()
 
+  private val groups =
+      FakeUserGroupsRepository(
+          mapOf(
+              OWNER_ID to
+                  listOf(
+                      CampaignGroup(id = ASHES_ID, name = "Ashes of Ys"),
+                      CampaignGroup(id = CROWN_ID, name = "The Sunken Crown"),
+                  )
+          )
+      )
+
   /** Shows the root holding [shownFolder], [lore], [character] and [image]. */
   private fun setScreen(shownFolder: JDRFile = folder) {
     val viewModel =
@@ -73,16 +84,7 @@ class PersonalSpaceScreenTest {
             repository = NavigationWorkspaceRepository(listOf(shownFolder, lore, character, image)),
             authRepository = FakeAuthRepository(AuthUser(OWNER_ID, null, null)),
             connectivityRepository = connectivity,
-            groupRepository =
-                FakeUserGroupsRepository(
-                    mapOf(
-                        OWNER_ID to
-                            listOf(
-                                CampaignGroup(id = ASHES_ID, name = "Ashes of Ys"),
-                                CampaignGroup(id = CROWN_ID, name = "The Sunken Crown"),
-                            )
-                    )
-                ),
+            groupRepository = groups,
             imageRepository = images,
         )
     composeTestRule.setContent {
@@ -115,12 +117,13 @@ class PersonalSpaceScreenTest {
     }
   }
 
+  // Files and folders share the Group Workspace's card layout, so they are the same size.
   @Test
   fun fileCardsAreAsTallAsFolderCards() {
     setScreen()
 
     val folderCard = composeTestRule.onNodeWithTag(C.Tag.workspaceItem(folder.id))
-    val fileCard = composeTestRule.onNodeWithText(character.name)
+    val fileCard = composeTestRule.onNodeWithTag(C.Tag.workspaceItem(lore.id))
 
     assertEquals(
         folderCard.getUnclippedBoundsInRoot().height,
@@ -128,19 +131,14 @@ class PersonalSpaceScreenTest {
     )
   }
 
-  // The folder card's height is measured on the device: it follows the user's font size.
   @Test
-  @Config(fontScale = 1.5f)
-  fun fileCardsAreAsTallAsFolderCardsWithALargerFont() {
-    setScreen()
+  fun aGroupRootHasNoDeleteButton() {
+    val groupRoot =
+        JDRFile(id = CROWN_ID, name = "The Sunken Crown", type = DocumentType.GROUP_ROOT)
+    setScreen(groupRoot.copy(ownerId = OWNER_ID))
 
-    val folderCard = composeTestRule.onNodeWithTag(C.Tag.workspaceItem(folder.id))
-    val fileCard = composeTestRule.onNodeWithText(character.name)
-
-    assertEquals(
-        folderCard.getUnclippedBoundsInRoot().height,
-        fileCard.getUnclippedBoundsInRoot().height,
-    )
+    composeTestRule.onNodeWithTag(C.Tag.workspaceItem(groupRoot.id)).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.workspaceRemove(groupRoot.id)).assertDoesNotExist()
   }
 
   @Test
@@ -218,6 +216,17 @@ class PersonalSpaceScreenTest {
                 "Everything it contains will also be deleted and unshared from its groups. " +
                 "Items that other members added to it stay in their groups."
         )
+  }
+
+  @Test
+  fun whileItsGroupsLoadTheDialogSaysSoAndCannotDelete() {
+    groups.gate = CompletableDeferred()
+    setScreen(folder.copy(sharedGroupsIds = listOf(ASHES_ID)))
+
+    clickDelete(folder)
+
+    message().assertTextEquals("Checking the groups this is shared with…")
+    composeTestRule.onNodeWithTag(C.Tag.personal_space_delete_confirm).assertIsNotEnabled()
   }
 
   @Test

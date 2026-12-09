@@ -17,8 +17,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -40,20 +43,18 @@ import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
+import com.github.se.jdrnexus.model.sheet.characterSheetSummary
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
@@ -104,62 +105,84 @@ fun FolderCard(
 }
 
 /**
- * Shows [content] with the height of a [FolderCard] that has its edit and delete buttons and a
- * one-line description, measured on this device, with its font size, at the width the cards get:
- * the available width minus [horizontalPadding] on each side. A list passes it to its file cards so
- * they are as tall as its folder cards. The folder card used for the measure is never shown and has
- * no semantics.
+ * The card of a file (character sheet, lore or image), shared by the Group Workspace and the
+ * Personal Space so their files look like their folders ([FolderCard]): same layout, icon and
+ * buttons. A character shows the name and HP read from its sheet, never its JSON; other files show
+ * their name. An action is shown only when its callback is given.
+ *
+ * @param file The file to show.
+ * @param onOpen Called when the card is clicked, to open the file.
+ * @param onEdit Edits the file, or null when the user may not edit it.
+ * @param onRemove Removes or deletes the file, or null when the user may not.
+ * @param removeDescription Accessibility label of the remove action, taking the file's name.
+ * @param onToggleVisibility Hides or shows the file, or null when the user may not change it.
+ * @param isHidden Whether the file is hidden, which picks the visibility icon.
+ * @param actionsEnabled Whether the actions can be clicked; false while an operation runs.
  */
 @Composable
-fun FolderCardHeight(
-    horizontalPadding: Dp,
-    modifier: Modifier = Modifier,
-    content: @Composable (folderCardHeight: Dp) -> Unit,
+fun FileCard(
+    file: JDRFile,
+    onOpen: () -> Unit,
+    onEdit: (() -> Unit)?,
+    onRemove: (() -> Unit)?,
+    @StringRes removeDescription: Int,
+    onToggleVisibility: (() -> Unit)?,
+    isHidden: Boolean,
+    actionsEnabled: Boolean,
 ) {
-  SubcomposeLayout(modifier) { constraints ->
-    val cardWidth = (constraints.maxWidth - 2 * horizontalPadding.roundToPx()).coerceAtLeast(0)
-    val folderCardHeight =
-        subcompose(MeasuredSlot.FOLDER_CARD) {
-              Box(Modifier.clearAndSetSemantics {}) {
-                FolderCard(folder = MEASURED_FOLDER, onOpen = {}, onEdit = {}, onRemove = {})
+  // A character's content is its sheet JSON: show what it holds, never the JSON itself.
+  val character =
+      if (file.type == DocumentType.CHARACTER) {
+        remember(file.content) { characterSheetSummary(file.content) }
+      } else {
+        null
+      }
+  WorkspaceItemCard(
+      file = file,
+      icon =
+          when (file.type) {
+            DocumentType.IMAGE -> Icons.Filled.Image
+            DocumentType.TEXT -> Icons.Default.Description
+            else -> Icons.Default.People
+          },
+      typeLabel =
+          stringResource(
+              when (file.type) {
+                DocumentType.IMAGE -> R.string.image_type
+                DocumentType.TEXT -> R.string.workspace_text_type
+                else -> R.string.workspace_character_type
               }
-            }
-            .maxOfOrNull { it.measure(Constraints.fixedWidth(cardWidth)).height }
-            ?.toDp() ?: 0.dp
-    val placeables =
-        subcompose(MeasuredSlot.CONTENT) { content(folderCardHeight) }
-            .map { it.measure(constraints) }
-    layout(
-        placeables.maxOfOrNull { it.width } ?: constraints.minWidth,
-        placeables.maxOfOrNull { it.height } ?: constraints.minHeight,
-    ) {
-      placeables.forEach { it.place(0, 0) }
-    }
-  }
-}
-
-private enum class MeasuredSlot {
-  FOLDER_CARD,
-  CONTENT,
+          ),
+      title =
+          if (character == null) file.name
+          else character.name ?: stringResource(R.string.workspace_new_character),
+      // Only a character's HP is shown: a lore's content is JSON and an image's a storage path.
+      description =
+          character?.hp?.let { stringResource(R.string.workspace_character_hp, it.current, it.max) }
+              ?: "",
+      emptyDescription = stringResource(R.string.workspace_no_description),
+      showOpenArrow = false,
+      onOpen = onOpen,
+      onEdit = onEdit,
+      onRemove = onRemove,
+      onToggleVisibility = onToggleVisibility,
+      isHidden = isHidden,
+      actionsEnabled = actionsEnabled,
+      removeDescription = removeDescription,
+  )
 }
 
 /**
- * A folder with a name and no description, as most folders are: the one [FolderCardHeight]
- * measures.
- */
-private val MEASURED_FOLDER = JDRFile(name = "Folder", type = DocumentType.FOLDER)
-
-/**
- * The layout shared by workspace cards: every Group Workspace card, folders ([FolderCard]) and
- * files alike, and the Personal Space folder cards. It shows an icon in a lighter square, the type
- * label, title and description, the allowed actions ([ItemActions]) and, for a folder, the open
- * arrow. An action is shown only when its callback is not null.
+ * The layout shared by the workspace cards of both workspaces: folders ([FolderCard]) and files
+ * ([FileCard]). It shows an icon in a lighter square, the type label, title and description, the
+ * allowed actions ([ItemActions]) and, for a folder, the open arrow. An action is shown only when
+ * its callback is not null.
  *
  * [removeDescription] is the accessibility label of the remove action, taking the item's name. It
  * has no default, so a caller cannot forget it and say "Remove" where it means "Delete".
  */
 @Composable
-internal fun WorkspaceItemCard(
+private fun WorkspaceItemCard(
     file: JDRFile,
     icon: ImageVector,
     typeLabel: String,
@@ -190,8 +213,8 @@ internal fun WorkspaceItemCard(
     ) {
       // Icon inside a lighter square
       Surface(
-          modifier = Modifier.size(ItemIconSize.WORKSPACE.box),
-          shape = RoundedCornerShape(ItemIconSize.WORKSPACE.corner),
+          modifier = Modifier.size(62.dp),
+          shape = RoundedCornerShape(13.dp),
           color = colors.background,
       ) {
         Box(contentAlignment = Alignment.Center) {
@@ -199,7 +222,7 @@ internal fun WorkspaceItemCard(
               imageVector = icon,
               contentDescription = null,
               tint = colors.primary,
-              modifier = Modifier.size(ItemIconSize.WORKSPACE.icon),
+              modifier = Modifier.size(30.dp),
           )
         }
       }

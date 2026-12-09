@@ -24,6 +24,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -119,7 +120,8 @@ class PersonalSpaceScreenTests {
               id = "elara-moonwhisper",
               name = "Elara Moonwhisper",
               type = DocumentType.CHARACTER,
-              content = "Level 7 · Half-elf ranger",
+              content =
+                  """{"version":1,"type":"character","character":{"name":"Elara Moonwhisper"}}""",
           ),
           JDRFile(
               id = "sunken-citadel",
@@ -417,17 +419,11 @@ class PersonalSpaceScreenTests {
 
     scrollToItem(hasText("Elara Moonwhisper"))
     composeTestRule.onNodeWithText("Elara Moonwhisper").assertIsDisplayed()
-    composeTestRule.onNodeWithText("CHARACTER SHEET").assertIsDisplayed()
-    composeTestRule
-        .onNodeWithContentDescription("Character", useUnmergedTree = true)
-        .assertIsDisplayed()
+    composeTestRule.onNodeWithText("CHARACTER").assertIsDisplayed()
 
     scrollToItem(hasText("The Sunken Citadel"))
     composeTestRule.onNodeWithText("The Sunken Citadel").assertIsDisplayed()
-    composeTestRule.onNodeWithText("TEXT DOCUMENT").assertIsDisplayed()
-    composeTestRule
-        .onNodeWithContentDescription("Text document", useUnmergedTree = true)
-        .assertIsDisplayed()
+    composeTestRule.onNodeWithText("TEXT").assertIsDisplayed()
   }
 
   @Test
@@ -438,7 +434,7 @@ class PersonalSpaceScreenTests {
     setScreen(viewModel(listOf(character)))
 
     composeTestRule.onNodeWithText("Hero").assertIsDisplayed()
-    composeTestRule.onNodeWithText("CHARACTER SHEET").assertIsDisplayed()
+    composeTestRule.onNodeWithText("CHARACTER").assertIsDisplayed()
     composeTestRule.onNodeWithText("\"version\"", substring = true).assertDoesNotExist()
     composeTestRule.onNodeWithText("{", substring = true).assertDoesNotExist()
   }
@@ -776,26 +772,22 @@ class PersonalSpaceScreenTests {
     composeTestRule.assertSharedFolderCard(id = "party", name = "Party")
   }
 
+  // Documents use the Group Workspace's file card, so they look like the folders.
   @Test
-  fun documentsKeepTheirOwnCard() {
+  fun documentsUseTheSharedFileCard() {
     setScreen()
 
-    // Bring each document on screen and check its own card first, so the missing shared card is
-    // checked on a composed row.
     scrollToItem(hasText("Elara Moonwhisper"))
     composeTestRule
-        .onNode(hasText("CHARACTER SHEET") and hasText("Elara Moonwhisper"))
-        .assertIsDisplayed()
-    composeTestRule
-        .onAllNodesWithTag(C.Tag.workspaceItem("elara-moonwhisper"), useUnmergedTree = true)
-        .assertCountEquals(0)
+        .onNodeWithTag(C.Tag.workspaceItemTitle("elara-moonwhisper"), useUnmergedTree = true)
+        .assertTextEquals("Elara Moonwhisper")
     scrollToItem(hasText("The Sunken Citadel"))
     composeTestRule
-        .onNode(hasText("TEXT DOCUMENT") and hasText("The Sunken Citadel"))
-        .assertIsDisplayed()
+        .onNodeWithTag(C.Tag.workspaceItemTitle("sunken-citadel"), useUnmergedTree = true)
+        .assertTextEquals("The Sunken Citadel")
     composeTestRule
-        .onAllNodesWithTag(C.Tag.workspaceItem("sunken-citadel"), useUnmergedTree = true)
-        .assertCountEquals(0)
+        .onNodeWithTag(C.Tag.workspaceItemDescription("sunken-citadel"), useUnmergedTree = true)
+        .assertTextEquals("No description available")
   }
 
   @Test
