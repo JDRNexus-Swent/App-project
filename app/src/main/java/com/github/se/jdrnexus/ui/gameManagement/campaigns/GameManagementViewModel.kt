@@ -1,6 +1,7 @@
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: OpenAI Codex
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
 import android.util.Log
@@ -20,7 +21,6 @@ import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -29,9 +29,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -80,7 +80,10 @@ sealed interface GroupActionState {
 
 /** Progress of loading or regenerating the invite code of a group the user manages. */
 sealed interface InvitationState {
-  /** No request is running; [GameManagementUiState.inviteCode] holds the last code, if any. */
+  /**
+   * No request is running; [GameManagementUiState.inviteCode] holds the code of
+   * [GameManagementUiState.inviteCodeGroupId], if any.
+   */
   data object Idle : InvitationState
 
   /** The code is being loaded or regenerated. */
@@ -130,19 +133,32 @@ sealed interface GroupLoadState {
  * Read-only state consumed by the group-management screen.
  *
  * The screen can collect [GameManagementViewModel.uiState] and render [loadState] alongside the
- * [groups] list. Each row includes its [UserGroup.role].
+ * [groups] list. Each row includes its [UserGroup.role]. [inviteCodeGroupId] is the group the last
+ * invite request was made for, or null if none was made. [inviteCode] and [invitationState]
+ * describe that group's request. [inviteCode] is null until a code has loaded for that group, and a
+ * failed load leaves it null; a failed regeneration keeps the old code. The screen shows them only
+ * in that group's invite dialog.
  */
 data class GameManagementUiState(
     val groups: List<UserGroup> = emptyList(),
     val loadState: GroupLoadState = GroupLoadState.Loading,
     val createState: GroupActionState = GroupActionState.Idle,
     val inviteCode: String? = null,
+    val inviteCodeGroupId: String? = null,
     val invitationState: InvitationState = InvitationState.Idle,
     val joinState: JoinState = JoinState.Idle,
     val isCreateDialogOpen: Boolean = false,
     val groupName: String = "",
     /** Each group's next session, by group id; a group without one is absent. */
     val nextSessions: Map<String, PlannedSession> = emptyMap(),
+    /**
+     * Whether [nextSessions] has been filled since the groups were last requested, even by an empty
+     * list. False while the groups are loading or their sessions have not answered yet, so a screen
+     * can tell "no session" from "not loaded yet".
+     */
+    val nextSessionsLoaded: Boolean = false,
+    /** Whether the session listener ended with an error for the current groups. */
+    val nextSessionsFailed: Boolean = false,
 ) {
   /** Compatibility state consumed by the Game Management screen. */
   val isCreatingGroup: Boolean
@@ -296,7 +312,13 @@ class GameManagementViewModel(
   private fun observeGroups(userId: String) {
     groupsJob?.cancel()
     _uiState.update {
-      it.copy(groups = emptyList(), nextSessions = emptyMap(), loadState = GroupLoadState.Loading)
+      it.copy(
+          groups = emptyList(),
+          nextSessions = emptyMap(),
+          nextSessionsLoaded = false,
+          nextSessionsFailed = false,
+          loadState = GroupLoadState.Loading,
+      )
     }
     groupsJob = viewModelScope.launch {
       // The ids of the listed groups, for the sessions child; null until the first emission.
@@ -322,22 +344,33 @@ class GameManagementViewModel(
   }
 
   /**
-   * Keeps [GameManagementUiState.nextSessions] in step with the groups in [groupIds], through
-   * [PlannedSessionRepository.observeNextSessions]. When that flow fails, the sessions are cleared
-   * and the groups stay; the next change of the group ids (for example, the group the user was
-   * removed from leaving the list) subscribes again.
+   * Observes sessions for the current groups. The first emission, even an empty list, marks the
+   * sessions as loaded. A failed listener clears the sessions and records the failure for Home. A
+   * change of group IDs cancels the old listener and clears its failure.
    */
-  @OptIn(ExperimentalCoroutinesApi::class)
   private suspend fun observeNextSessions(groupIds: Flow<List<String>?>) {
-    groupIds
-        .filterNotNull()
-        .distinctUntilChanged()
-        .flatMapLatest { ids ->
-          plannedSessionRepository.observeNextSessions(ids).catch { emit(emptyList()) }
-        }
-        .collect { sessions ->
-          _uiState.update { it.copy(nextSessions = sessions.associateBy { it.groupId }) }
-        }
+    groupIds.filterNotNull().distinctUntilChanged().collectLatest { ids ->
+      _uiState.update { it.copy(nextSessionsLoaded = false, nextSessionsFailed = false) }
+      plannedSessionRepository
+          .observeNextSessions(ids)
+          .catch {
+            _uiState.update {
+              it.copy(
+                  nextSessions = emptyMap(),
+                  nextSessionsLoaded = true,
+                  nextSessionsFailed = true,
+              )
+            }
+          }
+          .collect { sessions ->
+            _uiState.update {
+              it.copy(
+                  nextSessions = sessions.associateBy { session -> session.groupId },
+                  nextSessionsLoaded = true,
+              )
+            }
+          }
+    }
   }
 
   /** Converts a repository emission into the screen's list and loading state. */
@@ -415,8 +448,9 @@ class GameManagementViewModel(
    * Loads the invite code of [groupId], creating one if the group has none. The previous code is
    * cleared first, so the screen never shows another group's code while this one loads.
    *
-   * Only the group's Game Master may manage its code. Calls while a code is loading or regenerating
-   * are ignored.
+   * Only the group's Game Master may manage its code. Calls for the same group while its code is
+   * loading or regenerating are ignored; a call for another group cancels the running request and
+   * replaces it, so the first group's result is never exposed.
    */
   override fun loadInvitation(groupId: String) {
     requestInviteCode(groupId, clearPreviousCode = true) { gameMasterId ->
@@ -425,12 +459,13 @@ class GameManagementViewModel(
   }
 
   /**
-   * Replaces the invite code of [groupId]; the old code stops working. The current code stays
-   * visible until the new one arrives, because a failed regeneration leaves the old code valid.
-   * This expects the code of the same group to be loaded first with [loadInvitation], as the invite
-   * dialog does.
+   * Replaces the invite code of [groupId]; the old code stops working. The code already loaded for
+   * [groupId] stays visible until the new one arrives (a code loaded for another group is cleared),
+   * because a failed regeneration leaves the old code valid. This expects the code of the same
+   * group to be loaded first with [loadInvitation], as the invite dialog does.
    *
-   * Same checks as [loadInvitation]. The screen asks for confirmation before calling this.
+   * Same checks and same handling of concurrent calls as [loadInvitation]. The screen asks for
+   * confirmation before calling this.
    */
   override fun regenerateInvitation(groupId: String) {
     requestInviteCode(groupId, clearPreviousCode = false) { gameMasterId ->
@@ -491,7 +526,9 @@ class GameManagementViewModel(
 
   /**
    * Shared flow of [loadInvitation] and [regenerateInvitation]: checks the caller locally, then
-   * runs [request] with the signed-in user's id and exposes the code or the error.
+   * runs [request] with the signed-in user's id and exposes the code or the error. It sets
+   * [GameManagementUiState.inviteCodeGroupId] to [groupId] whether the local checks pass or not, so
+   * a rejected request is still attributed to its group.
    *
    * A group the user plays in as a Player fails with [InvitationError.NOT_GAME_MASTER] without any
    * request. A group missing from the user's list is sent to the repository, because only it can
@@ -505,7 +542,12 @@ class GameManagementViewModel(
       request: suspend (gameMasterId: String) -> Result<String>,
   ) {
     val state = _uiState.value
-    if (state.invitationState == InvitationState.Loading) return
+    if (state.invitationState == InvitationState.Loading) {
+      // A repeated tap for the same group is dropped. A request for another group replaces the
+      // running one, so the previous group's late code never lands under the new group.
+      if (state.inviteCodeGroupId == groupId) return
+      invitationJob?.cancel()
+    }
     val userId = currentUserId
     val role = state.groups.firstOrNull { it.group.id == groupId }?.role
     val error =
@@ -514,13 +556,27 @@ class GameManagementViewModel(
           role == GroupRole.PLAYER -> InvitationError.NOT_GAME_MASTER
           else -> null
         }
-    val code = if (clearPreviousCode) null else state.inviteCode
+    // Only this group's own code may stay visible; another group's code would be relabelled.
+    val code =
+        if (clearPreviousCode || state.inviteCodeGroupId != groupId) null else state.inviteCode
     if (error != null) {
-      _uiState.update { it.copy(inviteCode = code, invitationState = InvitationState.Error(error)) }
+      _uiState.update {
+        it.copy(
+            inviteCode = code,
+            inviteCodeGroupId = groupId,
+            invitationState = InvitationState.Error(error),
+        )
+      }
       return
     }
 
-    _uiState.update { it.copy(inviteCode = code, invitationState = InvitationState.Loading) }
+    _uiState.update {
+      it.copy(
+          inviteCode = code,
+          inviteCodeGroupId = groupId,
+          invitationState = InvitationState.Loading,
+      )
+    }
     invitationJob = viewModelScope.launch {
       val result = whenOnline { request(requireNotNull(userId)) }
       _uiState.update { current ->

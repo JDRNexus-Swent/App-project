@@ -1,6 +1,7 @@
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
 import androidx.compose.foundation.background
@@ -87,9 +88,11 @@ import com.github.se.jdrnexus.ui.gameManagement.groups.InviteDialog
 import com.github.se.jdrnexus.ui.gameManagement.groups.JoinGroupDialog
 import com.github.se.jdrnexus.ui.help.HelpSheet
 import com.github.se.jdrnexus.ui.help.HelpViewModel
+import com.github.se.jdrnexus.ui.profile.PROFILE_BUTTON_EDGE_INSET
 import com.github.se.jdrnexus.ui.profile.ProfileButton
 import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -126,13 +129,6 @@ internal fun gameManagementColors(): GameManagementColors {
   )
 }
 
-internal object GameManagementTestTags {
-  const val CREATE_GROUP_BUTTON = "game_management_create_group"
-  const val CREATE_GROUP_DIALOG = "game_management_create_group_dialog"
-  const val GROUP_NAME_FIELD = "game_management_group_name"
-  const val CREATE_GROUP_CONFIRM = "game_management_create_group_confirm"
-}
-
 /**
  * Displays the signed-in user's campaign groups and their available actions.
  *
@@ -141,7 +137,8 @@ internal object GameManagementTestTags {
  * role in it, so the destination can open the matching game screen. [gameManagementViewModel]
  * provides the loading and creation state. [helpViewModel] decides when the help sheet is shown: by
  * itself on the first visit on this device, then when the top bar's help button is tapped. The top
- * bar's profile button, shown only when [onProfileClick] is given, invokes it.
+ * bar's profile button, shown only when [onProfileClick] is given, invokes it and shows
+ * [profilePictureUrl], the signed-in user's picture (empty for none).
  */
 @Composable
 fun GameManagementScreen(
@@ -160,6 +157,7 @@ fun GameManagementScreen(
                 )
         ),
     onProfileClick: (() -> Unit)? = null,
+    profilePictureUrl: String = "",
 ) {
   val uiState by gameManagementViewModel.uiState.collectAsState()
   val isOnline by gameManagementViewModel.isOnline.collectAsState()
@@ -185,6 +183,7 @@ fun GameManagementScreen(
       onHelpClick = helpViewModel::onHelpClicked,
       onHelpDismiss = helpViewModel::onHelpDismissed,
       onProfileClick = onProfileClick,
+      profilePictureUrl = profilePictureUrl,
   )
 }
 
@@ -201,6 +200,8 @@ fun GameManagementScreen(
  * @param onHelpClick called by the top bar's help button.
  * @param onHelpDismiss called once the help sheet has been closed.
  * @param onProfileClick called by the top bar's profile button, which is hidden when null.
+ * @param profilePictureUrl the signed-in user's picture shown by the profile button; empty for
+ *   none.
  * @param renderDialogsAsWindow whether dialogs open in their own window; tests render them inline.
  */
 @Composable
@@ -223,6 +224,7 @@ internal fun GameManagementScreenContent(
     onHelpClick: () -> Unit = {},
     onHelpDismiss: () -> Unit = {},
     onProfileClick: (() -> Unit)? = null,
+    profilePictureUrl: String = "",
     renderDialogsAsWindow: Boolean = true,
 ) {
   val colors = gameManagementColors()
@@ -239,6 +241,7 @@ internal fun GameManagementScreenContent(
             colors = colors,
             onHelpClick = onHelpClick,
             onProfileClick = onProfileClick,
+            profilePictureUrl = profilePictureUrl,
         )
       },
       bottomBar = {
@@ -260,7 +263,7 @@ internal fun GameManagementScreenContent(
               colors = colors,
               onClick = onCreateGroupClick,
               enabled = isOnline,
-              modifier = Modifier.testTag(GameManagementTestTags.CREATE_GROUP_BUTTON),
+              modifier = Modifier.testTag(C.Tag.game_management_create_group),
           )
         }
         item {
@@ -336,9 +339,9 @@ internal fun GameManagementScreenContent(
                       invitationVM.loadInvitation(userGroup.group.id)
                       inviteGroupId = userGroup.group.id
                     },
-                    // The ViewModel ignores a load while another runs, so opening a second
-                    // group's dialog then would show the first group's code under its name.
-                    // Codes live on the server, so inviting also needs a connection.
+                    // Another group's request would cancel the running one, so the invite
+                    // buttons stay disabled while a code loads. Codes live on the server, so
+                    // inviting also needs a connection.
                     inviteEnabled = isOnline && uiState.invitationState != InvitationState.Loading,
                 )
               }
@@ -363,10 +366,13 @@ internal fun GameManagementScreenContent(
     if (invitedGroup == null) inviteGroupId = null
   }
   if (invitedGroup != null) {
+    // The invite code and state belong to the group in uiState.inviteCodeGroupId. While they belong
+    // to another group, the dialog shows its loading state without a code.
+    val isStateOfInvitedGroup = uiState.inviteCodeGroupId == invitedGroup.id
     InviteDialog(
         groupName = invitedGroup.name,
-        code = uiState.inviteCode,
-        state = uiState.invitationState,
+        code = uiState.inviteCode.takeIf { isStateOfInvitedGroup },
+        state = if (isStateOfInvitedGroup) uiState.invitationState else InvitationState.Loading,
         isOnline = isOnline,
         renderAsWindow = renderDialogsAsWindow,
         onRetry = { invitationVM.loadInvitation(invitedGroup.id) },
@@ -406,13 +412,14 @@ internal fun GameManagementScreenContent(
 /**
  * Shows the profile, app identity, help button and notification affordance at the top of the
  * screen. The help button calls [onHelpClick] and the profile button, shown when [onProfileClick]
- * is not null, calls it.
+ * is not null, calls it and shows [profilePictureUrl].
  */
 @Composable
 private fun GameManagementHeader(
     colors: GameManagementColors,
     onHelpClick: () -> Unit,
     onProfileClick: (() -> Unit)?,
+    profilePictureUrl: String,
 ) {
   val context = LocalContext.current
   AppTopBar(
@@ -429,7 +436,15 @@ private fun GameManagementHeader(
           )
         }
       },
-      leadingContent = { if (onProfileClick != null) ProfileButton(onClick = onProfileClick) },
+      leadingContent = {
+        if (onProfileClick != null) {
+          ProfileButton(
+              onClick = onProfileClick,
+              pictureUrl = profilePictureUrl,
+              modifier = Modifier.padding(start = PROFILE_BUTTON_EDGE_INSET),
+          )
+        }
+      },
       trailingContent = {
         IconButton(
             onClick = onHelpClick,
@@ -751,11 +766,7 @@ internal fun CampaignGroupCard(
                   .campaignCardHighlight(null, highlighted, colors),
       )
       if (nextSession != null) {
-        // The phone's language decides how the date and the time are joined.
-        val startText =
-            nextSession.dateTime.format(
-                DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-            )
+        val startText = formatSessionStart(nextSession.dateTime)
         Text(
             text = stringResource(R.string.group_next_session, startText, nextSession.placeName),
             color = colors.text,
@@ -919,6 +930,13 @@ internal fun RoleBadge(
   }
 }
 
+/**
+ * Formats [dateTime] with a medium date and a short time in the default locale, so the phone's
+ * language decides the order and the separator.
+ */
+internal fun formatSessionStart(dateTime: LocalDateTime): String =
+    dateTime.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
+
 /** Renders the decorative campaign banner using the selected theme colors. */
 @Composable
 private fun CampaignBanner(groupName: String, colors: GameManagementColors) {
@@ -1059,7 +1077,7 @@ private fun CreateGroupDialog(
                 .background(colors.card)
                 .border(1.dp, colors.outline, RoundedCornerShape(18.dp))
                 .padding(18.dp)
-                .testTag(GameManagementTestTags.CREATE_GROUP_DIALOG),
+                .testTag(C.Tag.game_management_create_group_dialog),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1116,7 +1134,7 @@ private fun CreateGroupDialog(
                   unfocusedTextColor = colors.text,
                   cursorColor = colors.accent,
               ),
-          modifier = Modifier.fillMaxWidth().testTag(GameManagementTestTags.GROUP_NAME_FIELD),
+          modifier = Modifier.fillMaxWidth().testTag(C.Tag.game_management_group_name),
       )
       if (uiState.isCreatingGroup) {
         Text("Creating your group. Please wait...", color = colors.secondaryText, fontSize = 11.sp)
@@ -1147,7 +1165,7 @@ private fun CreateGroupDialog(
           modifier =
               Modifier.fillMaxWidth()
                   .height(44.dp)
-                  .testTag(GameManagementTestTags.CREATE_GROUP_CONFIRM),
+                  .testTag(C.Tag.game_management_create_group_confirm),
           shape = RoundedCornerShape(10.dp),
           colors =
               ButtonDefaults.buttonColors(

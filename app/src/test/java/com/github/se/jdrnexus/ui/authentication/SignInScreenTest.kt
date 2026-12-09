@@ -73,7 +73,6 @@ class SignInScreenTest {
       credentialManager: CredentialManager? = null,
       onSignInSuccess: () -> Unit = {},
       onSignUp: () -> Unit = {},
-      forgotPassword: () -> Unit = {},
       lifecycleOwner: LifecycleOwner? = null,
   ) {
     val viewModel = AuthViewModel(repository)
@@ -87,7 +86,6 @@ class SignInScreenTest {
                 signInViewModel = viewModel,
                 onSignInSuccess = onSignInSuccess,
                 onSignUp = onSignUp,
-                forgotPassword = forgotPassword,
             )
           } else {
             SignInScreen(
@@ -95,7 +93,6 @@ class SignInScreenTest {
                 credentialManager = credentialManager,
                 onSignInSuccess = onSignInSuccess,
                 onSignUp = onSignUp,
-                forgotPassword = forgotPassword,
             )
           }
         }
@@ -246,13 +243,12 @@ class SignInScreenTest {
     composeTestRule.onNodeWithText("Password").assertIsDisplayed()
     composeTestRule.onNodeWithText("Sign In").assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.sign_in_google).assertIsDisplayed().assertHasClickAction()
-    composeTestRule.onNodeWithText("Forgot password ?").assertIsDisplayed()
     composeTestRule.onNodeWithText("Sign up").assertIsDisplayed()
     composeTestRule.onNodeWithContentDescription("Google Logo").assertIsDisplayed()
     emailInput(C.Tag.sign_in_email).assertIsDisplayed()
     passwordInput(C.Tag.sign_in_password).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.sign_in_forgot_password).assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Forgot password ?").assertCountEquals(0)
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).assertIsDisplayed()
   }
 
@@ -457,7 +453,6 @@ class SignInScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.sign_in_google).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(C.Tag.sign_in_forgot_password).assertIsNotEnabled()
   }
 
   @Test
@@ -484,22 +479,6 @@ class SignInScreenTest {
   }
 
   @Test
-  fun signInScreen_forgotPasswordAndSignUpInvokeTheirCallbacks() {
-    var forgotPasswordRequested = false
-    var signUpRequested = false
-    showSignIn(
-        forgotPassword = { forgotPasswordRequested = true },
-        onSignUp = { signUpRequested = true },
-    )
-
-    composeTestRule.onNodeWithTag(C.Tag.sign_in_forgot_password).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).performClick()
-
-    assertEquals(true, forgotPasswordRequested)
-    assertEquals(true, signUpRequested)
-  }
-
-  @Test
   fun signInScreen_signUpLinkClearsSignInErrors() {
     var signUpRequested = false
     showSignIn(onSignUp = { signUpRequested = true })
@@ -518,25 +497,21 @@ class SignInScreenTest {
     val repository = FakeAuthRepository().apply { signInResponse = CompletableDeferred() }
     val credentialManager = fakeGoogleCredentialManager()
     var signUpRequested = false
-    var forgotPasswordRequested = false
     showSignIn(
         repository,
         credentialManager,
         onSignUp = { signUpRequested = true },
-        forgotPassword = { forgotPasswordRequested = true },
     )
     enterSignInCredentials()
 
     composeTestRule.tapInOneFrame(
         C.Tag.sign_in_submit,
         C.Tag.sign_in_sign_up,
-        C.Tag.sign_in_forgot_password,
         C.Tag.sign_in_google,
     )
 
     assertEquals(1, repository.signInCalls)
     assertEquals(false, signUpRequested)
-    assertEquals(false, forgotPasswordRequested)
     assertEquals(0, credentialManager.getCredentialCalls)
   }
 
@@ -546,12 +521,10 @@ class SignInScreenTest {
     val credentialManager = fakeGoogleCredentialManager()
     val lifecycleOwner = TestScreenLifecycleOwner()
     var signUpRequested = false
-    var forgotPasswordRequested = false
     showSignIn(
         repository,
         credentialManager,
         onSignUp = { signUpRequested = true },
-        forgotPassword = { forgotPasswordRequested = true },
         lifecycleOwner = lifecycleOwner,
     )
     enterSignInCredentials()
@@ -559,12 +532,10 @@ class SignInScreenTest {
     composeTestRule.runOnUiThread { lifecycleOwner.moveTo(Lifecycle.State.CREATED) }
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
     composeTestRule.onNodeWithTag(C.Tag.sign_in_google).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.sign_in_forgot_password).performClick()
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).performClick()
 
     assertEquals(0, repository.signInCalls)
     assertEquals(0, credentialManager.getCredentialCalls)
-    assertEquals(false, forgotPasswordRequested)
     assertEquals(false, signUpRequested)
   }
 
@@ -573,7 +544,7 @@ class SignInScreenTest {
     showSignIn()
 
     composeTestRule
-        .onNodeWithTag("sign_in_scroll_container")
+        .onNodeWithTag(C.Tag.sign_in_scroll_container)
         .performScrollToNode(hasTestTag(C.Tag.sign_in_sign_up))
 
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).assertIsDisplayed()

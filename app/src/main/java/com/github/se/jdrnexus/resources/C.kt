@@ -1,5 +1,6 @@
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.resources
 
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
@@ -59,6 +60,9 @@ object C {
     const val edit_character_error = "edit_character_error"
     const val edit_character_save = "edit_character_save"
 
+    /** Tag of the remove button of the lore section with [sectionId]. */
+    fun editLoreRemoveSection(sectionId: String) = "remove_section_$sectionId"
+
     /** Tag of the name field of the character stat with [statId]. */
     fun editCharacterStatName(statId: String) = "stat_name_$statId"
 
@@ -77,6 +81,22 @@ object C {
     /** Tag of the remove button of the character action with [actionId]. */
     fun editCharacterRemoveAction(actionId: String) = "remove_action_$actionId"
 
+    const val edit_lore_list = "edit_lore_list"
+    const val edit_lore_back = "edit_lore_back"
+    const val edit_lore_title = "edit_lore_title"
+    const val edit_lore_sections = "edit_lore_sections"
+    const val edit_lore_new_section_title = "add_section_title"
+    const val edit_lore_new_section_description = "add_section_description"
+    const val edit_lore_confirm_add_section = "confirm_add_section"
+    const val edit_lore_error = "edit_lore_error"
+    const val edit_lore_save = "edit_lore_save"
+
+    /** Tag of the title field of the lore section with [sectionId]. */
+    fun editLoreSectionTitle(sectionId: String) = "section_title_$sectionId"
+
+    /** Tag of the description field of the lore section with [sectionId]. */
+    fun editLoreSectionDescription(sectionId: String) = "section_description_$sectionId"
+
     fun gamePlayerNavigationTab(name: String) = "game_player_navigation_$name"
 
     const val main_screen_container = "main_screen_container"
@@ -87,6 +107,10 @@ object C {
     const val shared_bottom_bar = "shared_bottom_bar"
     const val offline_banner = "offline_banner"
     const val needs_connection = "needs_connection"
+    const val game_management_create_group = "game_management_create_group"
+    const val game_management_create_group_dialog = "game_management_create_group_dialog"
+    const val game_management_group_name = "game_management_group_name"
+    const val game_management_create_group_confirm = "game_management_create_group_confirm"
     const val create_group_needs_connection = "create_group_needs_connection"
     const val join_needs_connection = "join_needs_connection"
     const val invite_needs_connection = "invite_needs_connection"
@@ -96,6 +120,10 @@ object C {
     const val sign_out_unsynced_confirm = "sign_out_unsynced_confirm"
     const val personal_space_new_character = "personal_space_new_character"
     const val personal_space_new_lore = "personal_space_new_lore"
+    const val sort_order_button = "sort_order_button"
+
+    fun sortOrderOption(order: String) = "sort_order_option_$order"
+
     const val search_open = "document_search_open"
     const val search_query = "document_search_query"
     const val search_clear = "document_search_clear"
@@ -109,23 +137,83 @@ object C {
     const val profile_save = "profile_save"
     const val profile_cancel = "profile_cancel"
     const val profile_pick_picture = "profile_pick_picture"
+    const val personal_new_image = "personal_new_image"
+    const val image_upload_progress = "image_upload_progress"
+    const val image_leave_dialog = "image_leave_dialog"
+    const val image_leave_confirm = "image_leave_confirm"
+    const val image_leave_stay = "image_leave_stay"
+    const val image_viewer_loading = "image_viewer_loading"
+    const val image_viewer_picture = "image_viewer_picture"
+    const val image_viewer_error = "image_viewer_error"
+    const val image_viewer_retry = "image_viewer_retry"
     const val profile_retry = "profile_retry"
     const val profile_loading = "profile_loading"
     const val profile_saving = "profile_saving"
     const val profile_error = "profile_error"
+    const val profile_needs_connection = "profile_needs_connection"
     /** Dialog asking to confirm leaving the profile while a save or picture upload runs. */
     const val profile_leave_dialog = "profile_leave_dialog"
     const val profile_leave_confirm = "profile_leave_confirm"
     const val profile_leave_stay = "profile_leave_stay"
     /** Button opening the profile screen, in the top bar of Home and of Campaigns. */
     const val open_profile = "open_profile"
+    /** The user's picture inside the profile button, shown when they have one. */
+    const val open_profile_picture = "open_profile_picture"
 
+    const val home_title = "home_title"
+    const val home_logout = "home_logout"
+    const val home_soundboard_button = "home_to_soundboard"
+    const val home_dice_button = "home_to_dice"
+
+    /** The bar holding the Dice and Soundboard buttons. */
+    const val home_tool_bar = "home_tool_bar"
+
+    /** Header of Home's Upcoming sessions section, drawn by the layout. */
+    const val home_section_upcoming = "home_section_upcoming"
+
+    /** Header of Home's Near you section, drawn by the layout. */
+    const val home_section_near_you = "home_section_near_you"
+
+    /** Header of Home's Recent groups section, drawn by the layout. */
+    const val home_section_recent = "home_section_recent"
+
+    /** Card Home shows instead of Upcoming and Recent when the user has no group. */
+    const val home_no_group = "home_no_group"
+
+    /** Button of the no-group card; opens Campaigns. */
+    const val home_no_group_button = "home_no_group_button"
+
+    /** Card Home shows instead of Upcoming and Recent when the groups failed to load. */
+    const val home_groups_error = "home_groups_error"
+
+    /** Retry button of the group-load error card. */
+    const val home_groups_retry = "home_groups_retry"
+
+    /** Placeholder Home's Upcoming sessions section shows while it loads. */
+    const val home_upcoming_loading = "home_upcoming_loading"
+
+    /** Slim card Home's Upcoming sessions section shows when no session is planned. */
+    const val home_upcoming_empty = "home_upcoming_empty"
+
+    /** Upcoming Sessions could not load its data. */
+    const val home_upcoming_error = "home_upcoming_error"
+
+    /** The swipeable row of Upcoming sessions cards. */
+    const val home_upcoming_pager = "home_upcoming_pager"
+
+    /** Tag of the Upcoming sessions card at [index] (0 for the soonest session). */
+    fun homeUpcomingCard(index: Int) = "home_upcoming_card_$index"
+
+    /** Picture of an Upcoming sessions card. */
+    const val home_upcoming_image = "home_upcoming_image"
+
+    /** The scrolling column holding the whole sign-in form. */
+    const val sign_in_scroll_container = "sign_in_scroll_container"
     const val sign_in_email = "auth_sign_in_email"
     const val sign_in_password = "auth_sign_in_password"
     const val sign_in_password_visibility = "auth_sign_in_password_visibility"
     const val sign_in_submit = "auth_sign_in_submit"
     const val sign_in_google = "auth_sign_in_google"
-    const val sign_in_forgot_password = "auth_sign_in_forgot_password"
     const val sign_in_sign_up = "auth_sign_in_sign_up"
     const val sign_up_username = "auth_sign_up_username"
     const val sign_up_email = "auth_sign_up_email"
@@ -144,9 +232,7 @@ object C {
     const val map_city_search_field = "map_city_search_field"
     const val map_city_search_button = "map_city_search_button"
     const val map_filters_toggle = "map_filters_toggle"
-    const val map_game_system_filter = "map_game_system_filter"
     const val map_available_seats_filter = "map_available_seats_filter"
-    const val map_apply_filters = "map_apply_filters"
     const val map_location_button = "map_location_button"
     const val map_status_message = "map_status_message"
     const val map_retry = "map_retry"
@@ -226,6 +312,7 @@ object C {
     const val workspace_create_item_folder = "create_item_folder"
     const val workspace_create_item_character = "create_item_character"
     const val workspace_create_item_text = "create_item_text"
+    const val workspace_create_item_image = "create_item_image"
     const val workspace_create_item_cancel = "create_item_cancel"
     const val workspace_add_file = "workspace_add_file"
     const val workspace_add_files_dialog = "add_files_dialog"
@@ -288,6 +375,8 @@ object C {
     const val game_gm_initiative_save = "game_gm_initiative_save"
     const val game_gm_start_game = "game_gm_start_game"
     const val game_gm_start_game_progress = "game_gm_start_game_progress"
+    const val game_gm_needs_connection = "game_gm_needs_connection"
+    const val game_gm_combat_needs_connection = "game_gm_combat_needs_connection"
     const val game_gm_game_in_progress = "game_gm_game_in_progress"
     const val game_gm_start_combat = "game_gm_start_combat"
     const val game_gm_next_turn = "game_gm_next_turn"
@@ -335,6 +424,7 @@ object C {
     const val group_management_confirm = "group_management_confirm"
     const val group_management_cancel = "group_management_cancel"
     const val group_management_retry = "group_management_retry"
+    const val group_management_needs_connection = "group_management_needs_connection"
 
     /** Tag of the row of the group member [uid] on the group management screen. */
     fun groupManagementMember(uid: String) = "group_management_member_$uid"
@@ -366,6 +456,8 @@ object C {
     const val soundboard_preparing = "soundboard_preparing"
     const val soundboard_elapsed = "soundboard_elapsed"
     const val soundboard_looping = "soundboard_looping"
+    const val soundboard_looping_on = "soundboard_looping_on"
+    const val soundboard_looping_off = "soundboard_looping_off"
     const val soundboard_ambience_error = "soundboard_ambience_error"
     const val soundboard_effects_grid = "soundboard_effects_grid"
     const val soundboard_effects_error = "soundboard_effects_error"

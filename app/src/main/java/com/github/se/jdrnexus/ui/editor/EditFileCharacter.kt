@@ -18,13 +18,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,8 +41,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
-import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
+import com.github.se.jdrnexus.model.sheet.CharacterAction
+import com.github.se.jdrnexus.model.sheet.CharacterStat
 import com.github.se.jdrnexus.resources.C
 
 /**
@@ -165,60 +163,39 @@ fun EditFileCharacter(
         )
       }
       item(key = "add-stat") {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            tonalElevation = 1.dp,
+        EditFileAddPanel(
+            title = stringResource(R.string.edit_character_new_stat),
+            confirmLabel = stringResource(R.string.edit_character_add_stat),
+            confirmTestTag = C.Tag.edit_character_confirm_add_stat,
+            enabled = enabled,
+            onConfirm = viewModel::addCharacterStat,
         ) {
-          Column(
-              modifier = Modifier.fillMaxWidth().padding(8.dp),
-              verticalArrangement = Arrangement.spacedBy(4.dp),
+          Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              verticalAlignment = Alignment.CenterVertically,
           ) {
-            Text(
-                text = stringResource(R.string.edit_character_new_stat),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-              OutlinedTextField(
-                  value = state.newStatName,
-                  onValueChange = viewModel::onAddStatNameChange,
-                  modifier = Modifier.weight(1f).testTag(C.Tag.edit_character_new_stat_name),
-                  label = { Text(stringResource(R.string.edit_character_new_stat_name)) },
-                  singleLine = true,
-                  isError = newStatNameError != null,
-                  supportingText = newStatNameError?.let { message -> ({ Text(message) }) },
-                  enabled = enabled,
-              )
-              OutlinedTextField(
-                  value = state.newStatValue,
-                  onValueChange = viewModel::onAddStatValueChange,
-                  modifier = Modifier.weight(0.6f).testTag(C.Tag.edit_character_new_stat_value),
-                  label = { Text(stringResource(R.string.edit_character_new_stat_value)) },
-                  singleLine = true,
-                  keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                  isError = newStatValueError != null,
-                  supportingText = newStatValueError?.let { message -> ({ Text(message) }) },
-                  enabled = enabled,
-              )
-            }
-            OutlinedButton(
-                onClick = viewModel::addCharacterStat,
+            OutlinedTextField(
+                value = state.newStatName,
+                onValueChange = viewModel::onAddStatNameChange,
+                modifier = Modifier.weight(1f).testTag(C.Tag.edit_character_new_stat_name),
+                label = { Text(stringResource(R.string.edit_character_new_stat_name)) },
+                singleLine = true,
+                isError = newStatNameError != null,
+                supportingText = newStatNameError?.let { message -> ({ Text(message) }) },
                 enabled = enabled,
-                modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_character_confirm_add_stat),
-                shape = RoundedCornerShape(8.dp),
-            ) {
-              Icon(Icons.Default.Add, contentDescription = null)
-              Text(
-                  stringResource(R.string.edit_character_add_stat),
-                  modifier = Modifier.padding(start = 6.dp),
-              )
-            }
+            )
+            OutlinedTextField(
+                value = state.newStatValue,
+                onValueChange = viewModel::onAddStatValueChange,
+                modifier = Modifier.weight(0.6f).testTag(C.Tag.edit_character_new_stat_value),
+                label = { Text(stringResource(R.string.edit_character_new_stat_value)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                isError = newStatValueError != null,
+                supportingText = newStatValueError?.let { message -> ({ Text(message) }) },
+                enabled = enabled,
+            )
           }
         }
       }
@@ -245,53 +222,32 @@ fun EditFileCharacter(
         )
       }
       item(key = "add-action") {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            tonalElevation = 1.dp,
+        EditFileAddPanel(
+            title = stringResource(R.string.edit_character_new_action),
+            confirmLabel = stringResource(R.string.edit_character_add_action),
+            confirmTestTag = C.Tag.edit_character_confirm_add_action,
+            enabled = enabled,
+            onConfirm = viewModel::addCharacterAction,
         ) {
-          Column(
-              modifier = Modifier.fillMaxWidth().padding(8.dp),
-              verticalArrangement = Arrangement.spacedBy(4.dp),
-          ) {
-            Text(
-                text = stringResource(R.string.edit_character_new_action),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            OutlinedTextField(
-                value = state.newActionName,
-                onValueChange = viewModel::onAddActionNameChange,
-                modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_character_new_action_name),
-                label = { Text(stringResource(R.string.edit_character_new_action_name)) },
-                singleLine = true,
-                isError = newActionNameError != null,
-                supportingText = newActionNameError?.let { message -> ({ Text(message) }) },
-                enabled = enabled,
-            )
-            OutlinedTextField(
-                value = state.newActionDescription,
-                onValueChange = viewModel::onAddActionDescriptionChange,
-                modifier =
-                    Modifier.fillMaxWidth().testTag(C.Tag.edit_character_new_action_description),
-                label = { Text(stringResource(R.string.edit_character_new_action_description)) },
-                singleLine = true,
-                enabled = enabled,
-            )
-            OutlinedButton(
-                onClick = viewModel::addCharacterAction,
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_character_confirm_add_action),
-                shape = RoundedCornerShape(8.dp),
-            ) {
-              Icon(Icons.Default.Add, contentDescription = null)
-              Text(
-                  stringResource(R.string.edit_character_add_action),
-                  modifier = Modifier.padding(start = 6.dp),
-              )
-            }
-          }
+          OutlinedTextField(
+              value = state.newActionName,
+              onValueChange = viewModel::onAddActionNameChange,
+              modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_character_new_action_name),
+              label = { Text(stringResource(R.string.edit_character_new_action_name)) },
+              singleLine = true,
+              isError = newActionNameError != null,
+              supportingText = newActionNameError?.let { message -> ({ Text(message) }) },
+              enabled = enabled,
+          )
+          OutlinedTextField(
+              value = state.newActionDescription,
+              onValueChange = viewModel::onAddActionDescriptionChange,
+              modifier =
+                  Modifier.fillMaxWidth().testTag(C.Tag.edit_character_new_action_description),
+              label = { Text(stringResource(R.string.edit_character_new_action_description)) },
+              singleLine = true,
+              enabled = enabled,
+          )
         }
       }
       state.error?.let { error ->

@@ -3,10 +3,13 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.editor
 
-import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
-import com.github.se.jdrnexus.model.filerepresentation.LoreFile
+import com.github.se.jdrnexus.model.sheet.CharacterFile
+import com.github.se.jdrnexus.model.sheet.LoreFile
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import kotlinx.coroutines.flow.StateFlow
+
+/** Validation message for a blank existing or draft lore section title. */
+internal const val LORE_SECTION_TITLE_ERROR = "Section title cannot be empty."
 
 /** Field identity for errors that belong beside an editable value in the screen. */
 sealed interface EditFileField {
@@ -15,6 +18,9 @@ sealed interface EditFileField {
   data object NewCharacterStatValue : EditFileField
 
   data object NewCharacterActionName : EditFileField
+
+  /** Title input for a lore section that has yet to be added. */
+  data object NewLoreSectionTitle : EditFileField
 
   data class CharacterStatName(val statID: String) : EditFileField
 
@@ -44,6 +50,8 @@ data class EditFileUiState(
     val newStatValue: String = "",
     val newActionName: String = "",
     val newActionDescription: String = "",
+    val newSectionTitle: String = "",
+    val newSectionDescription: String = "",
 )
 
 /** UI-facing contract for editing and saving a character or lore file. */
@@ -113,8 +121,14 @@ interface EditFileInterfaceVM {
   /** Replaces the current lore title. */
   fun updateLoreTitle(title: String)
 
-  /** Adds a lore section with a generated stable ID. */
-  fun addLoreSection(title: String, description: String)
+  /** Stores and validates the draft [title] for a new lore section. */
+  fun onAddLoreSectionTitleChange(title: String)
+
+  /** Stores the draft [description] for a new lore section. */
+  fun onAddLoreSectionDescriptionChange(description: String)
+
+  /** Validates and adds the lore section draft, clearing its inputs only on success. */
+  fun addLoreSection()
 
   /** Updates the title of the lore section identified by [sectionID]. */
   fun updateLoreSectionTitle(sectionID: String, title: String)
@@ -125,6 +139,10 @@ interface EditFileInterfaceVM {
   /** Removes the lore section identified by [sectionID]. */
   fun removeLoreSection(sectionID: String)
 
-  /** Validates and persists the current editor content to the loaded repository file. */
+  /**
+   * Validates and saves the confirmed editor content to the loaded file. A successful write sets
+   * [EditFileUiState.isSaved] if the confirmed content and draft inputs still match the state at
+   * the start of the write.
+   */
   fun saveJDRfile()
 }

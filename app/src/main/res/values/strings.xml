@@ -5,6 +5,7 @@
     <string name="offline_banner">You\'re offline</string>
     <!-- Shown next to actions that need the server while the device is offline. -->
     <string name="needs_connection">Needs a connection</string>
+    <string name="connection_lost">The connection was lost. Try again.</string>
     <string name="sign_out_unsynced_title">Sign out?</string>
     <string name="sign_out_unsynced_message">Changes made offline will be lost: they have not reached the server yet.</string>
     <string name="sign_out_unsynced_cancel">Cancel</string>
@@ -18,7 +19,8 @@
     <string name="edit_lore_section_plural">sections</string>
     <string name="edit_lore_section_title_label">Section title</string>
     <string name="edit_lore_content_label">Content</string>
-    <string name="edit_lore_add_section">Add section</string>
+    <string name="edit_lore_new_section">New section</string>
+    <string name="edit_lore_add_section">Confirm new section</string>
     <string name="edit_character_title">CHARACTER SHEET</string>
     <string name="edit_character_loading">Loading character…</string>
     <string name="edit_character_empty">No character is loaded.</string>
@@ -33,7 +35,7 @@
     <string name="edit_character_new_stat">New stat</string>
     <string name="edit_character_new_stat_name">New stat name</string>
     <string name="edit_character_new_stat_value">New stat value</string>
-    <string name="edit_character_add_stat">Add stat</string>
+    <string name="edit_character_add_stat">Confirm new stat</string>
     <string name="edit_character_actions_title">Actions</string>
     <string name="edit_character_action_singular">action</string>
     <string name="edit_character_action_plural">actions</string>
@@ -41,7 +43,7 @@
     <string name="edit_character_new_action_name">New action name</string>
     <string name="edit_character_new_action_description">New action description</string>
     <string name="edit_character_description_label">Description</string>
-    <string name="edit_character_add_action">Add action</string>
+    <string name="edit_character_add_action">Confirm new action</string>
     <string name="edit_character_action_label">Action</string>
     <!-- Game management screen -->
     <string name="play_action">Play</string>
@@ -59,7 +61,7 @@
     <string name="game_player_leave_anyway">Leave anyway</string>
     <string name="game_player_stay">Stay</string>
     <string name="game_player_workspace">Group Workspace</string>
-    <string name="game_player_loading">Loading game session...</string>
+    <string name="game_player_loading">Loading game session…</string>
     <string name="game_player_empty">No character is available.</string>
     <string name="game_player_take_damage">Take damage (−)</string>
     <string name="game_player_heal">Heal (+)</string>
@@ -68,7 +70,7 @@
     <string name="game_player_stat_value">Value: %1$s</string>
     <string name="game_player_roll">Roll %1$s</string>
     <string name="game_player_actions">Actions</string>
-    <string name="game_player_saving">Saving changes...</string>
+    <string name="game_player_saving">Saving changes…</string>
     <string name="game_player_save">Save Changes</string>
     <string name="game_player_saved">Changes saved.</string>
     <string name="game_player_invalid_number">Enter a whole number.</string>
@@ -167,7 +169,10 @@
     <string name="workspace_groups">Groups</string>
     <string name="workspace_breadcrumb">%1$s%2$s</string>
     <string name="workspace_breadcrumb_separator">"  ›  "</string>
-    <string name="workspace_item_count">%1$d items · Shared group workspace</string>
+    <plurals name="workspace_item_count">
+        <item quantity="one">%1$d item · Shared group workspace</item>
+        <item quantity="other">%1$d items · Shared group workspace</item>
+    </plurals>
     <string name="workspace_load_error">Unable to load workspace</string>
     <string name="workspace_operation_in_progress">Saving workspace changes…</string>
     <string name="workspace_empty_title">No files yet</string>
@@ -182,12 +187,19 @@
     <string name="map_search_city_label">Search a city</string>
     <string name="map_search_city_description">Search city</string>
     <string name="map_show_filters_description">Show filters</string>
-    <string name="map_game_system_label">Game system</string>
-    <string name="map_game_system_any">Any</string>
-    <string name="map_apply_filters">Apply</string>
     <string name="map_open_seats_only">Only games with open seats</string>
     <string name="map_use_device_location_description">Use device location</string>
     <string name="map_retry">Retry</string>
+    <string name="map_message_city_name_required">Enter a city name.</string>
+    <string name="map_message_city_not_found">City not found.</string>
+    <string name="map_message_no_games">No public games near here.</string>
+    <string name="map_message_no_games_match_filters">No games match your filters.</string>
+    <string name="map_message_permission_denied">Location permission was denied.</string>
+    <string name="map_message_city_search_failed">Unable to search for this city. Check your connection and try again.</string>
+    <string name="map_message_games_load_failed">Unable to load games. Check your connection and try again.</string>
+    <string name="map_message_device_location_failed">Unable to get your location. Try again.</string>
+    <string name="map_message_location_providers_disabled">Enable device location to find nearby games.</string>
+    <string name="map_message_location_unavailable">Device location is unavailable. Try again.</string>
     <string name="map_nearby_adventure">NEARBY ADVENTURE</string>
     <string name="map_your_group">YOUR GROUP</string>
     <plurals name="map_seats_open">
@@ -203,6 +215,11 @@
     <string name="personal_space_new_character">New character sheet</string>
     <string name="personal_space_new_lore">New lore sheet</string>
     <string name="search_open">Search documents</string>
+    <string name="sort_order_button">Sort files</string>
+    <string name="sort_order_name">Name</string>
+    <string name="sort_order_name_folders_first">Name, folders first</string>
+    <string name="sort_order_type">Type</string>
+    <string name="sort_order_selected">Selected</string>
     <string name="search_hint">Search documents</string>
     <string name="search_clear">Clear search</string>
     <string name="search_blank_hint">Enter a document name to search.</string>
@@ -236,7 +253,7 @@
     <string name="invitation_error_not_signed_in">Sign in again to continue.</string>
     <string name="invitation_error_group_not_found">This group no longer exists.</string>
     <string name="invitation_error_not_game_master">Only the GameMaster can invite players.</string>
-    <string name="invitation_error_invalid_code">Codes are 8 letters and numbers.</string>
+    <string name="invitation_error_invalid_code">Codes are 6 to 8 letters and numbers.</string>
     <string name="invitation_error_unknown_code">This code doesn\'t exist or has been replaced.</string>
     <string name="invitation_error_already_member">You\'re already in this group.</string>
     <string name="invitation_error_network">Something went wrong. Check your connection and try again.</string>
@@ -284,6 +301,26 @@
     <string name="campaign_help_workspace_body">\"Enter workspace\" opens the group\'s shared files: your personal files (Files tab) stay private until you share them, and a hidden file is seen only by its owner and the GameMaster. \"Play\" opens the game: the session screen for the GameMaster, their character for players.</string>
     <string name="campaign_help_example_name">The Sunken Crown</string>
     <string name="campaign_help_example_system">Fantasy campaign</string>
+    <string name="image_type">IMAGE</string>
+    <string name="image_default_name">Image</string>
+    <string name="image_action">Image</string>
+    <string name="image_new">New image</string>
+    <string name="image_uploading">Uploading image… %1$d%%</string>
+    <string name="image_error_too_large">This image is over 10 MB.</string>
+    <string name="image_error_format">Only JPEG, PNG and WebP images can be added.</string>
+    <string name="image_error_network">The upload failed: check your connection and try again.</string>
+    <string name="image_error_not_signed_in">You must be signed in to add an image.</string>
+    <string name="image_error_permission">You are not allowed to add an image here.</string>
+    <string name="image_error_unknown">The image could not be added.</string>
+    <string name="image_leave_title">Leave during the upload?</string>
+    <string name="image_leave_message">The image is still uploading. If you leave now, the upload is cancelled.</string>
+    <string name="image_leave_confirm">Leave anyway</string>
+    <string name="image_leave_stay">Stay</string>
+    <string name="image_viewer_error_not_found">This image no longer exists.</string>
+    <string name="image_viewer_error_permission">You can no longer see this image.</string>
+    <string name="image_viewer_error_network">The image could not be loaded: check your connection and try again.</string>
+    <string name="image_viewer_error_unknown">The image could not be loaded.</string>
+    <string name="image_viewer_retry">Retry</string>
     <string name="group_management_title">Manage group</string>
     <string name="group_members_title">Group members</string>
     <string name="manage_group_action">Manage group</string>
@@ -343,6 +380,7 @@
     <string name="group_management_load_failed">Couldn\'t load the group.</string>
     <string name="group_management_remove_failed">Couldn\'t remove the player. Try again.</string>
     <string name="group_management_delete_failed">Couldn\'t delete the group. Try again.</string>
+    <string name="group_management_needs_connection">The connection was lost. Try again.</string>
     <string name="group_management_too_many_documents">Too many shared documents to update at once. Remove some of them from the group, then try again. Nothing was changed.</string>
 
     <!-- Soundboard screen -->
@@ -424,4 +462,18 @@
     <string name="soundboard_edit_discard_body">Your unsaved changes and the sounds imported since the last save will be lost.</string>
     <string name="soundboard_edit_discard_confirm">Discard</string>
     <string name="soundboard_edit_discard_cancel">Keep editing</string>
+    <string name="home_section_upcoming">Upcoming sessions</string>
+    <string name="home_section_near_you">Near you</string>
+    <string name="home_section_recent">Recent groups</string>
+    <string name="home_dice">Dice</string>
+    <string name="home_soundboard">Soundboard</string>
+    <string name="home_no_group_title">You\'re not in any group yet</string>
+    <string name="home_no_group_message">Join or create one in Campaigns.</string>
+    <string name="home_no_group_action">Go to Campaigns</string>
+    <string name="home_groups_error_title">Couldn\'t load your groups</string>
+    <string name="home_groups_error_message">Check your connection, then try again.</string>
+    <string name="home_groups_error_retry">Retry</string>
+    <string name="home_upcoming_loading">Loading your sessions…</string>
+    <string name="home_upcoming_empty">No session planned</string>
+    <string name="home_upcoming_error">Couldn\'t load upcoming sessions</string>
 </resources>

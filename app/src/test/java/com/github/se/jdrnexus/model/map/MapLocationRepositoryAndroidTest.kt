@@ -1,4 +1,5 @@
 // Co-authored-by: OpenAI Codex
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.map
 
 import android.location.Address
@@ -147,8 +148,8 @@ class MapLocationRepositoryAndroidTest {
   fun disabledProvidersAreAnError() = runTest {
     providers(false, false)
     assertEquals(
-        "Enable device location to find nearby games.",
-        assertFails<IOException> { repository.getDeviceLocation() }.message,
+        DeviceLocationError.PROVIDERS_DISABLED,
+        assertFails<DeviceLocationException> { repository.getDeviceLocation() }.error,
     )
   }
 
@@ -158,8 +159,8 @@ class MapLocationRepositoryAndroidTest {
     locationResult(LocationManager.NETWORK_PROVIDER, null)
     locationResult(LocationManager.GPS_PROVIDER, null)
     assertEquals(
-        UNAVAILABLE_MESSAGE,
-        assertFails<IOException> { repository.getDeviceLocation() }.message,
+        DeviceLocationError.NO_FIX,
+        assertFails<DeviceLocationException> { repository.getDeviceLocation() }.error,
     )
   }
 
@@ -203,15 +204,11 @@ class MapLocationRepositoryAndroidTest {
       LocationManagerCompat.getCurrentLocation(manager, any(), capture(signals), executor, any())
     } just Runs
     assertEquals(
-        UNAVAILABLE_MESSAGE,
-        assertFails<IOException> { repository.getDeviceLocation() }.message,
+        DeviceLocationError.NO_FIX,
+        assertFails<DeviceLocationException> { repository.getDeviceLocation() }.error,
     )
     assertEquals(2, signals.size)
     assertTrue(signals.all { it.isCanceled })
-  }
-
-  private companion object {
-    const val UNAVAILABLE_MESSAGE = "Device location is unavailable. Try again."
   }
 
   /** Returns the [T] thrown by [block]; inline so [block] may call suspend functions. */

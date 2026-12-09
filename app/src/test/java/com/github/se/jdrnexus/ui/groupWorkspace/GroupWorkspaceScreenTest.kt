@@ -3,38 +3,46 @@ package com.github.se.jdrnexus.ui.groupWorkspace
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
-import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.group.CampaignGroup
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.FolderCard
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -341,19 +349,82 @@ class GroupWorkspaceScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.workspaceRemove(CARD_ID)).assertIsEnabled()
   }
 
-  // Same name and content, so the two cards can differ only by their icon and type label.
+  // The type order puts the folder "Zones" above the lore "Atlas"; the name order puts Atlas first.
+  @Test
+  fun headerSortButtonChangesTheOrderOfTheWorkspace() {
+    fun inGroup(id: String, name: String, type: DocumentType) =
+        JDRFile(
+            id = id,
+            name = name,
+            type = type,
+            ownerId = USER_ID,
+            sharedGroupsIds = listOf(GROUP_ID),
+            placements = mapOf(GROUP_ID to Placement(GROUP_ID, false)),
+        )
+    val zones = inGroup("zones", "Zones", DocumentType.FOLDER)
+    val atlas = inGroup("atlas", "Atlas", DocumentType.TEXT)
+    val group =
+        CampaignGroup(id = GROUP_ID, gameMasterId = USER_ID, participantIds = listOf(USER_ID))
+    val viewModel =
+        GroupWorkspaceViewModel(
+            GROUP_ID,
+            NavigationGroupRepository(group),
+            NavigationWorkspaceRepository(listOf(atlas, zones)),
+            SignedInAuthRepository,
+            FakeConnectivityRepository(),
+        )
+    composeTestRule.setContent {
+      SampleAppTheme {
+        GroupWorkspaceScreen(gwViewModel = viewModel, groupId = GROUP_ID, groupName = "Crown")
+      }
+    }
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithTag(C.Tag.workspaceItem(atlas.id)).fetchSemanticsNodes().size ==
+          1
+    }
+    assertTrue(cardTop(zones.id) < cardTop(atlas.id))
+
+    composeTestRule.onNodeWithTag(C.Tag.sort_order_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.sortOrderOption(FileSortOrder.NAME.name)).performClick()
+
+    composeTestRule.waitForIdle()
+    assertTrue(cardTop(atlas.id) < cardTop(zones.id))
+  }
+
+  private fun cardTop(id: String) =
+      composeTestRule.onNodeWithTag(C.Tag.workspaceItem(id)).getUnclippedBoundsInRoot().top
+
+  // Same name, so the two cards can differ only by their icon, type label and description.
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  fun imageCardShowsTheTextIconAndLabel() {
-    val text = JDRFile(id = "text", name = "Map", type = DocumentType.TEXT, content = "North")
-    val image = text.copy(id = "image", type = DocumentType.IMAGE)
+  fun imageCardHasItsOwnIconAndLabelAndHidesItsStoragePath() {
+    val text = JDRFile(id = "text", name = "Map", type = DocumentType.TEXT)
+    val image =
+        JDRFile(id = "image", name = "Map", type = DocumentType.IMAGE, content = "images/u/image")
     setCards(text, image)
 
-    assertArrayEquals(cardPixels(text.id), cardPixels(image.id))
+    composeTestRule.onNodeWithText("IMAGE", useUnmergedTree = true).assertIsDisplayed()
+    assertTagText(C.Tag.workspaceItemDescription(image.id), "No description available")
+    assertFalse(cardPixels(text.id).contentEquals(cardPixels(image.id)))
   }
 
   private fun cardPixels(id: String): IntArray =
       composeTestRule.onNodeWithTag(C.Tag.workspaceItem(id)).captureToImage().toPixelMap().buffer
+
+  @Test
+  fun headerCountsOneItemInTheSingularAndSeveralInThePlural() {
+    composeTestRule.setContent {
+      SampleAppTheme {
+        Column {
+          WorkspaceHeader(groupName = "One", itemCount = 1, onBack = {}, roleLabel = null)
+          WorkspaceHeader(groupName = "Two", itemCount = 2, onBack = {}, roleLabel = null)
+        }
+      }
+    }
+
+    composeTestRule.onAllNodesWithText("1 item · Shared group workspace").assertCountEquals(1)
+    composeTestRule.onAllNodesWithText("2 items · Shared group workspace").assertCountEquals(1)
+  }
 
   @Test
   fun actionsMenuLabelsTheSharingActionShareAndOpensTheSharingDialog() {
@@ -376,6 +447,89 @@ class GroupWorkspaceScreenTest {
 
     assertEquals(1, shareRequests)
   }
+
+  // The Group Workspace card of a folder is the shared FolderCard, node for node.
+  @Test
+  fun workspaceCardShowsAFolderExactlyAsTheSharedFolderCard() {
+    val folder = JDRFile(id = "maps", name = "Maps", type = DocumentType.FOLDER)
+    composeTestRule.setContent {
+      SampleAppTheme {
+        Column {
+          FolderCard(
+              folder = folder,
+              onOpen = {},
+              onEdit = {},
+              onRemove = {},
+              onToggleVisibility = {},
+          )
+          WorkspaceCard(
+              file = folder.copy(id = "workspace-folder"),
+              canEdit = true,
+              canRemove = true,
+              isHidden = false,
+              canChangeVisibility = true,
+              operationInProgress = false,
+              onOpen = {},
+              onEdit = {},
+              onRemove = {},
+              onToggleVisibility = {},
+          )
+        }
+      }
+    }
+
+    assertEquals(cardStructure("maps"), cardStructure("workspace-folder"))
+  }
+
+  // Permissions decide the actions; the card stays the same.
+  @Test
+  fun workspaceCardHidesTheFolderActionsTheUserMayNotTake() {
+    val folder = JDRFile(id = "maps", name = "Maps", type = DocumentType.FOLDER)
+    composeTestRule.setContent {
+      SampleAppTheme {
+        WorkspaceCard(
+            file = folder,
+            canEdit = false,
+            canRemove = true,
+            isHidden = false,
+            canChangeVisibility = false,
+            operationInProgress = false,
+            onOpen = {},
+            onEdit = {},
+            onRemove = {},
+            onToggleVisibility = {},
+        )
+      }
+    }
+
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.workspaceEdit("maps"), useUnmergedTree = true)
+        .assertCountEquals(0)
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.workspaceRemove("maps"), useUnmergedTree = true)
+        .assertCountEquals(1)
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.workspaceVisibility("maps"), useUnmergedTree = true)
+        .assertCountEquals(0)
+    composeTestRule
+        .onNodeWithContentDescription("Open Maps", useUnmergedTree = true)
+        .assertIsDisplayed()
+  }
+
+  /** Tag, text and content description of every node inside card [id], with the id masked. */
+  private fun cardStructure(id: String): List<String> =
+      composeTestRule
+          .onAllNodes(hasAnyAncestor(hasTestTag(C.Tag.workspaceItem(id))), useUnmergedTree = true)
+          .fetchSemanticsNodes()
+          .map { node ->
+            listOf(
+                    node.config.getOrNull(SemanticsProperties.TestTag)?.replace(id, "<id>"),
+                    node.config.getOrNull(SemanticsProperties.Text)?.joinToString(),
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(),
+                )
+                .joinToString(" | ")
+          }
+          .also { assertTrue("Card $id not found", it.size > 5) }
 
   private fun assertTagText(tag: String, value: String, useUnmergedTree: Boolean = true) {
     composeTestRule.onNodeWithTag(tag, useUnmergedTree).assertTextEquals(value)

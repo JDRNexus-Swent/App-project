@@ -1,8 +1,8 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.utils
 
-import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
-import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.sheet.CharacterFile
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileEdit
 import com.github.se.jdrnexus.model.workspace.JDRFile
@@ -56,7 +56,7 @@ class GroupFilesWorkspaceRepository(
     return updateResult
   }
 
-  override suspend fun deleteFile(fileId: String): Result<Unit> = error("Not used")
+  override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> = error("Not used")
 
   override suspend fun getFile(fileId: String): Result<JDRFile?> = error("Not used")
 

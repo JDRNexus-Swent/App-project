@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.group
 
 import java.security.SecureRandom
@@ -10,10 +11,15 @@ object InvitationCodes {
   const val ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
   /** Length of the generated codes. */
-  const val LENGTH = 8
+  const val LENGTH = 6
 
   private const val MIN_ACCEPTED_LENGTH = 6
-  private const val MAX_ACCEPTED_LENGTH = 8
+
+  /**
+   * Longest code [isValid] accepts. It is longer than [LENGTH] so that 8-character codes handed out
+   * before codes became 6 characters still work.
+   */
+  const val MAX_ACCEPTED_LENGTH = 8
 
   /**
    * Generates a new random invitation code of [LENGTH] characters taken from [ALPHABET].

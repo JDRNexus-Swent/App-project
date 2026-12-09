@@ -8,7 +8,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties.EditableText
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertAll
@@ -32,6 +34,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.CampaignGroup
@@ -54,6 +57,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 
 @RunWith(AndroidJUnit4::class)
@@ -209,13 +213,19 @@ class GroupInvitationDialogsTest {
   @Test
   fun invitingOpensTheDialogForThatGroupAndLoadsItsCode() {
     setContent(gameMasterGroup(), gameMasterGroup(id = OTHER_GROUP_ID, name = OTHER_GROUP_NAME))
+    val otherInviteButton = composeTestRule.onAllNodesWithTag(C.Tag.invite_button)[1]
+    otherInviteButton.performScrollTo()
+    // The state holds no code for this group, so its dialog shows the endless loading spinner.
+    composeTestRule.mainClock.autoAdvance = false
 
-    composeTestRule.onAllNodesWithTag(C.Tag.invite_button)[1].performScrollTo().performClick()
+    otherInviteButton.performClick()
+    composeTestRule.mainClock.advanceTimeBy(FRAME_MS)
 
     assertEquals(listOf(OTHER_GROUP_ID), invitationVM.loadedGroups)
     composeTestRule
         .onNodeWithText(string(R.string.invite_dialog_subtitle, OTHER_GROUP_NAME))
         .assertIsDisplayed()
+    closeInviteDialogWhileTheClockIsPaused()
   }
 
   @Test
@@ -235,6 +245,48 @@ class GroupInvitationDialogsTest {
     openInviteDialog()
 
     composeTestRule.onNodeWithTag(C.Tag.invite_code).assertTextEquals(CODE)
+  }
+
+  @Test
+  fun inviteDialogHidesCodeLoadedForAnotherGroup() {
+    openInviteDialogWithAnotherGroupsState { it.copy(inviteCode = CODE) }
+
+    composeTestRule.onAllNodesWithTag(C.Tag.invite_code).assertCountEquals(0)
+    composeTestRule.onNodeWithTag(C.Tag.invite_loading).assertIsDisplayed()
+    closeInviteDialogWhileTheClockIsPaused()
+  }
+
+  @Test
+  fun inviteDialogShowsLoadingNotTheErrorOfAnotherGroup() {
+    openInviteDialogWithAnotherGroupsState {
+      it.copy(invitationState = InvitationState.Error(InvitationError.NETWORK))
+    }
+
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.invite_error, useUnmergedTree = true)
+        .assertCountEquals(0)
+    composeTestRule.onNodeWithTag(C.Tag.invite_loading).assertIsDisplayed()
+    closeInviteDialogWhileTheClockIsPaused()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE) // real font metrics, so the text really wraps
+  fun aVeryLongGroupNameTakesAtMostTwoLinesInTheSubtitle() {
+    openInviteDialog(groupName = LONG_GROUP_NAME)
+
+    val subtitle =
+        composeTestRule.onNode(hasText(string(R.string.invite_dialog_subtitle, LONG_GROUP_NAME)))
+    val layouts = mutableListOf<TextLayoutResult>()
+    composeTestRule.runOnUiThread {
+      subtitle
+          .fetchSemanticsNode()
+          .config
+          .getOrNull(SemanticsActions.GetTextLayoutResult)
+          ?.action
+          ?.invoke(layouts)
+    }
+    assertEquals(1, layouts.size)
+    assertTrue("subtitle used ${layouts[0].lineCount} lines", layouts[0].lineCount <= 2)
   }
 
   @Test
@@ -588,6 +640,22 @@ class GroupInvitationDialogsTest {
   // --- Helpers ---
 
   /**
+   * Seeds an invite state that belongs to another group ([OTHER_GROUP_ID]), changed by [state],
+   * then opens this group's invite dialog. The screen must treat it as this group's code still
+   * loading, an endless spinner, so the clock stays paused: end the test with
+   * [closeInviteDialogWhileTheClockIsPaused].
+   */
+  private fun openInviteDialogWithAnotherGroupsState(
+      state: (GameManagementUiState) -> GameManagementUiState
+  ) {
+    setContent(gameMasterGroup())
+    uiState.update { state(it).copy(inviteCodeGroupId = OTHER_GROUP_ID) }
+    composeTestRule.mainClock.autoAdvance = false
+    composeTestRule.onNodeWithTag(C.Tag.invite_button).performClick()
+    composeTestRule.mainClock.advanceTimeBy(FRAME_MS)
+  }
+
+  /**
    * Taps the invite dialog's close button and checks it closed, for tests that paused the clock.
    */
   private fun closeInviteDialogWhileTheClockIsPaused() {
@@ -609,10 +677,15 @@ class GroupInvitationDialogsTest {
   private fun needsConnectionTextIn(dialogTag: String): SemanticsMatcher =
       hasText(string(R.string.needs_connection)) and hasAnyAncestor(hasTestTag(dialogTag))
 
-  private fun openInviteDialog(code: String? = CODE, renderDialogsAsWindow: Boolean = false) {
-    setContent(gameMasterGroup(), renderDialogsAsWindow = renderDialogsAsWindow)
+  private fun openInviteDialog(
+      code: String? = CODE,
+      renderDialogsAsWindow: Boolean = false,
+      groupName: String = GROUP_NAME,
+  ) {
+    setContent(gameMasterGroup(name = groupName), renderDialogsAsWindow = renderDialogsAsWindow)
     composeTestRule.onNodeWithTag(C.Tag.invite_button).performClick()
-    uiState.update { it.copy(inviteCode = code) }
+    // The ViewModel records which group the code belongs to; the dialog shows only its own group's.
+    uiState.update { it.copy(inviteCode = code, inviteCodeGroupId = GROUP_ID) }
   }
 
   private fun openJoinDialog(renderDialogsAsWindow: Boolean = false) {
@@ -666,6 +739,7 @@ class GroupInvitationDialogsTest {
   private companion object {
     const val GROUP_ID = "campaign-1"
     const val GROUP_NAME = "The Sunken Crown"
+    val LONG_GROUP_NAME = List(12) { "The Sunken Crown of the Black Depths" }.joinToString(" ")
     const val OTHER_GROUP_ID = "campaign-2"
     const val OTHER_GROUP_NAME = "Tides of the Black Depths"
     const val CODE = "ABCD2345"

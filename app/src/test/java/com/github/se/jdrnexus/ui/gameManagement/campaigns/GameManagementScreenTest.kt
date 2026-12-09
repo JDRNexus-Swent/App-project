@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.resources.C
@@ -250,9 +252,7 @@ class GameManagementScreenTest {
     setContent(uiState = GameManagementUiState(loadState = GroupLoadState.SignedOut))
 
     composeTestRule.onNodeWithText("Sign in to manage campaigns.").assertIsDisplayed()
-    composeTestRule
-        .onAllNodesWithTag(GameManagementTestTags.CREATE_GROUP_BUTTON)
-        .assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.game_management_create_group).assertCountEquals(0)
     composeTestRule.onAllNodesWithText("Create your first group").assertCountEquals(0)
   }
 
@@ -307,14 +307,14 @@ class GameManagementScreenTest {
         onDismissCreateDialog = { dismissals++ },
     )
 
-    val nameField = composeTestRule.onNodeWithTag(GameManagementTestTags.GROUP_NAME_FIELD)
+    val nameField = composeTestRule.onNodeWithTag(C.Tag.game_management_group_name)
     nameField.performTextInput("Campaign")
     composeTestRule.mainClock.advanceTimeBy(100)
     nameField.performTextClearance()
     composeTestRule.mainClock.advanceTimeBy(100)
 
     composeTestRule.onNodeWithText("A group name is required.").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_CONFIRM).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.game_management_create_group_confirm).assertIsNotEnabled()
     composeTestRule.onNodeWithText("Cancel").performClick()
 
     assertEquals(1, dismissals)
@@ -397,7 +397,7 @@ class GameManagementScreenTest {
                 )
     )
 
-    composeTestRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_CONFIRM).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.game_management_create_group_confirm).assertIsNotEnabled()
     composeTestRule.onNodeWithText("Cancel").assertIsNotEnabled()
     composeTestRule.onNodeWithText("Creating your group. Please wait...").assertIsDisplayed()
   }
@@ -445,6 +445,27 @@ class GameManagementScreenTest {
   }
 
   @Test
+  fun profileButtonKeepsAGapWithTheScreenEdge() {
+    setContent(uiState = stateFor(), onProfileClick = {})
+
+    // The 4dp the top bar keeps around its items, plus PROFILE_BUTTON_EDGE_INSET.
+    composeTestRule.onNodeWithTag(C.Tag.open_profile).assertLeftPositionInRootIsEqualTo(12.dp)
+  }
+
+  @Test
+  fun profileButtonShowsTheProfilePicture() {
+    setContent(
+        uiState = stateFor(),
+        onProfileClick = {},
+        profilePictureUrl = "https://example.com/alice.png",
+    )
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.open_profile_picture, useUnmergedTree = true)
+        .assertIsDisplayed()
+  }
+
+  @Test
   fun profileButtonIsHiddenWithoutProfileCallback() {
     setContent(uiState = stateFor())
 
@@ -485,7 +506,7 @@ class GameManagementScreenTest {
     )
 
     composeTestRule.onNodeWithTag(C.Tag.needs_connection).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_BUTTON).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.game_management_create_group).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.join_group_button).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.invite_button).assertIsNotEnabled()
     // Content already loaded stays usable offline.
@@ -494,7 +515,7 @@ class GameManagementScreenTest {
     isOnline.value = true
 
     composeTestRule.onAllNodesWithTag(C.Tag.needs_connection).assertCountEquals(0)
-    composeTestRule.onNodeWithTag(GameManagementTestTags.CREATE_GROUP_BUTTON).assertIsEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.game_management_create_group).assertIsEnabled()
     composeTestRule.onNodeWithTag(C.Tag.join_group_button).assertIsEnabled()
     composeTestRule.onNodeWithTag(C.Tag.invite_button).assertIsEnabled()
   }
@@ -517,7 +538,7 @@ class GameManagementScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.create_group_needs_connection).assertIsDisplayed()
     composeTestRule
-        .onNodeWithTag(GameManagementTestTags.CREATE_GROUP_CONFIRM)
+        .onNodeWithTag(C.Tag.game_management_create_group_confirm)
         .assertIsNotEnabled()
         .performClick()
 
@@ -551,6 +572,7 @@ class GameManagementScreenTest {
       onHelpClick: () -> Unit = {},
       isOnline: MutableState<Boolean> = mutableStateOf(true),
       onProfileClick: (() -> Unit)? = null,
+      profilePictureUrl: String = "",
   ) {
     if (uiState.isCreateDialogOpen) {
       composeTestRule.mainClock.autoAdvance = false
@@ -578,6 +600,7 @@ class GameManagementScreenTest {
             showHelp = showHelp,
             onHelpClick = onHelpClick,
             onProfileClick = onProfileClick,
+            profilePictureUrl = profilePictureUrl,
             renderDialogsAsWindow = false,
         )
       }

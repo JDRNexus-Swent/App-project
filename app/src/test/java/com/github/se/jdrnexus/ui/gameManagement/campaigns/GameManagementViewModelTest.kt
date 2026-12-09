@@ -1,5 +1,6 @@
 // Co-authored-by: OpenAI Codex
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
 import androidx.lifecycle.ViewModelStore
@@ -12,6 +13,9 @@ import com.github.se.jdrnexus.model.group.InvitationError
 import com.github.se.jdrnexus.model.group.InvitationException
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionError
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
+import com.github.se.jdrnexus.ui.home.UpcomingSessionsState
+import com.github.se.jdrnexus.ui.home.toUpcomingSessionsState
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
@@ -22,6 +26,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -45,7 +50,7 @@ class GameManagementViewModelTest {
       groupRepository: GroupRepository,
       authRepository: AuthRepository,
       connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
-      sessions: FakePlannedSessionRepository = FakePlannedSessionRepository(),
+      sessions: PlannedSessionRepository = FakePlannedSessionRepository(),
   ) = GameManagementViewModel(groupRepository, authRepository, connectivity, sessions)
 
   // ==========================================
@@ -129,6 +134,98 @@ class GameManagementViewModelTest {
     advanceUntilIdle()
 
     assertEquals(mapOf("a" to plannedSession("a")), viewModel.uiState.value.nextSessions)
+  }
+
+  @Test
+  fun nextSessionsAreNotLoadedUntilTheFirstSessionsEmission() = runTest {
+    val sessions = GatedSessions(FakePlannedSessionRepository(now = sessionClock))
+    val viewModel =
+        createViewModel(
+            FakeGroupRepository { flowOf(listOf(GM_GROUP)) },
+            FakeAuthRepository(GM),
+            sessions = sessions,
+        )
+    runCurrent()
+
+    // The groups are listed while the sessions listener has not answered yet.
+    assertEquals(GroupLoadState.Success, viewModel.uiState.value.loadState)
+    assertFalse(viewModel.uiState.value.nextSessionsLoaded)
+
+    sessions.gate.complete(Unit)
+    runCurrent()
+
+    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+  }
+
+  @Test
+  fun nextSessionsAreNotLoadedWhenTheGroupsChange() = runTest {
+    val groups = MutableStateFlow(listOf(GM_GROUP))
+    val sessions = GatedSessions(FakePlannedSessionRepository(now = sessionClock))
+    sessions.gate.complete(Unit)
+    val viewModel =
+        createViewModel(FakeGroupRepository { groups }, FakeAuthRepository(GM), sessions = sessions)
+    advanceUntilIdle()
+    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+
+    sessions.gate = CompletableDeferred()
+    groups.value = listOf(GM_GROUP, CampaignGroup(id = "new", gameMasterId = GM.uid))
+    runCurrent()
+
+    assertFalse(viewModel.uiState.value.nextSessionsLoaded)
+
+    sessions.gate.complete(Unit)
+    runCurrent()
+
+    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+  }
+
+  @Test
+  fun aUserWithoutGroupsHasTheirNextSessionsLoaded() = runTest {
+    val viewModel =
+        createViewModel(FakeGroupRepository { flowOf(emptyList()) }, FakeAuthRepository(GM))
+    advanceUntilIdle()
+
+    assertEquals(GroupLoadState.Empty, viewModel.uiState.value.loadState)
+    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+  }
+
+  @Test
+  fun nextSessionsFailureDoesNotLookLikeAnEmptySchedule() = runTest {
+    val sessions = FakePlannedSessionRepository(now = sessionClock)
+    sessions.observeFailure = PlannedSessionError.UNKNOWN
+    val viewModel =
+        createViewModel(
+            FakeGroupRepository { flowOf(listOf(GM_GROUP)) },
+            FakeAuthRepository(GM),
+            sessions = sessions,
+        )
+    advanceUntilIdle()
+
+    assertEquals(listOf(GM_GROUP.id), viewModel.uiState.value.groups.map { it.group.id })
+    assertEquals(UpcomingSessionsState.Error, viewModel.uiState.value.toUpcomingSessionsState())
+  }
+
+  @Test
+  fun retryAfterAGroupsFailureMakesTheSessionsNotLoadedAgain() = runTest {
+    var requests = 0
+    val groupRepository = FakeGroupRepository {
+      requests += 1
+      if (requests == 1) flow { throw IllegalStateException("offline") }
+      else flowOf(listOf(GM_GROUP))
+    }
+    val sessions = GatedSessions(FakePlannedSessionRepository(now = sessionClock))
+    sessions.gate.complete(Unit)
+    val viewModel = createViewModel(groupRepository, FakeAuthRepository(GM), sessions = sessions)
+    advanceUntilIdle()
+    assertTrue(viewModel.uiState.value.loadState is GroupLoadState.Error)
+    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+
+    sessions.gate = CompletableDeferred()
+    viewModel.loadGroups()
+    runCurrent()
+
+    assertEquals(GroupLoadState.Success, viewModel.uiState.value.loadState)
+    assertFalse(viewModel.uiState.value.nextSessionsLoaded)
   }
 
   @Test
@@ -861,6 +958,115 @@ class GameManagementViewModelTest {
     assertEquals(null, viewModel.uiState.value.inviteCode)
   }
 
+  @Test
+  fun lateCodeOfPreviousGroupDoesNotReplaceTheNewGroupsCode() = runTest {
+    val firstGate = CompletableDeferred<Unit>()
+    val secondGate = CompletableDeferred<Unit>()
+    val repository =
+        InvitationGroupRepository(listOf(GM_GROUP, SECOND_GM_GROUP)).apply {
+          addInvitation(FIRST_CODE, GM_GROUP.id)
+          addInvitation(SECOND_CODE, SECOND_GM_GROUP.id)
+          inviteGate = firstGate
+        }
+    val viewModel = createViewModel(repository, FakeAuthRepository(GM))
+    runCurrent()
+    viewModel.loadInvitation(GM_GROUP.id)
+    runCurrent()
+    repository.inviteGate = secondGate
+
+    viewModel.loadInvitation(SECOND_GM_GROUP.id)
+    runCurrent()
+    // The first group's request is stuck on its gate. Releasing it must not put its code in the
+    // state of the second group.
+    firstGate.complete(Unit)
+    runCurrent()
+
+    assertEquals(null, viewModel.uiState.value.inviteCode)
+    assertEquals(InvitationState.Loading, viewModel.uiState.value.invitationState)
+    secondGate.complete(Unit)
+    runCurrent()
+
+    assertEquals(SECOND_CODE, viewModel.uiState.value.inviteCode)
+    assertEquals(SECOND_GM_GROUP.id, viewModel.uiState.value.inviteCodeGroupId)
+    assertEquals(InvitationState.Idle, viewModel.uiState.value.invitationState)
+    assertEquals(
+        listOf(GM_GROUP.id to GM.uid, SECOND_GM_GROUP.id to GM.uid),
+        repository.createCalls,
+    )
+  }
+
+  @Test
+  fun inviteStateRecordsWhichGroupItBelongsTo() = runTest {
+    val repository = InvitationGroupRepository(listOf(GM_GROUP, GM_PLAYED_GROUP))
+    val viewModel = createViewModel(repository, FakeAuthRepository(GM))
+    runCurrent()
+
+    viewModel.loadInvitation(GM_GROUP.id)
+    runCurrent()
+    assertEquals(GM_GROUP.id, viewModel.uiState.value.inviteCodeGroupId)
+
+    viewModel.loadInvitation(GM_PLAYED_GROUP.id)
+    runCurrent()
+    assertEquals(
+        InvitationState.Error(InvitationError.NOT_GAME_MASTER),
+        viewModel.uiState.value.invitationState,
+    )
+    assertEquals(GM_PLAYED_GROUP.id, viewModel.uiState.value.inviteCodeGroupId)
+
+    viewModel.regenerateInvitation(GM_GROUP.id)
+    runCurrent()
+    assertEquals(SECOND_CODE, viewModel.uiState.value.inviteCode)
+    assertEquals(GM_GROUP.id, viewModel.uiState.value.inviteCodeGroupId)
+  }
+
+  @Test
+  fun regeneratingAnotherGroupDoesNotKeepTheLoadedGroupsCode() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    val repository = InvitationGroupRepository(listOf(GM_GROUP, SECOND_GM_GROUP))
+    val viewModel = createViewModel(repository, FakeAuthRepository(GM))
+    runCurrent()
+    viewModel.loadInvitation(GM_GROUP.id)
+    runCurrent()
+    assertEquals(FIRST_CODE, viewModel.uiState.value.inviteCode)
+    repository.inviteGate = gate
+
+    viewModel.regenerateInvitation(SECOND_GM_GROUP.id)
+    runCurrent()
+
+    // The first group's code must not stay visible, relabelled as the second group's.
+    assertEquals(null, viewModel.uiState.value.inviteCode)
+    assertEquals(SECOND_GM_GROUP.id, viewModel.uiState.value.inviteCodeGroupId)
+    assertEquals(InvitationState.Loading, viewModel.uiState.value.invitationState)
+    gate.complete(Unit)
+    runCurrent()
+
+    assertEquals(SECOND_CODE, viewModel.uiState.value.inviteCode)
+  }
+
+  @Test
+  fun playerGroupRequestWhileAnotherCodeLoadsShowsItsErrorAndDropsTheLateCode() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    val repository =
+        InvitationGroupRepository(listOf(GM_GROUP, GM_PLAYED_GROUP)).apply { inviteGate = gate }
+    val viewModel = createViewModel(repository, FakeAuthRepository(GM))
+    runCurrent()
+    viewModel.loadInvitation(GM_GROUP.id)
+    runCurrent()
+
+    viewModel.loadInvitation(GM_PLAYED_GROUP.id)
+    runCurrent()
+    gate.complete(Unit)
+    runCurrent()
+
+    // The local check rejects the played group, and the first group's late code is dropped.
+    assertEquals(
+        InvitationState.Error(InvitationError.NOT_GAME_MASTER),
+        viewModel.uiState.value.invitationState,
+    )
+    assertEquals(GM_PLAYED_GROUP.id, viewModel.uiState.value.inviteCodeGroupId)
+    assertEquals(null, viewModel.uiState.value.inviteCode)
+  }
+
   // ==========================================
   // JOINING WITH A CODE
   // ==========================================
@@ -1109,6 +1315,20 @@ class GameManagementViewModelTest {
     override fun getUserGroups(userId: String): Flow<List<CampaignGroup>> = groups(userId)
   }
 
+  /**
+   * A [PlannedSessionRepository] whose [observeNextSessions] emits nothing until [gate] is
+   * completed, so a test can hold the sessions back while the groups arrive.
+   */
+  private class GatedSessions(private val delegate: FakePlannedSessionRepository) :
+      PlannedSessionRepository by delegate {
+    var gate = CompletableDeferred<Unit>()
+
+    override fun observeNextSessions(groupIds: List<String>): Flow<List<PlannedSession>> = flow {
+      gate.await()
+      emitAll(delegate.observeNextSessions(groupIds))
+    }
+  }
+
   private class TrackingGroupRepository : GroupRepository by UnusedGroupRepository {
     val activeUsers = mutableSetOf<String>()
 
@@ -1245,6 +1465,9 @@ class GameManagementViewModelTest {
             gameMasterId = "gm-2",
             participantIds = listOf("gm-2", PLAYER.uid),
         )
+
+    /** [GM] is a member but not its Game Master. */
+    val GM_PLAYED_GROUP = PLAYER_GROUP.copy(participantIds = PLAYER_GROUP.participantIds + GM.uid)
 
     /** [PLAYER] is not a member yet. */
     val JOINABLE_GROUP =

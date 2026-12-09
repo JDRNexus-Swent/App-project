@@ -2,27 +2,34 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.groupWorkspace
 
+import android.net.Uri
+import androidx.lifecycle.ViewModelStore
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
-import com.github.se.jdrnexus.model.filerepresentation.CharacterAction
-import com.github.se.jdrnexus.model.filerepresentation.CharacterFile
-import com.github.se.jdrnexus.model.filerepresentation.CharacterHealthPoints
-import com.github.se.jdrnexus.model.filerepresentation.CharacterStat
-import com.github.se.jdrnexus.model.filerepresentation.LoreFile
-import com.github.se.jdrnexus.model.filerepresentation.LoreSection
-import com.github.se.jdrnexus.model.filerepresentation.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.image.ImageError
+import com.github.se.jdrnexus.model.sheet.CharacterAction
+import com.github.se.jdrnexus.model.sheet.CharacterFile
+import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
+import com.github.se.jdrnexus.model.sheet.CharacterStat
+import com.github.se.jdrnexus.model.sheet.LoreFile
+import com.github.se.jdrnexus.model.sheet.LoreSection
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileEdit
+import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
-import com.github.se.jdrnexus.ui.personalSpace.LoadState
+import com.github.se.jdrnexus.ui.components.LoadState
+import com.github.se.jdrnexus.ui.image.ImageUploadState
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
+import com.github.se.jdrnexus.utils.FakeImageRepository
+import io.mockk.mockk
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +63,9 @@ import org.junit.runner.Description
 @OptIn(ExperimentalCoroutinesApi::class)
 class GroupWorkspaceViewModelTest {
   @get:Rule val mainDispatcherRule = GroupWorkspaceMainDispatcherRule()
+
+  // A picked picture: the ViewModel only passes it on to the image repository.
+  private val picture: Uri = mockk()
 
   private fun groupFolder(
       id: String,
@@ -119,9 +129,7 @@ class GroupWorkspaceViewModelTest {
     assertEquals(listOf(visible.id), player.uiState.value.items.map { it.id })
     assertEquals(LoadState.Success, player.uiState.value.loadState)
     assertTrue(gm.uiState.value.isGameMaster)
-    assertTrue(gm.uiState.value.canEditItems)
     assertFalse(player.uiState.value.isGameMaster)
-    assertFalse(player.uiState.value.canEditItems)
   }
 
   @Test
@@ -452,7 +460,6 @@ class GroupWorkspaceViewModelTest {
     )
     assertTrue(viewModel.uiState.value.items.isEmpty())
     assertFalse(viewModel.uiState.value.isGameMaster)
-    assertFalse(viewModel.uiState.value.canEditItems)
 
     groupRepository.group.value = null
     runCurrent()
@@ -480,7 +487,6 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
     assertEquals(setOf(visible.id, hidden.id), viewModel.uiState.value.items.map { it.id }.toSet())
     assertTrue(viewModel.uiState.value.isGameMaster)
-    assertTrue(viewModel.uiState.value.canEditItems)
 
     groupRepository.group.value =
         CampaignGroup(
@@ -493,7 +499,6 @@ class GroupWorkspaceViewModelTest {
     assertEquals(listOf(visible.id), viewModel.uiState.value.items.map { it.id })
     assertEquals(LoadState.Success, viewModel.uiState.value.loadState)
     assertFalse(viewModel.uiState.value.isGameMaster)
-    assertFalse(viewModel.uiState.value.canEditItems)
   }
 
   // Removing and re-adding a player clears access, then restores the workspace without GM access.
@@ -521,7 +526,6 @@ class GroupWorkspaceViewModelTest {
     assertTrue(viewModel.uiState.value.items.isEmpty())
     assertEquals("", viewModel.uiState.value.currentFolderId)
     assertFalse(viewModel.uiState.value.isGameMaster)
-    assertFalse(viewModel.uiState.value.canEditItems)
 
     groupRepository.group.value = groupForRole(GroupWorkspaceRole.PLAYER)
     runCurrent()
@@ -529,7 +533,6 @@ class GroupWorkspaceViewModelTest {
     assertEquals(LoadState.Success, viewModel.uiState.value.loadState)
     assertEquals(listOf(file), viewModel.uiState.value.items)
     assertFalse(viewModel.uiState.value.isGameMaster)
-    assertFalse(viewModel.uiState.value.canEditItems)
   }
 
   // Promoting a player to Game Master restores privileged permissions and access to hidden items.
@@ -548,7 +551,6 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
     assertEquals(listOf(visible.id), viewModel.uiState.value.items.map { it.id })
     assertFalse(viewModel.uiState.value.isGameMaster)
-    assertFalse(viewModel.uiState.value.canEditItems)
 
     groupRepository.group.value =
         CampaignGroup(
@@ -561,7 +563,6 @@ class GroupWorkspaceViewModelTest {
     assertEquals(setOf(visible.id, hidden.id), viewModel.uiState.value.items.map { it.id }.toSet())
     assertEquals(LoadState.Success, viewModel.uiState.value.loadState)
     assertTrue(viewModel.uiState.value.isGameMaster)
-    assertTrue(viewModel.uiState.value.canEditItems)
   }
 
   // A membership flow failure clears the selected workspace, identity, and permissions.
@@ -589,10 +590,74 @@ class GroupWorkspaceViewModelTest {
     assertEquals("", viewModel.uiState.value.currentFolderId)
     assertEquals("", viewModel.uiState.value.currentFolderName)
     assertFalse(viewModel.uiState.value.isGameMaster)
-    assertFalse(viewModel.uiState.value.canEditItems)
     assertEquals(
         LoadState.Error("membership unavailable"),
         viewModel.uiState.value.loadState,
+    )
+  }
+
+  // Being removed from the group and failing to read the membership clear the same access: the
+  // Game Master's role, the user, the group, the open folder and its history. Only the error
+  // differs.
+  @Test
+  fun removalAndMembershipFailureClearTheSameAccess() = runTest {
+    val folder = groupFolder("selected", ownerId = OWNER_ID)
+    val file = groupFile("file", parentId = folder.id, ownerId = OWNER_ID)
+    val group =
+        CampaignGroup(
+            id = GROUP_ID,
+            name = GROUP_NAME,
+            gameMasterId = OWNER_ID,
+            participantIds = listOf(OWNER_ID),
+        )
+    val removedGroup = FakeGroupRepository(group)
+    val failedGroup = FakeGroupRepository(group)
+    val removed =
+        viewModel(
+            FakeWorkspaceRepository(listOf(folder, file)),
+            GroupWorkspaceRole.GAME_MASTER,
+            groupRepository = removedGroup,
+        )
+    val failed =
+        viewModel(
+            FakeWorkspaceRepository(listOf(folder, file)),
+            GroupWorkspaceRole.GAME_MASTER,
+            groupRepository = failedGroup,
+        )
+    runCurrent()
+    removed.openFolder(folder.id)
+    failed.openFolder(folder.id)
+    runCurrent()
+    for (viewModel in listOf(removed, failed)) {
+      val before = viewModel.uiState.value
+      assertTrue(before.isGameMaster)
+      assertEquals(OWNER_ID, before.currentUserId)
+      assertEquals(GROUP_NAME, before.groupName)
+      assertEquals(folder.id, before.currentFolderId)
+      assertEquals(listOf(""), before.folderHistory)
+      assertEquals(listOf(file), before.items)
+    }
+
+    removedGroup.group.value =
+        group.copy(gameMasterId = OTHER_USER_ID, participantIds = listOf(OTHER_USER_ID))
+    failedGroup.fail(IllegalStateException("membership unavailable"))
+    runCurrent()
+
+    val afterRemoval = removed.uiState.value
+    assertEquals("", afterRemoval.currentUserId)
+    assertEquals("", afterRemoval.groupId)
+    assertEquals("", afterRemoval.groupName)
+    assertEquals(emptyList<JDRFile>(), afterRemoval.items)
+    assertEquals("", afterRemoval.currentFolderId)
+    assertEquals(emptyList<String>(), afterRemoval.folderHistory)
+    assertFalse(afterRemoval.isGameMaster)
+    assertEquals(
+        LoadState.Error("You are no longer a member of this group."),
+        afterRemoval.loadState,
+    )
+    assertEquals(
+        afterRemoval.copy(loadState = LoadState.Error("membership unavailable")),
+        failed.uiState.value,
     )
   }
 
@@ -616,7 +681,6 @@ class GroupWorkspaceViewModelTest {
     assertEquals(LoadState.Success, viewModel.uiState.value.loadState)
     assertEquals(listOf(file), viewModel.uiState.value.items)
     assertFalse(viewModel.uiState.value.isGameMaster)
-    assertFalse(viewModel.uiState.value.canEditItems)
   }
 
   // Players retain access to their own hidden items and folders containing them, but not unrelated
@@ -1174,6 +1238,25 @@ class GroupWorkspaceViewModelTest {
     assertTrue(repository.addRequests.isEmpty())
   }
 
+  // A player removed from the group cannot share into its root, where no folder check runs.
+  @Test
+  fun removedPlayerCannotShareIntoGroupRoot() = runTest {
+    val owned = JDRFile(id = "owned", ownerId = OWNER_ID)
+    val repository = FakeWorkspaceRepository(listOf(owned))
+    val groupRepository = FakeGroupRepository(groupForRole(GroupWorkspaceRole.PLAYER))
+    val player = viewModel(repository, GroupWorkspaceRole.PLAYER, groupRepository = groupRepository)
+    runCurrent()
+    groupRepository.group.value = groupRepository.group.value!!.copy(participantIds = emptyList())
+    runCurrent()
+
+    player.shareItem(owned.id)
+    runCurrent()
+
+    assertEquals("You are not a member of this group.", player.uiState.value.errorMessage)
+    assertEquals(emptyList<AddRequest>(), repository.addRequests)
+    assertEquals(emptyList<String>(), repository.files.getValue(owned.id).sharedGroupsIds)
+  }
+
   // The ViewModel forwards hide/reveal requests and reflects the selected folder's visibility.
   @Test
   fun gameMasterCanHideAndRevealFolder() = runTest {
@@ -1324,12 +1407,15 @@ class GroupWorkspaceViewModelTest {
     assertEquals(LoadState.Success, gm.uiState.value.loadState)
   }
 
-  // Revealing an owned item is rejected while its parent folder remains hidden.
+  // Revealing an owned item inside a hidden folder reaches the repository, and its refusal is
+  // shown.
+  // The reveal rule itself is tested in WorkspaceRepositoryFirestoreTest.
   @Test
-  fun cannotRevealOwnedItemInsideHiddenParent() = runTest {
+  fun revealInsideHiddenParentShowsTheRepositoryRefusal() = runTest {
     val parent = groupFolder("hidden-parent", ownerId = OWNER_ID, hidden = true)
     val item = groupFile("owned-child", parentId = parent.id, ownerId = OWNER_ID, hidden = true)
     val repository = FakeWorkspaceRepository(listOf(parent, item))
+    repository.hiddenFailure = IllegalStateException("Reveal the parent folder first.")
     val player = viewModel(repository, GroupWorkspaceRole.PLAYER)
     runCurrent()
     player.loadWorkspace(parent.id)
@@ -1338,9 +1424,9 @@ class GroupWorkspaceViewModelTest {
     player.setItemHidden(item, false)
     runCurrent()
 
+    assertEquals(listOf(item.id to false), repository.hiddenRequests)
     assertEquals("Reveal the parent folder first.", player.uiState.value.errorMessage)
     assertTrue(repository.files.getValue(item.id).placements.getValue(GROUP_ID).isHidden)
-    assertEquals(listOf(item.id to false), repository.hiddenRequests)
   }
 
   // Players can edit and remove their own group items, but cannot use a forged owner field.
@@ -1489,7 +1575,7 @@ class GroupWorkspaceViewModelTest {
     assertEquals(null, gm.createFolder("   "))
     assertEquals("Folder name cannot be empty.", gm.uiState.value.errorMessage)
     assertEquals(null, gm.shareItem(" "))
-    assertEquals("File ID cannot be empty.", gm.uiState.value.errorMessage)
+    assertEquals("Item ID cannot be empty.", gm.uiState.value.errorMessage)
     assertEquals(null, gm.editItem(file.copy(name = " ")))
     assertEquals("The item name cannot be blank.", gm.uiState.value.errorMessage)
     assertEquals(listOf(file), repository.files.values.toList())
@@ -1546,7 +1632,6 @@ class GroupWorkspaceViewModelTest {
     assertEquals(LoadState.SignedOut, viewModel.uiState.value.loadState)
     assertEquals(emptyList<JDRFile>(), viewModel.uiState.value.items)
     assertFalse(viewModel.uiState.value.isGameMaster)
-    assertFalse(viewModel.uiState.value.canEditItems)
   }
 
   // Root folders are placed under the group, and folders inherit a hidden parent's visibility.
@@ -1630,6 +1715,166 @@ class GroupWorkspaceViewModelTest {
     assertEquals("Create denied", gm.uiState.value.errorMessage)
     assertFalse(gm.uiState.value.isOperationInProgress)
     assertEquals(emptyMap<String, JDRFile>(), repository.files.toMap())
+  }
+
+  // ============ Image upload ============
+
+  // A player's image at the group root is placed like their other items and listed.
+  @Test
+  fun playerUploadsImageToGroupRootWithExpectedFields() = runTest {
+    val repository = FakeWorkspaceRepository()
+    val images = FakeImageRepository(workspaceRepository = repository)
+    val player = viewModel(repository, GroupWorkspaceRole.PLAYER, images = images)
+    runCurrent()
+
+    player.uploadImage(picture, "Harbour map")
+    runCurrent()
+
+    val requested =
+        JDRFile(
+            id = "new-folder-1",
+            name = "Harbour map",
+            ownerId = OWNER_ID,
+            sharedGroupsIds = listOf(GROUP_ID),
+            placements = mapOf(GROUP_ID to Placement(GROUP_ID, false)),
+            personalParentId = PERSONAL_ROOT_ID,
+            type = DocumentType.IMAGE,
+        )
+    assertEquals(listOf(requested to picture), images.uploads)
+    val stored = requested.copy(content = "images/$OWNER_ID/new-folder-1")
+    assertEquals(listOf(stored), player.uiState.value.items)
+    assertEquals(ImageUploadState(), player.uiState.value.imageUpload)
+    assertFalse(player.uiState.value.isOperationInProgress)
+    assertEquals("", player.uiState.value.errorMessage)
+  }
+
+  // An image added in a hidden folder is hidden too.
+  @Test
+  fun uploadedImageInheritsCurrentHiddenFolder() = runTest {
+    val hiddenParent = groupFolder("hidden-parent", hidden = true)
+    val repository = FakeWorkspaceRepository(listOf(hiddenParent))
+    val images = FakeImageRepository()
+    val gm = viewModel(repository, GroupWorkspaceRole.GAME_MASTER, images = images)
+    runCurrent()
+    gm.loadWorkspace(hiddenParent.id)
+    runCurrent()
+
+    gm.uploadImage(picture, "Secret map")
+    runCurrent()
+
+    assertEquals(
+        Placement(hiddenParent.id, true),
+        images.uploads.single().first.placements[GROUP_ID],
+    )
+  }
+
+  // While an upload runs, its progress is shown, other actions are disabled and a second pick is
+  // ignored.
+  @Test
+  fun uploadShowsProgressAndIgnoresASecondPickWhileUploading() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    val images = FakeImageRepository(progressSteps = listOf(0.4f), gate = gate)
+    val gm = viewModel(FakeWorkspaceRepository(), GroupWorkspaceRole.GAME_MASTER, images = images)
+    runCurrent()
+
+    gm.uploadImage(picture, "First")
+    assertEquals(null, gm.uploadImage(picture, "Second"))
+    runCurrent()
+
+    assertEquals(0.4f, gm.uiState.value.imageUpload.progress)
+    assertTrue(gm.uiState.value.isOperationInProgress)
+    assertEquals(listOf("First"), images.uploads.map { it.first.name })
+
+    gate.complete(Unit)
+    runCurrent()
+    assertFalse(gm.uiState.value.imageUpload.isUploading)
+    assertFalse(gm.uiState.value.isOperationInProgress)
+  }
+
+  // An upload failure is kept as its error until the screen has shown it.
+  @Test
+  fun uploadFailureIsExposedUntilCleared() = runTest {
+    val images = FakeImageRepository(failure = ImageError.TOO_LARGE)
+    val gm = viewModel(FakeWorkspaceRepository(), GroupWorkspaceRole.GAME_MASTER, images = images)
+    runCurrent()
+
+    gm.uploadImage(picture, "Huge map")
+    runCurrent()
+
+    assertEquals(
+        ImageUploadState(error = ImageError.TOO_LARGE),
+        gm.uiState.value.imageUpload,
+    )
+    assertEquals("", gm.uiState.value.errorMessage)
+    gm.clearImageUploadError()
+    assertEquals(ImageUploadState(), gm.uiState.value.imageUpload)
+  }
+
+  // Someone outside the group cannot upload, and the reason is shown like other operations.
+  @Test
+  fun nonMemberCannotUploadImage() = runTest {
+    val group =
+        CampaignGroup(
+            id = GROUP_ID,
+            gameMasterId = OTHER_USER_ID,
+            participantIds = listOf(OTHER_USER_ID),
+        )
+    val images = FakeImageRepository()
+    val outsider =
+        viewModel(
+            FakeWorkspaceRepository(),
+            GroupWorkspaceRole.PLAYER,
+            groupRepository = FakeGroupRepository(group),
+            images = images,
+        )
+    runCurrent()
+
+    outsider.uploadImage(picture, "Map")
+    runCurrent()
+
+    assertEquals("You are not a member of this group.", outsider.uiState.value.errorMessage)
+    assertEquals(ImageUploadState(), outsider.uiState.value.imageUpload)
+    assertEquals(emptyList<Pair<JDRFile, Uri>>(), images.uploads)
+  }
+
+  // A player cannot add an image inside a hidden folder they may not access.
+  @Test
+  fun playerCannotUploadInsideForeignHiddenFolder() = runTest {
+    val hidden = groupFolder("foreign-hidden", hidden = true)
+    val images = FakeImageRepository()
+    val player =
+        viewModel(
+            FakeWorkspaceRepository(listOf(hidden)),
+            GroupWorkspaceRole.PLAYER,
+            images = images,
+        )
+    runCurrent()
+    player.loadWorkspace(hidden.id)
+    runCurrent()
+    player.clearError()
+
+    player.uploadImage(picture, "Map")
+    runCurrent()
+
+    assertEquals("You cannot access this folder.", player.uiState.value.errorMessage)
+    assertEquals(emptyList<Pair<JDRFile, Uri>>(), images.uploads)
+  }
+
+  // Leaving the screen clears the ViewModel, which cancels the running upload.
+  @Test
+  fun clearingTheViewModelCancelsTheUpload() = runTest {
+    val images = FakeImageRepository(gate = CompletableDeferred())
+    val store = ViewModelStore()
+    val gm = viewModel(FakeWorkspaceRepository(), GroupWorkspaceRole.GAME_MASTER, images = images)
+    store.put("workspace", gm)
+    runCurrent()
+    gm.uploadImage(picture, "Map")
+    runCurrent()
+
+    store.clear()
+    runCurrent()
+
+    assertTrue(images.uploadCancelled)
   }
 
   // Any member can create a lore sheet in the open folder; the callback receives the stored file.
@@ -2254,13 +2499,67 @@ class GroupWorkspaceViewModelTest {
     assertEquals(listOf(false, true), listOf(offline, gm.isOnline.value))
   }
 
+  // ============ Sort order ============
+
+  private val sortCharacter = groupFile("character", type = DocumentType.CHARACTER, name = "Aria")
+  private val sortLore = groupFile("lore", name = "Bestiary")
+  private val sortFolder = groupFolder("folder").copy(name = "Cities")
+
+  @Test
+  fun itemsFollowTheTypeOrderByDefault() = runTest {
+    val repository = FakeWorkspaceRepository(listOf(sortCharacter, sortLore, sortFolder))
+    val viewModel = viewModel(repository, GroupWorkspaceRole.GAME_MASTER)
+
+    runCurrent()
+
+    assertEquals(FileSortOrder.TYPE, viewModel.uiState.value.sortOrder)
+    assertEquals(listOf(sortFolder, sortLore, sortCharacter), viewModel.uiState.value.items)
+  }
+
+  @Test
+  fun selectingAnOrderSortsTheShownItems() = runTest {
+    val repository = FakeWorkspaceRepository(listOf(sortLore, sortFolder, sortCharacter))
+    val viewModel = viewModel(repository, GroupWorkspaceRole.PLAYER)
+    runCurrent()
+
+    viewModel.onSortOrderSelected(FileSortOrder.NAME_FOLDERS_FIRST)
+
+    assertEquals(FileSortOrder.NAME_FOLDERS_FIRST, viewModel.uiState.value.sortOrder)
+    assertEquals(listOf(sortFolder, sortCharacter, sortLore), viewModel.uiState.value.items)
+  }
+
+  @Test
+  fun selectedOrderAppliesToTheFolderOpenedNext() = runTest {
+    // By type the subfolder would come first; by name the lore "Atlas" does.
+    val zones = groupFolder("zones", parentId = sortFolder.id).copy(name = "Zones")
+    val atlas = groupFile("atlas", parentId = sortFolder.id, name = "Atlas")
+    val repository = FakeWorkspaceRepository(listOf(sortFolder, zones, atlas))
+    val viewModel = viewModel(repository, GroupWorkspaceRole.GAME_MASTER)
+    runCurrent()
+
+    viewModel.onSortOrderSelected(FileSortOrder.NAME)
+    viewModel.openFolder(sortFolder.id)
+    runCurrent()
+
+    assertEquals(listOf(atlas, zones), viewModel.uiState.value.items)
+  }
+
   private fun viewModel(
       repository: FakeWorkspaceRepository,
       role: GroupWorkspaceRole,
       authRepository: FakeAuthRepository = FakeAuthRepository(),
       groupRepository: FakeGroupRepository = FakeGroupRepository(groupForRole(role)),
       connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
-  ) = GroupWorkspaceViewModel(GROUP_ID, groupRepository, repository, authRepository, connectivity)
+      images: FakeImageRepository? = null,
+  ) =
+      GroupWorkspaceViewModel(
+          GROUP_ID,
+          groupRepository,
+          repository,
+          authRepository,
+          connectivity,
+          images,
+      )
 
   private fun groupForRole(role: GroupWorkspaceRole) =
       CampaignGroup(
@@ -2355,10 +2654,10 @@ class GroupWorkspaceViewModelTest {
       return Result.success(Unit)
     }
 
-    override suspend fun deleteFile(fileId: String): Result<Unit> {
-      files.remove(fileId)
+    override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> {
+      val deleted = listOfNotNull(files.remove(fileId))
       refresh()
-      return Result.success(Unit)
+      return Result.success(deleted)
     }
 
     // Like WorkspaceRepositoryFirestore.getFile: a missing file is null, not a failure.
@@ -2398,15 +2697,10 @@ class GroupWorkspaceViewModelTest {
         groupId: String,
         isHidden: Boolean,
     ): Result<Unit> = runCatching {
-      hiddenFailure?.let { throw it }
+      // The repository's own rules (such as revealing a parent first) are tested in its own tests.
       hiddenRequests += itemId to isHidden
+      hiddenFailure?.let { throw it }
       val item = requireNotNull(files[itemId])
-      val parentId = item.placements[groupId]?.folderId
-      if (!isHidden && parentId != groupId) {
-        check(files[parentId]?.placements?.get(groupId)?.isHidden != true) {
-          "Reveal the parent folder first."
-        }
-      }
       files[itemId] =
           item.copy(
               placements =
@@ -2553,6 +2847,7 @@ class GroupWorkspaceViewModelTest {
         }
 
     const val GROUP_ID = "group-7"
+    const val GROUP_NAME = "The Sunken Crown"
     const val OTHER_GROUP_ID = "group-8"
     const val OWNER_ID = "authenticated-user-42"
     const val OTHER_USER_ID = "another-user"
