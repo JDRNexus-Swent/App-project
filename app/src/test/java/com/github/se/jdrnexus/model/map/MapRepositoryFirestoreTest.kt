@@ -60,7 +60,7 @@ class MapRepositoryFirestoreTest {
               ),
           "title" to "Campaign",
           "gameMasterName" to "Alex",
-          "gameSystem" to "Pathfinder",
+          "description" to "A grim campaign",
           "dateTime" to Timestamp(Date.from(Instant.parse(date))),
           "availableSeats" to 2L,
       ) + overrides
@@ -87,11 +87,18 @@ class MapRepositoryFirestoreTest {
             longitude = 0.0,
             title = "Campaign",
             gameMasterName = "Alex",
-            gameSystem = "Pathfinder",
             dateTime = LocalDateTime.of(2026, 11, 5, 18, 30),
             availableSeats = 2,
+            description = "A grim campaign",
         )
     assertEquals(listOf(expected), repository.loadGamesNear(null))
+  }
+
+  @Test
+  fun aListingWithoutADescriptionReadsItAsEmpty() = runBlocking {
+    seed("one" to session(overrides = mapOf("description" to null)))
+
+    assertEquals("", repository.loadGamesNear(null).single().description)
   }
 
   @Test
@@ -177,7 +184,6 @@ class MapRepositoryFirestoreTest {
             mapOf("coordinates" to null),
             mapOf("title" to " "),
             mapOf("gameMasterName" to 1L),
-            mapOf("gameSystem" to null),
             mapOf("dateTime" to "tomorrow"),
             mapOf("availableSeats" to -1L),
             mapOf("availableSeats" to -0.5),

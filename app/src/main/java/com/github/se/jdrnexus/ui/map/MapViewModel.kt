@@ -186,11 +186,7 @@ class MapViewModel(
   }
 
   override fun onFiltersChange(filters: MapFilters) {
-    _uiState.update { it.copy(filters = filters) }
-  }
-
-  override fun applyFilters() {
-    _uiState.update { state -> state.copy(appliedFilters = state.filters).withAllGames() }
+    _uiState.update { state -> state.copy(filters = filters).withAllGames() }
   }
 
   private fun loadGamesNear(location: MapLocation?, operationAlreadyStarted: Boolean = false) {
@@ -353,11 +349,7 @@ class MapViewModel(
     val visibleGames =
         own +
             source.filter { game ->
-              val matchesSystem =
-                  appliedFilters.gameSystem.isNullOrBlank() ||
-                      game.gameSystem.equals(appliedFilters.gameSystem.trim(), ignoreCase = true)
-              val hasSeats = !appliedFilters.onlyGamesWithAvailableSeats || game.availableSeats > 0
-              matchesSystem && hasSeats
+              !filters.onlyGamesWithAvailableSeats || game.availableSeats > 0
             }
     return copy(
         games = visibleGames,
@@ -394,7 +386,6 @@ class MapViewModel(
           coordinates = MapCoordinates(latitude, longitude),
           title = title,
           gameMasterName = gameMasterName,
-          gameSystem = gameSystem,
           dateTime = dateTime,
           availableSeats = availableSeats,
           distanceKm = distanceKm,
@@ -406,7 +397,6 @@ class MapViewModel(
           coordinates = MapCoordinates(latitude, longitude),
           title = groupName,
           gameMasterName = gameMasterName,
-          gameSystem = gameSystem,
           dateTime = dateTime,
           availableSeats = freeSeats,
           distanceKm = distanceKm,
