@@ -57,9 +57,34 @@ enum class MapStatusType {
   PERMISSION_DENIED,
 }
 
+/** Which message the map screen shows in its status banner; the screen chooses the wording. */
+enum class MapMessage {
+  /** The city search was submitted blank. */
+  CITY_NAME_REQUIRED,
+  /** The city search found no match. */
+  CITY_NOT_FOUND,
+  /** No game was loaded around the shown place. */
+  NO_GAMES,
+  /** Games were loaded but none passes the filters. */
+  NO_GAMES_MATCH_FILTERS,
+  /** The location permission was refused or revoked. */
+  PERMISSION_DENIED,
+  /** The city search failed for any reason other than finding no match. */
+  CITY_SEARCH_FAILED,
+  /** Loading the games failed. */
+  GAMES_LOAD_FAILED,
+  /** Getting the device location failed for a reason other than the two below. */
+  DEVICE_LOCATION_FAILED,
+  /** `DeviceLocationError.PROVIDERS_DISABLED`: location is switched off on the device. */
+  LOCATION_PROVIDERS_DISABLED,
+  /** `DeviceLocationError.NO_FIX`: location is on but returned no position. */
+  LOCATION_UNAVAILABLE,
+}
+
 /**
  * A typed message shown over the map, with retry support when appropriate.
  *
+ * @property message which sentence to show; the screen resolves it with `mapMessageRes`.
  * @property canRetry whether the screen should offer a retry. [MapVM] has no generic retry: the
  *   screen repeats the action of [operation]. [MapOperation.GAMES] calls [MapVM.loadNearbyGames],
  *   [MapOperation.CITY_SEARCH] calls [MapVM.searchCity], and [MapOperation.DEVICE_LOCATION]
@@ -69,7 +94,7 @@ enum class MapStatusType {
 data class MapStatus(
     val operation: MapOperation,
     val type: MapStatusType,
-    val message: String,
+    val message: MapMessage,
     val canRetry: Boolean = false,
 )
 
@@ -89,8 +114,11 @@ data class MapJoinUiState(
 data class MapUiState(
     /** Games loaded for the map that match [filters]. */
     val games: List<MapGameUiModel> = emptyList(),
-    /** The selected game, or null if none is selected or it no longer matches the filters. */
-    val selectedGame: MapGameUiModel? = null,
+    /**
+     * Id of the selected game in [games], or null if none is selected. Cleared when the game stops
+     * matching [appliedFilters] or a reload no longer returns it.
+     */
+    val selectedGameId: String? = null,
     /**
      * Coordinates of the last successful city search; cleared when the device location is fetched.
      */
@@ -120,6 +148,13 @@ data class MapUiState(
   /** Whether any map request is active. */
   val isLoading: Boolean
     get() = loadingOperations.isNotEmpty()
+
+  /**
+   * The game in [games] whose id is [selectedGameId], or null if none is selected. Read from
+   * [games] each time, so it always shows the latest loaded details of that game.
+   */
+  val selectedGame: MapGameUiModel?
+    get() = games.firstOrNull { it.id == selectedGameId }
 }
 
 /** UI-facing contract for discovering and selecting nearby campaign sessions. */
