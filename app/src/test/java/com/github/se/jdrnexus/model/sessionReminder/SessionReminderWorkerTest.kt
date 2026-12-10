@@ -189,13 +189,6 @@ class SessionReminderWorkerTest {
   }
 
   @Test
-  fun aJobWithMissingDataFails() = runTest {
-    val result = runWorker(Data.EMPTY)
-
-    assertEquals(ListenableWorker.Result.failure(), result)
-  }
-
-  @Test
   fun aJobWithAnUnreadableSessionTimeFails() = runTest {
     val data =
         Data.Builder()
@@ -235,6 +228,7 @@ class SessionReminderWorkerTest {
             SessionReminder.KEY_GROUP_ID,
             SessionReminder.KEY_GROUP_NAME,
             SessionReminder.KEY_PLACE_NAME,
+            SessionReminder.KEY_SESSION_TIME,
         )
     for (field in fields) {
       val data = Data.Builder().putAll(reminderData().keyValueMap - field).build()
