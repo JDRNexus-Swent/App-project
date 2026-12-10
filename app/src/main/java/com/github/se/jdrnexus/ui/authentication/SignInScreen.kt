@@ -67,7 +67,7 @@ import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DivideWithDiamonds
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
-import com.github.se.jdrnexus.ui.components.darkFieldColors
+import com.github.se.jdrnexus.ui.components.workspaceFieldColors
 
 @Composable
 fun SignInScreen(
@@ -187,13 +187,7 @@ fun SignInScreen(
           placeholder = { Text(text = "You@example.com", color = colors.tertiary) },
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.sign_in_email),
-          colors =
-              darkFieldColors(
-                  container = colors.surfaceContainerHighest,
-                  border = colors.outline,
-                  textPrimary = colors.onSecondary,
-                  primary = colors.primary,
-              ),
+          colors = workspaceFieldColors(),
           isError = uiState.emailError != null,
           supportingText = { uiState.emailError?.let { error -> Text(text = error.text()) } },
       )
@@ -245,13 +239,7 @@ fun SignInScreen(
           placeholder = { Text(text = "Enter your password", color = colors.tertiary) },
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.sign_in_password),
-          colors =
-              darkFieldColors(
-                  container = colors.surfaceContainerHighest,
-                  border = colors.outline,
-                  textPrimary = colors.onSecondary,
-                  primary = colors.primary,
-              ),
+          colors = workspaceFieldColors(),
           isError = uiState.passwordError != null,
           supportingText = { uiState.passwordError?.let { error -> Text(text = error.text()) } },
       )
