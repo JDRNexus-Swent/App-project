@@ -33,6 +33,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import androidx.lifecycle.ViewModel
@@ -147,18 +148,8 @@ class GameScreenPlayerTest {
   @Test
   @Config(qualifiers = "w400dp-h900dp-port-xhdpi")
   fun portraitFitsThreeStatRollsAcrossTheSameRow() {
-    val stats = STAT_MODIFIERS.take(3).map { it.first }
-    setContent(FakeGamePlayerViewModel(stateWithStats(stats)))
+    val (first, second, third) = showThreeStatRollsAndReadTheirBounds()
 
-    scrollToPlayerItem(C.Tag.gamePlayerStatRoll(stats.first().statID)).assertIsDisplayed()
-
-    val (first, second, third) =
-        stats.map {
-          composeTestRule
-              .onNodeWithTag(C.Tag.gamePlayerStatRoll(it.statID))
-              .assertIsDisplayed()
-              .getUnclippedBoundsInRoot()
-        }
     assertEquals(first.top, second.top)
     assertEquals(first.top, third.top)
     assertTrue("Adjacent roll buttons should have separate hit targets", first.right <= second.left)
@@ -168,18 +159,8 @@ class GameScreenPlayerTest {
   @Test
   @Config(qualifiers = "w320dp-h900dp-port-xhdpi")
   fun narrowPortraitWrapsTheThirdStatRollBelowTheFirstTwo() {
-    val stats = STAT_MODIFIERS.take(3).map { it.first }
-    setContent(FakeGamePlayerViewModel(stateWithStats(stats)))
+    val (first, second, third) = showThreeStatRollsAndReadTheirBounds()
 
-    scrollToPlayerItem(C.Tag.gamePlayerStatRoll(stats.first().statID)).assertIsDisplayed()
-
-    val (first, second, third) =
-        stats.map {
-          composeTestRule
-              .onNodeWithTag(C.Tag.gamePlayerStatRoll(it.statID))
-              .assertIsDisplayed()
-              .getUnclippedBoundsInRoot()
-        }
     assertEquals(first.top, second.top)
     assertTrue("The third roll button should wrap to the next row", first.bottom <= third.top)
   }
@@ -269,13 +250,7 @@ class GameScreenPlayerTest {
 
   @Test
   fun healthBarShowsEmptyWhenMaximumHpIsZero() {
-    val initial = initialGameState()
-    val character = requireNotNull(initial.character)
-    val zeroHealth = character.character.copy(hp = CharacterHealthPoints(current = 0, max = 0))
-    val viewModel =
-        FakeGamePlayerViewModel(initial.copy(character = character.copy(character = zeroHealth)))
-
-    setContent(viewModel)
+    setContent(FakeGamePlayerViewModel(stateWithHp(current = 0, max = 0)))
 
     composeTestRule
         .onNodeWithTag(C.Tag.game_player_hp_progress)
@@ -286,17 +261,7 @@ class GameScreenPlayerTest {
 
   @Test
   fun hpMinimumDisablesDamageAndDisplaysValidationErrorOnce() {
-    val initial = initialGameState()
-    val character = requireNotNull(initial.character)
-    val state =
-        initial.copy(
-            character =
-                character.copy(
-                    character =
-                        character.character.copy(hp = CharacterHealthPoints(current = 0, max = 24))
-                ),
-            hpError = "HP must be between 0 and 24.",
-        )
+    val state = stateWithHp(current = 0, max = 24).copy(hpError = "HP must be between 0 and 24.")
     setContent(FakeGamePlayerViewModel(state))
 
     composeTestRule.onNodeWithTag(C.Tag.game_player_hp_decrease).assertIsNotEnabled()
@@ -362,19 +327,7 @@ class GameScreenPlayerTest {
 
   @Test
   fun maximumHpDisablesHealingWithoutOverflow() {
-    val initial = initialGameState()
-    val character = requireNotNull(initial.character)
-    val state =
-        initial.copy(
-            character =
-                character.copy(
-                    character =
-                        character.character.copy(
-                            hp = CharacterHealthPoints(current = Int.MAX_VALUE, max = Int.MAX_VALUE)
-                        )
-                )
-        )
-    setContent(FakeGamePlayerViewModel(state))
+    setContent(FakeGamePlayerViewModel(stateWithHp(current = Int.MAX_VALUE, max = Int.MAX_VALUE)))
 
     composeTestRule.onNodeWithTag(C.Tag.game_player_hp_increase).assertIsNotEnabled()
     composeTestRule.onNodeWithText("/ ${Int.MAX_VALUE} HP").assertIsDisplayed()
@@ -383,11 +336,7 @@ class GameScreenPlayerTest {
   @Test
   @Config(qualifiers = "w320dp-h900dp-port-xhdpi")
   fun largeMaximumHpLeavesRoomToEditCurrentHpAtLargeFontScale() {
-    val initial = initialGameState()
-    val character = requireNotNull(initial.character)
-    val largeHp = character.character.copy(hp = CharacterHealthPoints(18, Int.MAX_VALUE))
-    val viewModel =
-        FakeGamePlayerViewModel(initial.copy(character = character.copy(character = largeHp)))
+    val viewModel = FakeGamePlayerViewModel(stateWithHp(current = INITIAL_HP, max = Int.MAX_VALUE))
     setContent(viewModel, fontScale = 2f)
     val hpInput = scrollToPlayerItem(C.Tag.game_player_current_hp)
 
@@ -687,6 +636,19 @@ class GameScreenPlayerTest {
     return composeTestRule.onNodeWithTag(tag)
   }
 
+  /** Shows a character with three stats and returns the bounds of their roll buttons, in order. */
+  private fun showThreeStatRollsAndReadTheirBounds(): List<DpRect> {
+    val stats = STAT_MODIFIERS.take(3).map { it.first }
+    setContent(FakeGamePlayerViewModel(stateWithStats(stats)))
+    scrollToPlayerItem(C.Tag.gamePlayerStatRoll(stats.first().statID)).assertIsDisplayed()
+    return stats.map {
+      composeTestRule
+          .onNodeWithTag(C.Tag.gamePlayerStatRoll(it.statID))
+          .assertIsDisplayed()
+          .getUnclippedBoundsInRoot()
+    }
+  }
+
   private fun setContent(
       viewModel: FakeGamePlayerViewModel,
       onOpenDice: (Int) -> Unit = {},
@@ -829,13 +791,21 @@ class GameScreenPlayerTest {
             CharacterStat("stat-below-limit", "Charm", -25.0) to -20,
         )
 
-    /** [initialGameState] whose character has [stats] instead of its own. */
-    private fun stateWithStats(stats: List<CharacterStat>): GamePlayerUiState {
+    /** [initialGameState] whose character file is changed by [transform]. */
+    private fun stateWithCharacter(transform: (CharacterFile) -> CharacterFile): GamePlayerUiState {
       val state = initialGameState()
       val character = requireNotNull(state.character)
-      return state.copy(
-          character = character.copy(character = character.character.copy(stats = stats))
-      )
+      return state.copy(character = character.copy(character = transform(character.character)))
+    }
+
+    /** [initialGameState] whose character has [stats] instead of its own. */
+    private fun stateWithStats(stats: List<CharacterStat>) = stateWithCharacter {
+      it.copy(stats = stats)
+    }
+
+    /** [initialGameState] whose character has [current] out of [max] HP. */
+    private fun stateWithHp(current: Int, max: Int) = stateWithCharacter {
+      it.copy(hp = CharacterHealthPoints(current, max))
     }
 
     private fun initialGameState(): GamePlayerUiState {
