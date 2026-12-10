@@ -5,7 +5,6 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
-import com.github.se.jdrnexus.model.firestore.safeFirestoreRequest
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
@@ -83,7 +82,7 @@ class ImageRepositoryFirebase(
     ImageLink(file.name, downloadLink(file))
   }
 
-  override suspend fun deleteItemAndPictures(fileId: String): Result<Unit> = safeFirestoreRequest {
+  override suspend fun deleteItemAndPictures(fileId: String): Result<Unit> = catching {
     val deleted = workspaceRepository.deleteFile(fileId).getOrThrow()
     // The item is gone: its pictures are only clean-up, so their failures are logged, not returned.
     coroutineScope {
@@ -111,7 +110,7 @@ class ImageRepositoryFirebase(
   private suspend fun deletePictureWithinLimit(picture: StorageReference): Boolean? =
       withContext(NonCancellable) {
         withTimeoutOrNull(CLEANUP_LIMIT_MS) {
-          safeFirestoreRequest { picture.delete().await() }
+          catching { picture.delete().await() }
               .fold(
                   { true },
                   {
@@ -189,8 +188,17 @@ class ImageRepositoryFirebase(
 
   // Runs [action]; a failure becomes an ImageException chosen from its error code, never its text.
   private suspend fun <T> imageRequest(action: suspend () -> T): Result<T> =
-      safeFirestoreRequest(action)
-          .fold({ Result.success(it) }, { Result.failure(it.toImageException()) })
+      catching(action).fold({ Result.success(it) }, { Result.failure(it.toImageException()) })
+
+  // Runs [action] and returns its outcome as a Result; a cancellation is rethrown, not returned.
+  private suspend fun <T> catching(action: suspend () -> T): Result<T> =
+      try {
+        Result.success(action())
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Result.failure(e)
+      }
 
   private fun Throwable.toImageException(): ImageException =
       when (this) {
