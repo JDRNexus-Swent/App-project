@@ -100,7 +100,6 @@ class GameSessionE2ETest {
   @Before
   fun setUp() {
     FirebaseAuth.getInstance().signOut()
-    markCampaignsHelpSeen()
     // Once a session is planned, Campaigns asks for the notification permission (Android 13+).
     // Granted up front, Android answers at once: its dialog never covers the app mid-test.
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -142,6 +141,7 @@ class GameSessionE2ETest {
 
     composeRule.signUpNewUser("game_e2e_$suffix", "game_e2e_$suffix@example.com")
     composeRule.waitForTag(C.Tag.home_title)
+    markCampaignsHelpSeen()
     composeRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
     composeRule.createGroupThroughUi(groupName)
     val groupId = findLedGroupId(groupName)
