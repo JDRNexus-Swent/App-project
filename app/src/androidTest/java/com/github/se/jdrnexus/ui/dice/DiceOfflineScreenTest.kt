@@ -410,4 +410,18 @@ class DiceOfflineScreenTest {
     composeTestRule.runOnUiThread { owner.registry.currentState = Lifecycle.State.RESUMED }
     shaker.awaitListening()
   }
+
+  /** The app draws the real 3D die; only tests swap in the flat one. */
+  @Test
+  fun screenDrawsTheThreeDDieByDefault() {
+    composeTestRule.setContent {
+      SampleAppTheme {
+        DiceOfflineScreen(diceViewModel = createViewModel(), shakeDetector = FakeShakeDetector())
+      }
+    }
+
+    node(C.Tag.dice_offline_die).assertIsDisplayed()
+    // The flat die writes "?" on its face; the 3D die has no such text.
+    node(C.Tag.dice_offline_result).assertDoesNotExist()
+  }
 }
