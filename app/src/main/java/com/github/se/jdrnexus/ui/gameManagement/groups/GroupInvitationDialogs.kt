@@ -34,10 +34,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +68,7 @@ import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementColors
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.InvitationState
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.JoinState
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementFieldColors
 import kotlinx.coroutines.launch
 
 /** The text shown to the user for each invitation failure. */
@@ -370,20 +369,6 @@ internal fun JoinGroupDialog(
     }
   }
 }
-
-/** Text field colours of the Campaigns dialogs, so typed text stays readable in both themes. */
-@Composable
-internal fun gameManagementFieldColors(colors: GameManagementColors): TextFieldColors =
-    OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = colors.raised,
-        unfocusedContainerColor = colors.raised,
-        disabledContainerColor = colors.raised,
-        focusedBorderColor = colors.accent,
-        unfocusedBorderColor = colors.outline,
-        focusedTextColor = colors.text,
-        unfocusedTextColor = colors.text,
-        cursorColor = colors.accent,
-    )
 
 /** Colours of the invitation dialogs' filled accent buttons. */
 @Composable

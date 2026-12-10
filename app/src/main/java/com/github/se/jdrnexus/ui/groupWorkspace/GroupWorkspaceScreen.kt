@@ -83,8 +83,8 @@ import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.OperationButtonContent
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.components.SortAndSearchActions
+import com.github.se.jdrnexus.ui.components.appFieldColors
 import com.github.se.jdrnexus.ui.components.color
-import com.github.se.jdrnexus.ui.components.workspaceFieldColors
 import com.github.se.jdrnexus.ui.image.ImageUploadErrorEffect
 import com.github.se.jdrnexus.ui.image.ImageUploadProgress
 import com.github.se.jdrnexus.ui.image.LeaveWhileUploadingDialog
@@ -327,7 +327,7 @@ fun GroupWorkspaceScreen(
               keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
               singleLine = true,
               enabled = !uiState.isOperationInProgress,
-              colors = workspaceFieldColors(),
+              colors = appFieldColors(),
               isError = uiState.errorMessage.isNotBlank(),
               supportingText = {
                 if (uiState.errorMessage.isNotBlank()) {

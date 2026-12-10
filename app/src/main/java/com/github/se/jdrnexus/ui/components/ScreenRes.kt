@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.components
 
 import androidx.compose.foundation.Canvas
@@ -8,7 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,29 +93,40 @@ fun DivideWithDiamonds(color: Color, modifier: Modifier = Modifier) {
 }
 
 /**
- * Provides the custom colors of the app's outlined text fields. Screens call [workspaceFieldColors]
- * rather than this, which gives it the theme's colors.
+ * Shared colours for the outlined fields with custom styling.
  *
- * @param container Background color of the text field.
- * @param border Border color of the text field.
- * @param textPrimary Color of the entered text.
- * @param primary Color used for the cursor.
+ * The defaults are the look of the sign-in, sign-up and workspace fields; other screens pass their
+ * own values. A colour left [Color.Unspecified] keeps Material's default for it.
+ *
+ * @param container Background of the field, focused or not.
+ * @param border Border of the field when it is not focused.
+ * @param text Colour of the typed text.
+ * @param cursor Colour of the cursor.
+ * @param focusedBorder Border of the focused field; the same as [border] unless given.
+ * @param disabledContainer Background of a disabled field.
+ * @param label Colour of the label, focused or not.
  */
 @Composable
-fun darkFieldColors(
-    container: Color,
-    border: Color,
-    textPrimary: Color,
-    primary: Color,
-) =
+fun appFieldColors(
+    container: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    border: Color = MaterialTheme.colorScheme.outline,
+    text: Color = MaterialTheme.colorScheme.onSecondary,
+    cursor: Color = MaterialTheme.colorScheme.primary,
+    focusedBorder: Color = border,
+    disabledContainer: Color = Color.Unspecified,
+    label: Color = Color.Unspecified,
+): TextFieldColors =
     OutlinedTextFieldDefaults.colors(
         focusedContainerColor = container,
         unfocusedContainerColor = container,
-        focusedBorderColor = border,
+        disabledContainerColor = disabledContainer,
+        focusedBorderColor = focusedBorder,
         unfocusedBorderColor = border,
-        focusedTextColor = textPrimary,
-        unfocusedTextColor = textPrimary,
-        cursorColor = primary,
+        focusedTextColor = text,
+        unfocusedTextColor = text,
+        focusedLabelColor = label,
+        unfocusedLabelColor = label,
+        cursorColor = cursor,
     )
 
 /**

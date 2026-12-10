@@ -43,7 +43,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -85,6 +84,7 @@ import com.github.se.jdrnexus.ui.components.GameDetailsDialog
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.OfflineBanner
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
+import com.github.se.jdrnexus.ui.components.appFieldColors
 import com.github.se.jdrnexus.ui.help.HelpSheet
 import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
@@ -463,14 +463,12 @@ internal fun MapSearchBar(
                 ),
             keyboardActions = KeyboardActions(onSearch = { onSearch() }),
             colors =
-                OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = colors.onSurface,
-                    unfocusedTextColor = colors.onSurface,
-                    focusedLabelColor = colors.onSurfaceVariant,
-                    unfocusedLabelColor = colors.onSurfaceVariant,
-                    cursorColor = colors.primary,
-                    focusedBorderColor = Color.Transparent,
-                    unfocusedBorderColor = Color.Transparent,
+                appFieldColors(
+                    container = Color.Transparent,
+                    border = Color.Transparent,
+                    text = colors.onSurface,
+                    cursor = colors.primary,
+                    label = colors.onSurfaceVariant,
                 ),
         )
         VerticalDivider(modifier = Modifier.height(32.dp), color = colors.outline)

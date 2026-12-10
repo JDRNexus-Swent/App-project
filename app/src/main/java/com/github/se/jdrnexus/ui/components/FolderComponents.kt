@@ -40,7 +40,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -405,7 +404,7 @@ fun EditItemDialog(
               keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
               singleLine = true,
               enabled = !isInProgress,
-              colors = workspaceFieldColors(),
+              colors = appFieldColors(),
               isError = errorMessage.isNotBlank(),
               supportingText = {
                 if (errorMessage.isNotBlank()) {
@@ -549,15 +548,6 @@ internal fun OperationButtonContent(
 internal fun color(): ColorScheme {
   return MaterialTheme.colorScheme
 }
-
-@Composable
-internal fun workspaceFieldColors(): TextFieldColors =
-    darkFieldColors(
-        container = color().surfaceContainerHighest,
-        border = color().outline,
-        textPrimary = color().onSecondary,
-        primary = color().primary,
-    )
 
 /**
  * The sort button shared by the Personal space and the Group workspace: it opens a menu of every
