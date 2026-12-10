@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
@@ -34,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
@@ -86,6 +88,7 @@ fun EditFileLore(
             onValueChange = viewModel::updateLoreTitle,
             modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_lore_title),
             label = { Text(stringResource(R.string.edit_lore_title_label)) },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             singleLine = true,
             enabled = enabled,
         )
@@ -129,6 +132,7 @@ fun EditFileLore(
               onValueChange = viewModel::onAddLoreSectionDescriptionChange,
               modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_lore_new_section_description),
               label = { Text(stringResource(R.string.edit_lore_content_label)) },
+              keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
               minLines = 2,
               enabled = enabled,
           )
@@ -208,6 +212,7 @@ private fun LoreSectionCard(
           modifier =
               Modifier.fillMaxWidth().testTag(C.Tag.editLoreSectionDescription(section.sectionID)),
           label = { Text(stringResource(R.string.edit_lore_content_label)) },
+          keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
           minLines = 3,
           enabled = enabled,
       )
@@ -237,6 +242,7 @@ private fun LoreSectionTitleField(
       onValueChange = onValueChange,
       modifier = modifier,
       label = { Text(stringResource(R.string.edit_lore_section_title_label)) },
+      keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
       singleLine = true,
       isError = error != null,
       supportingText = {
