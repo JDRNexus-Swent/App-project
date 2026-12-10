@@ -51,6 +51,7 @@ import com.github.se.jdrnexus.model.dice.DiceRollResult
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.RecentGroupsRepository
+import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
 import com.github.se.jdrnexus.model.map.MapGame
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapRepository
@@ -82,6 +83,8 @@ import com.github.se.jdrnexus.ui.dice.LocalDieView
 import com.github.se.jdrnexus.ui.dice.formatModifier
 import com.github.se.jdrnexus.ui.editor.EditFileViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewModel
+import com.github.se.jdrnexus.ui.map.MAP_HELP_TOPIC
+import com.github.se.jdrnexus.ui.map.mapHelpPages
 import com.github.se.jdrnexus.ui.personalSpace.PersonalSpaceViewModel
 import com.github.se.jdrnexus.ui.search.DocumentSearchInterfaceVM
 import com.github.se.jdrnexus.ui.search.DocumentSearchResult
@@ -453,6 +456,7 @@ class MainActivityNavigationTest {
   fun mapTabFromProfileOpensTheMap() {
     val defaultMapRepository = MapRepositoryProvider.mapRepository
     MapRepositoryProvider.mapRepository = NoGamesMapRepository()
+    markMapHelpSeen()
     try {
       openProfileFromHome(RecordingProfileViewModel(LOADED_PROFILE_STATE))
 
@@ -814,6 +818,7 @@ class MainActivityNavigationTest {
   fun playerCanNavigateToMapFromGroupWorkspace() {
     val previousRepository = MapRepositoryProvider.mapRepository
     MapRepositoryProvider.mapRepository = NoGamesMapRepository()
+    markMapHelpSeen()
 
     try {
       openGroupWorkspaceAsPlayer()
@@ -1100,6 +1105,7 @@ class MainActivityNavigationTest {
     if (FirebaseApp.getApps(context).isEmpty()) checkNotNull(FirebaseApp.initializeApp(context))
     val defaultMapRepository = MapRepositoryProvider.mapRepository
     MapRepositoryProvider.mapRepository = NoGamesMapRepository()
+    markMapHelpSeen()
     try {
       showApp()
       signIn()
@@ -1120,6 +1126,7 @@ class MainActivityNavigationTest {
     // No real Firestore: the Map screen loads its games from a fake repository.
     val defaultMapRepository = MapRepositoryProvider.mapRepository
     MapRepositoryProvider.mapRepository = NoGamesMapRepository()
+    markMapHelpSeen()
     try {
       showApp()
       composeTestRule.onNodeWithTag(C.Tag.sign_in_email).performTextInput("hero@example.com")
@@ -1226,6 +1233,32 @@ class MainActivityNavigationTest {
     composeTestRule.waitForIdle()
 
     composeTestRule.onAllNodesWithTag(C.Tag.help_sheet).assertCountEquals(0)
+  }
+
+  @Test
+  fun mapHelpOpensByItselfOnTheFirstVisitOnly() {
+    val defaultMapRepository = MapRepositoryProvider.mapRepository
+    MapRepositoryProvider.mapRepository = NoGamesMapRepository()
+    try {
+      showApp(groupRepository = groupRepository("user-1"))
+      signIn()
+      composeTestRule.onNodeWithTag(C.Tag.bottomTab("map")).performClick()
+
+      waitForTag(C.Tag.help_sheet)
+      closeHelpWithGotIt(pageCount = mapHelpPages().size)
+
+      // Home removes the Map from the back stack, so coming back creates a new help ViewModel,
+      // which reads the record again.
+      composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
+      waitForTag(C.Tag.home_title)
+      composeTestRule.onNodeWithTag(C.Tag.bottomTab("map")).performClick()
+      waitForTag(C.Tag.help_button)
+      composeTestRule.waitForIdle()
+
+      composeTestRule.onAllNodesWithTag(C.Tag.help_sheet).assertCountEquals(0)
+    } finally {
+      MapRepositoryProvider.mapRepository = defaultMapRepository
+    }
   }
 
   @Test
@@ -2242,6 +2275,7 @@ class MainActivityNavigationTest {
   ) {
     val defaultMapRepository = MapRepositoryProvider.mapRepository
     MapRepositoryProvider.mapRepository = NoGamesMapRepository()
+    markMapHelpSeen()
     try {
       openGameFromPlay(gameMasterId)
       waitForTag(gameScreenTag)
@@ -2287,12 +2321,19 @@ class MainActivityNavigationTest {
     composeTestRule.onAllNodesWithTag(gameScreenTag).assertCountEquals(0)
   }
 
-  /** Closes the open Campaigns help through its pages and "Got it", then waits for it to go. */
-  private fun closeHelpWithGotIt() {
-    composeTestRule.onNodeWithTag(C.Tag.help_next).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.help_next).performClick()
+  /** Goes through the [pageCount] pages of the open help sheet and closes it with "Got it". */
+  private fun closeHelpWithGotIt(pageCount: Int = 3) {
+    repeat(pageCount - 1) { composeTestRule.onNodeWithTag(C.Tag.help_next).performClick() }
     composeTestRule.onNodeWithTag(C.Tag.help_done).performClick()
     waitForTagToDisappear(C.Tag.help_sheet)
+  }
+
+  /**
+   * Records the Map help as seen, so a test that opens the Map does not get its first-visit sheet.
+   */
+  private fun markMapHelpSeen() = runBlocking {
+    HelpSeenRepositorySharedPreferences(ApplicationProvider.getApplicationContext())
+        .markSeen(MAP_HELP_TOPIC)
   }
 
   /** Taps Roll on the open dice screen and waits for the roll, and its save, to finish. */

@@ -32,14 +32,19 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.MapJoinError
+import com.github.se.jdrnexus.model.help.HelpSeenRepository
+import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
+import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.theme.LightColorScheme
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,6 +56,12 @@ class MapScreenTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private val context = ApplicationProvider.getApplicationContext<Application>()
+
+  @Before
+  fun markMapHelpSeen() = runBlocking {
+    // The Map opens its help by itself on the first visit; these tests start past it.
+    HelpSeenRepositorySharedPreferences(context).markSeen(MAP_HELP_TOPIC)
+  }
 
   // ============ Search and filters ============
 
@@ -504,6 +515,17 @@ class MapScreenTest {
     assertEquals(themeColors().primary.toArgb(), selectedPinFill(isOwnGroup = false))
   }
 
+  /** Help records kept in memory, starting with [seen]; [seenTopics] lists every topic marked. */
+  private class RecordingHelpSeenRepository(vararg seen: String) : HelpSeenRepository {
+    val seenTopics = seen.toMutableList()
+
+    override suspend fun hasSeen(topic: String) = topic in seenTopics
+
+    override suspend fun markSeen(topic: String) {
+      seenTopics += topic
+    }
+  }
+
   /** Draws the Map with the "Group joined" popup open for The Sunken Crown. */
   private fun showGroupJoinedPopup(): FakeMapVM {
     val mapVM = FakeMapVM(MapUiState(join = MapJoinUiState(joinedGame = SUNKEN_CROWN)))
@@ -560,6 +582,45 @@ class MapScreenTest {
     composeTestRule.setContent { SampleAppTheme { UserLocationPin() } }
 
     composeTestRule.onNodeWithText(context.getString(R.string.map_you)).assertIsDisplayed()
+  }
+
+  // ============ Help ============
+
+  @Test
+  fun helpButtonOpensTheMapHelp() {
+    // Already seen, in a storage read at once: the sheet is closed until "?" is tapped.
+    val helpViewModel = HelpViewModel(MAP_HELP_TOPIC, RecordingHelpSeenRepository(MAP_HELP_TOPIC))
+    composeTestRule.setContent {
+      SampleAppTheme { MapScreen(FakeMapVM(), helpViewModel = helpViewModel) }
+    }
+    composeTestRule.onAllNodesWithTag(C.Tag.help_sheet).assertCountEquals(0)
+
+    composeTestRule.onNodeWithTag(C.Tag.help_button).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.help_sheet).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.map_help_pins_body))
+        .assertIsDisplayed()
+  }
+
+  @Test
+  fun firstVisitOpensTheHelpAndGotItClosesIt() {
+    val repository = RecordingHelpSeenRepository()
+    val helpViewModel = HelpViewModel(MAP_HELP_TOPIC, repository)
+    composeTestRule.setContent {
+      SampleAppTheme { MapScreen(FakeMapVM(), helpViewModel = helpViewModel) }
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.help_sheet).assertIsDisplayed()
+    repeat(mapHelpPages().size - 1) {
+      composeTestRule.onNodeWithTag(C.Tag.help_next).performClick()
+      composeTestRule.waitForIdle()
+    }
+    composeTestRule.onNodeWithTag(C.Tag.help_done).performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onAllNodesWithTag(C.Tag.help_sheet).assertCountEquals(0)
+    assertEquals(listOf(MAP_HELP_TOPIC), repository.seenTopics)
   }
 
   // ============ Navigation ============
