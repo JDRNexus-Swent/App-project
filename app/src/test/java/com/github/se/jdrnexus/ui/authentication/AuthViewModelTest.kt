@@ -6,6 +6,7 @@ import com.github.se.jdrnexus.model.authentication.AuthError
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.PendingWritesWorkspaceRepository
 import kotlinx.coroutines.CancellationException
@@ -32,7 +33,7 @@ class AuthViewModelTest {
 
   @Test
   fun inputChangesAreExposedThroughState() {
-    val viewModel = AuthViewModel(FakeAuthRepository(), PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel()
 
     viewModel.onEmailChange("player@example.com")
     viewModel.onPasswordChange("password")
@@ -51,7 +52,7 @@ class AuthViewModelTest {
   @Test
   fun signUpRejectsInvalidEmailWithoutCallingRepository() = runTest {
     val repository = FakeAuthRepository()
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     fillForm(viewModel, email = "invalid")
 
     viewModel.signUp()
@@ -63,7 +64,7 @@ class AuthViewModelTest {
   @Test
   fun signUpRejectsShortPasswordWithoutCallingRepository() = runTest {
     val repository = FakeAuthRepository()
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     fillForm(viewModel, password = "12345")
 
     viewModel.signUp()
@@ -78,7 +79,7 @@ class AuthViewModelTest {
   @Test
   fun signUpRejectsBlankUsernameWithoutCallingRepository() = runTest {
     val repository = FakeAuthRepository()
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     fillForm(viewModel, username = "  ")
 
     viewModel.signUp()
@@ -92,7 +93,7 @@ class AuthViewModelTest {
 
   @Test
   fun signUpExposesValidationErrorsOnTheirFieldsAndClearsThemWhenValid() {
-    val viewModel = AuthViewModel(FakeAuthRepository(), PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel()
 
     viewModel.signUp()
 
@@ -121,7 +122,7 @@ class AuthViewModelTest {
 
   @Test
   fun validationErrorsRemainWhileInputsAreInvalid() {
-    val viewModel = AuthViewModel(FakeAuthRepository(), PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel()
 
     viewModel.signUp()
     viewModel.onEmailChange("still-invalid")
@@ -139,7 +140,7 @@ class AuthViewModelTest {
   @Test
   fun editingInputsWhileLoadingKeepsLoadingStatus() = runTest {
     val repository = FakeAuthRepository().apply { signInGate = CompletableDeferred() }
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     fillForm(viewModel)
 
     viewModel.signIn()
@@ -163,7 +164,7 @@ class AuthViewModelTest {
   @Test
   fun rapidAuthenticationRequestsAreIgnoredWhileOneIsRunning() = runTest {
     val signUpRepository = FakeAuthRepository().apply { signUpResponse = CompletableDeferred() }
-    val signUpViewModel = AuthViewModel(signUpRepository, PendingWritesWorkspaceRepository())
+    val signUpViewModel = authViewModel(signUpRepository)
     fillForm(signUpViewModel)
 
     signUpViewModel.signUp()
@@ -174,7 +175,7 @@ class AuthViewModelTest {
     assertEquals(AuthStatus.Loading, signUpViewModel.uiState.value.status)
 
     val signInRepository = FakeAuthRepository().apply { signInGate = CompletableDeferred() }
-    val signInViewModel = AuthViewModel(signInRepository, PendingWritesWorkspaceRepository())
+    val signInViewModel = authViewModel(signInRepository)
     fillForm(signInViewModel)
 
     signInViewModel.signIn()
@@ -185,7 +186,7 @@ class AuthViewModelTest {
     assertEquals(AuthStatus.Loading, signInViewModel.uiState.value.status)
 
     val googleRepository = FakeAuthRepository()
-    val googleViewModel = AuthViewModel(googleRepository, PendingWritesWorkspaceRepository())
+    val googleViewModel = authViewModel(googleRepository)
 
     googleViewModel.signInWithGoogle("id-token")
     googleViewModel.signInWithGoogle("id-token")
@@ -199,7 +200,7 @@ class AuthViewModelTest {
     val repository = FakeAuthRepository()
     val response = CompletableDeferred<AuthResult<AuthUser>>()
     repository.signUpResponse = response
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     fillForm(viewModel, email = " player@example.com ", username = " Player ")
 
     viewModel.signUp()
@@ -223,7 +224,7 @@ class AuthViewModelTest {
         FakeAuthRepository().apply {
           signUpResponse = CompletableDeferred(AuthResult.Failure(AuthError.EMAIL_ALREADY_IN_USE))
         }
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     fillForm(viewModel)
 
     viewModel.signUp()
@@ -248,7 +249,7 @@ class AuthViewModelTest {
                   )
               )
         }
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     fillForm(viewModel)
 
     viewModel.signUp()
@@ -263,7 +264,7 @@ class AuthViewModelTest {
   @Test
   fun signInRejectsEmptyEmailWithoutCallingRepository() = runTest {
     val repository = FakeAuthRepository()
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     fillForm(viewModel, email = "")
 
     viewModel.signIn()
@@ -278,7 +279,7 @@ class AuthViewModelTest {
         FakeAuthRepository().apply {
           signInResponse = AuthResult.Failure(AuthError.INVALID_CREDENTIALS)
         }
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     fillForm(viewModel, password = "12345")
 
     viewModel.signIn()
@@ -295,7 +296,7 @@ class AuthViewModelTest {
   @Test
   fun signInRejectsEmptyPasswordWithoutCallingRepository() = runTest {
     val repository = FakeAuthRepository()
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     fillForm(viewModel, password = "")
 
     viewModel.signIn()
@@ -310,7 +311,7 @@ class AuthViewModelTest {
 
   @Test
   fun emptyPasswordErrorStaysUntilOneCharacterIsTyped() {
-    val viewModel = AuthViewModel(FakeAuthRepository(), PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel()
     fillForm(viewModel, password = "")
     viewModel.signIn()
 
@@ -323,7 +324,7 @@ class AuthViewModelTest {
 
   @Test
   fun clearErrorsRemovesErrorsAndKeepsTypedValues() {
-    val viewModel = AuthViewModel(FakeAuthRepository(), PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel()
     fillForm(viewModel, email = "invalid", password = "123", username = " ")
     viewModel.signUp()
 
@@ -338,7 +339,7 @@ class AuthViewModelTest {
   @Test
   fun clearErrorsLeavesRunningRequestAlone() = runTest {
     val repository = FakeAuthRepository().apply { signInGate = CompletableDeferred() }
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     fillForm(viewModel)
     viewModel.signIn()
     runCurrent()
@@ -351,7 +352,7 @@ class AuthViewModelTest {
   @Test
   fun signInDoesNotRequireUsername() = runTest {
     val repository = FakeAuthRepository()
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     fillForm(viewModel, username = "")
 
     viewModel.signIn()
@@ -366,7 +367,7 @@ class AuthViewModelTest {
   @Test
   fun signInExposesSuccessfulUser() = runTest {
     val repository = FakeAuthRepository()
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     fillForm(viewModel)
 
     viewModel.signIn()
@@ -379,7 +380,7 @@ class AuthViewModelTest {
   @Test
   fun googleSignInPassesTokenAndExposesSuccessfulUser() = runTest {
     val repository = FakeAuthRepository()
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
 
     viewModel.signInWithGoogle("id-token")
     runCurrent()
@@ -392,7 +393,7 @@ class AuthViewModelTest {
   @Test
   fun googleSignInRejectsBlankTokenWithoutCallingRepository() = runTest {
     val repository = FakeAuthRepository()
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
 
     viewModel.signInWithGoogle("")
 
@@ -407,7 +408,7 @@ class AuthViewModelTest {
   fun requestSignOutSignsOutDirectlyWithoutUnsyncedChanges() = runTest {
     val repository = FakeAuthRepository()
     val workspace = PendingWritesWorkspaceRepository(pendingWrites = false)
-    val viewModel = AuthViewModel(repository, workspace)
+    val viewModel = authViewModel(repository, workspace)
 
     viewModel.requestSignOut()
     runCurrent()
@@ -422,7 +423,7 @@ class AuthViewModelTest {
   fun requestSignOutWarnsInsteadOfSigningOutWithUnsyncedChanges() = runTest {
     val repository = FakeAuthRepository()
     val viewModel =
-        AuthViewModel(repository, PendingWritesWorkspaceRepository(pendingWrites = true))
+        authViewModel(repository, PendingWritesWorkspaceRepository(pendingWrites = true))
 
     viewModel.requestSignOut()
     runCurrent()
@@ -436,7 +437,7 @@ class AuthViewModelTest {
   fun confirmSignOutClosesTheWarningAndSignsOut() = runTest {
     val repository = FakeAuthRepository()
     val viewModel =
-        AuthViewModel(repository, PendingWritesWorkspaceRepository(pendingWrites = true))
+        authViewModel(repository, PendingWritesWorkspaceRepository(pendingWrites = true))
     viewModel.requestSignOut()
     runCurrent()
 
@@ -452,7 +453,7 @@ class AuthViewModelTest {
   fun dismissSignOutWarningClosesTheWarningAndStaysSignedIn() = runTest {
     val repository = FakeAuthRepository()
     val viewModel =
-        AuthViewModel(repository, PendingWritesWorkspaceRepository(pendingWrites = true))
+        authViewModel(repository, PendingWritesWorkspaceRepository(pendingWrites = true))
     viewModel.requestSignOut()
     runCurrent()
 
@@ -466,7 +467,7 @@ class AuthViewModelTest {
   @Test
   fun requestSignOutIsLoadingFromTheCallUntilTheWarningOpens() = runTest {
     val viewModel =
-        AuthViewModel(FakeAuthRepository(), PendingWritesWorkspaceRepository(pendingWrites = true))
+        authViewModel(FakeAuthRepository(), PendingWritesWorkspaceRepository(pendingWrites = true))
 
     viewModel.requestSignOut()
     val afterCall = viewModel.uiState.value.status
@@ -481,7 +482,7 @@ class AuthViewModelTest {
   fun requestSignOutIsIgnoredWhileSigningOut() = runTest {
     val repository = FakeAuthRepository().apply { signOutResponse = CompletableDeferred() }
     val workspace = PendingWritesWorkspaceRepository(pendingWrites = false)
-    val viewModel = AuthViewModel(repository, workspace)
+    val viewModel = authViewModel(repository, workspace)
     viewModel.requestSignOut()
     runCurrent()
 
@@ -496,7 +497,7 @@ class AuthViewModelTest {
   @Test
   fun requestSignOutWithoutWorkspaceRepositorySignsOutDirectly() = runTest {
     val repository = FakeAuthRepository()
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
 
     viewModel.requestSignOut()
     runCurrent()
@@ -510,7 +511,7 @@ class AuthViewModelTest {
     val repository = FakeAuthRepository()
     val response = CompletableDeferred<AuthResult<Unit>>()
     repository.signOutResponse = response
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
 
     viewModel.signOut()
     runCurrent()
@@ -527,7 +528,7 @@ class AuthViewModelTest {
   @Test
   fun signOutIsIgnoredWhileAuthenticationIsInProgressAndAllowedAfterSuccess() = runTest {
     val repository = FakeAuthRepository().apply { signInGate = CompletableDeferred() }
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     fillForm(viewModel)
 
     viewModel.signIn()
@@ -553,7 +554,7 @@ class AuthViewModelTest {
 
   @Test
   fun signOutSuccessSetsSignedOutUntilHandled() = runTest {
-    val viewModel = AuthViewModel(FakeAuthRepository(), PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel()
 
     viewModel.signOut()
     runCurrent()
@@ -570,7 +571,7 @@ class AuthViewModelTest {
         FakeAuthRepository().apply {
           signOutResponse = CompletableDeferred(AuthResult.Failure(AuthError.UNKNOWN))
         }
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
 
     viewModel.signOut()
     runCurrent()
@@ -581,7 +582,7 @@ class AuthViewModelTest {
   @Test
   fun unsyncedWarningDoesNotSetSignedOutUntilConfirmed() = runTest {
     val viewModel =
-        AuthViewModel(FakeAuthRepository(), PendingWritesWorkspaceRepository(pendingWrites = true))
+        authViewModel(FakeAuthRepository(), PendingWritesWorkspaceRepository(pendingWrites = true))
 
     viewModel.requestSignOut()
     runCurrent()
@@ -599,7 +600,7 @@ class AuthViewModelTest {
         FakeAuthRepository().apply {
           signOutResponse = CompletableDeferred(AuthResult.Failure(AuthError.UNKNOWN))
         }
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
 
     viewModel.signOut()
     runCurrent()
@@ -612,7 +613,7 @@ class AuthViewModelTest {
   fun signOutExceptionBecomesGenericFriendlyError() = runTest {
     val repository =
         FakeAuthRepository().apply { signOutFailure = RuntimeException("Network Crash") }
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
 
     viewModel.signOut()
     runCurrent()
@@ -627,7 +628,7 @@ class AuthViewModelTest {
         FakeAuthRepository().apply {
           signInFailure = IllegalStateException("internal implementation detail")
         }
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     fillForm(viewModel)
 
     viewModel.signIn()
@@ -640,7 +641,7 @@ class AuthViewModelTest {
   fun cancellationCancelsRequestAndResetsStatus() = runTest {
     val repository =
         FakeAuthRepository().apply { signInFailure = CancellationException("cancelled") }
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     fillForm(viewModel)
     viewModel.signIn()
     runCurrent()
@@ -652,7 +653,7 @@ class AuthViewModelTest {
   @Test
   fun sessionIsCheckingUntilTheRepositoryReportsIt() = runTest {
     val authState = MutableSharedFlow<AuthUser?>()
-    val viewModel = AuthViewModel(FakeAuthRepository(authState), PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(FakeAuthRepository(authState))
     runCurrent()
 
     assertEquals(SessionState.Checking, viewModel.launchSession.value)
@@ -666,7 +667,7 @@ class AuthViewModelTest {
   @Test
   fun signedOutLaunchIsReportedWithoutCheckingTheSession() = runTest {
     val repository = FakeAuthRepository(MutableStateFlow(null))
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     runCurrent()
 
     assertEquals(SessionState.SignedOut, viewModel.launchSession.value)
@@ -676,7 +677,7 @@ class AuthViewModelTest {
   @Test
   fun launchSessionKeepsTheSessionFoundAtLaunch() = runTest {
     val authState = MutableStateFlow<AuthUser?>(USER)
-    val viewModel = AuthViewModel(FakeAuthRepository(authState), PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(FakeAuthRepository(authState))
     runCurrent()
 
     authState.value = null
@@ -690,7 +691,7 @@ class AuthViewModelTest {
   fun persistedSessionIsCheckedOnceAtLaunch() = runTest {
     val authState = MutableStateFlow<AuthUser?>(USER)
     val repository = FakeAuthRepository(authState)
-    AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    authViewModel(repository)
     runCurrent()
 
     assertEquals(1, repository.refreshCalls)
@@ -709,7 +710,7 @@ class AuthViewModelTest {
         FakeAuthRepository(MutableStateFlow(USER)).apply {
           refreshFailure = IllegalStateException("No network")
         }
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     runCurrent()
 
     assertEquals(1, repository.refreshCalls)
@@ -721,7 +722,7 @@ class AuthViewModelTest {
   @Test
   fun failingAuthStateIsReportedAsSignedOut() = runTest {
     val authState = flow<AuthUser?> { throw IllegalStateException("Auth unavailable") }
-    val viewModel = AuthViewModel(FakeAuthRepository(authState), PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(FakeAuthRepository(authState))
     runCurrent()
 
     assertEquals(SessionState.SignedOut, viewModel.launchSession.value)
@@ -730,7 +731,7 @@ class AuthViewModelTest {
   @Test
   fun sessionEndingOutsideARequestClearsTheSignedInForm() = runTest {
     val authState = MutableStateFlow<AuthUser?>(null)
-    val viewModel = AuthViewModel(FakeAuthRepository(authState), PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(FakeAuthRepository(authState))
     fillForm(viewModel)
     viewModel.signIn()
     authState.value = USER
@@ -747,7 +748,7 @@ class AuthViewModelTest {
   fun sessionEndingDuringARequestLeavesItsStateToTheRequest() = runTest {
     val authState = MutableStateFlow<AuthUser?>(USER)
     val repository = FakeAuthRepository(authState).apply { signUpResponse = CompletableDeferred() }
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     runCurrent()
     fillForm(viewModel)
     viewModel.signUp()
@@ -763,7 +764,7 @@ class AuthViewModelTest {
   @Test
   fun sessionEndStaysReportedUntilHandled() = runTest {
     val authState = MutableStateFlow<AuthUser?>(USER)
-    val viewModel = AuthViewModel(FakeAuthRepository(authState), PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(FakeAuthRepository(authState))
     runCurrent()
     assertEquals(false, viewModel.sessionEnded.value)
 
@@ -779,11 +780,7 @@ class AuthViewModelTest {
 
   @Test
   fun signedOutLaunchIsNotReportedAsAnEndedSession() = runTest {
-    val viewModel =
-        AuthViewModel(
-            FakeAuthRepository(MutableStateFlow(null)),
-            PendingWritesWorkspaceRepository(),
-        )
+    val viewModel = authViewModel(FakeAuthRepository(MutableStateFlow(null)))
     runCurrent()
 
     assertEquals(false, viewModel.sessionEnded.value)
@@ -792,7 +789,7 @@ class AuthViewModelTest {
   @Test
   fun signingInAgainClearsAnUnhandledSessionEnd() = runTest {
     val authState = MutableStateFlow<AuthUser?>(USER)
-    val viewModel = AuthViewModel(FakeAuthRepository(authState), PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(FakeAuthRepository(authState))
     runCurrent()
     authState.value = null
     runCurrent()
@@ -805,7 +802,7 @@ class AuthViewModelTest {
 
   @Test
   fun successfulSignOutClearsTheForm() = runTest {
-    val viewModel = AuthViewModel(FakeAuthRepository(), PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel()
     fillForm(viewModel)
 
     viewModel.signOut()
@@ -821,7 +818,7 @@ class AuthViewModelTest {
         FakeAuthRepository().apply {
           signOutResponse = CompletableDeferred(AuthResult.Failure(AuthError.UNKNOWN))
         }
-    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
+    val viewModel = authViewModel(repository)
     fillForm(viewModel)
 
     viewModel.signOut()
@@ -906,4 +903,13 @@ class AuthViewModelTest {
   private companion object {
     val USER = AuthUser(uid = "user-1", email = "player@example.com", username = "Player")
   }
+
+  /**
+   * An [AuthViewModel] on [repository]; the workspace has no pending writes unless a test passes
+   * one.
+   */
+  private fun authViewModel(
+      repository: AuthRepository = FakeAuthRepository(),
+      workspace: WorkspaceRepository = PendingWritesWorkspaceRepository(),
+  ) = AuthViewModel(repository, workspace)
 }

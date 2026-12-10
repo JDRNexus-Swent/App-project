@@ -364,6 +364,8 @@ fun JDRNexusApp(
     groupToOpen: String? = null,
     onGroupOpened: () -> Unit = {},
 ) {
+  val activeAuthRepository = authRepository ?: AuthRepositoryProvider.repository
+  val activeWorkspaceRepository = workspaceRepository ?: WorkspaceRepositoryProvider.repository
   val activeAuthViewModel =
       authViewModel
           ?: viewModel(
@@ -371,15 +373,13 @@ fun JDRNexusApp(
                   viewModelFactory {
                     initializer {
                       AuthViewModel(
-                          repository = AuthRepositoryProvider.repository,
-                          workspaceRepository = WorkspaceRepositoryProvider.repository,
+                          repository = activeAuthRepository,
+                          workspaceRepository = activeWorkspaceRepository,
                       )
                     }
                   }
           )
-  val activeAuthRepository = authRepository ?: AuthRepositoryProvider.repository
   val activeGroupRepository = groupRepository ?: GroupRepositoryProvider.repository
-  val activeWorkspaceRepository = workspaceRepository ?: WorkspaceRepositoryProvider.repository
   val activePlannedSessionRepository =
       plannedSessionRepository ?: PlannedSessionRepositoryProvider.repository
 
@@ -506,7 +506,7 @@ fun JDRNexusApp(
             repository = activeWorkspaceRepository,
             authRepository = activeAuthRepository,
             connectivityRepository = activeConnectivityRepository,
-            imageRepository = ImageRepositoryProvider.repository,
+            imageRepository = imageRepository ?: ImageRepositoryProvider.repository,
         )
       }
     }
@@ -731,8 +731,8 @@ fun JDRNexusApp(
                                 initializer {
                                   DocumentSearchViewModel(
                                       scope = DocumentSearchScope.Personal,
-                                      repository = WorkspaceRepositoryProvider.repository,
-                                      authRepository = AuthRepositoryProvider.repository,
+                                      repository = activeWorkspaceRepository,
+                                      authRepository = activeAuthRepository,
                                       groupRepository = activeGroupRepository,
                                   )
                                 }
@@ -1217,7 +1217,8 @@ fun JDRNexusApp(
                             initializer {
                               ProfileViewModel(
                                   connectivityRepository = activeConnectivityRepository,
-                                  profileRepository = ProfileRepositoryProvider.repository,
+                                  profileRepository =
+                                      profileRepository ?: ProfileRepositoryProvider.repository,
                                   authRepository = activeAuthRepository,
                               )
                             }

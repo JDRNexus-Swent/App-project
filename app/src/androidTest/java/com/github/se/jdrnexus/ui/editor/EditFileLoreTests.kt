@@ -46,12 +46,7 @@ class EditFileLoreTests {
                 """{"version":1,"type":"lore","title":"The Kingdom","sections":[{"sectionID":"history","title":"History","content":"Founded long ago."},{"sectionID":"king","title":"The King","content":"Rules today."}]}""",
         )
     val repository = FakeWorkspaceRepository(file)
-    val viewModel =
-        EditFileViewModel(
-            repository,
-            GroupRepositoryProvider.repository,
-            AuthRepositoryProvider.repository,
-        )
+    val viewModel = editorViewModelOn(repository)
     var backClicked = false
     var savedClicked = false
     viewModel.loadFile(file.id)
@@ -130,12 +125,7 @@ class EditFileLoreTests {
             content =
                 """{"version":1,"type":"lore","title":"The Kingdom","sections":[{"sectionID":"history","title":"History","content":"Founded long ago."}]}""",
         )
-    val viewModel =
-        EditFileViewModel(
-            FakeWorkspaceRepository(file),
-            GroupRepositoryProvider.repository,
-            AuthRepositoryProvider.repository,
-        )
+    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file))
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(timeoutMillis = testTimeoutMillis) {
       viewModel.uiState.value.lore != null
@@ -163,12 +153,7 @@ class EditFileLoreTests {
                 """{"version":1,"type":"lore","title":"The Kingdom","sections":[{"sectionID":"history","title":"History","content":"Founded long ago."}]}""",
         )
     val errorMessage = "Unable to save lore."
-    val viewModel =
-        EditFileViewModel(
-            FakeWorkspaceRepository(file, updateError = errorMessage),
-            GroupRepositoryProvider.repository,
-            AuthRepositoryProvider.repository,
-        )
+    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file, updateError = errorMessage))
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(timeoutMillis = testTimeoutMillis) {
       viewModel.uiState.value.lore != null
@@ -195,12 +180,7 @@ class EditFileLoreTests {
             type = DocumentType.TEXT,
             content = """{"version":1,"type":"lore","title":"The Kingdom","sections":[]}""",
         )
-    val viewModel =
-        EditFileViewModel(
-            FakeWorkspaceRepository(file),
-            GroupRepositoryProvider.repository,
-            AuthRepositoryProvider.repository,
-        )
+    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file))
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(timeoutMillis = testTimeoutMillis) {
       viewModel.uiState.value.lore != null
@@ -232,12 +212,7 @@ class EditFileLoreTests {
             type = DocumentType.TEXT,
             content = "{}",
         )
-    val viewModel =
-        EditFileViewModel(
-            FakeWorkspaceRepository(file),
-            GroupRepositoryProvider.repository,
-            AuthRepositoryProvider.repository,
-        )
+    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file))
     var backClicked = false
     viewModel.loadFile("non-existent-id")
     composeTestRule.waitUntil(timeoutMillis = testTimeoutMillis) {
@@ -311,4 +286,15 @@ class EditFileLoreTests {
         isHidden: Boolean,
     ): Result<Unit> = error("Not used")
   }
+
+  /**
+   * The editor's ViewModel on [repository]; these tests never open a group file, so the group and
+   * auth repositories are never read.
+   */
+  private fun editorViewModelOn(repository: WorkspaceRepository) =
+      EditFileViewModel(
+          repository,
+          GroupRepositoryProvider.repository,
+          AuthRepositoryProvider.repository,
+      )
 }

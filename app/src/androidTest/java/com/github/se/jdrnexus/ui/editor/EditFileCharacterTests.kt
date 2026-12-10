@@ -48,12 +48,7 @@ class EditFileCharacterTests {
             content =
                 """{"version":1,"type":"character","character":{"name":"Decimal Test","stats":[{"statID":"decimal-stat","name":"Decimal stat","value":2}],"actions":[],"hp":{"current":10,"max":10}}}""",
         )
-    val viewModel =
-        EditFileViewModel(
-            FakeWorkspaceRepository(file),
-            GroupRepositoryProvider.repository,
-            AuthRepositoryProvider.repository,
-        )
+    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file))
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
       viewModel.uiState.value.character != null
@@ -84,12 +79,7 @@ class EditFileCharacterTests {
             content =
                 """{"version":1,"type":"character","character":{"name":"HP Test","stats":[],"actions":[],"hp":{"current":15,"max":20}}}""",
         )
-    val viewModel =
-        EditFileViewModel(
-            FakeWorkspaceRepository(file),
-            GroupRepositoryProvider.repository,
-            AuthRepositoryProvider.repository,
-        )
+    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file))
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
       viewModel.uiState.value.character != null
@@ -128,12 +118,7 @@ class EditFileCharacterTests {
         )
     val updateGate = CompletableDeferred<Unit>()
     val repository = FakeWorkspaceRepository(file, updateGate)
-    val viewModel =
-        EditFileViewModel(
-            repository,
-            GroupRepositoryProvider.repository,
-            AuthRepositoryProvider.repository,
-        )
+    val viewModel = editorViewModelOn(repository)
     var backClicked = false
     var savedClicked = false
     viewModel.loadFile(file.id)
@@ -277,12 +262,7 @@ class EditFileCharacterTests {
             type = DocumentType.CHARACTER,
             content = "{}",
         )
-    val viewModel =
-        EditFileViewModel(
-            FakeWorkspaceRepository(file),
-            GroupRepositoryProvider.repository,
-            AuthRepositoryProvider.repository,
-        )
+    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file))
     var backClicked = false
     viewModel.loadFile("non-existent-id")
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
@@ -313,12 +293,7 @@ class EditFileCharacterTests {
         )
     val loadGate = CompletableDeferred<Unit>()
     val repository = FakeWorkspaceRepository(file, loadGate = loadGate)
-    val viewModel =
-        EditFileViewModel(
-            repository,
-            GroupRepositoryProvider.repository,
-            AuthRepositoryProvider.repository,
-        )
+    val viewModel = editorViewModelOn(repository)
     viewModel.loadFile("character-1")
 
     composeTestRule.setContent {
@@ -347,12 +322,7 @@ class EditFileCharacterTests {
                 """{"version":1,"type":"character","character":{"name":"Elara Moonwhisper","stats":[],"actions":[],"hp":{"current":18,"max":24}}}""",
         )
     val errorMessage = "Unable to save character."
-    val viewModel =
-        EditFileViewModel(
-            FakeWorkspaceRepository(file, updateError = errorMessage),
-            GroupRepositoryProvider.repository,
-            AuthRepositoryProvider.repository,
-        )
+    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file, updateError = errorMessage))
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
       viewModel.uiState.value.character != null
@@ -382,12 +352,7 @@ class EditFileCharacterTests {
             content =
                 """{"version":1,"type":"character","character":{"name":"Elara Moonwhisper","stats":[],"actions":[],"hp":{"current":18,"max":24}}}""",
         )
-    val viewModel =
-        EditFileViewModel(
-            FakeWorkspaceRepository(file),
-            GroupRepositoryProvider.repository,
-            AuthRepositoryProvider.repository,
-        )
+    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file))
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
       viewModel.uiState.value.character != null
@@ -469,12 +434,7 @@ class EditFileCharacterTests {
             content =
                 """{"version":1,"type":"character","character":{"name":"Elara Moonwhisper","stats":[],"actions":[],"hp":{"current":18,"max":24}}}""",
         )
-    val viewModel =
-        EditFileViewModel(
-            FakeWorkspaceRepository(file),
-            GroupRepositoryProvider.repository,
-            AuthRepositoryProvider.repository,
-        )
+    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file))
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
       viewModel.uiState.value.character != null
@@ -508,12 +468,7 @@ class EditFileCharacterTests {
             content =
                 """{"version":1,"type":"character","character":{"name":"Elara Moonwhisper","stats":[{"statID":"strength","name":"Strength","value":16}],"actions":[{"actionID":"longbow","name":"Longbow","description":"Ranged attack"}],"hp":{"current":18,"max":24}}}""",
         )
-    val viewModel =
-        EditFileViewModel(
-            FakeWorkspaceRepository(file),
-            GroupRepositoryProvider.repository,
-            AuthRepositoryProvider.repository,
-        )
+    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file))
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
       viewModel.uiState.value.character != null
@@ -612,12 +567,7 @@ class EditFileCharacterTests {
                 """{"version":1,"type":"character","character":{"name":"Elara Moonwhisper","stats":[{"statID":"strength","name":"Strength","value":16}],"actions":[],"hp":{"current":18,"max":24}}}""",
         )
     val repository = FakeWorkspaceRepository(file)
-    val viewModel =
-        EditFileViewModel(
-            repository,
-            GroupRepositoryProvider.repository,
-            AuthRepositoryProvider.repository,
-        )
+    val viewModel = editorViewModelOn(repository)
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
       viewModel.uiState.value.character != null
@@ -697,4 +647,15 @@ class EditFileCharacterTests {
         isHidden: Boolean,
     ): Result<Unit> = error("Not used")
   }
+
+  /**
+   * The editor's ViewModel on [repository]; these tests never open a group file, so the group and
+   * auth repositories are never read.
+   */
+  private fun editorViewModelOn(repository: WorkspaceRepository) =
+      EditFileViewModel(
+          repository,
+          GroupRepositoryProvider.repository,
+          AuthRepositoryProvider.repository,
+      )
 }
