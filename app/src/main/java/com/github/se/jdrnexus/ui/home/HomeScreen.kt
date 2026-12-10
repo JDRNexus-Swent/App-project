@@ -152,7 +152,7 @@ fun HomeScreen(
                     enabled = !logoutRequested.value && uiState.status !is AuthStatus.Loading,
                     modifier = Modifier.testTag(C.Tag.home_logout),
                 ) {
-                  Text("Log out")
+                  Text(stringResource(R.string.home_log_out))
                 }
                 // Landscape only: keeps the group off the screen edge.
                 if (isLandscape) Spacer(Modifier.width(LANDSCAPE_EDGE_INSET))

@@ -1,6 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.editor
 
 import androidx.compose.foundation.layout.Arrangement
@@ -318,7 +319,10 @@ private fun StatRow(
                 .size(40.dp)
                 .testTag(C.Tag.editCharacterRemoveStat(stat.statID)),
     ) {
-      Icon(Icons.Default.Close, contentDescription = "Remove ${stat.name}")
+      Icon(
+          Icons.Default.Close,
+          contentDescription = stringResource(R.string.workspace_remove_description, stat.name),
+      )
     }
   }
 }
@@ -370,7 +374,11 @@ private fun ActionRow(
                     .size(40.dp)
                     .testTag(C.Tag.editCharacterRemoveAction(action.actionID)),
         ) {
-          Icon(Icons.Default.Close, contentDescription = "Remove ${action.name}")
+          Icon(
+              Icons.Default.Close,
+              contentDescription =
+                  stringResource(R.string.workspace_remove_description, action.name),
+          )
         }
       }
       OutlinedTextField(

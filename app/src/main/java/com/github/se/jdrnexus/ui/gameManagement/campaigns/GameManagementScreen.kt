@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -345,7 +346,7 @@ internal fun GameManagementScreenContent(
         GroupLoadState.SignedOut ->
             item {
               Text(
-                  text = "Sign in to manage campaigns.",
+                  text = stringResource(R.string.groups_signed_out),
                   color = colors.secondaryText,
                   modifier = Modifier.padding(vertical = 16.dp),
               )
@@ -402,8 +403,7 @@ internal fun GameManagementScreenContent(
       }
       item {
         Text(
-            text =
-                "Group creation starts a new party. Management and invitations belong only to that group's GameMaster.",
+            text = stringResource(R.string.groups_creation_footnote),
             color = colors.secondaryText,
             fontSize = 10.sp,
             lineHeight = 15.sp,
@@ -542,7 +542,7 @@ private fun GroupHeading(uiState: GameManagementUiState, colors: GameManagementC
   Column(modifier = Modifier.fillMaxWidth()) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Text(
-          text = "Your groups",
+          text = stringResource(R.string.groups_heading),
           color = colors.text,
           fontFamily = FontFamily.Serif,
           fontSize = 27.sp,
@@ -555,9 +555,9 @@ private fun GroupHeading(uiState: GameManagementUiState, colors: GameManagementC
     val subtitle =
         if (uiState.loadState is GroupLoadState.Success) {
           val count = uiState.groups.size
-          "${if (count == 1) "1 group" else "$count groups"} · Your next chapter, together."
+          pluralStringResource(R.plurals.groups_subtitle_count, count, count)
         } else {
-          "Your next chapter, together."
+          stringResource(R.string.groups_subtitle)
         }
     Text(
         text = subtitle,
@@ -592,7 +592,7 @@ private fun SuccessBanner(
         modifier = Modifier.weight(1f).padding(start = 8.dp),
     )
     TextButton(onClick = onDismiss, contentPadding = PaddingValues(horizontal = 6.dp)) {
-      Text("Dismiss", color = colors.secondaryText, fontSize = 10.sp)
+      Text(stringResource(R.string.common_dismiss), color = colors.secondaryText, fontSize = 10.sp)
     }
   }
 }
@@ -611,7 +611,7 @@ private fun GroupLoadingCard(colors: GameManagementColors) {
       verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Text(
-        "Your groups",
+        stringResource(R.string.groups_heading),
         color = colors.text,
         fontFamily = FontFamily.Serif,
         fontSize = 21.sp,
@@ -622,8 +622,12 @@ private fun GroupLoadingCard(colors: GameManagementColors) {
         modifier = Modifier.size(30.dp),
         strokeWidth = 2.dp,
     )
-    Text("Loading your groups...", color = colors.text, fontSize = 12.sp)
-    Text("Gathering your parties and memberships.", color = colors.secondaryText, fontSize = 11.sp)
+    Text(stringResource(R.string.groups_loading_title), color = colors.text, fontSize = 12.sp)
+    Text(
+        stringResource(R.string.groups_loading_hint),
+        color = colors.secondaryText,
+        fontSize = 11.sp,
+    )
   }
 }
 
@@ -654,7 +658,7 @@ private fun GroupLoadError(
         fontSize = 12.sp,
     )
     OutlinedActionButton(
-        label = "Retry loading",
+        label = stringResource(R.string.groups_retry_loading),
         colors = colors,
         onClick = onRetry,
     )
@@ -682,19 +686,19 @@ private fun EmptyGroupsCard(
   ) {
     Icon(Icons.Filled.Person, contentDescription = null, tint = colors.accent)
     Text(
-        "Your party awaits",
+        stringResource(R.string.groups_empty_title),
         color = colors.text,
         fontFamily = FontFamily.Serif,
         fontSize = 23.sp,
         letterSpacing = 1.sp,
     )
     Text(
-        "You don't belong to any groups yet. Create one to begin your shared story.",
+        stringResource(R.string.groups_empty_hint),
         color = colors.secondaryText,
         fontSize = 12.sp,
     )
     PrimaryActionButton(
-        label = "Create your first group",
+        label = stringResource(R.string.groups_create_first),
         colors = colors,
         onClick = onCreateGroup,
         enabled = createEnabled,
@@ -730,7 +734,7 @@ internal fun CreateGroupButton(
         modifier = Modifier.size(18.dp),
     )
     Spacer(Modifier.width(8.dp))
-    Text("Create a new group", fontWeight = FontWeight.Medium)
+    Text(stringResource(R.string.groups_create_new), fontWeight = FontWeight.Medium)
   }
 }
 
@@ -807,7 +811,7 @@ internal fun CampaignGroupCard(
         )
         Spacer(Modifier.weight(1f))
         Text(
-            "Your group",
+            stringResource(R.string.groups_card_label),
             color = colors.secondaryText,
             fontSize = 10.sp,
             modifier = Modifier.campaignCardHighlight(null, highlighted, colors),
@@ -824,7 +828,8 @@ internal fun CampaignGroupCard(
           modifier = Modifier.padding(top = 7.dp).campaignCardHighlight(null, highlighted, colors),
       )
       val memberCount = group.participantIds.size
-      val members = if (memberCount == 1) "1 member" else "$memberCount members"
+      val members =
+          pluralStringResource(R.plurals.group_management_member_count, memberCount, memberCount)
       Row(
           verticalAlignment = Alignment.CenterVertically,
           modifier =
@@ -1172,7 +1177,7 @@ private fun CreateGroupDialog(
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = "Create a group",
+            text = stringResource(R.string.groups_dialog_title),
             color = colors.text,
             fontFamily = FontFamily.Serif,
             fontSize = 23.sp,
@@ -1180,15 +1185,19 @@ private fun CreateGroupDialog(
             modifier = Modifier.weight(1f),
         )
         IconButton(onClick = onDismiss, enabled = !uiState.isCreatingGroup) {
-          Icon(Icons.Filled.Close, contentDescription = "Close", tint = colors.secondaryText)
+          Icon(
+              Icons.Filled.Close,
+              contentDescription = stringResource(R.string.common_close),
+              tint = colors.secondaryText,
+          )
         }
       }
       Text(
-          "Gather your party. You'll be the GameMaster of this new group.",
+          stringResource(R.string.groups_dialog_subtitle),
           color = colors.secondaryText,
           fontSize = 12.sp,
       )
-      Text("Group name · Required", color = colors.text, fontSize = 11.sp)
+      Text(stringResource(R.string.groups_dialog_name_label), color = colors.text, fontSize = 11.sp)
       if (showRequiredError) {
         Text(
             stringResource(R.string.groups_create_name_required),
@@ -1203,14 +1212,14 @@ private fun CreateGroupDialog(
             onNameChanged(it)
           },
           enabled = !uiState.isCreatingGroup,
-          placeholder = { Text("Name your adventuring party") },
+          placeholder = { Text(stringResource(R.string.groups_dialog_name_placeholder)) },
           singleLine = true,
           shape = RoundedCornerShape(10.dp),
           keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
           isError = showRequiredError || isFailure,
           supportingText = {
             if (!showRequiredError) {
-              Text("Choose a name your party will recognize.", color = colors.secondaryText)
+              Text(stringResource(R.string.groups_dialog_name_hint), color = colors.secondaryText)
             }
           },
           colors = fieldColors,
@@ -1244,7 +1253,11 @@ private fun CreateGroupDialog(
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.create_group_description),
       )
       if (uiState.isCreatingGroup) {
-        Text("Creating your group. Please wait...", color = colors.secondaryText, fontSize = 11.sp)
+        Text(
+            stringResource(R.string.groups_dialog_creating_wait),
+            color = colors.secondaryText,
+            fontSize = 11.sp,
+        )
       }
       if (isFailure && uiState.createError == CreateGroupError.NOT_SIGNED_IN) {
         // Retrying can't fix a signed-out user, so don't suggest checking the connection.
@@ -1287,16 +1300,16 @@ private fun CreateGroupDialog(
               strokeWidth = 2.dp,
           )
           Spacer(Modifier.width(8.dp))
-          Text("Creating...")
+          Text(stringResource(R.string.groups_dialog_creating))
         } else {
           if (isFailure) {
             Icon(Icons.Filled.Settings, null, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Retry creation")
+            Text(stringResource(R.string.groups_dialog_retry))
           } else {
             Icon(Icons.Filled.Add, null, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Create group")
+            Text(stringResource(R.string.groups_dialog_create))
           }
         }
       }
@@ -1305,7 +1318,7 @@ private fun CreateGroupDialog(
           enabled = !uiState.isCreatingGroup,
           modifier = Modifier.align(Alignment.CenterHorizontally),
       ) {
-        Text("Cancel", color = colors.secondaryText, fontSize = 11.sp)
+        Text(stringResource(R.string.common_cancel), color = colors.secondaryText, fontSize = 11.sp)
       }
     }
   }
