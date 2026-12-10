@@ -1555,13 +1555,22 @@ class MapViewModelTest {
   }
 
   @Test
-  fun anyOtherFailureShowsTheRetryErrorAndAllowsARetry() = runTest {
+  fun anyOtherFailureShowsTheRetryError() = runTest {
     val viewModel = joinViewModel()
     joinGroups.joinResult = Result.failure(MapJoinException(MapJoinError.NETWORK))
 
     viewModel.joinSelectedGame()
     advanceUntilIdle()
+
     assertEquals(MapJoinError.NETWORK, viewModel.uiState.value.join.error)
+  }
+
+  @Test
+  fun aFailedJoinCanBeRetried() = runTest {
+    val viewModel = joinViewModel()
+    joinGroups.joinResult = Result.failure(MapJoinException(MapJoinError.NETWORK))
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
 
     joinGroups.joinResult = Result.success(Unit)
     viewModel.joinSelectedGame()
@@ -1696,19 +1705,26 @@ class MapViewModelTest {
   }
 
   @Test
-  fun theJoinErrorClearsWhenTheDetailsCloseOrAnotherGameIsSelected() = runTest {
+  fun theJoinErrorClearsWhenTheDetailsClose() = runTest {
     val viewModel = joinViewModel()
     joinGroups.joinResult = Result.failure(MapJoinException(MapJoinError.NETWORK))
-
     viewModel.joinSelectedGame()
     advanceUntilIdle()
+
     viewModel.onDetailsOpenChange(false)
-    assertNull(viewModel.uiState.value.join.error)
 
-    viewModel.onDetailsOpenChange(true)
+    assertNull(viewModel.uiState.value.join.error)
+  }
+
+  @Test
+  fun theJoinErrorClearsWhenAnotherGameIsSelected() = runTest {
+    val viewModel = joinViewModel()
+    joinGroups.joinResult = Result.failure(MapJoinException(MapJoinError.NETWORK))
     viewModel.joinSelectedGame()
     advanceUntilIdle()
+
     viewModel.selectGame("full")
+
     assertNull(viewModel.uiState.value.join.error)
   }
 

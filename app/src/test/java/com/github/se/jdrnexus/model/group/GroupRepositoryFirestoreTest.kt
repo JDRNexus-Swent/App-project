@@ -1186,19 +1186,29 @@ class GroupRepositoryFirestoreTest {
     assertEquals(0L, storedSeats("map_sessions/$MAP_GROUP_ID", "availableSeats"))
   }
 
-  /** A group without a listing, or whose session has started, refuses the join with UNAVAILABLE. */
+  /** A group without a listing refuses the join with UNAVAILABLE and nothing changes. */
   @Test
-  fun joinGroupFromMapFailsWithUnavailableWithoutAListingOrOnceStarted() = runBlocking {
-    seedMapGroup(listed = false)
-    val unlisted = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, JOINER_ID)
+  fun joinGroupFromMapFailsWithUnavailableWithoutAListing() = runBlocking {
+    seedMapGroup(seats = 2, listed = false)
 
+    val result = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, JOINER_ID)
+
+    assertEquals(MapJoinError.UNAVAILABLE, (result.exceptionOrNull() as? MapJoinException)?.error)
+    assertEquals(listOf(GM_ID), storedParticipants())
+    assertEquals(2L, storedSeats("campaign_groups/$MAP_GROUP_ID/sessions/next", "freeSeats"))
+  }
+
+  /** A listing whose session has started refuses the join with UNAVAILABLE and nothing changes. */
+  @Test
+  fun joinGroupFromMapFailsWithUnavailableOnceTheSessionStarted() = runBlocking {
     seedMapGroup(seats = 2, dateTime = Timestamp(Timestamp.now().seconds - ONE_DAY_SECONDS, 0))
-    val started = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, JOINER_ID)
 
-    assertEquals(MapJoinError.UNAVAILABLE, (unlisted.exceptionOrNull() as? MapJoinException)?.error)
-    assertEquals(MapJoinError.UNAVAILABLE, (started.exceptionOrNull() as? MapJoinException)?.error)
+    val result = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, JOINER_ID)
+
+    assertEquals(MapJoinError.UNAVAILABLE, (result.exceptionOrNull() as? MapJoinException)?.error)
     assertEquals(listOf(GM_ID), storedParticipants())
     assertEquals(2L, storedSeats("map_sessions/$MAP_GROUP_ID", "availableSeats"))
+    assertEquals(2L, storedSeats("campaign_groups/$MAP_GROUP_ID/sessions/next", "freeSeats"))
   }
 
   /** A member who joins again succeeds and takes no seat. */

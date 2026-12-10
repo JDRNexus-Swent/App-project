@@ -380,9 +380,8 @@ class MapScreenTest {
   }
 
   @Test
-  fun theGroupJoinedPopupNamesTheGroupAndGameMasterAndBackToMapClosesIt() {
-    val mapVM = FakeMapVM(MapUiState(join = MapJoinUiState(joinedGame = SUNKEN_CROWN)))
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+  fun theGroupJoinedPopupNamesTheGroupAndGameMaster() {
+    showGroupJoinedPopup()
 
     composeTestRule.onNodeWithTag(C.Tag.group_joined_dialog).assertIsDisplayed()
     composeTestRule.onNodeWithText("Your next chapter awaits.").assertIsDisplayed()
@@ -392,10 +391,24 @@ class MapScreenTest {
             "You've joined The Sunken Crown. Find the group in Campaigns and get ready for " +
                 "your session with GM Alex."
         )
+  }
+
+  @Test
+  fun backToMapClosesTheGroupJoinedPopup() {
+    val mapVM = showGroupJoinedPopup()
+
     composeTestRule.onNodeWithTag(C.Tag.group_joined_back).performClick()
+
+    assertEquals(1, mapVM.joinedDismissals)
+  }
+
+  @Test
+  fun theCloseButtonClosesTheGroupJoinedPopup() {
+    val mapVM = showGroupJoinedPopup()
+
     composeTestRule.onNodeWithTag(C.Tag.group_joined_close).performClick()
 
-    assertEquals(2, mapVM.joinedDismissals)
+    assertEquals(1, mapVM.joinedDismissals)
   }
 
   @Test
@@ -511,6 +524,13 @@ class MapScreenTest {
     override suspend fun markSeen(topic: String) {
       seenTopics += topic
     }
+  }
+
+  /** Draws the Map with the "Group joined" popup open for The Sunken Crown. */
+  private fun showGroupJoinedPopup(): FakeMapVM {
+    val mapVM = FakeMapVM(MapUiState(join = MapJoinUiState(joinedGame = SUNKEN_CROWN)))
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    return mapVM
   }
 
   /** Draws the Map with [game] selected and its details popup open. */
