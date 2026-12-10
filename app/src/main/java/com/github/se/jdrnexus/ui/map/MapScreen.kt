@@ -15,11 +15,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -70,6 +68,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -165,9 +164,7 @@ fun MapScreen(
       topBar = { OfflineBanner(Modifier.statusBarsPadding()) },
       bottomBar = { ScreenBottomBar(selectedTab = MAP_TAB, onTabSelected = onTabSelected) },
   ) { innerPadding ->
-    // enableEdgeToEdge() keeps the window from resizing for the keyboard. Consuming the bars'
-    // padding lets the bottom overlay's imePadding add only the keyboard part above them.
-    Box(modifier = Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
+    Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
       MapLayer(
           uiState = uiState,
           onSelectGame = mapVM::selectGame,
@@ -199,9 +196,6 @@ fun MapScreen(
           modifier =
               Modifier.align(Alignment.BottomCenter)
                   .fillMaxWidth()
-                  // Keeps the status and game card above the keyboard. Measured after it, so the
-                  // map's bottom padding (logo and camera centre) ignores the keyboard.
-                  .imePadding()
                   .onSizeChanged { bottomOverlayHeight = with(density) { it.height.toDp() } }
                   .padding(OverlayInset),
       )
@@ -446,6 +440,12 @@ internal fun MapSearchBar(
     modifier: Modifier = Modifier,
 ) {
   val colors = MaterialTheme.colorScheme
+  val keyboardController = LocalSoftwareKeyboardController.current
+  // Hides the keyboard so the search status in MapBottomOverlay is not covered by it.
+  val search = {
+    keyboardController?.hide()
+    onSearch()
+  }
 
   MapPanel(modifier = modifier) {
     Column(
@@ -460,7 +460,7 @@ internal fun MapSearchBar(
             label = { Text(stringResource(R.string.map_search_city_label)) },
             leadingIcon = {
               IconButton(
-                  onClick = onSearch,
+                  onClick = search,
                   modifier = Modifier.testTag(C.Tag.map_city_search_button),
               ) {
                 Icon(
@@ -472,7 +472,7 @@ internal fun MapSearchBar(
             },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+            keyboardActions = KeyboardActions(onSearch = { search() }),
             colors =
                 OutlinedTextFieldDefaults.colors(
                     focusedTextColor = colors.onSurface,
