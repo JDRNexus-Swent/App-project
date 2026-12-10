@@ -418,7 +418,7 @@
     <string name="group_management_load_failed">Couldn\'t load the group.</string>
     <string name="group_management_remove_failed">Couldn\'t remove the player. Try again.</string>
     <string name="group_management_delete_failed">Couldn\'t delete the group. Try again.</string>
-    <string name="group_management_needs_connection">The connection was lost. Try again.</string>
+    <string name="group_management_finishes_online">The connection was lost. The change is saved on this device and will finish once you are back online.</string>
     <string name="group_management_too_many_documents">Too many shared documents to update at once. Remove some of them from the group, then try again. Nothing was changed.</string>
     <string name="group_management_edit_description">Edit description</string>
     <string name="group_management_save">Save</string>

@@ -42,8 +42,10 @@ import kotlinx.coroutines.launch
  * error is [GroupManagementError.LOAD_FAILED] and [retry] follows it again.
  *
  * Removing a player and deleting the group need the server: while [connectivityRepository] reports
- * the device offline they make no request and fail with [GroupManagementError.NEEDS_CONNECTION], as
- * they do when the connection drops during the request.
+ * the device offline they make no request and fail with [GroupManagementError.NEEDS_CONNECTION]. If
+ * the connection drops during the request, the error says whether the change was already saved on
+ * the device, where Firestore keeps it until it can send it
+ * ([GroupManagementError.FINISHES_ONLINE]), or not ([GroupManagementError.NEEDS_CONNECTION]).
  */
 class GroupManagementViewModel(
     private val groupId: String,
@@ -108,13 +110,19 @@ class GroupManagementViewModel(
 
   override fun removeMember(uid: String) {
     if (_uiState.value.members.none { !it.isGameMaster && it.uid == uid }) return
-    runAction(GroupManagementError.REMOVE_FAILED) {
+    runAction(
+        GroupManagementError.REMOVE_FAILED,
+        savedOnDevice = { currentGroup?.participantIds?.contains(uid) == false },
+    ) {
       groupRepository.removeUserFromGroup(groupId, uid)
     }
   }
 
   override fun deleteGroup() =
-      runAction(GroupManagementError.DELETE_FAILED) {
+      runAction(
+          GroupManagementError.DELETE_FAILED,
+          savedOnDevice = { _uiState.value.isGroupDeleted },
+      ) {
         groupRepository.deleteGroup(groupId).onSuccess {
           _uiState.update { it.copy(isGroupDeleted = true) }
         }
@@ -213,8 +221,18 @@ class GroupManagementViewModel(
    * [TooManyDocumentsException], or [GroupManagementError.NEEDS_CONNECTION] if the device is, or
    * goes, offline. The check and the flag are set on the main thread before launching, so two taps
    * in the same frame start one action only.
+   *
+   * @param savedOnDevice Whether the group, as Firestore shows it on this device, already has the
+   *   change. A batch is applied there as soon as it is committed, before the server answers: if
+   *   the connection then drops, Firestore still sends it later, so the error is
+   *   [GroupManagementError.FINISHES_ONLINE]. A transaction is never kept for later, so an action
+   *   that uses one keeps the default.
    */
-  private fun runAction(failure: GroupManagementError, action: suspend () -> Result<Unit>) {
+  private fun runAction(
+      failure: GroupManagementError,
+      savedOnDevice: () -> Boolean = { false },
+      action: suspend () -> Result<Unit>,
+  ) {
     val state = _uiState.value
     if (!state.canManage || state.isWorking) return
     _uiState.update { it.copy(isWorking = true, error = null) }
@@ -230,7 +248,9 @@ class GroupManagementViewModel(
       val error =
           when (outcome) {
             null -> null
-            is OfflineException -> GroupManagementError.NEEDS_CONNECTION
+            is OfflineException ->
+                if (savedOnDevice()) GroupManagementError.FINISHES_ONLINE
+                else GroupManagementError.NEEDS_CONNECTION
             is TooManyDocumentsException -> GroupManagementError.TOO_MANY_DOCUMENTS
             else -> failure
           }

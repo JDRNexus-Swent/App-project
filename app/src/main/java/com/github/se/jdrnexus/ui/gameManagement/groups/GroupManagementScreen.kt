@@ -141,7 +141,13 @@ fun GroupManagementScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
               Text(
                   stringResource(error.messageId()),
-                  color = MaterialTheme.colorScheme.error,
+                  // A change that finishes once back online is news, not a failure.
+                  color =
+                      if (error == GroupManagementError.FINISHES_ONLINE) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                      } else {
+                        MaterialTheme.colorScheme.error
+                      },
                   modifier = Modifier.weight(1f).testTag(C.Tag.group_management_error),
               )
               if (error == GroupManagementError.LOAD_FAILED) {
@@ -429,5 +435,6 @@ private fun GroupManagementError.messageId(): Int =
       GroupManagementError.DELETE_FAILED -> R.string.group_management_delete_failed
       GroupManagementError.TOO_MANY_DOCUMENTS -> R.string.group_management_too_many_documents
       GroupManagementError.EDIT_FAILED -> R.string.group_management_edit_failed
-      GroupManagementError.NEEDS_CONNECTION -> R.string.group_management_needs_connection
+      GroupManagementError.NEEDS_CONNECTION -> R.string.connection_lost
+      GroupManagementError.FINISHES_ONLINE -> R.string.group_management_finishes_online
     }

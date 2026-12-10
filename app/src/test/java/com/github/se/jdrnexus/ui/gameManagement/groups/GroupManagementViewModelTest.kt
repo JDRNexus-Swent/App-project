@@ -285,6 +285,58 @@ class GroupManagementViewModelTest {
   }
 
   @Test
+  fun losingTheConnectionAfterARemovalIsSavedOnTheDeviceSaysItWillFinishOnline() = runTest {
+    val connectivity = FakeConnectivityRepository(isOnline = true)
+    val viewModel = viewModel(connectivity = connectivity)
+    advanceUntilIdle()
+    groups.savesOnDeviceFirst = true
+    groups.gate = CompletableDeferred()
+    viewModel.removeMember("p1")
+    runCurrent()
+
+    connectivity.online.value = false
+    runCurrent()
+
+    assertEquals(GroupManagementError.FINISHES_ONLINE, viewModel.state.error)
+    assertFalse(viewModel.state.isWorking)
+    assertEquals(listOf("gm", "p2"), viewModel.state.members.map { it.uid })
+  }
+
+  @Test
+  fun losingTheConnectionBeforeARemovalIsSavedSaysTheConnectionWasLost() = runTest {
+    val connectivity = FakeConnectivityRepository(isOnline = true)
+    val viewModel = viewModel(connectivity = connectivity)
+    advanceUntilIdle()
+    // The removal still waits for the server before anything changes, like its first read.
+    groups.gate = CompletableDeferred()
+    viewModel.removeMember("p1")
+    runCurrent()
+
+    connectivity.online.value = false
+    runCurrent()
+
+    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
+    assertEquals(listOf("gm", "p1", "p2"), viewModel.state.members.map { it.uid })
+  }
+
+  @Test
+  fun losingTheConnectionAfterADeletionIsSavedOnTheDeviceSaysItWillFinishOnline() = runTest {
+    val connectivity = FakeConnectivityRepository(isOnline = true)
+    val viewModel = viewModel(connectivity = connectivity)
+    advanceUntilIdle()
+    groups.savesOnDeviceFirst = true
+    groups.gate = CompletableDeferred()
+    viewModel.deleteGroup()
+    runCurrent()
+
+    connectivity.online.value = false
+    runCurrent()
+
+    assertEquals(GroupManagementError.FINISHES_ONLINE, viewModel.state.error)
+    assertTrue(viewModel.state.isGroupDeleted)
+  }
+
+  @Test
   fun isOnlineFollowsTheConnection() = runTest {
     val connectivity = FakeConnectivityRepository(isOnline = true)
     val viewModel = viewModel(connectivity = connectivity)
@@ -614,6 +666,11 @@ class GroupManagementViewModelTest {
     var nextResult: Result<Unit> = Result.success(Unit)
     /** When set, each removal, deletion or update waits for it before returning. */
     var gate: CompletableDeferred<Unit>? = null
+    /**
+     * When true, a removal or a deletion changes [group] before waiting for [gate], as a Firestore
+     * batch is applied on the device before the server answers.
+     */
+    var savesOnDeviceFirst = false
 
     /** How many times the group was subscribed to, each like a new Firestore listener. */
     var flowCalls = 0
@@ -625,7 +682,7 @@ class GroupManagementViewModelTest {
 
     override suspend fun removeUserFromGroup(groupId: String, userId: String): Result<Unit> {
       removed += userId
-      return finish {
+      return finish(savedOnDeviceFirst = savesOnDeviceFirst) {
         group.value = group.value?.let { it.copy(participantIds = it.participantIds - userId) }
       }
     }
@@ -640,12 +697,16 @@ class GroupManagementViewModelTest {
 
     override suspend fun deleteGroup(groupId: String): Result<Unit> {
       deleteCalls++
-      return finish { group.value = null }
+      return finish(savedOnDeviceFirst = savesOnDeviceFirst) { group.value = null }
     }
 
-    private suspend fun finish(onSuccess: () -> Unit): Result<Unit> {
+    private suspend fun finish(
+        savedOnDeviceFirst: Boolean = false,
+        onSuccess: () -> Unit,
+    ): Result<Unit> {
+      if (savedOnDeviceFirst) onSuccess()
       gate?.await()
-      return nextResult.onSuccess { onSuccess() }
+      return nextResult.onSuccess { if (!savedOnDeviceFirst) onSuccess() }
     }
   }
 
