@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
@@ -24,20 +26,25 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.R
+import com.github.se.jdrnexus.model.group.MapJoinError
+import com.github.se.jdrnexus.model.help.HelpSeenRepository
+import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
+import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.theme.LightColorScheme
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,6 +57,12 @@ class MapScreenTest {
 
   private val context = ApplicationProvider.getApplicationContext<Application>()
 
+  @Before
+  fun markMapHelpSeen() = runBlocking {
+    // The Map opens its help by itself on the first visit; these tests start past it.
+    HelpSeenRepositorySharedPreferences(context).markSeen(MAP_HELP_TOPIC)
+  }
+
   // ============ Search and filters ============
 
   @Test
@@ -60,15 +73,9 @@ class MapScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.map_city_search_field).performTextInput("Lausanne")
     composeTestRule.onNodeWithTag(C.Tag.map_city_search_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.map_filters_toggle).performClick()
-    composeTestRule
-        .onNodeWithTag(C.Tag.map_game_system_filter)
-        .performTextInput("Dungeons & Dragons")
     composeTestRule.onNodeWithTag(C.Tag.map_available_seats_filter).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.map_apply_filters).performClick()
 
     assertEquals("Lausanne", mapVM.searchedCity)
-    assertEquals(1, mapVM.applyRequests)
-    assertEquals("Dungeons & Dragons", mapVM.uiState.value.filters.gameSystem)
     assertEquals(true, mapVM.uiState.value.filters.onlyGamesWithAvailableSeats)
   }
 
@@ -93,12 +100,12 @@ class MapScreenTest {
   fun filterPanelFollowsViewModelState() {
     val mapVM = FakeMapVM(MapUiState(filtersExpanded = true))
     composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
-    composeTestRule.onNodeWithTag(C.Tag.map_game_system_filter).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.map_available_seats_filter).assertIsDisplayed()
 
     composeTestRule.onNodeWithTag(C.Tag.map_filters_toggle).performClick()
 
     assertEquals(false, mapVM.uiState.value.filtersExpanded)
-    composeTestRule.onAllNodesWithTag(C.Tag.map_game_system_filter).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.map_available_seats_filter).assertCountEquals(0)
   }
 
   @Test
@@ -126,19 +133,6 @@ class MapScreenTest {
     assertEquals("", mapVM.searchedCity)
   }
 
-  @Test
-  fun clearingGameSystemFilterMatchesAnySystem() {
-    val mapVM =
-        FakeMapVM(
-            MapUiState(filtersExpanded = true, filters = MapFilters(gameSystem = "Pathfinder"))
-        )
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
-
-    composeTestRule.onNodeWithTag(C.Tag.map_game_system_filter).performTextClearance()
-
-    assertEquals(null, mapVM.uiState.value.filters.gameSystem)
-  }
-
   // ============ Status and retry ============
 
   @Test
@@ -160,17 +154,47 @@ class MapScreenTest {
                     MapStatus(
                         MapOperation.GAMES,
                         MapStatusType.ERROR,
-                        "Network unavailable",
+                        MapMessage.GAMES_LOAD_FAILED,
                         canRetry = true,
                     ),
             )
         )
     composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
 
-    composeTestRule.onNodeWithText("Network unavailable").assertIsDisplayed()
+    statusMessage().assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.map_retry).performClick()
 
     assertEquals(2, mapVM.loadRequests)
+  }
+
+  @Test
+  fun everyStatusMessageShowsItsSentence() {
+    val sentences =
+        mapOf(
+            MapMessage.CITY_NAME_REQUIRED to "Enter a city name.",
+            MapMessage.CITY_NOT_FOUND to "City not found.",
+            MapMessage.NO_GAMES to "No public games near here.",
+            MapMessage.NO_GAMES_MATCH_FILTERS to "No games match your filters.",
+            MapMessage.PERMISSION_DENIED to "Location permission was denied.",
+            MapMessage.CITY_SEARCH_FAILED to
+                "Unable to search for this city. Check your connection and try again.",
+            MapMessage.GAMES_LOAD_FAILED to
+                "Unable to load games. Check your connection and try again.",
+            MapMessage.DEVICE_LOCATION_FAILED to "Unable to get your location. Try again.",
+            MapMessage.LOCATION_PROVIDERS_DISABLED to
+                "Enable device location to find nearby games.",
+            MapMessage.LOCATION_UNAVAILABLE to "Device location is unavailable. Try again.",
+        )
+    // A new MapMessage value must get its sentence checked here too.
+    assertEquals(MapMessage.entries.toSet(), sentences.keys)
+    val mapVM = FakeMapVM()
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+
+    sentences.forEach { (message, sentence) ->
+      mapVM.state.value =
+          MapUiState(status = MapStatus(MapOperation.GAMES, MapStatusType.ERROR, message))
+      statusMessage().assertTextEquals(sentence)
+    }
   }
 
   @Test
@@ -210,11 +234,9 @@ class MapScreenTest {
 
   @Test
   fun selectedGameDetailsUseViewModelData() {
-    val mapVM = FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGame = SUNKEN_CROWN))
-    var viewedGameId: String? = null
-    composeTestRule.setContent {
-      SampleAppTheme { MapScreen(mapVM, onViewGameDetails = { viewedGameId = it }) }
-    }
+    val mapVM =
+        FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGameId = SUNKEN_CROWN.id))
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
 
     composeTestRule.onNodeWithTag(C.Tag.map_selected_game_title).assertIsDisplayed()
     composeTestRule.onNodeWithText("The Sunken Crown").assertIsDisplayed()
@@ -228,7 +250,181 @@ class MapScreenTest {
         .onNodeWithText(context.getString(R.string.map_distance_from_you, 3.5))
         .assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.map_view_game_details).performClick()
-    assertEquals("session-1", viewedGameId)
+    assertEquals(listOf(true), mapVM.detailsOpenChanges)
+  }
+
+  @Test
+  fun viewGameDetailsOpensThePopupOfTheSelectedGame() {
+    val mapVM =
+        openDetailsFor(SUNKEN_CROWN.copy(description = "A drowned city.", placeName = "EPFL"))
+
+    composeTestRule.onNodeWithTag(C.Tag.game_details_dialog).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.game_details_place)
+        .assertTextEquals("EPFL · " + context.getString(R.string.map_distance_from_you, 3.5))
+    composeTestRule
+        .onNodeWithTag(C.Tag.game_details_description)
+        .assertTextEquals("A drowned city.")
+    composeTestRule.onAllNodesWithTag(C.Tag.game_details_member).assertCountEquals(0)
+    composeTestRule.onNodeWithTag(C.Tag.game_details_close).performClick()
+
+    assertEquals(listOf(false), mapVM.detailsOpenChanges)
+  }
+
+  @Test
+  fun theDetailsOfAnOwnSessionSayTheUserIsAMember() {
+    openDetailsFor(SUNKEN_CROWN.copy(isOwnGroup = true))
+
+    composeTestRule.onNodeWithTag(C.Tag.game_details_member).assertIsDisplayed()
+  }
+
+  // ============ Joining from the details ============
+
+  // The details popup of [game] open, with [join] as the join state.
+  private fun setDetailsContent(
+      game: MapGameUiModel = SUNKEN_CROWN,
+      join: MapJoinUiState = MapJoinUiState(),
+      online: Boolean = true,
+  ): FakeMapVM {
+    val mapVM =
+        FakeMapVM(
+            MapUiState(
+                games = listOf(game),
+                selectedGameId = game.id,
+                isDetailsOpen = true,
+                join = join,
+            )
+        )
+    mapVM.isOnline.value = online
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    return mapVM
+  }
+
+  @Test
+  fun anotherGroupsDetailsShowTheJoinButtonWhichJoins() {
+    val mapVM = setDetailsContent()
+
+    composeTestRule.onNodeWithText("Is this your kind of adventure?").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.map_join_button)
+        .assertTextEquals("Join group")
+        .assertIsEnabled()
+        .performClick()
+
+    assertEquals(1, mapVM.joinRequests)
+  }
+
+  @Test
+  fun anOwnGroupsDetailsHaveNoJoinButton() {
+    setDetailsContent(game = SUNKEN_CROWN.copy(isOwnGroup = true))
+
+    composeTestRule.onAllNodesWithTag(C.Tag.map_join_button).assertCountEquals(0)
+    composeTestRule.onAllNodesWithText("Is this your kind of adventure?").assertCountEquals(0)
+  }
+
+  @Test
+  fun aGameWithoutSeatsHasADisabledNoSeatsLeftButton() {
+    setDetailsContent(game = SUNKEN_CROWN.copy(availableSeats = 0))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.map_join_button)
+        .assertTextEquals("No seats left")
+        .assertIsNotEnabled()
+  }
+
+  @Test
+  fun anUnavailableGameHasADisabledJoinButton() {
+    setDetailsContent(join = MapJoinUiState(unavailableGameIds = setOf(SUNKEN_CROWN.id)))
+
+    composeTestRule.onNodeWithTag(C.Tag.map_join_button).assertIsNotEnabled()
+  }
+
+  @Test
+  fun offlineTheJoinButtonIsDisabledWithTheConnectionHint() {
+    setDetailsContent(online = false)
+
+    composeTestRule.onNodeWithTag(C.Tag.map_join_button).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.map_join_needs_connection).assertIsDisplayed()
+  }
+
+  @Test
+  fun whileJoiningTheJoinButtonIsDisabled() {
+    setDetailsContent(join = MapJoinUiState(isJoining = true))
+
+    composeTestRule.onNodeWithTag(C.Tag.map_join_button).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.map_join_progress).assertIsDisplayed()
+  }
+
+  @Test
+  fun whileJoiningTheCloseButtonIsDisabled() {
+    setDetailsContent(join = MapJoinUiState(isJoining = true))
+
+    composeTestRule.onNodeWithTag(C.Tag.game_details_close).assertIsNotEnabled()
+  }
+
+  @Test
+  fun eachJoinErrorShowsItsMessage() {
+    val mapVM = setDetailsContent()
+
+    val expected =
+        mapOf(
+            MapJoinError.FULL to "This game just filled up.",
+            MapJoinError.UNAVAILABLE to "This session is no longer available.",
+            MapJoinError.NETWORK to "Couldn't join. Try again.",
+            MapJoinError.NOT_SIGNED_IN to "Couldn't join. Try again.",
+        )
+    expected.forEach { (error, text) ->
+      mapVM.update { it.copy(join = MapJoinUiState(error = error)) }
+      composeTestRule.onNodeWithTag(C.Tag.map_join_error).assertTextEquals(text)
+    }
+  }
+
+  @Test
+  fun theGroupJoinedPopupNamesTheGroupAndGameMaster() {
+    showGroupJoinedPopup()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_joined_dialog).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Your next chapter awaits.").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.group_joined_message)
+        .assertTextEquals(
+            "You've joined The Sunken Crown. Find the group in Campaigns and get ready for " +
+                "your session with GM Alex."
+        )
+  }
+
+  @Test
+  fun backToMapClosesTheGroupJoinedPopup() {
+    val mapVM = showGroupJoinedPopup()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_joined_back).performClick()
+
+    assertEquals(1, mapVM.joinedDismissals)
+  }
+
+  @Test
+  fun theCloseButtonClosesTheGroupJoinedPopup() {
+    val mapVM = showGroupJoinedPopup()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_joined_close).performClick()
+
+    assertEquals(1, mapVM.joinedDismissals)
+  }
+
+  @Test
+  fun withoutADistanceTheDetailsShowOnlyThePlace() {
+    openDetailsFor(SUNKEN_CROWN.copy(placeName = "EPFL", distanceKm = null))
+
+    composeTestRule.onNodeWithTag(C.Tag.game_details_place).assertTextEquals("EPFL")
+  }
+
+  @Test
+  fun withoutAPlaceTheDetailsShowOnlyTheDistance() {
+    openDetailsFor(SUNKEN_CROWN.copy(placeName = "  "))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.game_details_place)
+        .assertTextEquals(context.getString(R.string.map_distance_from_you, 3.5))
   }
 
   @Test
@@ -237,7 +433,7 @@ class MapScreenTest {
         FakeMapVM(
             MapUiState(
                 games = listOf(SUNKEN_CROWN),
-                selectedGame = SUNKEN_CROWN,
+                selectedGameId = SUNKEN_CROWN.id,
                 searchedCity = MapCoordinates(46.2044, 6.1432, label = "Geneva"),
             )
         )
@@ -257,7 +453,7 @@ class MapScreenTest {
         FakeMapVM(
             MapUiState(
                 games = listOf(SUNKEN_CROWN),
-                selectedGame = SUNKEN_CROWN,
+                selectedGameId = SUNKEN_CROWN.id,
                 searchedCity = MapCoordinates(46.2044, 6.1432),
             )
         )
@@ -272,7 +468,7 @@ class MapScreenTest {
   @Test
   fun singleOpenSeatIsWrittenInSingular() {
     val game = SUNKEN_CROWN.copy(availableSeats = 1)
-    val mapVM = FakeMapVM(MapUiState(games = listOf(game), selectedGame = game))
+    val mapVM = FakeMapVM(MapUiState(games = listOf(game), selectedGameId = game.id))
     composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
 
     composeTestRule.onNodeWithText("1 seat open").assertIsDisplayed()
@@ -281,7 +477,7 @@ class MapScreenTest {
   @Test
   fun aSessionOfTheUsersGroupSaysSo() {
     val own = SUNKEN_CROWN.copy(isOwnGroup = true)
-    val mapVM = FakeMapVM(MapUiState(games = listOf(own), selectedGame = own))
+    val mapVM = FakeMapVM(MapUiState(games = listOf(own), selectedGameId = own.id))
     composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
 
     composeTestRule
@@ -294,7 +490,8 @@ class MapScreenTest {
 
   @Test
   fun aPublicSessionIsANearbyAdventure() {
-    val mapVM = FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGame = SUNKEN_CROWN))
+    val mapVM =
+        FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGameId = SUNKEN_CROWN.id))
     composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
 
     composeTestRule
@@ -316,6 +513,32 @@ class MapScreenTest {
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun aPublicPinIsFilledWithThePrimaryColor() {
     assertEquals(themeColors().primary.toArgb(), selectedPinFill(isOwnGroup = false))
+  }
+
+  /** Help records kept in memory, starting with [seen]; [seenTopics] lists every topic marked. */
+  private class RecordingHelpSeenRepository(vararg seen: String) : HelpSeenRepository {
+    val seenTopics = seen.toMutableList()
+
+    override suspend fun hasSeen(topic: String) = topic in seenTopics
+
+    override suspend fun markSeen(topic: String) {
+      seenTopics += topic
+    }
+  }
+
+  /** Draws the Map with the "Group joined" popup open for The Sunken Crown. */
+  private fun showGroupJoinedPopup(): FakeMapVM {
+    val mapVM = FakeMapVM(MapUiState(join = MapJoinUiState(joinedGame = SUNKEN_CROWN)))
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    return mapVM
+  }
+
+  /** Draws the Map with [game] selected and its details popup open. */
+  private fun openDetailsFor(game: MapGameUiModel): FakeMapVM {
+    val mapVM =
+        FakeMapVM(MapUiState(games = listOf(game), selectedGameId = game.id, isDetailsOpen = true))
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    return mapVM
   }
 
   /** The light theme's colors, read outside a composition. */
@@ -361,6 +584,45 @@ class MapScreenTest {
     composeTestRule.onNodeWithText(context.getString(R.string.map_you)).assertIsDisplayed()
   }
 
+  // ============ Help ============
+
+  @Test
+  fun helpButtonOpensTheMapHelp() {
+    // Already seen, in a storage read at once: the sheet is closed until "?" is tapped.
+    val helpViewModel = HelpViewModel(MAP_HELP_TOPIC, RecordingHelpSeenRepository(MAP_HELP_TOPIC))
+    composeTestRule.setContent {
+      SampleAppTheme { MapScreen(FakeMapVM(), helpViewModel = helpViewModel) }
+    }
+    composeTestRule.onAllNodesWithTag(C.Tag.help_sheet).assertCountEquals(0)
+
+    composeTestRule.onNodeWithTag(C.Tag.help_button).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.help_sheet).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.map_help_pins_body))
+        .assertIsDisplayed()
+  }
+
+  @Test
+  fun firstVisitOpensTheHelpAndGotItClosesIt() {
+    val repository = RecordingHelpSeenRepository()
+    val helpViewModel = HelpViewModel(MAP_HELP_TOPIC, repository)
+    composeTestRule.setContent {
+      SampleAppTheme { MapScreen(FakeMapVM(), helpViewModel = helpViewModel) }
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.help_sheet).assertIsDisplayed()
+    repeat(mapHelpPages().size - 1) {
+      composeTestRule.onNodeWithTag(C.Tag.help_next).performClick()
+      composeTestRule.waitForIdle()
+    }
+    composeTestRule.onNodeWithTag(C.Tag.help_done).performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onAllNodesWithTag(C.Tag.help_sheet).assertCountEquals(0)
+    assertEquals(listOf(MAP_HELP_TOPIC), repository.seenTopics)
+  }
+
   // ============ Navigation ============
 
   @Test
@@ -385,7 +647,6 @@ class MapScreenTest {
             coordinates = MapCoordinates(46.5197, 6.6323),
             title = "The Sunken Crown",
             gameMasterName = "Alex",
-            gameSystem = "Pathfinder",
             dateTime = LocalDateTime.of(2026, 11, 5, 19, 0),
             availableSeats = 2,
             distanceKm = 3.5,
@@ -393,15 +654,16 @@ class MapScreenTest {
   }
 
   private fun retryableError(operation: MapOperation) =
-      MapStatus(operation, MapStatusType.ERROR, "Something went wrong.", canRetry = true)
+      MapStatus(operation, MapStatusType.ERROR, MapMessage.GAMES_LOAD_FAILED, canRetry = true)
+
+  private fun statusMessage() = composeTestRule.onNodeWithTag(C.Tag.map_status_message)
 
   private class FakeMapVM(initialState: MapUiState = MapUiState()) : MapVM {
-    private val state = MutableStateFlow(initialState)
+    val state = MutableStateFlow(initialState)
     override val uiState: StateFlow<MapUiState> = state
 
     var loadRequests = 0
     var searchedCity: String? = null
-    var applyRequests = 0
     val permissionResults = mutableListOf<Boolean>()
 
     override fun loadNearbyGames() {
@@ -430,8 +692,28 @@ class MapScreenTest {
       state.value = state.value.copy(filters = filters)
     }
 
-    override fun applyFilters() {
-      applyRequests++
+    val detailsOpenChanges = mutableListOf<Boolean>()
+
+    override fun onDetailsOpenChange(open: Boolean) {
+      detailsOpenChanges += open
+    }
+
+    override val isOnline = MutableStateFlow(true)
+
+    /** Changes the state the screen shows, as the real ViewModel would. */
+    fun update(transform: (MapUiState) -> MapUiState) {
+      state.value = transform(state.value)
+    }
+
+    var joinRequests = 0
+    var joinedDismissals = 0
+
+    override fun joinSelectedGame() {
+      joinRequests++
+    }
+
+    override fun dismissJoined() {
+      joinedDismissals++
     }
   }
 }

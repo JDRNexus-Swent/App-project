@@ -2654,10 +2654,10 @@ class GroupWorkspaceViewModelTest {
       return Result.success(Unit)
     }
 
-    override suspend fun deleteFile(fileId: String): Result<Unit> {
-      files.remove(fileId)
+    override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> {
+      val deleted = listOfNotNull(files.remove(fileId))
       refresh()
-      return Result.success(Unit)
+      return Result.success(deleted)
     }
 
     // Like WorkspaceRepositoryFirestore.getFile: a missing file is null, not a failure.
@@ -2835,6 +2835,9 @@ class GroupWorkspaceViewModelTest {
               groupId: String,
               gameMasterId: String,
           ): Result<String> = error("Not used")
+
+          override suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit> =
+              error("Not used")
 
           override suspend fun joinGroupWithCode(
               code: String,

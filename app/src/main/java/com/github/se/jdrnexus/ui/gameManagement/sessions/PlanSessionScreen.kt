@@ -124,9 +124,9 @@ fun PlanSessionScreen(
 // ============ Content ============
 
 /**
- * The form: date and time, place, game system, free seats and the "Show on the map" switch, each
- * with its field error, then the request error, Save and, for a planned session, "Cancel session".
- * Every control is disabled while a request runs; Save and Cancel also need [isOnline].
+ * The form: date and time, place, free seats and the "Show on the map" switch, each with its field
+ * error, then the request error, Save and, for a planned session, "Cancel session". Every control
+ * is disabled while a request runs; Save and Cancel also need [isOnline].
  */
 @Composable
 private fun PlanSessionForm(
@@ -174,14 +174,6 @@ private fun PlanSessionForm(
             },
         enabled = enabled,
         tag = C.Tag.plan_session_place,
-    )
-    FormTextField(
-        label = stringResource(R.string.plan_session_game_system_label),
-        value = state.gameSystem,
-        onValueChange = viewModel::onGameSystemChange,
-        error = PlanSessionFieldError.GAME_SYSTEM_BLANK.takeIf { it in state.fieldErrors },
-        enabled = enabled,
-        tag = C.Tag.plan_session_game_system,
     )
     FormTextField(
         label = stringResource(R.string.plan_session_seats_label),
@@ -445,7 +437,6 @@ private fun PlanSessionFieldError.messageId(): Int =
       PlanSessionFieldError.DATE_IN_PAST -> R.string.plan_session_error_date_in_past
       PlanSessionFieldError.PLACE_BLANK -> R.string.plan_session_error_place_blank
       PlanSessionFieldError.PLACE_NOT_FOUND -> R.string.plan_session_error_place_not_found
-      PlanSessionFieldError.GAME_SYSTEM_BLANK -> R.string.plan_session_error_game_system_blank
       PlanSessionFieldError.SEATS_MISSING -> R.string.plan_session_error_seats_missing
     }
 

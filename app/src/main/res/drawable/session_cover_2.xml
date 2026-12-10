@@ -1,0 +1,50 @@
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
+<!-- Original artwork made for JDRNexus with AI assistance. Fixed colours: the same in light and dark themes. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:pathData="M0,0h320v180h-320z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="0"
+                android:endY="180">
+                <item android:offset="0" android:color="#140A04"/>
+                <item android:offset="0.5" android:color="#3E2210"/>
+                <item android:offset="1" android:color="#7A4A24"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M32,48a60,60 0 1,0 120,0a60,60 0 1,0 -120,0z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="92"
+                android:centerY="48"
+                android:gradientRadius="60">
+                <item android:offset="0" android:color="#59EBD3BD"/>
+                <item android:offset="1" android:color="#00000000"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#F2D478"
+        android:pathData="M92,32a16,16 0 1,0 12,28a13,13 0 1,1 -12,-28z"/>
+    <path
+        android:fillColor="#2E1A0C"
+        android:pathData="M0,118 L70,102 L140,112 L212,86 L320,108 L320,180 L0,180z"/>
+    <path
+        android:fillColor="#140A04"
+        android:pathData="M203,42h18v50h-18zM199,42 L212,20 L225,42z"/>
+    <path
+        android:fillColor="#E2BC32"
+        android:pathData="M210,54h3v5h-3z"/>
+    <path
+        android:fillColor="#1A0D05"
+        android:pathData="M0,144Q80,124 160,142T320,134V180H0Z"/>
+</vector>

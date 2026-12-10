@@ -66,6 +66,8 @@ import com.github.se.jdrnexus.ui.game.gm.PlayerCombatant
  *   disabled meanwhile.
  * @param isOnline Whether the device is online. Every control saves the combat on the server, so
  *   offline they are all disabled and a "Needs a connection" line explains why.
+ * @param isChangingCombat Whether the previous start or end of combat is still being saved; Start
+ *   combat and End combat are disabled meanwhile.
  * @param canAddCombatant Whether the group's character sheets are loaded; Add combatant is disabled
  *   until then, so the dialog never shows an empty group while they load.
  * @param onDismiss Called when the GM hides the combat section.
@@ -85,6 +87,7 @@ internal fun GmCombatSection(
     currentCombatantId: String?,
     isAdvancingTurn: Boolean,
     isOnline: Boolean,
+    isChangingCombat: Boolean,
     canAddCombatant: Boolean,
     onDismiss: () -> Unit,
     onStartCombat: () -> Unit,
@@ -115,7 +118,7 @@ internal fun GmCombatSection(
       if (!isCombatActive) {
         Button(
             onClick = onStartCombat,
-            enabled = isOnline,
+            enabled = isOnline && !isChangingCombat,
             modifier = Modifier.testTag(C.Tag.game_gm_start_combat),
         ) {
           Icon(Icons.Filled.PlayArrow, contentDescription = null)
@@ -137,7 +140,7 @@ internal fun GmCombatSection(
             stringResource(R.string.game_gm_end_combat_cd),
             C.Tag.game_gm_end_combat,
             onEndCombat,
-            enabled = isOnline,
+            enabled = isOnline && !isChangingCombat,
         )
       }
       CombatIconButton(
