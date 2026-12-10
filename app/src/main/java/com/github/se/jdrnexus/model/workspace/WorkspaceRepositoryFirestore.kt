@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Sonnet 5.5
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.workspace
@@ -62,8 +63,10 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
       }
 
   override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> = safeFirestoreRequest {
-    val file = getFile(fileId).getOrThrow() ?: throw IllegalArgumentException("Item not found.")
-    check(file.type != DocumentType.GROUP_ROOT) { "A group root cannot be deleted." }
+    val file =
+        getFile(fileId).getOrThrow() ?: throw WorkspaceException(WorkspaceError.REPO_ITEM_MISSING)
+    if (!(file.type != DocumentType.GROUP_ROOT))
+        throw WorkspaceException(WorkspaceError.CANNOT_DELETE_GROUP_ROOT)
 
     // A file has no content below it: nothing to unshare or reattach.
     if (!file.isContainer()) {
@@ -100,9 +103,7 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
             removals.values.sumOf { removal ->
               removal.leaving.count { it.id !in deletedIds } + removal.reattached.size
             }
-    check(writes <= MAX_BATCH_WRITES) {
-      "Too many items to delete at once (maximum $MAX_BATCH_WRITES)."
-    }
+    if (!(writes <= MAX_BATCH_WRITES)) throw WorkspaceException(WorkspaceError.DELETE_TOO_LARGE)
 
     val batch = firestore.batch()
     deleted.forEach { batch.delete(collection.document(it.id)) }
@@ -130,13 +131,15 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
       itemId: String,
       groupId: String,
   ): Result<Unit> = safeFirestoreRequest {
-    require(itemId.isNotBlank()) { "Item ID cannot be empty." }
+    if (!(itemId.isNotBlank())) throw WorkspaceException(WorkspaceError.ITEM_ID_REQUIRED)
     require(groupId.isNotBlank()) { "Group ID cannot be empty." }
 
-    val root = getFile(itemId).getOrThrow() ?: throw IllegalArgumentException("Item not found.")
-    check(root.type != DocumentType.GROUP_ROOT) { "A group root cannot be removed from its group." }
+    val root =
+        getFile(itemId).getOrThrow() ?: throw WorkspaceException(WorkspaceError.REPO_ITEM_MISSING)
+    if (!(root.type != DocumentType.GROUP_ROOT))
+        throw WorkspaceException(WorkspaceError.CANNOT_REMOVE_GROUP_ROOT)
     val placement =
-        checkNotNull(root.placements[groupId]) { "This item does not belong to the group." }
+        (root.placements[groupId] ?: throw WorkspaceException(WorkspaceError.NO_GROUP_PLACEMENT))
 
     val parentHidden = isHiddenIn(placement.folderId, groupId)
 
@@ -148,9 +151,8 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
           emptyMap()
         }
     val removal = planRemoval(root, groupId, parentHidden) { childrenByFolder[it.id].orEmpty() }
-    check(removal.leaving.size + removal.reattached.size <= MAX_BATCH_WRITES) {
-      "Too many items to update at once (maximum $MAX_BATCH_WRITES)."
-    }
+    if (!(removal.leaving.size + removal.reattached.size <= MAX_BATCH_WRITES))
+        throw WorkspaceException(WorkspaceError.UPDATE_TOO_LARGE)
 
     val batch = firestore.batch()
     removal.leaving.forEach {
@@ -172,12 +174,14 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
       isHidden: Boolean,
       includeContent: Boolean,
   ): Result<Unit> = safeFirestoreRequest {
-    require(itemId.isNotBlank()) { "Item ID cannot be empty." }
+    if (!(itemId.isNotBlank())) throw WorkspaceException(WorkspaceError.ITEM_ID_REQUIRED)
     require(groupId.isNotBlank()) { "Group ID cannot be empty." }
     require(folderId.isNotBlank()) { "Folder ID cannot be empty." }
 
-    val item = getFile(itemId).getOrThrow() ?: throw IllegalArgumentException("Item not found.")
-    check(item.type != DocumentType.GROUP_ROOT) { "A group root cannot be added to a group." }
+    val item =
+        getFile(itemId).getOrThrow() ?: throw WorkspaceException(WorkspaceError.REPO_ITEM_MISSING)
+    if (!(item.type != DocumentType.GROUP_ROOT))
+        throw WorkspaceException(WorkspaceError.CANNOT_ADD_GROUP_ROOT)
 
     // Pre-calculate the personal subtree. This doesn't depend on group visibility.
     val subtree =
@@ -187,17 +191,18 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
         .runTransaction { transaction ->
           val currentItem =
               transaction.get(collection.document(itemId)).toObject(JDRFile::class.java)
-                  ?: throw IllegalArgumentException("Item not found.")
-          check(groupId !in currentItem.sharedGroupsIds) { "This item is already in the group." }
+                  ?: throw WorkspaceException(WorkspaceError.REPO_ITEM_MISSING)
+          if (!(groupId !in currentItem.sharedGroupsIds))
+              throw WorkspaceException(WorkspaceError.ALREADY_SHARED)
           val destinationSnapshot = transaction.get(collection.document(folderId))
           val destination =
               destinationSnapshot.toObject(JDRFile::class.java)
-                  ?: throw IllegalArgumentException("Destination folder not found.")
+                  ?: throw WorkspaceException(WorkspaceError.DESTINATION_MISSING)
 
-          check(destination.isContainer()) { "The destination is not a folder." }
-          check(groupId in destination.sharedGroupsIds) {
-            "The destination folder does not belong to the group."
-          }
+          if (!(destination.isContainer()))
+              throw WorkspaceException(WorkspaceError.DESTINATION_NOT_FOLDER)
+          if (!(groupId in destination.sharedGroupsIds))
+              throw WorkspaceException(WorkspaceError.DESTINATION_WRONG_GROUP)
 
           // Something added inside a hidden folder is hidden too. The group root has no placement.
           val destinationHidden = destination.placements[groupId]?.isHidden == true
@@ -214,9 +219,8 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
               } else {
                 listOf(GroupPlacement(itemId, folderId, isHidden || destinationHidden))
               }
-          check(additions.size <= MAX_BATCH_WRITES) {
-            "Too many items to add at once (maximum $MAX_BATCH_WRITES)."
-          }
+          if (!(additions.size <= MAX_BATCH_WRITES))
+              throw WorkspaceException(WorkspaceError.ADD_TOO_LARGE)
 
           additions.forEach {
             transaction.update(
@@ -233,11 +237,13 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
       groupId: String,
       isHidden: Boolean,
   ): Result<Unit> = safeFirestoreRequest {
-    require(itemId.isNotBlank()) { "Item ID cannot be empty." }
+    if (!(itemId.isNotBlank())) throw WorkspaceException(WorkspaceError.ITEM_ID_REQUIRED)
     require(groupId.isNotBlank()) { "Group ID cannot be empty." }
 
-    val item = getFile(itemId).getOrThrow() ?: throw IllegalArgumentException("Item not found.")
-    check(item.type != DocumentType.GROUP_ROOT) { "A group root cannot be hidden." }
+    val item =
+        getFile(itemId).getOrThrow() ?: throw WorkspaceException(WorkspaceError.REPO_ITEM_MISSING)
+    if (!(item.type != DocumentType.GROUP_ROOT))
+        throw WorkspaceException(WorkspaceError.CANNOT_HIDE_GROUP_ROOT)
     // Pre-calculate the group subtree if we're hiding, because it needs queries
     val subtree = if (isHidden) collectGroupSubtree(item, groupId) else emptyList()
 
@@ -246,12 +252,11 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
           val currentItemSnapshot = transaction.get(collection.document(itemId))
           val currentItem =
               currentItemSnapshot.toObject(JDRFile::class.java)
-                  ?: throw IllegalArgumentException("Item not found.")
+                  ?: throw WorkspaceException(WorkspaceError.REPO_ITEM_MISSING)
 
           val currentPlacement =
-              checkNotNull(currentItem.placements[groupId]) {
-                "This item does not belong to the group."
-              }
+              currentItem.placements[groupId]
+                  ?: throw WorkspaceException(WorkspaceError.NO_GROUP_PLACEMENT)
 
           if (currentPlacement.isHidden == isHidden) return@runTransaction
 
@@ -267,17 +272,15 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
                       transaction.get(collection.document(currentPlacement.folderId))
                   val parent =
                       parentSnapshot.toObject(JDRFile::class.java)
-                          ?: throw IllegalArgumentException("Placement not found.")
-                  check(parent.placements[groupId]?.isHidden != true) {
-                    "Reveal the parent folder first."
-                  }
+                          ?: throw WorkspaceException(WorkspaceError.PLACEMENT_MISSING)
+                  if (!(parent.placements[groupId]?.isHidden != true))
+                      throw WorkspaceException(WorkspaceError.PARENT_HIDDEN)
                 }
                 listOf(currentItem)
               }
 
-          check(itemsToUpdate.size <= MAX_BATCH_WRITES) {
-            "Too many items to update at once (maximum $MAX_BATCH_WRITES)."
-          }
+          if (!(itemsToUpdate.size <= MAX_BATCH_WRITES))
+              throw WorkspaceException(WorkspaceError.UPDATE_TOO_LARGE)
 
           itemsToUpdate.forEach {
             transaction.update(collection.document(it.id), hiddenUpdate(groupId, isHidden))
@@ -290,11 +293,7 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        throw IllegalStateException(
-            "The folder is hidden, but some recently added items may still be visible. " +
-                "Try again.",
-            e,
-        )
+        throw WorkspaceException(WorkspaceError.HIDE_INCOMPLETE, e)
       }
     }
   }
@@ -394,9 +393,8 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
       val stillVisible =
           collectGroupSubtree(root, groupId).filter { it.placements[groupId]?.isHidden != true }
       if (stillVisible.isEmpty()) return
-      check(stillVisible.size <= MAX_BATCH_WRITES) {
-        "Too many items to update at once (maximum $MAX_BATCH_WRITES)."
-      }
+      if (!(stillVisible.size <= MAX_BATCH_WRITES))
+          throw WorkspaceException(WorkspaceError.UPDATE_TOO_LARGE)
       val batch = firestore.batch()
       stillVisible.forEach { batch.update(collection.document(it.id), hiddenUpdate(groupId, true)) }
       batch.commit().await()

@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.groupWorkspace
@@ -1046,7 +1047,7 @@ class GroupWorkspaceScreenInstrumentedTest {
     composeTestRule.onNodeWithText("Remove denied").assertIsDisplayed()
 
     composeTestRule.onNodeWithTag(C.Tag.workspace_remove_item_cancel, true).performClick()
-    composeTestRule.waitUntil(5_000) { viewModel.uiState.value.errorMessage.isEmpty() }
+    composeTestRule.waitUntil(5_000) { viewModel.uiState.value.errorMessage == null }
   }
 
   @Test

@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.personalSpace
@@ -16,6 +17,7 @@ import com.github.se.jdrnexus.model.workspace.FileEdit
 import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
+import com.github.se.jdrnexus.model.workspace.WorkspaceError
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.image.ImageUploadState
@@ -398,7 +400,10 @@ class PersonalSpaceViewModelTest {
     authFailureGate.complete(Unit)
     idleMainLooper()
 
-    assertEquals(LoadState.Error("Unable to load items."), viewModel.uiState.value.loadState)
+    assertEquals(
+        LoadState.Error(WorkspaceError.ITEMS_LOAD_FAILED),
+        viewModel.uiState.value.loadState,
+    )
     assertEquals(emptyList<JDRFile>(), viewModel.uiState.value.items)
     assertEquals("", viewModel.uiState.value.currentFolderId)
     assertFalse(viewModel.uiState.value.canNavigateUp)
@@ -408,7 +413,10 @@ class PersonalSpaceViewModelTest {
     viewModel.onNavigateUp() // to call OnNavigateUp() and assert that  it do not fetch
     idleMainLooper()
 
-    assertEquals(LoadState.Error("Unable to load items."), viewModel.uiState.value.loadState)
+    assertEquals(
+        LoadState.Error(WorkspaceError.ITEMS_LOAD_FAILED),
+        viewModel.uiState.value.loadState,
+    )
     assertEquals(listOf(ownerId), repository.requestedRootOwners)
     assertEquals(listOf(rootFolder.id), repository.folderFetchRequests)
   }
@@ -643,7 +651,10 @@ class PersonalSpaceViewModelTest {
     viewModel.onNewFileSelected(DocumentType.TEXT) { opened += it }
     idleMainLooper()
 
-    assertEquals(LoadState.Error("Permission denied"), viewModel.uiState.value.loadState)
+    assertEquals(
+        LoadState.Error(WorkspaceError.CREATE_FILE_ERROR),
+        viewModel.uiState.value.loadState,
+    )
     assertEquals(emptyList<JDRFile>(), opened)
     assertFalse(viewModel.uiState.value.isCreatingFile)
   }
@@ -685,7 +696,7 @@ class PersonalSpaceViewModelTest {
     viewModel.onNewFolderDialogDismissed()
     assertFalse(viewModel.uiState.value.isNewFolderDialogOpen)
     assertEquals("", viewModel.uiState.value.newFolderName)
-    assertEquals("", viewModel.uiState.value.newFolderError)
+    assertEquals(null, viewModel.uiState.value.newFolderError)
   }
 
   /** Verifies the saved folder's full data, including its trimmed name and current parent. */
@@ -711,7 +722,7 @@ class PersonalSpaceViewModelTest {
     assertEquals(rootFolder.id, repository.createdFiles.single().personalParentId)
     assertEquals(DocumentType.FOLDER, repository.createdFiles.single().type)
     assertFalse(viewModel.uiState.value.isNewFolderDialogOpen)
-    assertEquals("", viewModel.uiState.value.newFolderError)
+    assertEquals(null, viewModel.uiState.value.newFolderError)
   }
 
   @Test
@@ -734,7 +745,7 @@ class PersonalSpaceViewModelTest {
     assertEquals("", repository.createdFiles.single().personalParentId)
     assertEquals(DocumentType.FOLDER, repository.createdFiles.single().type)
     assertFalse(viewModel.uiState.value.isNewFolderDialogOpen)
-    assertEquals("", viewModel.uiState.value.newFolderError)
+    assertEquals(null, viewModel.uiState.value.newFolderError)
   }
 
   /** Verifies blank-name validation and that repository failures remain visible in the dialog. */
@@ -747,14 +758,14 @@ class PersonalSpaceViewModelTest {
     viewModel.onNewFolderSelected()
 
     viewModel.createFolder()
-    assertEquals("Folder name cannot be empty.", viewModel.uiState.value.newFolderError)
+    assertEquals(WorkspaceError.FOLDER_NAME_REQUIRED, viewModel.uiState.value.newFolderError)
 
     viewModel.onNewFolderNameChanged("Folder")
-    assertEquals("", viewModel.uiState.value.newFolderError)
+    assertEquals(null, viewModel.uiState.value.newFolderError)
     viewModel.createFolder()
     idleMainLooper()
 
-    assertEquals("Create denied", viewModel.uiState.value.newFolderError)
+    assertEquals(WorkspaceError.CREATE_FOLDER_FAILED, viewModel.uiState.value.newFolderError)
     assertTrue(viewModel.uiState.value.isNewFolderDialogOpen)
     assertFalse(viewModel.uiState.value.isCreatingFolder)
   }
@@ -803,7 +814,10 @@ class PersonalSpaceViewModelTest {
     fetchGate.complete(Unit)
     idleMainLooper()
 
-    assertEquals(LoadState.Error("Permission denied"), viewModel.uiState.value.loadState)
+    assertEquals(
+        LoadState.Error(WorkspaceError.ITEMS_LOAD_FAILED),
+        viewModel.uiState.value.loadState,
+    )
     assertEquals(emptyList<JDRFile>(), viewModel.uiState.value.items)
     assertEquals("", viewModel.uiState.value.currentFolderId)
     assertFalse(viewModel.uiState.value.canNavigateUp)
@@ -838,7 +852,7 @@ class PersonalSpaceViewModelTest {
 
     assertEquals("maps", viewModel.uiState.value.renamingItemId)
     assertEquals("Maps", viewModel.uiState.value.renameName)
-    assertEquals("", viewModel.uiState.value.renameError)
+    assertEquals(null, viewModel.uiState.value.renameError)
   }
 
   @Test
@@ -910,7 +924,7 @@ class PersonalSpaceViewModelTest {
     viewModel.renameFolder()
     idleMainLooper()
 
-    assertEquals("The item name cannot be blank.", viewModel.uiState.value.renameError)
+    assertEquals(WorkspaceError.ITEM_NAME_REQUIRED, viewModel.uiState.value.renameError)
     assertEquals("maps", viewModel.uiState.value.renamingItemId)
     assertEquals(emptyList<FileEdit>(), repository.updates)
   }
@@ -926,7 +940,7 @@ class PersonalSpaceViewModelTest {
     idleMainLooper()
 
     assertEquals(
-        "You cannot edit an item that you do not own.",
+        WorkspaceError.NOT_OWNER,
         viewModel.uiState.value.renameError,
     )
     assertEquals(emptyList<FileEdit>(), repository.updates)
@@ -942,7 +956,7 @@ class PersonalSpaceViewModelTest {
     viewModel.renameFolder()
     idleMainLooper()
 
-    assertEquals("Item no longer exists.", viewModel.uiState.value.renameError)
+    assertEquals(WorkspaceError.ITEM_MISSING, viewModel.uiState.value.renameError)
     assertEquals(emptyList<FileEdit>(), repository.updates)
   }
 
@@ -959,7 +973,7 @@ class PersonalSpaceViewModelTest {
     viewModel.renameFolder()
     idleMainLooper()
 
-    assertEquals("Permission denied", viewModel.uiState.value.renameError)
+    assertEquals(WorkspaceError.RENAME_ERROR, viewModel.uiState.value.renameError)
     assertEquals("maps", viewModel.uiState.value.renamingItemId)
     assertFalse(viewModel.uiState.value.isRenaming)
     assertEquals(listOf(ownedFolder), viewModel.uiState.value.items)

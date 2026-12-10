@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.groupWorkspace
@@ -27,13 +28,15 @@ import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.model.workspace.PlayerVisibility
+import com.github.se.jdrnexus.model.workspace.WorkspaceError
+import com.github.se.jdrnexus.model.workspace.WorkspaceException
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.isContainer
 import com.github.se.jdrnexus.model.workspace.sortedFor
 import com.github.se.jdrnexus.model.workspace.toEdit
-import com.github.se.jdrnexus.ui.components.ItemErrors
 import com.github.se.jdrnexus.ui.components.LoadState
+import com.github.se.jdrnexus.ui.components.toWorkspaceError
 import com.github.se.jdrnexus.ui.image.ImageUploadState
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
@@ -69,14 +72,14 @@ data class GroupWorkspaceUiState(
     val currentFolderId: String = "",
     val loadState: LoadState = LoadState.Loading,
     val isOperationInProgress: Boolean = false,
-    val errorMessage: String = "",
+    val errorMessage: WorkspaceError? = null,
     val isGameMaster: Boolean = false,
     val currentFolderName: String = "",
     val folderHistory: List<String> = emptyList(),
     val groupId: String = "",
     val groupName: String = "",
     val personalFiles: List<JDRFile> = emptyList(),
-    val personalFilesError: String = "",
+    val personalFilesError: WorkspaceError? = null,
     /** The image being added by [GroupWorkspaceViewModel.uploadImage]. */
     val imageUpload: ImageUploadState = ImageUploadState(),
     val sortOrder: FileSortOrder = DEFAULT_FILE_SORT_ORDER,
@@ -86,9 +89,8 @@ data class GroupWorkspaceUiState(
  * State and actions of one group's workspace.
  *
  * The group workspace only works online: every operation that writes to it fails with
- * [com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION] when [connectivityRepository]
- * reports the device offline, or when the connection drops while it runs. Content already loaded
- * stays visible offline.
+ * [WorkspaceError.OFFLINE] when [connectivityRepository] reports the device offline, or when the
+ * connection drops while it runs. Content already loaded stays visible offline.
  *
  * @param imageRepository Stores added images; null uses [ImageRepositoryProvider.repository],
  *   resolved at the first upload so that a ViewModel built without Firebase never touches it.
@@ -144,11 +146,11 @@ class GroupWorkspaceViewModel(
    * @throws IllegalStateException if no user is signed in.
    */
   private suspend fun requireUid(): String =
-      authRepository.authState.first()?.uid ?: throw IllegalStateException("You must be signed in.")
+      authRepository.authState.first()?.uid ?: throw WorkspaceException(WorkspaceError.SIGNED_OUT)
 
   /** Ensures that the current user is the Game Master or a player of this group. */
   private fun requireMember() {
-    check(role != null) { "You are not a member of this group." }
+    if (!(role != null)) throw WorkspaceException(WorkspaceError.NOT_MEMBER)
   }
 
   /**
@@ -156,21 +158,20 @@ class GroupWorkspaceViewModel(
    *
    * @throws IllegalStateException if the item does not exist.
    */
-  private suspend fun getItem(folderId: String, error: String): JDRFile {
-    return repository.getFile(folderId).getOrThrow() ?: throw IllegalStateException(error)
+  private suspend fun getItem(folderId: String, error: WorkspaceError): JDRFile {
+    return repository.getFile(folderId).getOrThrow() ?: throw WorkspaceException(error)
   }
 
   /** Ensures that the user is allowed to edit the specified item. */
   private fun requireCanEdit(item: JDRFile, uid: String) {
     requireMember()
-    check(item.ownerId == uid) { ItemErrors.NOT_OWNER }
+    if (!(item.ownerId == uid)) throw WorkspaceException(WorkspaceError.NOT_OWNER)
   }
 
   /** ensure that only the owner or the game master can perform a certain operation */
   private fun requireOwnerOrGameMaster(item: JDRFile, uid: String) {
-    check(role == GroupWorkspaceRole.GAME_MASTER || item.ownerId == uid) {
-      "You are not allowed to perform this operation."
-    }
+    if (!(role == GroupWorkspaceRole.GAME_MASTER || item.ownerId == uid))
+        throw WorkspaceException(WorkspaceError.FORBIDDEN)
   }
 
   /**
@@ -178,9 +179,8 @@ class GroupWorkspaceViewModel(
    * workspace.
    */
   private fun requireBelongsToGroup(item: JDRFile) {
-    check(groupId in item.sharedGroupsIds && item.placements.containsKey(groupId)) {
-      "This item does not belong to the current group."
-    }
+    if (!(groupId in item.sharedGroupsIds && item.placements.containsKey(groupId)))
+        throw WorkspaceException(WorkspaceError.WRONG_GROUP)
   }
 
   /**
@@ -206,11 +206,11 @@ class GroupWorkspaceViewModel(
       folderId: String,
       canSee: (JDRFile) -> Boolean,
   ): JDRFile {
-    val folder = getItem(folderId, "Folder not found")
-    check(folder.isContainer()) { "The requested item is not a folder." }
+    val folder = getItem(folderId, WorkspaceError.FOLDER_MISSING)
+    if (!(folder.isContainer())) throw WorkspaceException(WorkspaceError.NOT_FOLDER)
 
     requireBelongsToGroup(folder)
-    check(canSee(folder)) { "You cannot access this folder." }
+    if (!(canSee(folder))) throw WorkspaceException(WorkspaceError.FOLDER_FORBIDDEN)
     return folder
   }
 
@@ -229,13 +229,11 @@ class GroupWorkspaceViewModel(
     val effectiveFolderId = folderId.ifEmpty { groupId }
     if (folderId.isNotEmpty()) requireAccessibleFolder(folderId, canSee)
 
-    val placement =
-        item.placements[groupId] ?: error("This item does not belong to the current group.")
+    val placement = item.placements[groupId] ?: throw WorkspaceException(WorkspaceError.WRONG_GROUP)
 
-    check(placement.folderId == effectiveFolderId) {
-      "This item is not in the current workspace folder."
-    }
-    check(canSee(item)) { "You cannot access this item." }
+    if (!(placement.folderId == effectiveFolderId))
+        throw WorkspaceException(WorkspaceError.WRONG_FOLDER)
+    if (!(canSee(item))) throw WorkspaceException(WorkspaceError.ITEM_FORBIDDEN)
   }
 
   init {
@@ -279,7 +277,7 @@ class GroupWorkspaceViewModel(
             }
 
         if (newRole == null) {
-          clearAccess("You are no longer a member of this group.")
+          clearAccess(WorkspaceError.MEMBERSHIP_LOST)
           return@collect
         }
 
@@ -309,7 +307,7 @@ class GroupWorkspaceViewModel(
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      clearAccess(e.message ?: "Unable to verify group membership.")
+      clearAccess(e.toWorkspaceError(WorkspaceError.MEMBERSHIP_LOAD_FAILED))
     }
   }
 
@@ -318,7 +316,7 @@ class GroupWorkspaceViewModel(
    * membership cannot be read: forgets their role, stops the loads, and clears the user, the group
    * and the open folder. The screen shows [message].
    */
-  private fun clearAccess(message: String) {
+  private fun clearAccess(message: WorkspaceError) {
     role = null
     pendingFolderOpen = null
     fetchJob?.cancel()
@@ -351,15 +349,15 @@ class GroupWorkspaceViewModel(
         _uiState.update {
           it.copy(
               personalFiles = files,
-              personalFilesError = "",
-              errorMessage = if (it.personalFilesError.isNotBlank()) "" else it.errorMessage,
+              personalFilesError = null,
+              errorMessage = if (it.personalFilesError != null) null else it.errorMessage,
           )
         }
       }
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      val message = e.message?.takeIf(String::isNotBlank) ?: "Unable to load personal files."
+      val message = e.toWorkspaceError(WorkspaceError.PERSONAL_FILES_LOAD_FAILED)
       _uiState.update {
         it.copy(
             personalFiles = emptyList(),
@@ -464,7 +462,7 @@ class GroupWorkspaceViewModel(
           folderHistory = if (preserveFolderHistory) it.folderHistory else emptyList(),
           items = emptyList(),
           loadState = LoadState.Loading,
-          errorMessage = it.personalFilesError.ifBlank { "" },
+          errorMessage = it.personalFilesError,
       )
     }
 
@@ -504,7 +502,7 @@ class GroupWorkspaceViewModel(
           // If the selected folder is no longer available, return to the group root.
           if (!folderValid) {
             loadWorkspace("")
-            showError("This folder is no longer available.")
+            showError(WorkspaceError.FOLDER_UNAVAILABLE)
             return@collect
           }
 
@@ -533,13 +531,13 @@ class GroupWorkspaceViewModel(
             throw e
           } catch (e: Exception) {
             if (requestGeneration == fetchGeneration) {
-              val message = e.message ?: "Unable to load workspace."
+              val message = e.toWorkspaceError(WorkspaceError.CONTENTS_LOAD_FAILED)
 
               _uiState.update {
                 it.copy(
                     items = emptyList(),
                     loadState = LoadState.Error(message),
-                    errorMessage = it.personalFilesError.ifBlank { message },
+                    errorMessage = it.personalFilesError ?: message,
                 )
               }
             }
@@ -551,18 +549,18 @@ class GroupWorkspaceViewModel(
         if (requestGeneration == fetchGeneration) {
           if (folderId.isNotEmpty() && repository.getFile(folderId).getOrNull() == null) {
             loadWorkspace("")
-            showError("This folder is no longer available.")
+            showError(WorkspaceError.FOLDER_UNAVAILABLE)
             return@launch
           }
           _uiState.update {
             it.copy(
-                loadState = LoadState.Error(e.message ?: "Unable to load the group workspace."),
+                loadState =
+                    LoadState.Error(e.toWorkspaceError(WorkspaceError.WORKSPACE_LOAD_FAILED)),
                 items = emptyList(),
                 currentFolderName = "",
                 errorMessage =
-                    it.personalFilesError.ifBlank {
-                      e.message ?: "Unable to load the group workspace."
-                    },
+                    it.personalFilesError
+                        ?: e.toWorkspaceError(WorkspaceError.WORKSPACE_LOAD_FAILED),
             )
           }
         }
@@ -574,7 +572,7 @@ class GroupWorkspaceViewModel(
   fun createFolder(name: String): Job? {
     val folderName = name.trim()
     if (folderName.isEmpty()) {
-      showError("Folder name cannot be empty.")
+      showError(WorkspaceError.FOLDER_NAME_REQUIRED)
       return null
     }
 
@@ -721,7 +719,7 @@ class GroupWorkspaceViewModel(
    */
   fun shareItem(itemId: String): Job? {
     if (itemId.isBlank()) {
-      showError("Item ID cannot be empty.")
+      showError(WorkspaceError.ITEM_ID_REQUIRED)
       return null
     }
 
@@ -738,11 +736,14 @@ class GroupWorkspaceViewModel(
           requireAccessibleFolder(parentId, visibilityFor(uid))
         }
 
-        val item = getItem(itemId, "Item not found")
+        val item = getItem(itemId, WorkspaceError.SHARE_ITEM_MISSING)
 
-        check(item.type != DocumentType.GROUP_ROOT) { "A group root cannot be added here." }
-        check(item.ownerId == uid) { "You can only share items that you own." }
-        check(groupId !in item.sharedGroupsIds) { "This item is already in the group." }
+        if (!(item.type != DocumentType.GROUP_ROOT))
+            throw WorkspaceException(WorkspaceError.CANNOT_SHARE_GROUP_ROOT)
+        if (!(item.ownerId == uid))
+            throw WorkspaceException(WorkspaceError.CANNOT_SHARE_OTHER_OWNERS_ITEM)
+        if (!(groupId !in item.sharedGroupsIds))
+            throw WorkspaceException(WorkspaceError.ALREADY_SHARED)
         repository
             .addItemToGroup(
                 itemId = item.id,
@@ -765,7 +766,7 @@ class GroupWorkspaceViewModel(
       performOperation {
         val uid = requireUid()
 
-        val existing = getItem(item.id, ItemErrors.ITEM_NOT_FOUND)
+        val existing = getItem(item.id, WorkspaceError.ITEM_MISSING)
 
         requireItemInCurrentWorkspace(existing, parentId)
         requireOwnerOrGameMaster(existing, uid)
@@ -784,7 +785,7 @@ class GroupWorkspaceViewModel(
   /** Edits an item's name/content while preserving its ownership and workspace references. */
   fun editItem(updatedItem: JDRFile): Job? {
     if (updatedItem.name.isBlank()) {
-      showError(ItemErrors.BLANK_NAME)
+      showError(WorkspaceError.ITEM_NAME_REQUIRED)
       return null
     }
 
@@ -792,7 +793,7 @@ class GroupWorkspaceViewModel(
     return viewModelScope.launch {
       performOperation {
         val uid = requireUid()
-        val existing = getItem(updatedItem.id, ItemErrors.ITEM_NOT_FOUND)
+        val existing = getItem(updatedItem.id, WorkspaceError.ITEM_MISSING)
 
         requireItemInCurrentWorkspace(existing, folderId)
         requireCanEdit(existing, uid)
@@ -805,7 +806,7 @@ class GroupWorkspaceViewModel(
                   try {
                     renameCharacterSheet(updatedItem.content, name)
                   } catch (_: JDRFileCodecException) {
-                    throw IllegalStateException(CHARACTER_SHEET_UNREADABLE)
+                    throw WorkspaceException(WorkspaceError.CHARACTER_SHEET_UNREADABLE)
                   }
               DocumentType.TEXT ->
                   try {
@@ -813,7 +814,7 @@ class GroupWorkspaceViewModel(
                         JDRFileJsonCodec.deserializeLore(updatedItem.content).copy(title = name)
                     )
                   } catch (_: JDRFileCodecException) {
-                    throw IllegalStateException(LORE_SHEET_UNREADABLE)
+                    throw WorkspaceException(WorkspaceError.LORE_SHEET_UNREADABLE)
                   }
               else -> updatedItem.content
             }
@@ -834,7 +835,7 @@ class GroupWorkspaceViewModel(
     return viewModelScope.launch {
       performOperation {
         val uid = requireUid()
-        val existing = getItem(item.id, ItemErrors.ITEM_NOT_FOUND)
+        val existing = getItem(item.id, WorkspaceError.ITEM_MISSING)
         requireItemInCurrentWorkspace(existing, folderId)
         requireOwnerOrGameMaster(existing, uid)
         repository.setItemHidden(existing.id, groupId, isHidden).getOrThrow()
@@ -863,20 +864,20 @@ class GroupWorkspaceViewModel(
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      showError(e.message ?: "The workspace operation failed")
+      showError(e.toWorkspaceError(WorkspaceError.OPERATION_FAILED))
     } finally {
       val remaining = pendingOperations.decrementAndGet()
       _uiState.update { it.copy(isOperationInProgress = remaining > 0) }
     }
   }
 
-  private fun showError(message: String) {
+  private fun showError(message: WorkspaceError) {
     _uiState.update { it.copy(errorMessage = message) }
   }
 
   /** clears the current operation error */
   fun clearError() {
-    _uiState.update { it.copy(errorMessage = "") }
+    _uiState.update { it.copy(errorMessage = null) }
   }
 
   internal companion object {
@@ -885,8 +886,6 @@ class GroupWorkspaceViewModel(
     /** A non-member's visibility: no item. */
     private val SEES_NOTHING: (JDRFile) -> Boolean = { false }
 
-    const val CHARACTER_SHEET_UNREADABLE = "Unable to rename: the character sheet cannot be read."
-    const val LORE_SHEET_UNREADABLE = "Unable to rename: the lore sheet cannot be read."
     const val NOT_A_SHEET = "Only character and lore sheets can be created here."
   }
 }

@@ -1,11 +1,13 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.personalSpace
 
 import com.github.se.jdrnexus.model.authentication.AuthUser
-import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.WorkspaceError
+import com.github.se.jdrnexus.model.workspace.WorkspaceException
 import com.github.se.jdrnexus.utils.FakeAuthRepository
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeImageRepository
@@ -166,7 +168,7 @@ class PersonalSpaceViewModelDeletionTest {
     assertEquals(listOf("notes"), images.deletedItems)
     assertNull(viewModel.uiState.value.deleteRequest)
     assertFalse(viewModel.uiState.value.isDeleting)
-    assertEquals("", viewModel.uiState.value.deleteError)
+    assertEquals(null, viewModel.uiState.value.deleteError)
   }
 
   @Test
@@ -279,8 +281,7 @@ class PersonalSpaceViewModelDeletionTest {
   @Test
   fun aFailedDeleteKeepsTheDialogOpenWithTheError() = runTest {
     val viewModel = viewModel()
-    images.deleteResult =
-        Result.failure(IllegalStateException("Too many items to delete at once (maximum 500)."))
+    images.deleteResult = Result.failure(WorkspaceException(WorkspaceError.DELETE_TOO_LARGE))
     openDialog(viewModel, folder)
 
     viewModel.confirmDelete()
@@ -288,7 +289,7 @@ class PersonalSpaceViewModelDeletionTest {
 
     val state = viewModel.uiState.value
     assertEquals(DeleteRequest(folder, emptyList()), state.deleteRequest)
-    assertEquals("Too many items to delete at once (maximum 500).", state.deleteError)
+    assertEquals(WorkspaceError.DELETE_TOO_LARGE, state.deleteError)
     assertFalse(state.isDeleting)
   }
 
@@ -301,7 +302,7 @@ class PersonalSpaceViewModelDeletionTest {
     viewModel.confirmDelete()
     runCurrent()
 
-    assertEquals(PersonalSpaceViewModel.DELETE_ERROR, viewModel.uiState.value.deleteError)
+    assertEquals(WorkspaceError.DELETE_ERROR, viewModel.uiState.value.deleteError)
   }
 
   @Test
@@ -313,7 +314,7 @@ class PersonalSpaceViewModelDeletionTest {
     viewModel.confirmDelete()
     runCurrent()
 
-    assertEquals(PersonalSpaceViewModel.DELETE_ERROR, viewModel.uiState.value.deleteError)
+    assertEquals(WorkspaceError.DELETE_ERROR, viewModel.uiState.value.deleteError)
   }
 
   @Test
@@ -330,7 +331,7 @@ class PersonalSpaceViewModelDeletionTest {
     val state = viewModel.uiState.value
     assertNull(state.deleteRequest)
     assertFalse(state.isDeleting)
-    assertEquals("", state.deleteError)
+    assertEquals(null, state.deleteError)
   }
 
   @Test
@@ -344,7 +345,7 @@ class PersonalSpaceViewModelDeletionTest {
 
     assertEquals(emptyList<String>(), images.deletedItems)
     assertEquals(
-        PersonalSpaceViewModel.DELETE_NOT_OWNER_ERROR,
+        WorkspaceError.DELETE_NOT_OWNER_ERROR,
         viewModel.uiState.value.deleteError,
     )
   }
@@ -360,7 +361,7 @@ class PersonalSpaceViewModelDeletionTest {
 
     viewModel.onDeleteSelected(unsharedFile)
 
-    assertEquals("", viewModel.uiState.value.deleteError)
+    assertEquals(null, viewModel.uiState.value.deleteError)
   }
 
   // ---- Offline: deleting needs the server
@@ -421,7 +422,7 @@ class PersonalSpaceViewModelDeletionTest {
     runCurrent()
 
     assertEquals(emptyList<String>(), images.deletedItems)
-    assertEquals(NEEDS_CONNECTION, viewModel.uiState.value.deleteError)
+    assertEquals(WorkspaceError.OFFLINE, viewModel.uiState.value.deleteError)
     assertEquals(
         DeleteRequest(unsharedFile, emptyList()),
         viewModel.uiState.value.deleteRequest,

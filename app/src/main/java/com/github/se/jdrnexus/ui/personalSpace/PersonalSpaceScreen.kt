@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.personalSpace
@@ -63,6 +64,7 @@ import com.github.se.jdrnexus.ui.components.FolderCard
 import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.components.SortAndSearchActions
+import com.github.se.jdrnexus.ui.components.text
 import com.github.se.jdrnexus.ui.image.ImageUploadErrorEffect
 import com.github.se.jdrnexus.ui.image.ImageUploadProgress
 import com.github.se.jdrnexus.ui.image.LeaveWhileUploadingDialog
@@ -259,7 +261,7 @@ fun PersonalSpaceScreen(
               horizontalAlignment = Alignment.CenterHorizontally,
               verticalArrangement = Arrangement.Center,
           ) {
-            Text(text = loadState.message, color = secondaryText)
+            Text(text = loadState.error.text(), color = secondaryText)
             TextButton(
                 onClick = { personalSpaceViewModel.fetchItems(uiState.currentFolderId) },
             ) {
@@ -345,8 +347,11 @@ fun PersonalSpaceScreen(
                 label = { Text("Folder name") },
                 singleLine = true,
             )
-            if (uiState.newFolderError.isNotEmpty()) {
-              Text(text = uiState.newFolderError, color = MaterialTheme.colorScheme.error)
+            if (uiState.newFolderError != null) {
+              Text(
+                  text = uiState.newFolderError?.text().orEmpty(),
+                  color = MaterialTheme.colorScheme.error,
+              )
             }
           }
         },
@@ -382,7 +387,7 @@ fun PersonalSpaceScreen(
         isFolder = true,
         name = uiState.renameName,
         onNameChange = personalSpaceViewModel::onRenameNameChanged,
-        errorMessage = uiState.renameError,
+        errorMessage = uiState.renameError?.text().orEmpty(),
         isInProgress = uiState.isRenaming,
         onSave = personalSpaceViewModel::renameFolder,
         onCancel = personalSpaceViewModel::onRenameDialogDismissed,
@@ -428,7 +433,7 @@ fun PersonalSpaceScreen(
         title = stringResource(R.string.personal_space_delete_title, request.item.name),
         message = message,
         confirmLabel = stringResource(R.string.personal_space_delete),
-        errorMessage = uiState.deleteError,
+        errorMessage = uiState.deleteError?.text().orEmpty(),
         isInProgress = uiState.isDeleting,
         confirmEnabled = isOnline && groupNames != null,
         isOnline = isOnline,
