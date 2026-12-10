@@ -411,9 +411,9 @@ internal fun UserLocationPin() {
  * Floating city search field, with a toggle revealing the game filters and the button opening the
  * Map help. Internal because the Map help draws it too ([mapHelpPages]).
  *
- * The search icon and the keyboard action always forward to [onSearch]: the ViewModel validates the
- * query and reports a blank one in its status. Filter edits go to [onFiltersChange], which applies
- * them at once.
+ * The search icon and the keyboard action hide the keyboard, so it does not cover the search
+ * status, then always forward to [onSearch]: the ViewModel validates the query and reports a blank
+ * one in its status. Filter edits go to [onFiltersChange], which applies them at once.
  *
  * @param filtersExpanded whether the filter controls are shown, from [MapUiState.filtersExpanded].
  * @param onToggleFilters shows or hides the filter controls.
