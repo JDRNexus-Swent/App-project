@@ -10,6 +10,7 @@ import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
+import com.github.se.jdrnexus.model.workspace.PlayerVisibility
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.isContainer
@@ -188,40 +189,8 @@ class DocumentSearchViewModel(
     }
 
     val files = documentsById.values.toList()
-    val childrenByParent = files.groupBy { it.placements[groupId]?.folderId }
-    val ownedDescendantMemo = mutableMapOf<String, Boolean>()
-
-    fun hasOwnedDescendant(
-        folderId: String,
-        visiting: MutableSet<String> = mutableSetOf(),
-    ): Boolean {
-      ownedDescendantMemo[folderId]?.let {
-        return it
-      }
-      if (!visiting.add(folderId)) return false
-
-      val found =
-          childrenByParent[folderId].orEmpty().any { child ->
-            child.ownerId == userId ||
-                (child.isContainer() && hasOwnedDescendant(child.id, visiting))
-          }
-      visiting.remove(folderId)
-      ownedDescendantMemo[folderId] = found
-      return found
-    }
-
     val visibleFiles =
-        if (isGameMaster) files
-        else
-            files.filter { item ->
-              canPlayerSee(
-                  item = item,
-                  userId = userId,
-                  groupId = groupId,
-                  documentsById = documentsById,
-                  hasOwnedDescendant = ::hasOwnedDescendant,
-              )
-            }
+        if (isGameMaster) files else files.filter(PlayerVisibility(files, groupId, userId)::canSee)
 
     return visibleFiles.map { item ->
       val parents = mutableListOf<JDRFile>()
@@ -235,33 +204,6 @@ class DocumentSearchViewModel(
       parents.reverse()
       DocumentSearchResult(item, parents)
     }
-  }
-
-  private fun canPlayerSee(
-      item: JDRFile,
-      userId: String,
-      groupId: String,
-      documentsById: Map<String, JDRFile>,
-      hasOwnedDescendant: (String) -> Boolean,
-  ): Boolean {
-    if (groupId !in item.sharedGroupsIds) return false
-    val placement = item.placements[groupId] ?: return false
-
-    if (item.ownerId == userId) return true
-    if (item.isContainer() && hasOwnedDescendant(item.id)) return true
-    if (placement.isHidden) return false
-
-    var parentId = placement.folderId
-    val visited = mutableSetOf<String>()
-    while (parentId != groupId) {
-      if (parentId.isBlank() || !visited.add(parentId)) return false
-      val parent = documentsById[parentId] ?: return false
-      if (groupId !in parent.sharedGroupsIds) return false
-      val parentPlacement = parent.placements[groupId] ?: return false
-      if (!parent.isContainer() || parentPlacement.isHidden) return false
-      parentId = parentPlacement.folderId
-    }
-    return true
   }
 
   private class SearchException(val reason: SearchError) : Exception()
