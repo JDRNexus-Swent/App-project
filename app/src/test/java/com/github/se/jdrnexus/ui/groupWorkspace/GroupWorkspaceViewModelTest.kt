@@ -232,6 +232,99 @@ class GroupWorkspaceViewModelTest {
   }
 
   @Test
+  fun aPlayerMayEditAndRemoveOnlyTheirOwnItems() = runTest {
+    val own = groupFile("own", ownerId = OWNER_ID)
+    val others = groupFile("others")
+    val player = viewModel(FakeWorkspaceRepository(listOf(own, others)), GroupWorkspaceRole.PLAYER)
+
+    runCurrent()
+
+    assertEquals(
+        mapOf(
+            own.id to ItemPermissions(canEdit = true, canRemove = true),
+            others.id to ItemPermissions(canEdit = false, canRemove = false),
+        ),
+        player.uiState.value.permissions,
+    )
+  }
+
+  @Test
+  fun theGameMasterMayRemoveEveryItemButEditOnlyTheirOwn() = runTest {
+    val own = groupFile("own", ownerId = OWNER_ID)
+    val players = groupFile("players")
+    val gm =
+        viewModel(FakeWorkspaceRepository(listOf(own, players)), GroupWorkspaceRole.GAME_MASTER)
+
+    runCurrent()
+
+    assertEquals(
+        mapOf(
+            own.id to ItemPermissions(canEdit = true, canRemove = true),
+            players.id to ItemPermissions(canEdit = false, canRemove = true),
+        ),
+        gm.uiState.value.permissions,
+    )
+  }
+
+  @Test
+  fun aMemberWhoLeavesTheGroupKeepsNoPermissionsAndNothingToShare() = runTest {
+    val groupRepository = FakeGroupRepository(groupForRole(GroupWorkspaceRole.PLAYER))
+    val repository =
+        FakeWorkspaceRepository(
+            listOf(groupFile("own", ownerId = OWNER_ID), JDRFile("notes", ownerId = OWNER_ID))
+        )
+    val player = viewModel(repository, GroupWorkspaceRole.PLAYER, groupRepository = groupRepository)
+    runCurrent()
+
+    groupRepository.group.value = null
+    runCurrent()
+
+    assertEquals(emptyMap<String, ItemPermissions>(), player.uiState.value.permissions)
+    assertEquals(emptyList<JDRFile>(), player.uiState.value.shareableItems)
+  }
+
+  @Test
+  fun theShareableItemsAreThePersonalItemsNotYetInTheGroupInTheSameOrder() = runTest {
+    val notes = JDRFile("notes", ownerId = OWNER_ID)
+    val inGroup = JDRFile("in-group", ownerId = OWNER_ID, sharedGroupsIds = listOf(GROUP_ID))
+    val elsewhere =
+        JDRFile("elsewhere", ownerId = OWNER_ID, sharedGroupsIds = listOf(OTHER_GROUP_ID))
+    val folder = JDRFile("folder", ownerId = OWNER_ID, type = DocumentType.FOLDER)
+    val player =
+        viewModel(
+            FakeWorkspaceRepository(listOf(notes, inGroup, elsewhere, folder)),
+            GroupWorkspaceRole.PLAYER,
+        )
+
+    runCurrent()
+
+    assertEquals(
+        listOf(notes.id, elsewhere.id, folder.id),
+        player.uiState.value.shareableItems.map { it.id },
+    )
+  }
+
+  @Test
+  fun aSharedItemIsNoLongerShareable() = runTest {
+    val groupRoot =
+        JDRFile(
+            id = GROUP_ID,
+            ownerId = OTHER_USER_ID,
+            type = DocumentType.GROUP_ROOT,
+            sharedGroupsIds = listOf(GROUP_ID),
+        )
+    val notes = JDRFile("notes", ownerId = OWNER_ID)
+    val player =
+        viewModel(FakeWorkspaceRepository(listOf(groupRoot, notes)), GroupWorkspaceRole.PLAYER)
+    runCurrent()
+
+    player.shareItem(notes.id)
+    runCurrent()
+
+    assertEquals(emptyList<JDRFile>(), player.uiState.value.shareableItems)
+  }
+
+  @Test
   fun repeatedGroupUpdatesDoNotReloadWorkspace() = runTest {
     val groupRepository = FakeGroupRepository(groupForRole(GroupWorkspaceRole.GAME_MASTER))
     val repository = FakeWorkspaceRepository()
