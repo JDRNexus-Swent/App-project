@@ -27,6 +27,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
@@ -59,7 +60,9 @@ class ImageRepositoryFirebaseFailurePathsTest {
             MatrixCursor(arrayOf(OpenableColumns.SIZE)).apply { addRow(arrayOf(100L)) }
       }
   private val workspace = mockk<WorkspaceRepository>()
-  private val repository = ImageRepositoryFirebase(storage, contentResolver, workspace)
+  // Unconfined, so the picture lookups run inline and the tests keep their virtual time.
+  private val repository =
+      ImageRepositoryFirebase(storage, contentResolver, workspace, UnconfinedTestDispatcher())
 
   init {
     every { picture.putFile(image, any()) } returns upload
@@ -74,6 +77,29 @@ class ImageRepositoryFirebaseFailurePathsTest {
   private suspend fun downloadLinkErrorFor(failure: Exception): ImageError? {
     every { picture.downloadUrl } returns Tasks.forException(failure)
     return errorOf(repository.getDownloadUrl(stored))
+  }
+
+  @Test
+  fun uploadReadsThePicturesTypeAndSizeOffTheCallersThread() = runTest {
+    val lookupThreads = mutableListOf<String>()
+    every { contentResolver.getType(image) } answers
+        {
+          lookupThreads += Thread.currentThread().name
+          "image/png"
+        }
+    every { contentResolver.query(image, any(), any(), any(), any()) } answers
+        {
+          lookupThreads += Thread.currentThread().name
+          MatrixCursor(arrayOf(OpenableColumns.SIZE)).apply { addRow(arrayOf(100L)) }
+        }
+    every { picture.putFile(image, any()) } throws storageFailure(403)
+    every { picture.delete() } returns Tasks.forResult(null)
+
+    ImageRepositoryFirebase(storage, contentResolver, workspace).uploadImage(file, image) {}
+
+    assertEquals(2, lookupThreads.size)
+    assertTrue(lookupThreads.toString(), lookupThreads.none { it == Thread.currentThread().name })
+    assertTrue(lookupThreads.toString(), lookupThreads.all { it.startsWith("DefaultDispatcher") })
   }
 
   @Test
