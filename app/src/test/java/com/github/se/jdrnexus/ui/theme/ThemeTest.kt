@@ -57,6 +57,45 @@ class ThemeTest {
   }
 
   @Test
+  fun bothThemesShareTheSameFixedRoles() {
+    val fixed = { s: ColorScheme ->
+      listOf(
+          s.primaryFixed,
+          s.primaryFixedDim,
+          s.onPrimaryFixed,
+          s.onPrimaryFixedVariant,
+          s.secondaryFixed,
+          s.secondaryFixedDim,
+          s.onSecondaryFixed,
+          s.onSecondaryFixedVariant,
+          s.tertiaryFixed,
+          s.tertiaryFixedDim,
+          s.onTertiaryFixed,
+          s.onTertiaryFixedVariant,
+      )
+    }
+
+    assertEquals(
+        listOf(
+            Brown86,
+            Brown77,
+            Brown10,
+            Brown26,
+            Gold90,
+            Ochre76,
+            Ochre13,
+            Ochre31,
+            Neutral88,
+            NeutralVariant76,
+            Neutral10,
+            Brown29,
+        ),
+        fixed(DarkColorScheme),
+    )
+    assertEquals(fixed(DarkColorScheme), fixed(LightColorScheme))
+  }
+
+  @Test
   fun sampleAppThemeProvidesTheSchemeAndDarkFlagMatchingDarkTheme() {
     val seen = mutableMapOf<Boolean, Pair<Color, Boolean>>()
 
