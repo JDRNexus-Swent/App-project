@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.dice
 
@@ -258,7 +259,7 @@ class DiceOfflineScreenLandscapeTest {
       SampleAppTheme(darkTheme = true) {
         Box(Modifier.size(screenSize)) {
           DiceOfflineContent(
-              uiState = DiceUiState(errorMessage = "Failed to sync roll"),
+              uiState = DiceUiState(errorMessage = DiceSyncError.SYNC_FAILED),
               diceViewModel = DismissCountingDiceVM(onDismissError = { dismissCount++ }),
               onClose = {},
               dieView = FlatDieView,
@@ -323,7 +324,7 @@ class DiceOfflineScreenLandscapeTest {
     }
     node(C.Tag.dice_offline_error).assertDoesNotExist()
 
-    uiState = uiState.copy(errorMessage = "Failed to sync roll")
+    uiState = uiState.copy(errorMessage = DiceSyncError.SYNC_FAILED)
     node(C.Tag.dice_offline_error).assertIsDisplayed()
     node(C.Tag.dice_offline_error_dismiss).performScrollTo().performClick()
 

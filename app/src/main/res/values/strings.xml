@@ -1,5 +1,6 @@
 <!-- Co-authored-by: Codex <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
+<!-- Co-authored-by: OpenAI Codex <noreply@openai.com> -->
 <resources>
     <string name="app_name">JDRNexus</string>
     <string name="offline_banner">You\'re offline</string>
@@ -562,4 +563,7 @@
     <string name="auth_error_google_sign_in_unavailable">Unable to start Google sign-in. Please try again.</string>
     <string name="auth_error_google_sign_in_failed">Google sign-in failed. Please try again.</string>
     <string name="auth_error_account_needs_recovery">Your account was created, but setup and cleanup did not finish. Do not retry sign-up; try signing in with this email or contact support.</string>
+    <string name="dice_error_sync_failed">Failed to sync roll.</string>
+    <string name="dice_error_offline">Failed to sync roll: Needs a connection.</string>
+    <string name="dice_error_signed_out">Failed to sync roll: User is not authenticated</string>
 </resources>

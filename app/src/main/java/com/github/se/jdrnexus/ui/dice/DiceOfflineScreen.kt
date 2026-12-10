@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.dice
 
@@ -82,6 +83,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -514,7 +516,7 @@ private fun DiceControls(
 
   uiState.errorMessage?.let { message ->
     Spacer(Modifier.height(dimens.scaled(16.dp)))
-    ErrorBanner(message = message, colors = colors, onDismiss = diceViewModel::dismissError)
+    ErrorBanner(message = message.text(), colors = colors, onDismiss = diceViewModel::dismissError)
   }
 
   shakeToggle?.let {
@@ -1310,3 +1312,13 @@ internal fun formatModifier(modifier: Int): String =
 //     )
 //   }
 // }
+
+@Composable
+internal fun DiceSyncError.text(): String =
+    stringResource(
+        when (this) {
+          DiceSyncError.SYNC_FAILED -> R.string.dice_error_sync_failed
+          DiceSyncError.OFFLINE -> R.string.dice_error_offline
+          DiceSyncError.SIGNED_OUT -> R.string.dice_error_signed_out
+        }
+    )

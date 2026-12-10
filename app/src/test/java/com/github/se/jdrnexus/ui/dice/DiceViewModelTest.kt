@@ -1,9 +1,9 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Gemini
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.dice
 
 import androidx.lifecycle.ViewModel
-import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.dice.DiceLogic
 import com.github.se.jdrnexus.model.dice.DiceRollResult
 import com.github.se.jdrnexus.model.dice.DiceType
@@ -232,7 +232,7 @@ class DiceViewModelTest {
     viewModel.rollDice()
     advanceUntilIdle()
 
-    assertTrue(viewModel.uiState.value.errorMessage?.contains(errorMsg) == true)
+    assertEquals(DiceSyncError.SYNC_FAILED, viewModel.uiState.value.errorMessage)
   }
 
   @Test
@@ -244,7 +244,7 @@ class DiceViewModelTest {
     viewModel.rollDice()
     runCurrent()
 
-    assertEquals("Failed to sync roll: $NEEDS_CONNECTION", viewModel.uiState.value.errorMessage)
+    assertEquals(DiceSyncError.OFFLINE, viewModel.uiState.value.errorMessage)
     assertEquals(emptyList<Pair<String, DiceRollResult>>(), diceRepository.savedRolls)
   }
 
@@ -261,7 +261,7 @@ class DiceViewModelTest {
     connectivity.online.value = false
     runCurrent()
 
-    assertEquals("Failed to sync roll: $NEEDS_CONNECTION", viewModel.uiState.value.errorMessage)
+    assertEquals(DiceSyncError.OFFLINE, viewModel.uiState.value.errorMessage)
   }
 
   @Test
@@ -317,7 +317,7 @@ class DiceViewModelTest {
   }
 
   @Test
-  fun `rollDice formats error message correctly on repository failure`() = runTest {
+  fun `rollDice reports sync failure on repository failure`() = runTest {
     val viewModel = DiceViewModel(diceLogic, diceRepository, groupId = "group_1")
     val result = DiceRollResult(DiceType.D20, 10, 0, 10)
     val simulatedError = "Permission denied"
@@ -330,7 +330,7 @@ class DiceViewModelTest {
     advanceUntilIdle()
 
     assertEquals(
-        "Failed to sync roll: $simulatedError",
+        DiceSyncError.SYNC_FAILED,
         viewModel.uiState.value.errorMessage,
     )
   }
