@@ -102,7 +102,7 @@ Tests mirror the same packages in `app/src/test/` (unit and Robolectric) and `ap
 ### Prerequisites
 
 - Android Studio (recent version) with an Android emulator or device (API 28+)
-- JDK 17 or newer (CI uses JDK 21)
+- JDK 21 (the version CI uses)
 - Node.js 22 and the Firebase CLI: `npm install -g firebase-tools`
 
 ### Setup
