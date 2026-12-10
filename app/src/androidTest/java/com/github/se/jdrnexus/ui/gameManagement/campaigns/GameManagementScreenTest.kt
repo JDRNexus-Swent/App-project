@@ -38,6 +38,7 @@ import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.model.profile.ProfileRepository
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
 import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import kotlinx.coroutines.flow.Flow
@@ -616,4 +617,15 @@ class GameManagementScreenTest {
           override fun getUserGroups(userId: String): Flow<List<CampaignGroup>> = error("Not used")
         }
   }
+}
+
+/** A [GroupInvitationVM] whose actions do nothing, for tests that only render the screen. */
+private object NoOpInvitationVM : GroupInvitationVM {
+  override fun loadInvitation(groupId: String) = Unit
+
+  override fun regenerateInvitation(groupId: String) = Unit
+
+  override fun joinGroup(code: String) = Unit
+
+  override fun resetJoinState() = Unit
 }
