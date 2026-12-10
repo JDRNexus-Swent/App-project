@@ -53,6 +53,7 @@ import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.DialogFrame
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
+import com.github.se.jdrnexus.ui.components.appFieldColors
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.RoleBadge
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
 
@@ -389,7 +390,15 @@ private fun DescriptionDialog(
                 color = colors.secondaryText,
             )
           },
-          colors = gameManagementFieldColors(colors),
+          colors =
+              appFieldColors(
+                  container = colors.raised,
+                  disabledContainer = colors.raised,
+                  border = colors.outline,
+                  focusedBorder = colors.accent,
+                  text = colors.text,
+                  cursor = colors.accent,
+              ),
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.group_management_description_field),
       )
       if (saveFailed) {

@@ -86,11 +86,11 @@ import com.github.se.jdrnexus.ui.components.GameDetailsDialog
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
+import com.github.se.jdrnexus.ui.components.appFieldColors
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupManagementScreen
 import com.github.se.jdrnexus.ui.gameManagement.groups.InviteDialog
 import com.github.se.jdrnexus.ui.gameManagement.groups.JoinGroupDialog
-import com.github.se.jdrnexus.ui.gameManagement.groups.gameManagementFieldColors
 import com.github.se.jdrnexus.ui.help.HelpSheet
 import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.notification.NotificationBell
@@ -1156,7 +1156,15 @@ private fun CreateGroupDialog(
   val nameIsEmpty = uiState.groupName.isBlank()
   val showRequiredError = nameTouched && nameIsEmpty
   val isFailure = uiState.createError != null && !nameIsEmpty
-  val fieldColors = gameManagementFieldColors(colors)
+  val fieldColors =
+      appFieldColors(
+          container = colors.raised,
+          disabledContainer = colors.raised,
+          border = colors.outline,
+          focusedBorder = colors.accent,
+          text = colors.text,
+          cursor = colors.accent,
+      )
   val dialogContent: @Composable () -> Unit = {
     Column(
         modifier =

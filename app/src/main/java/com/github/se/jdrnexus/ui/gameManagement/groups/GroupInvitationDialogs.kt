@@ -34,10 +34,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +64,7 @@ import com.github.se.jdrnexus.model.group.InvitationError
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DialogFrame
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
+import com.github.se.jdrnexus.ui.components.appFieldColors
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementColors
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.InvitationState
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.JoinState
@@ -334,7 +333,15 @@ internal fun JoinGroupDialog(
                 autoCorrectEnabled = false,
                 keyboardType = KeyboardType.Ascii,
             ),
-        colors = gameManagementFieldColors(colors),
+        colors =
+            appFieldColors(
+                container = colors.raised,
+                disabledContainer = colors.raised,
+                border = colors.outline,
+                focusedBorder = colors.accent,
+                text = colors.text,
+                cursor = colors.accent,
+            ),
         modifier = Modifier.fillMaxWidth().testTag(C.Tag.join_code_field),
     )
     val shownError = error?.withoutOfflineHint(isOnline)
@@ -370,20 +377,6 @@ internal fun JoinGroupDialog(
     }
   }
 }
-
-/** Text field colours of the Campaigns dialogs, so typed text stays readable in both themes. */
-@Composable
-internal fun gameManagementFieldColors(colors: GameManagementColors): TextFieldColors =
-    OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = colors.raised,
-        unfocusedContainerColor = colors.raised,
-        disabledContainerColor = colors.raised,
-        focusedBorderColor = colors.accent,
-        unfocusedBorderColor = colors.outline,
-        focusedTextColor = colors.text,
-        unfocusedTextColor = colors.text,
-        cursorColor = colors.accent,
-    )
 
 /** Colours of the invitation dialogs' filled accent buttons. */
 @Composable
