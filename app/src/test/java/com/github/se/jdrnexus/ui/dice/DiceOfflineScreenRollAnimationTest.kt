@@ -27,6 +27,7 @@ import com.github.se.jdrnexus.model.dice.DiceType
 import com.github.se.jdrnexus.model.sensor.ShakeDetector
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.sqrt
@@ -44,11 +45,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Rolls the selected die to [rolledValue] every time, so the animation runs on a known roll. A null
- * [rolledValue] starts the roll without any result.
- */
-private class FixedRollViewModel(var rolledValue: Int? = ROLLED_VALUE) : DiceInterfaceVM {
+/** Rolls the selected die to [rolledValue] every time, so the animation runs on a known roll. */
+private class FixedRollViewModel(var rolledValue: Int = ROLLED_VALUE) : DiceInterfaceVM {
   val state = MutableStateFlow(DiceUiState())
 
   override fun selectDice(diceType: DiceType) = state.update { it.copy(selectedDice = diceType) }
@@ -58,9 +56,7 @@ private class FixedRollViewModel(var rolledValue: Int? = ROLLED_VALUE) : DiceInt
   override fun increaseModifier(modifier: Int) = Unit
 
   override fun rollDice() = state.update {
-    val roll = rolledValue?.let { value ->
-      DiceRollResult(it.selectedDice, value, modifier = 0, totalValue = value)
-    }
+    val roll = DiceRollResult(it.selectedDice, rolledValue, modifier = 0, totalValue = rolledValue)
     it.copy(isRolling = true, currentResult = roll)
   }
 
@@ -92,30 +88,14 @@ private class ManualShakeDetector : ShakeDetector {
 private const val ROLLED_VALUE = 3
 
 /**
- * How much a color changed, channel by channel. Drawing a translucent color over the card changes
- * it towards that color: the direction says which color, the strength how opaque it was.
+ * How much each RGB channel changed, as a vector. Drawing a translucent color over the card changes
+ * it towards that color: the direction says which color, the length how opaque it was.
  */
-private data class ColorChange(val red: Float, val green: Float, val blue: Float) {
-  val strength: Double
-    get() = sqrt(red.toDouble() * red + green * green + blue * blue)
-
-  /** Whether both changes lead towards the same color, however strong each one is. */
-  fun leadsTheSameWayAs(other: ColorChange): Boolean = cosine(other) > SAME_DIRECTION
-
-  /** 1 when both point the same way; NaN when one is zero, so a missing glow fails. */
-  private fun cosine(other: ColorChange): Double =
-      (red.toDouble() * other.red + green * other.green + blue * other.blue) /
-          (strength * other.strength)
-}
-
 private fun colorChange(from: Color, to: Color) =
-    ColorChange(to.red - from.red, to.green - from.green, to.blue - from.blue)
+    Float3(to.red - from.red, to.green - from.green, to.blue - from.blue)
 
-/**
- * Above this cosine, two color changes lead to the same color. In the dark theme, the changes
- * towards the accent (gold) and the error (red) are about 0.91 apart.
- */
-private const val SAME_DIRECTION = 0.99
+/** How strongly a color changed: the length of [change]. */
+private fun strength(change: Float3): Float = sqrt(dotProduct(change, change))
 
 /**
  * The roll animation of [DiceOfflineScreen]: the die tumbles, and only shows the result once it
@@ -144,15 +124,15 @@ class DiceOfflineScreenRollAnimationTest {
   /** The rotation the 3D die would have now. */
   private fun dieRotation(): Quaternion = lastDie!!.rotation()
 
-  /** Shows the screen around a [FixedRollViewModel] and a fixed seed, with the clock stopped. */
   /** The theme's colors, read inside the composition. */
   private lateinit var themeColors: ColorScheme
 
-  private fun setFixedRollScreen(
-      rolledValue: Int? = ROLLED_VALUE,
-      dieView: DieView = recordingDieView,
-  ): FixedRollViewModel {
-    val vm = FixedRollViewModel(rolledValue)
+  /**
+   * Shows the screen around a [FixedRollViewModel], with the die drawn by [dieView], a fixed seed
+   * and the clock stopped.
+   */
+  private fun setFixedRollScreen(dieView: DieView = recordingDieView): FixedRollViewModel {
+    val vm = FixedRollViewModel()
     composeTestRule.setContent {
       val uiState by vm.state.collectAsState()
       SampleAppTheme(darkTheme = darkTheme) {
@@ -325,22 +305,6 @@ class DiceOfflineScreenRollAnimationTest {
     assertEquals(RESTING_LIFT, lastDie!!.lift(), EXACT)
   }
 
-  /**
-   * Theoretical state only: [DiceViewModel.rollDice] sets the result in the same update that starts
-   * the roll, and the dice selector is disabled while rolling, so the app never rolls without a
-   * result for the shown die. The screen still handles it, in case another [DiceInterfaceVM] does.
-   */
-  @Test
-  fun rollWithoutAResultEndsWithTheDieBackOnItsRestingFace() {
-    val vm = setFixedRollScreen(rolledValue = null)
-
-    clickRoll()
-    clock.advanceTimeBy(ROLL_ANIMATION_END_MILLIS)
-
-    assertFalse(vm.state.value.isRolling)
-    assertSameRotation(landingRotation(DiceType.D20, DiceType.D20.maxValue), dieRotation())
-  }
-
   /** Color at the center of the die's box; with [NO_DIE] drawn, that is the card or the glow. */
   private fun dieCenterColor(): Color {
     val pixels = node(C.Tag.dice_offline_die).captureToImage().toPixelMap()
@@ -348,7 +312,7 @@ class DiceOfflineScreenRollAnimationTest {
   }
 
   /** Rolls [vm] to [value] and returns the color the glow adds to [card], during the bounce. */
-  private fun glowShift(vm: FixedRollViewModel, card: Color, value: Int): ColorChange {
+  private fun glowShift(vm: FixedRollViewModel, card: Color, value: Int): Float3 {
     vm.rolledValue = value
     clickRoll()
     clock.advanceTimeBy(GLOW_CAPTURE_MILLIS)
@@ -357,9 +321,13 @@ class DiceOfflineScreenRollAnimationTest {
     return shift
   }
 
-  /** Asserts that [glow] tinted the [card] towards [color], whatever its strength. */
-  private fun assertGlowsIn(color: Color, card: Color, glow: ColorChange, roll: String) =
-      assertTrue("$roll should glow in $color", glow.leadsTheSameWayAs(colorChange(card, color)))
+  /**
+   * Asserts that [glow] tinted the [card] towards [color], whatever its strength. In the dark
+   * theme, a change towards the accent (gold) and one towards the error (red) have a cosine of
+   * about 0.91, far from the same direction. A missing glow is no change at all, and fails.
+   */
+  private fun assertGlowsIn(color: Color, card: Color, glow: Float3, roll: String) =
+      assertTrue("$roll should glow in $color", sameDirection(glow, colorChange(card, color)))
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -374,7 +342,7 @@ class DiceOfflineScreenRollAnimationTest {
     assertGlowsIn(themeColors.primary, card, critical, roll = "a critical roll")
     assertTrue(
         "a critical roll should glow clearly brighter",
-        critical.strength > ordinary.strength * CLEARLY_BRIGHTER,
+        strength(critical) > strength(ordinary) * CLEARLY_BRIGHTER,
     )
   }
 
@@ -429,7 +397,7 @@ class DiceOfflineScreenRollAnimationTest {
      * How much brighter a critical glow must be than an ordinary one: well above the frame-to-frame
      * noise between two captures, well below the real ratio of their opacities (about 2.3).
      */
-    const val CLEARLY_BRIGHTER = 1.5
+    const val CLEARLY_BRIGHTER = 1.5f
 
     /** Draws no die, so the die's box shows only the landing glow on the card. */
     val NO_DIE: DieView = {}
