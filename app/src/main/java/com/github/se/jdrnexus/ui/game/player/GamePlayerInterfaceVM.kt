@@ -62,6 +62,8 @@ data class GamePlayerUiState(
     val activityFeed: List<ActivityItem>? = null,
     /** Whether the activity feed could not be loaded; the character sheet is not affected. */
     val activityFeedFailed: Boolean = false,
+    /** The observed campaign name, or null when the session is not available. */
+    val groupName: String? = null,
 )
 
 /**
