@@ -9,6 +9,7 @@ import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.image.ImageError
+import com.github.se.jdrnexus.model.image.ImageRepository
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileEdit
@@ -18,7 +19,9 @@ import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.image.ImageUploadState
+import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeImageRepository
+import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -49,6 +52,20 @@ class PersonalSpaceViewModelTest {
 
   // ============ Test coroutine utility ============
 
+  /** A view model on [repository], [auth] and [images], always online, without groups. */
+  private fun personalSpaceViewModel(
+      repository: WorkspaceRepository,
+      auth: AuthRepository,
+      images: ImageRepository = FakeImageRepository(),
+  ) =
+      PersonalSpaceViewModel(
+          repository,
+          auth,
+          FakeConnectivityRepository(),
+          FakeUserGroupsRepository(),
+          images,
+      )
+
   /** Runs queued main-looper work so ViewModel coroutine updates are observable in assertions. */
   private fun idleMainLooper() {
     shadowOf(Looper.getMainLooper()).idle()
@@ -73,7 +90,7 @@ class PersonalSpaceViewModelTest {
       repository: FakePersonalSpaceRepository,
       folder: JDRFile = ownedFolder,
   ): PersonalSpaceViewModel {
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
     viewModel.onRenameSelected(folder)
     return viewModel
@@ -226,7 +243,7 @@ class PersonalSpaceViewModelTest {
             fetchGate = fetchGate,
         )
 
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     assertEquals(LoadState.Loading, viewModel.uiState.value.loadState)
     assertEquals("", viewModel.uiState.value.currentFolderId)
     assertEquals(emptyList<JDRFile>(), viewModel.uiState.value.items)
@@ -261,7 +278,7 @@ class PersonalSpaceViewModelTest {
             itemsByFolder = mapOf(rootFolder.id to listOf(nestedFile)),
         )
     val auth = FakeAuthRepository()
-    val viewModel = PersonalSpaceViewModel(repository, auth)
+    val viewModel = personalSpaceViewModel(repository, auth)
     idleMainLooper()
 
     viewModel.onItemClicked(rootFolder) {}
@@ -286,7 +303,7 @@ class PersonalSpaceViewModelTest {
             itemsByFolder =
                 mapOf(rootFolder.id to listOf(nestedFolder), nestedFolder.id to listOf(nestedFile)),
         )
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
 
     viewModel.openFolderAt(nestedFolder, listOf(rootFolder))
@@ -319,7 +336,7 @@ class PersonalSpaceViewModelTest {
             rootItems = listOf(rootFolder, ownedFolder),
             itemsByFolder = mapOf(rootFolder.id to listOf(nestedFolder)),
         )
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
     viewModel.onItemClicked(ownedFolder) {}
     idleMainLooper()
@@ -337,7 +354,7 @@ class PersonalSpaceViewModelTest {
   @Test
   fun openFolderAtRejectsAFileAndStaysWhereItWas() {
     val viewModel =
-        PersonalSpaceViewModel(
+        personalSpaceViewModel(
             FakePersonalSpaceRepository(rootItems = listOf(rootFolder)),
             FakeAuthRepository(),
         )
@@ -370,7 +387,7 @@ class PersonalSpaceViewModelTest {
       throw IllegalStateException("")
     }
     val viewModel =
-        PersonalSpaceViewModel(repository, FakeAuthRepository(authStateFlow = failingAuthState))
+        personalSpaceViewModel(repository, FakeAuthRepository(authStateFlow = failingAuthState))
     idleMainLooper()
 
     viewModel.onItemClicked(rootFolder) {}
@@ -401,7 +418,7 @@ class PersonalSpaceViewModelTest {
     val writeGate = CompletableDeferred<Unit>()
     val repository = FakePersonalSpaceRepository(createGate = writeGate)
     val auth = FakeAuthRepository()
-    val viewModel = PersonalSpaceViewModel(repository, auth)
+    val viewModel = personalSpaceViewModel(repository, auth)
     idleMainLooper()
 
     viewModel.onNewFolderSelected()
@@ -436,7 +453,7 @@ class PersonalSpaceViewModelTest {
                 ),
             folderFetchGate = folderFetchGate,
         )
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
 
     viewModel.onItemClicked(rootFolder) {}
@@ -496,7 +513,7 @@ class PersonalSpaceViewModelTest {
             itemsByFolder = mapOf(rootFolder.id to listOf(nestedFile)),
             folderFetchGate = folderFetchGate,
         )
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
 
     viewModel.onItemClicked(rootFolder) {}
@@ -522,7 +539,7 @@ class PersonalSpaceViewModelTest {
   @Test
   fun clickingAnyNonFolderNavigatesToItsDocument() {
     val repository = FakePersonalSpaceRepository(rootItems = listOf(rootFile, characterFile))
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
 
     val openedDocuments = mutableListOf<JDRFile>()
@@ -542,7 +559,7 @@ class PersonalSpaceViewModelTest {
             rootItems = listOf(rootFolder),
             itemsByFolder = mapOf(rootFolder.id to listOf(nestedFile)),
         )
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
     viewModel.onItemClicked(rootFolder) {}
     idleMainLooper()
@@ -566,7 +583,7 @@ class PersonalSpaceViewModelTest {
             rootItems = listOf(rootFolder),
             itemsByFolder = mapOf(rootFolder.id to emptyList()),
         )
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
     viewModel.onItemClicked(rootFolder) {}
     idleMainLooper()
@@ -596,7 +613,7 @@ class PersonalSpaceViewModelTest {
   fun doubleTapOnNewSheetCreatesOnlyOne() {
     val createGate = CompletableDeferred<Unit>()
     val repository = FakePersonalSpaceRepository(createGate = createGate)
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
     val opened = mutableListOf<JDRFile>()
 
@@ -619,7 +636,7 @@ class PersonalSpaceViewModelTest {
   fun failedLoreCreationShowsTheErrorWithoutOpening() {
     val repository =
         FakePersonalSpaceRepository(createFailure = IllegalStateException("Permission denied"))
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
     val opened = mutableListOf<JDRFile>()
 
@@ -635,7 +652,7 @@ class PersonalSpaceViewModelTest {
   @Test
   fun newFileRejectsTypesThatAreNotSheets() {
     val repository = FakePersonalSpaceRepository()
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
 
     assertThrows(IllegalArgumentException::class.java) {
@@ -650,7 +667,7 @@ class PersonalSpaceViewModelTest {
   /** Verifies add-menu, new-folder dialog, draft-name, and dismissal state transitions. */
   @Test
   fun addMenuAndFolderDialogUpdateUiState() {
-    val viewModel = PersonalSpaceViewModel(FakePersonalSpaceRepository(), FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(FakePersonalSpaceRepository(), FakeAuthRepository())
     idleMainLooper()
 
     viewModel.onAddClicked()
@@ -675,7 +692,7 @@ class PersonalSpaceViewModelTest {
   @Test
   fun createFolderUsesCurrentFolderAndTrimsName() {
     val repository = FakePersonalSpaceRepository(rootItems = listOf(rootFolder))
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
     viewModel.onItemClicked(rootFolder) {}
     idleMainLooper()
@@ -700,7 +717,7 @@ class PersonalSpaceViewModelTest {
   @Test
   fun createFolderAtRootHasNoParentFolders() {
     val repository = FakePersonalSpaceRepository()
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
     viewModel.onNewFolderSelected()
     viewModel.onNewFolderNameChanged("Root folder")
@@ -725,7 +742,7 @@ class PersonalSpaceViewModelTest {
   fun createFolderShowsValidationAndRepositoryErrors() {
     val repository =
         FakePersonalSpaceRepository(createFailure = IllegalStateException("Create denied"))
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
     viewModel.onNewFolderSelected()
 
@@ -747,7 +764,7 @@ class PersonalSpaceViewModelTest {
   fun doubleTapOnCreateCreatesOnlyOneFolder() {
     val createGate = CompletableDeferred<Unit>()
     val repository = FakePersonalSpaceRepository(createGate = createGate)
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
     viewModel.onNewFolderSelected()
     viewModel.onNewFolderNameChanged("Folder")
@@ -776,7 +793,7 @@ class PersonalSpaceViewModelTest {
             failure = IllegalStateException("Permission denied"),
             fetchGate = fetchGate,
         )
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
 
     assertEquals(LoadState.Loading, viewModel.uiState.value.loadState)
     idleMainLooper()
@@ -797,7 +814,7 @@ class PersonalSpaceViewModelTest {
     val createGate = CompletableDeferred<Unit>()
     val repository = FakePersonalSpaceRepository(createGate = createGate)
     val auth = FakeAuthRepository()
-    val viewModel = PersonalSpaceViewModel(repository, auth)
+    val viewModel = personalSpaceViewModel(repository, auth)
     idleMainLooper()
     var navigatedFileId: String? = null
 
@@ -856,7 +873,7 @@ class PersonalSpaceViewModelTest {
     viewModel.renameFolder()
     idleMainLooper()
 
-    val reopened = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val reopened = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
 
     assertEquals(listOf(ownedFolder.copy(name = "World maps")), reopened.uiState.value.items)
@@ -994,7 +1011,7 @@ class PersonalSpaceViewModelTest {
     val repository =
         FakePersonalSpaceRepository(rootItems = listOf(characterFile, rootFile, rootFolder))
 
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
 
     assertEquals(FileSortOrder.TYPE, viewModel.uiState.value.sortOrder)
@@ -1005,7 +1022,7 @@ class PersonalSpaceViewModelTest {
   fun selectingAnOrderSortsTheShownItems() {
     val repository =
         FakePersonalSpaceRepository(rootItems = listOf(rootFolder, rootFile, characterFile))
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
 
     viewModel.onSortOrderSelected(FileSortOrder.NAME)
@@ -1022,7 +1039,7 @@ class PersonalSpaceViewModelTest {
             rootItems = listOf(rootFolder),
             itemsByFolder = mapOf(rootFolder.id to listOf(zebra, nestedFile)),
         )
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository())
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
     viewModel.onSortOrderSelected(FileSortOrder.NAME)
 
@@ -1043,7 +1060,7 @@ class PersonalSpaceViewModelTest {
   fun uploadImageAddsAnOwnedImageToTheRootAndClosesTheMenu() {
     val repository = FakePersonalSpaceRepository()
     val images = FakeImageRepository(workspaceRepository = repository)
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository(), images)
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository(), images)
     idleMainLooper()
     viewModel.onAddClicked()
 
@@ -1071,7 +1088,7 @@ class PersonalSpaceViewModelTest {
   fun uploadImageAddsTheImageToTheOpenFolder() {
     val repository = FakePersonalSpaceRepository(rootItems = listOf(rootFolder))
     val images = FakeImageRepository()
-    val viewModel = PersonalSpaceViewModel(repository, FakeAuthRepository(), images)
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository(), images)
     idleMainLooper()
     viewModel.onItemClicked(rootFolder) {}
     idleMainLooper()
@@ -1087,7 +1104,7 @@ class PersonalSpaceViewModelTest {
     val gate = CompletableDeferred<Unit>()
     val images = FakeImageRepository(progressSteps = listOf(0.25f, 0.5f), gate = gate)
     val viewModel =
-        PersonalSpaceViewModel(FakePersonalSpaceRepository(), FakeAuthRepository(), images)
+        personalSpaceViewModel(FakePersonalSpaceRepository(), FakeAuthRepository(), images)
     idleMainLooper()
 
     viewModel.uploadImage(picture, "First")
@@ -1111,7 +1128,7 @@ class PersonalSpaceViewModelTest {
   fun eachUploadFailureIsExposedUntilShown() {
     val images = FakeImageRepository()
     val viewModel =
-        PersonalSpaceViewModel(FakePersonalSpaceRepository(), FakeAuthRepository(), images)
+        personalSpaceViewModel(FakePersonalSpaceRepository(), FakeAuthRepository(), images)
     idleMainLooper()
 
     for (error in listOf(ImageError.TOO_LARGE, ImageError.UNSUPPORTED_FORMAT, ImageError.NETWORK)) {
@@ -1129,7 +1146,7 @@ class PersonalSpaceViewModelTest {
   fun uploadImageWhileSignedOutFailsWithNotSignedIn() {
     val images = FakeImageRepository()
     val viewModel =
-        PersonalSpaceViewModel(
+        personalSpaceViewModel(
             FakePersonalSpaceRepository(),
             FakeAuthRepository(initialUser = null),
             images,
@@ -1149,7 +1166,7 @@ class PersonalSpaceViewModelTest {
   fun signingOutCancelsTheRunningUpload() {
     val images = FakeImageRepository(progressSteps = listOf(0.3f), gate = CompletableDeferred())
     val auth = FakeAuthRepository()
-    val viewModel = PersonalSpaceViewModel(FakePersonalSpaceRepository(), auth, images)
+    val viewModel = personalSpaceViewModel(FakePersonalSpaceRepository(), auth, images)
     idleMainLooper()
     viewModel.uploadImage(picture, "Map")
     idleMainLooper()
@@ -1169,7 +1186,7 @@ class PersonalSpaceViewModelTest {
     val images = FakeImageRepository(progressSteps = listOf(0.3f), gate = CompletableDeferred())
     val store = ViewModelStore()
     val viewModel =
-        PersonalSpaceViewModel(FakePersonalSpaceRepository(), FakeAuthRepository(), images)
+        personalSpaceViewModel(FakePersonalSpaceRepository(), FakeAuthRepository(), images)
     store.put("personalSpace", viewModel)
     idleMainLooper()
     viewModel.uploadImage(picture, "Map")
@@ -1186,7 +1203,7 @@ class PersonalSpaceViewModelTest {
   fun unexpectedFailureBeforeTheUploadIsReportedAsUnknown() {
     val images = FakeImageRepository()
     val auth = FakeAuthRepository(authStateFlow = flow { throw IllegalStateException("boom") })
-    val viewModel = PersonalSpaceViewModel(FakePersonalSpaceRepository(), auth, images)
+    val viewModel = personalSpaceViewModel(FakePersonalSpaceRepository(), auth, images)
     idleMainLooper()
 
     viewModel.uploadImage(picture, "Map")

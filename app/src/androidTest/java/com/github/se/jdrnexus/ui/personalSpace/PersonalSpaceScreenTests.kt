@@ -43,6 +43,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
+import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileEdit
 import com.github.se.jdrnexus.model.workspace.JDRFile
@@ -135,7 +136,11 @@ class PersonalSpaceScreenTests {
       )
 
   private fun viewModel(items: List<JDRFile> = files) =
-      PersonalSpaceViewModel(FakeWorkspaceRepository(flowOf(items)), FakeAuthRepository())
+      PersonalSpaceViewModel(
+          FakeWorkspaceRepository(flowOf(items)),
+          FakeAuthRepository(),
+          AlwaysOnline,
+      )
 
   private fun setScreen(
       viewModel: PersonalSpaceViewModel = viewModel(),
@@ -499,6 +504,7 @@ class PersonalSpaceScreenTests {
         PersonalSpaceViewModel(
             FakeWorkspaceRepository(flowOf(files)),
             FakeAuthRepository(initialUser = null),
+            AlwaysOnline,
         )
     setScreen(viewModel)
 
@@ -511,7 +517,7 @@ class PersonalSpaceScreenTests {
   @Test
   fun loadingStateShowsProgressIndicator() {
     val repository = FakeWorkspaceRepository(flow { awaitCancellation() })
-    setScreen(PersonalSpaceViewModel(repository, FakeAuthRepository()))
+    setScreen(PersonalSpaceViewModel(repository, FakeAuthRepository(), AlwaysOnline))
 
     composeTestRule
         .onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate))
@@ -522,7 +528,7 @@ class PersonalSpaceScreenTests {
   @Test
   fun errorStateShowsMessageAndRetryFetchesAgain() {
     val repository = FakeWorkspaceRepository(flow { throw IllegalStateException("Network down") })
-    setScreen(PersonalSpaceViewModel(repository, FakeAuthRepository()))
+    setScreen(PersonalSpaceViewModel(repository, FakeAuthRepository(), AlwaysOnline))
 
     composeTestRule.onNodeWithText("Network down").assertIsDisplayed()
     assertEquals(1, repository.rootFetchCount)
@@ -717,7 +723,7 @@ class PersonalSpaceScreenTests {
   private fun renamableScreen(): Pair<FakeWorkspaceRepository, MutableStateFlow<List<JDRFile>>> {
     val stored = MutableStateFlow(files.map { it.copy(ownerId = "test-user") })
     val repository = FakeWorkspaceRepository(stored, stored)
-    setScreen(PersonalSpaceViewModel(repository, FakeAuthRepository()))
+    setScreen(PersonalSpaceViewModel(repository, FakeAuthRepository(), AlwaysOnline))
     return repository to stored
   }
 
@@ -891,4 +897,9 @@ class PersonalSpaceScreenTests {
 
     override suspend fun signOut(): AuthResult<Unit> = AuthResult.Success(Unit)
   }
+}
+
+/** Connectivity that is always online: these tests do not exercise the online-only delete. */
+private object AlwaysOnline : ConnectivityRepository {
+  override val isOnline = flowOf(true)
 }
