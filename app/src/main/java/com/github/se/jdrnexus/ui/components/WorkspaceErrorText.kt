@@ -1,4 +1,5 @@
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.components
 
 import androidx.compose.runtime.Composable
@@ -10,7 +11,7 @@ import com.github.se.jdrnexus.model.workspace.WorkspaceError
 internal fun WorkspaceError.text(): String =
     stringResource(
         when (this) {
-          WorkspaceError.SIGNED_OUT -> R.string.audit_596_profile_error_signed_out
+          WorkspaceError.SIGNED_OUT -> R.string.workspace_error_signed_out
           WorkspaceError.NOT_MEMBER -> R.string.workspace_error_not_member
           WorkspaceError.NOT_OWNER -> R.string.workspace_error_not_owner
           WorkspaceError.FORBIDDEN -> R.string.workspace_error_forbidden
@@ -33,14 +34,15 @@ internal fun WorkspaceError.text(): String =
           WorkspaceError.CANNOT_SHARE_OTHER_OWNERS_ITEM ->
               R.string.workspace_error_cannot_share_other_owners_item
           WorkspaceError.ALREADY_SHARED -> R.string.workspace_error_already_shared
-          WorkspaceError.SHARE_ITEM_MISSING -> R.string.workspace_error_share_item_missing
           WorkspaceError.ITEM_MISSING -> R.string.workspace_error_item_missing
           WorkspaceError.ITEM_NAME_REQUIRED -> R.string.workspace_error_item_name_required
-          WorkspaceError.OPERATION_FAILED -> R.string.workspace_error_operation_failed
           WorkspaceError.ITEMS_LOAD_FAILED -> R.string.workspace_error_items_load_failed
           WorkspaceError.CREATE_FOLDER_FAILED -> R.string.workspace_error_create_folder_failed
+          WorkspaceError.SHARE_FAILED -> R.string.workspace_error_share_failed
+          WorkspaceError.REMOVE_FAILED -> R.string.workspace_error_remove_failed
+          WorkspaceError.EDIT_FAILED -> R.string.workspace_error_edit_failed
+          WorkspaceError.VISIBILITY_FAILED -> R.string.workspace_error_visibility_failed
           WorkspaceError.OFFLINE -> R.string.workspace_error_offline
-          WorkspaceError.REPO_ITEM_MISSING -> R.string.workspace_error_repo_item_missing
           WorkspaceError.CANNOT_DELETE_GROUP_ROOT ->
               R.string.workspace_error_cannot_delete_group_root
           WorkspaceError.CANNOT_REMOVE_GROUP_ROOT ->

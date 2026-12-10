@@ -517,13 +517,13 @@ class GroupWorkspaceScreenTest {
     showWorkspace(personalItems = listOf(JDRFile(id = "gone", name = "Gone", ownerId = USER_ID)))
     chooseAction(C.Tag.workspace_add_file)
     composeTestRule.onNodeWithText("Gone").performClick()
-    composeTestRule.onNodeWithText("Item not found").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Item not found.").assertIsDisplayed()
 
     Espresso.pressBack()
 
     composeTestRule.onNodeWithTag(C.Tag.workspace_add_files_dialog).assertDoesNotExist()
     // Nor does the error follow the user to the screen's snackbar.
-    composeTestRule.onNodeWithText("Item not found").assertDoesNotExist()
+    composeTestRule.onNodeWithText("Item not found.").assertDoesNotExist()
   }
 
   @Test
@@ -576,7 +576,7 @@ class GroupWorkspaceScreenTest {
   // An error kept after its snackbar would hide the next identical one.
   @Test
   fun sameErrorIsShownAgainOnceItsSnackbarIsGone() {
-    val errorMessage = "The workspace operation failed"
+    val errorMessage = "Unable to change this item's visibility."
     val repository =
         object :
             WorkspaceRepository by NavigationWorkspaceRepository(

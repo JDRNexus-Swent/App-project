@@ -180,7 +180,7 @@
     <string name="workspace_error_not_owner">You cannot edit an item that you do not own.</string>
     <string name="workspace_error_forbidden">You are not allowed to perform this operation.</string>
     <string name="workspace_error_wrong_group">This item does not belong to the current group.</string>
-    <string name="workspace_error_folder_missing">Folder not found</string>
+    <string name="workspace_error_folder_missing">Folder not found.</string>
     <string name="workspace_error_not_folder">The requested item is not a folder.</string>
     <string name="workspace_error_folder_forbidden">You cannot access this folder.</string>
     <string name="workspace_error_wrong_folder">This item is not in the current workspace folder.</string>
@@ -196,13 +196,15 @@
     <string name="workspace_error_cannot_share_group_root">A group root cannot be added here.</string>
     <string name="workspace_error_cannot_share_other_owners_item">You can only share items that you own.</string>
     <string name="workspace_error_already_shared">This item is already in the group.</string>
-    <string name="workspace_error_item_missing">Item no longer exists.</string>
+    <string name="workspace_error_item_missing">Item not found.</string>
     <string name="workspace_error_item_name_required">The item name cannot be blank.</string>
-    <string name="workspace_error_operation_failed">The workspace operation failed</string>
     <string name="workspace_error_items_load_failed">Unable to load items.</string>
     <string name="workspace_error_create_folder_failed">Unable to create the folder.</string>
+    <string name="workspace_error_share_failed">Unable to add this item to the group.</string>
+    <string name="workspace_error_remove_failed">Unable to remove this item from the group.</string>
+    <string name="workspace_error_edit_failed">Unable to save this item.</string>
+    <string name="workspace_error_visibility_failed">Unable to change this item\'s visibility.</string>
     <string name="workspace_error_offline">Needs a connection.</string>
-    <string name="workspace_error_repo_item_missing">Item not found.</string>
     <string name="workspace_error_cannot_delete_group_root">A group root cannot be deleted.</string>
     <string name="workspace_error_cannot_remove_group_root">A group root cannot be removed from its group.</string>
     <string name="workspace_error_cannot_add_group_root">A group root cannot be added to a group.</string>
@@ -225,8 +227,7 @@
     <string name="workspace_error_delete_too_large">Too many items to delete at once (maximum 500).</string>
     <string name="workspace_error_update_too_large">Too many items to update at once (maximum 500).</string>
     <string name="workspace_error_add_too_large">Too many items to add at once (maximum 500).</string>
-    <string name="workspace_error_share_item_missing">Item not found</string>
-    <string name="audit_596_profile_error_signed_out">You must be signed in.</string>
+    <string name="workspace_error_signed_out">You must be signed in.</string>
     <string name="workspace_share_item_action">Share</string>
     <string name="workspace_character_action">Character</string>
     <string name="workspace_lore_action">Lore</string>

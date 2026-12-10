@@ -63,8 +63,7 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
       }
 
   override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> = safeFirestoreRequest {
-    val file =
-        getFile(fileId).getOrThrow() ?: throw WorkspaceException(WorkspaceError.REPO_ITEM_MISSING)
+    val file = getFile(fileId).getOrThrow() ?: throw WorkspaceException(WorkspaceError.ITEM_MISSING)
     if (!(file.type != DocumentType.GROUP_ROOT))
         throw WorkspaceException(WorkspaceError.CANNOT_DELETE_GROUP_ROOT)
 
@@ -134,8 +133,7 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
     if (!(itemId.isNotBlank())) throw WorkspaceException(WorkspaceError.ITEM_ID_REQUIRED)
     require(groupId.isNotBlank()) { "Group ID cannot be empty." }
 
-    val root =
-        getFile(itemId).getOrThrow() ?: throw WorkspaceException(WorkspaceError.REPO_ITEM_MISSING)
+    val root = getFile(itemId).getOrThrow() ?: throw WorkspaceException(WorkspaceError.ITEM_MISSING)
     if (!(root.type != DocumentType.GROUP_ROOT))
         throw WorkspaceException(WorkspaceError.CANNOT_REMOVE_GROUP_ROOT)
     val placement =
@@ -178,8 +176,7 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
     require(groupId.isNotBlank()) { "Group ID cannot be empty." }
     require(folderId.isNotBlank()) { "Folder ID cannot be empty." }
 
-    val item =
-        getFile(itemId).getOrThrow() ?: throw WorkspaceException(WorkspaceError.REPO_ITEM_MISSING)
+    val item = getFile(itemId).getOrThrow() ?: throw WorkspaceException(WorkspaceError.ITEM_MISSING)
     if (!(item.type != DocumentType.GROUP_ROOT))
         throw WorkspaceException(WorkspaceError.CANNOT_ADD_GROUP_ROOT)
 
@@ -191,7 +188,7 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
         .runTransaction { transaction ->
           val currentItem =
               transaction.get(collection.document(itemId)).toObject(JDRFile::class.java)
-                  ?: throw WorkspaceException(WorkspaceError.REPO_ITEM_MISSING)
+                  ?: throw WorkspaceException(WorkspaceError.ITEM_MISSING)
           if (!(groupId !in currentItem.sharedGroupsIds))
               throw WorkspaceException(WorkspaceError.ALREADY_SHARED)
           val destinationSnapshot = transaction.get(collection.document(folderId))
@@ -240,8 +237,7 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
     if (!(itemId.isNotBlank())) throw WorkspaceException(WorkspaceError.ITEM_ID_REQUIRED)
     require(groupId.isNotBlank()) { "Group ID cannot be empty." }
 
-    val item =
-        getFile(itemId).getOrThrow() ?: throw WorkspaceException(WorkspaceError.REPO_ITEM_MISSING)
+    val item = getFile(itemId).getOrThrow() ?: throw WorkspaceException(WorkspaceError.ITEM_MISSING)
     if (!(item.type != DocumentType.GROUP_ROOT))
         throw WorkspaceException(WorkspaceError.CANNOT_HIDE_GROUP_ROOT)
     // Pre-calculate the group subtree if we're hiding, because it needs queries
@@ -252,7 +248,7 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
           val currentItemSnapshot = transaction.get(collection.document(itemId))
           val currentItem =
               currentItemSnapshot.toObject(JDRFile::class.java)
-                  ?: throw WorkspaceException(WorkspaceError.REPO_ITEM_MISSING)
+                  ?: throw WorkspaceException(WorkspaceError.ITEM_MISSING)
 
           val currentPlacement =
               currentItem.placements[groupId]

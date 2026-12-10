@@ -1,4 +1,5 @@
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.workspace
 
 /** Errors reported by Workspace operations and validation. */
@@ -25,13 +26,14 @@ enum class WorkspaceError {
   CANNOT_SHARE_OTHER_OWNERS_ITEM,
   ALREADY_SHARED,
   ITEM_MISSING,
-  SHARE_ITEM_MISSING,
   ITEM_NAME_REQUIRED,
-  OPERATION_FAILED,
   ITEMS_LOAD_FAILED,
   CREATE_FOLDER_FAILED,
+  SHARE_FAILED,
+  REMOVE_FAILED,
+  EDIT_FAILED,
+  VISIBILITY_FAILED,
   OFFLINE,
-  REPO_ITEM_MISSING,
   CANNOT_DELETE_GROUP_ROOT,
   CANNOT_REMOVE_GROUP_ROOT,
   CANNOT_ADD_GROUP_ROOT,

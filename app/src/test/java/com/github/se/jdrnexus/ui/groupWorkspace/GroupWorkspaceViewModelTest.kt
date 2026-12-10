@@ -1255,7 +1255,7 @@ class GroupWorkspaceViewModelTest {
     player.createFolder("Maps")
     runCurrent()
 
-    assertEquals(WorkspaceError.OPERATION_FAILED, player.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.CREATE_FOLDER_FAILED, player.uiState.value.errorMessage)
     assertFalse(player.uiState.value.isOperationInProgress)
     assertEquals(emptyMap<String, JDRFile>(), repository.files.toMap())
   }
@@ -1524,7 +1524,7 @@ class GroupWorkspaceViewModelTest {
     player.setItemHidden(item, true)
     runCurrent()
 
-    assertEquals(WorkspaceError.OPERATION_FAILED, player.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.VISIBILITY_FAILED, player.uiState.value.errorMessage)
     assertFalse(player.uiState.value.isOperationInProgress)
     assertFalse(repository.files.getValue(item.id).placements.getValue(GROUP_ID).isHidden)
   }
@@ -1700,7 +1700,7 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
 
     assertEquals(file, repository.files.getValue(file.id))
-    assertEquals(WorkspaceError.OPERATION_FAILED, gm.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.EDIT_FAILED, gm.uiState.value.errorMessage)
     assertFalse(gm.uiState.value.isOperationInProgress)
   }
 
@@ -1852,7 +1852,7 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
 
     assertEquals(emptyList<String>(), createdIds)
-    assertEquals(WorkspaceError.OPERATION_FAILED, gm.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.CREATE_FILE_ERROR, gm.uiState.value.errorMessage)
     assertFalse(gm.uiState.value.isOperationInProgress)
     assertEquals(emptyMap<String, JDRFile>(), repository.files.toMap())
   }
@@ -2104,7 +2104,7 @@ class GroupWorkspaceViewModelTest {
     assertEquals(WorkspaceError.CANNOT_SHARE_GROUP_ROOT, gm.uiState.value.errorMessage)
     gm.shareItem("missing")
     runCurrent()
-    assertEquals(WorkspaceError.SHARE_ITEM_MISSING, gm.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.ITEM_MISSING, gm.uiState.value.errorMessage)
     assertTrue(repository.addRequests.isEmpty())
   }
 
@@ -2255,7 +2255,7 @@ class GroupWorkspaceViewModelTest {
     gm.editItem(file.copy(name = "Changed"))
     runCurrent()
 
-    assertEquals(WorkspaceError.OPERATION_FAILED, gm.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.EDIT_FAILED, gm.uiState.value.errorMessage)
     assertFalse(gm.uiState.value.isOperationInProgress)
   }
 

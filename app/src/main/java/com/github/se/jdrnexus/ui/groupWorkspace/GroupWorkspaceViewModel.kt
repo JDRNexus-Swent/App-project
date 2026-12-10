@@ -620,7 +620,9 @@ class GroupWorkspaceViewModel(
 
     val parentId = _uiState.value.currentFolderId
     return viewModelScope.launch {
-      performOperation { createItemInFolder(parentId, folderName, DocumentType.FOLDER) }
+      performOperation(WorkspaceError.CREATE_FOLDER_FAILED) {
+        createItemInFolder(parentId, folderName, DocumentType.FOLDER)
+      }
     }
   }
 
@@ -644,7 +646,7 @@ class GroupWorkspaceViewModel(
     return viewModelScope.launch {
       var created: JDRFile? = null
       try {
-        performOperation {
+        performOperation(WorkspaceError.CREATE_FILE_ERROR) {
           created =
               createItemInFolder(
                   parentId = parentId,
@@ -732,7 +734,7 @@ class GroupWorkspaceViewModel(
     return viewModelScope.launch {
       var error: ImageError? = null
       try {
-        performOperation {
+        performOperation(WorkspaceError.CREATE_FILE_ERROR) {
           val item = newItemInFolder(parentId, name, DocumentType.IMAGE)
           error =
               images
@@ -769,7 +771,7 @@ class GroupWorkspaceViewModel(
     val existingParent = parentId.ifEmpty { groupId }
 
     return viewModelScope.launch {
-      performOperation {
+      performOperation(WorkspaceError.SHARE_FAILED) {
         // At the group root no folder check runs, so this is what stops a removed member.
         requireMember()
         val uid = requireUid()
@@ -778,7 +780,7 @@ class GroupWorkspaceViewModel(
           requireAccessibleFolder(parentId, visibilityFor(uid))
         }
 
-        val item = getItem(itemId, WorkspaceError.SHARE_ITEM_MISSING)
+        val item = getItem(itemId, WorkspaceError.ITEM_MISSING)
 
         shareRefusal(item, uid)?.let { refusal -> throw WorkspaceException(refusal) }
         repository
@@ -800,7 +802,7 @@ class GroupWorkspaceViewModel(
     val parentId = _uiState.value.currentFolderId
 
     return viewModelScope.launch {
-      performOperation {
+      performOperation(WorkspaceError.REMOVE_FAILED) {
         val uid = requireUid()
 
         val existing = getItem(item.id, WorkspaceError.ITEM_MISSING)
@@ -828,7 +830,7 @@ class GroupWorkspaceViewModel(
 
     val folderId = _uiState.value.currentFolderId
     return viewModelScope.launch {
-      performOperation {
+      performOperation(WorkspaceError.EDIT_FAILED) {
         val uid = requireUid()
         val existing = getItem(updatedItem.id, WorkspaceError.ITEM_MISSING)
 
@@ -870,7 +872,7 @@ class GroupWorkspaceViewModel(
   fun setItemHidden(item: JDRFile, isHidden: Boolean): Job {
     val folderId = _uiState.value.currentFolderId
     return viewModelScope.launch {
-      performOperation {
+      performOperation(WorkspaceError.VISIBILITY_FAILED) {
         val uid = requireUid()
         val existing = getItem(item.id, WorkspaceError.ITEM_MISSING)
         requireItemInCurrentWorkspace(existing, folderId)
@@ -884,12 +886,13 @@ class GroupWorkspaceViewModel(
    * Executes a workspace operation while managing loading and error states. Serializes operations
    * using a Mutex, propagates coroutine cancellation, displays failures, and resets the loading
    * state when all pending operations finish. Workspace updates are observed through the
-   * repository's Flow.
+   * repository's Flow. An unexpected failure shows [fallback], the error of this operation.
    *
    * Every operation needs the server: offline, or when the connection drops while it runs, it stops
    * with the "Needs a connection." error instead of loading forever.
    */
   private suspend fun performOperation(
+      fallback: WorkspaceError,
       operation: suspend () -> Unit,
   ) {
     pendingOperations.incrementAndGet()
@@ -901,7 +904,7 @@ class GroupWorkspaceViewModel(
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      showError(e.toWorkspaceError(WorkspaceError.OPERATION_FAILED))
+      showError(e.toWorkspaceError(fallback))
     } finally {
       val remaining = pendingOperations.decrementAndGet()
       _uiState.update { it.copy(isOperationInProgress = remaining > 0) }

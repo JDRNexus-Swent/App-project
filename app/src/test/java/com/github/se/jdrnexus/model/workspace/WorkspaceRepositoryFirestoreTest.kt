@@ -243,7 +243,7 @@ class WorkspaceRepositoryFirestoreTest {
 
     assertTrue(result.isFailure)
     assertEquals(
-        WorkspaceError.REPO_ITEM_MISSING,
+        WorkspaceError.ITEM_MISSING,
         (result.exceptionOrNull() as WorkspaceException).error,
     )
   }
