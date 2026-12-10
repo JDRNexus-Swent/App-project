@@ -288,7 +288,7 @@ class NotificationRepositoryFirestoreTest {
           userId = userId,
           senderId = "target",
           type = NotificationType.SESSION_REMINDER,
-          title = "Session in one hour",
+          title = "Session reminder",
           message = "Test Campaign starts at 8:00 PM, at Lausanne.",
           groupId = "group-1",
       )
