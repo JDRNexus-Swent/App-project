@@ -95,11 +95,23 @@ class ImageRepositoryFirebaseFailurePathsTest {
     every { picture.putFile(image, any()) } throws storageFailure(403)
     every { picture.delete() } returns Tasks.forResult(null)
 
-    ImageRepositoryFirebase(storage, contentResolver, workspace).uploadImage(file, image) {}
+    val result =
+        ImageRepositoryFirebase(storage, contentResolver, workspace).uploadImage(file, image) {}
 
+    assertEquals(ImageError.PERMISSION_DENIED, errorOf(result))
     assertEquals(2, lookupThreads.size)
     assertTrue(lookupThreads.toString(), lookupThreads.none { it == Thread.currentThread().name })
     assertTrue(lookupThreads.toString(), lookupThreads.all { it.startsWith("DefaultDispatcher") })
+  }
+
+  @Test
+  fun unsupportedTypeIsRefusedBeforeItsSizeIsRead() = runTest {
+    every { contentResolver.getType(image) } returns "application/pdf"
+
+    val result = repository.uploadImage(file, image)
+
+    assertEquals(ImageError.UNSUPPORTED_FORMAT, errorOf(result))
+    verify(exactly = 0) { contentResolver.query(image, any(), any(), any(), any()) }
   }
 
   @Test

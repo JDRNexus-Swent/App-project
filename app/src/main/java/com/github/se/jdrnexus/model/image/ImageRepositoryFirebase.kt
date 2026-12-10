@@ -47,11 +47,13 @@ class ImageRepositoryFirebase(
   ): Result<JDRFile> = imageRequest {
     if (file.ownerId.isBlank()) throw ImageException(ImageError.NOT_SIGNED_IN)
     // Both lookups call another process and may read the disk, so they stay off the caller's
-    // thread.
-    val (type, size) = withContext(ioDispatcher) { contentResolver.getType(image) to sizeOf(image) }
+    // thread. The size is only read for a supported type.
+    val type = withContext(ioDispatcher) { contentResolver.getType(image) }
     if (type !in IMAGE_TYPES) throw ImageException(ImageError.UNSUPPORTED_FORMAT)
     // An unknown size (-1) is left to the Storage rule, which also refuses over 10 MiB.
-    if (size > MAX_BYTES) throw ImageException(ImageError.TOO_LARGE)
+    if (withContext(ioDispatcher) { sizeOf(image) } > MAX_BYTES) {
+      throw ImageException(ImageError.TOO_LARGE)
+    }
 
     val path = "images/${file.ownerId}/${file.id}"
     val picture = storage.reference.child(path)
