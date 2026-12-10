@@ -363,12 +363,12 @@ class MainActivityNavigationTest {
     Espresso.pressBack()
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).assertExists()
     repository.signUpResult?.complete(AuthResult.Failure(AuthError.EMAIL_ALREADY_IN_USE))
-    waitForText(AuthError.EMAIL_ALREADY_IN_USE.message)
+    waitForText("An account with this email address already exists.")
     Espresso.pressBack()
     waitForTag(C.Tag.sign_in_submit)
 
     composeTestRule.onAllNodesWithTag(C.Tag.sign_up_submit).assertCountEquals(0)
-    composeTestRule.onAllNodesWithText(AuthError.EMAIL_ALREADY_IN_USE.message).assertCountEquals(0)
+    composeTestRule.onAllNodesWithText("An account with this email address already exists.").assertCountEquals(0)
   }
 
   @Test
