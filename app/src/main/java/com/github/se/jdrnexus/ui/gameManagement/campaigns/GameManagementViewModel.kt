@@ -4,6 +4,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
@@ -51,16 +52,34 @@ enum class GroupRole {
 /** A campaign and the signed-in user's role in it, ready for presentation by the screen. */
 data class UserGroup(val group: CampaignGroup, val role: GroupRole)
 
+/** Why creating a group failed. Holds no text: the screen picks what to show for each value. */
+enum class CreateGroupError {
+  /** Nobody is signed in, so the group would have no Game Master. */
+  NOT_SIGNED_IN,
+
+  /** The name is empty or only spaces. */
+  NAME_REQUIRED,
+
+  /** The device is offline, or went offline while the group was being written. */
+  OFFLINE,
+
+  /** Creating the group failed for any other reason, such as the repository refusing the write. */
+  CREATE_FAILED,
+}
+
 /** State of group creation. */
 sealed interface GroupActionState {
+  /** No group is being created and the last attempt, if any, was dismissed. */
   data object Idle : GroupActionState
 
+  /** A group is being created; the create button is disabled. */
   data object Loading : GroupActionState
 
-  /** Success may include a message for the screen to display. */
-  data class Success(val groupId: String, val message: String = "") : GroupActionState
+  /** The group [groupId] was created; the screen announces it by its [groupName]. */
+  data class Success(val groupId: String, val groupName: String) : GroupActionState
 
-  data class Error(val message: String) : GroupActionState
+  /** Creation failed for [error]. */
+  data class Error(val error: CreateGroupError) : GroupActionState
 }
 
 /** Progress of loading or regenerating the invite code of a group the user manages. */
@@ -108,10 +127,10 @@ sealed interface GroupLoadState {
   data object Empty : GroupLoadState
 
   /**
-   * The subscription failed; [message] is displayable and [GameManagementViewModel.loadGroups]
-   * retries.
+   * The auth or group subscription failed. The screen shows its own text, and
+   * [GameManagementViewModel.loadGroups] retries.
    */
-  data class Error(val message: String) : GroupLoadState
+  data object Error : GroupLoadState
 }
 
 /**
@@ -174,11 +193,13 @@ data class GameManagementUiState(
   val isCreatingGroup: Boolean
     get() = createState == GroupActionState.Loading
 
-  val createError: String
-    get() = (createState as? GroupActionState.Error)?.message.orEmpty()
+  /** Why the last creation failed, or `null` if it did not fail. */
+  val createError: CreateGroupError?
+    get() = (createState as? GroupActionState.Error)?.error
 
-  val successMessage: String
-    get() = (createState as? GroupActionState.Success)?.message.orEmpty()
+  /** Name of the group just created, until the screen dismisses the success banner. */
+  val createdGroupName: String?
+    get() = (createState as? GroupActionState.Success)?.groupName
 }
 
 /**
@@ -247,15 +268,15 @@ class GameManagementViewModel(
       authRepository.authState
           .map { it?.uid }
           .distinctUntilChanged()
-          .catch { failure ->
+          .catch { e ->
+            Log.e("GameManagementViewModel", "Failed to observe the signed-in user", e)
             cancelActions()
             groupsJob?.cancel()
             groupsJob = null
             recentJob?.cancel()
             recentJob = null
             currentUserId = null
-            val message = failure.message?.takeIf(String::isNotBlank) ?: "Unable to load groups."
-            _uiState.value = GameManagementUiState(loadState = GroupLoadState.Error(message))
+            _uiState.value = GameManagementUiState(loadState = GroupLoadState.Error)
           }
           .collect { userId ->
             cancelActions()
@@ -359,7 +380,7 @@ class GameManagementViewModel(
     _uiState.update { it.copy(detailsGroupId = null) }
   }
 
-  /** Clears a success message after the screen has displayed it. */
+  /** Hides the created-group banner. */
   fun dismissSuccessMessage() {
     _uiState.update {
       if (it.createState is GroupActionState.Success) it.copy(createState = GroupActionState.Idle)
@@ -400,15 +421,11 @@ class GameManagementViewModel(
         }
       } catch (cancellation: CancellationException) {
         throw cancellation
-      } catch (failure: Exception) {
+      } catch (e: Exception) {
         currentCoroutineContext().ensureActive()
-        val message = failure.message?.takeIf(String::isNotBlank) ?: "Unable to load groups."
+        Log.e("GameManagementViewModel", "Failed to load groups", e)
         _uiState.update {
-          it.copy(
-              groups = emptyList(),
-              loadState = GroupLoadState.Error(message),
-              detailsGroupId = null,
-          )
+          it.copy(groups = emptyList(), loadState = GroupLoadState.Error, detailsGroupId = null)
         }
         groupIds.value = emptyList()
       }
@@ -472,8 +489,8 @@ class GameManagementViewModel(
     val description = _uiState.value.groupDescription.trim()
     val error =
         when {
-          userId == null -> "You must be signed in to create a group."
-          cleanName.isEmpty() -> "A group name is required."
+          userId == null -> CreateGroupError.NOT_SIGNED_IN
+          cleanName.isEmpty() -> CreateGroupError.NAME_REQUIRED
           else -> null
         }
     if (error != null) {
@@ -501,7 +518,7 @@ class GameManagementViewModel(
         currentCoroutineContext().ensureActive()
         _uiState.update {
           it.copy(
-              createState = GroupActionState.Success(group.id, "${group.name} was created."),
+              createState = GroupActionState.Success(group.id, group.name),
               isCreateDialogOpen = false,
               groupName = "",
               groupDescription = "",
@@ -509,10 +526,12 @@ class GameManagementViewModel(
         }
       } catch (cancellation: CancellationException) {
         throw cancellation
-      } catch (failure: Exception) {
+      } catch (e: Exception) {
         currentCoroutineContext().ensureActive()
-        val message = failure.message?.takeIf(String::isNotBlank) ?: "Unable to create the group."
-        _uiState.update { it.copy(createState = GroupActionState.Error(message)) }
+        Log.e("GameManagementViewModel", "Failed to create group", e)
+        val error =
+            if (e is OfflineException) CreateGroupError.OFFLINE else CreateGroupError.CREATE_FAILED
+        _uiState.update { it.copy(createState = GroupActionState.Error(error)) }
       }
     }
   }

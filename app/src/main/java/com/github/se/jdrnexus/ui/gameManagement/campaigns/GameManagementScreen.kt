@@ -320,16 +320,16 @@ internal fun GameManagementScreenContent(
             )
             if (!isOnline) NeedsConnectionHint(isOnline = false)
           }
-          if (uiState.successMessage.isNotEmpty()) {
+          uiState.createdGroupName?.let { groupName ->
             SuccessBanner(
-                message = uiState.successMessage,
+                message = stringResource(R.string.groups_created, groupName),
                 colors = colors,
                 onDismiss = onDismissSuccess,
             )
           }
         }
       }
-      when (val loadState = uiState.loadState) {
+      when (uiState.loadState) {
         GroupLoadState.Loading -> item { GroupLoadingCard(colors) }
         GroupLoadState.SignedOut ->
             item {
@@ -339,10 +339,9 @@ internal fun GameManagementScreenContent(
                   modifier = Modifier.padding(vertical = 16.dp),
               )
             }
-        is GroupLoadState.Error ->
+        GroupLoadState.Error ->
             item {
               GroupLoadError(
-                  message = loadState.message,
                   colors = colors,
                   onRetry = onRetryLoad,
               )
@@ -621,7 +620,6 @@ private fun GroupLoadingCard(colors: GameManagementColors) {
 /** Displays a group-loading error and lets the user retry. */
 @Composable
 private fun GroupLoadError(
-    message: String,
     colors: GameManagementColors,
     onRetry: () -> Unit,
 ) {
@@ -635,14 +633,13 @@ private fun GroupLoadError(
       verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Text(
-        "Couldn't load groups",
+        stringResource(R.string.groups_error_load),
         color = colors.text,
         fontFamily = FontFamily.Serif,
         fontSize = 21.sp,
     )
-    Text(message, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
     Text(
-        "Check your connection, then try again. Your memberships haven't changed.",
+        stringResource(R.string.groups_error_load_hint),
         color = colors.secondaryText,
         fontSize = 12.sp,
     )
@@ -1148,7 +1145,7 @@ private fun CreateGroupDialog(
   var nameTouched by rememberSaveable { mutableStateOf(false) }
   val nameIsEmpty = uiState.groupName.isBlank()
   val showRequiredError = nameTouched && nameIsEmpty
-  val isFailure = uiState.createError.isNotEmpty() && !nameIsEmpty
+  val isFailure = uiState.createError != null && !nameIsEmpty
   val fieldColors = gameManagementFieldColors(colors)
   val dialogContent: @Composable () -> Unit = {
     Column(
@@ -1184,7 +1181,7 @@ private fun CreateGroupDialog(
       Text("Group name · Required", color = colors.text, fontSize = 11.sp)
       if (showRequiredError) {
         Text(
-            "A group name is required.",
+            stringResource(R.string.groups_create_name_required),
             color = MaterialTheme.colorScheme.error,
             fontSize = 11.sp,
         )
@@ -1239,14 +1236,21 @@ private fun CreateGroupDialog(
       if (uiState.isCreatingGroup) {
         Text("Creating your group. Please wait...", color = colors.secondaryText, fontSize = 11.sp)
       }
-      if (isFailure) {
+      if (isFailure && uiState.createError == CreateGroupError.NOT_SIGNED_IN) {
+        // Retrying can't fix a signed-out user, so don't suggest checking the connection.
         Text(
-            "Couldn't create your group.",
+            stringResource(R.string.groups_create_not_signed_in),
+            color = MaterialTheme.colorScheme.error,
+            fontSize = 12.sp,
+        )
+      } else if (isFailure) {
+        Text(
+            stringResource(R.string.groups_create_failed),
             color = MaterialTheme.colorScheme.error,
             fontSize = 12.sp,
         )
         Text(
-            "Check your connection and try again. Your group name is still here.",
+            stringResource(R.string.groups_create_failed_hint),
             color = colors.secondaryText,
             fontSize = 11.sp,
         )

@@ -8,7 +8,6 @@ import androidx.lifecycle.ViewModelStore
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
-import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.InvitationError
@@ -264,7 +263,7 @@ class GameManagementViewModelTest {
   // ==========================================
 
   @Test
-  fun createGroupFailsWithNeedsConnectionWhileOffline() = runTest {
+  fun createGroupFailsWithOfflineErrorWhileOffline() = runTest {
     val repository = FakeGroupRepository { flowOf(emptyList()) }
     val connectivity = FakeConnectivityRepository(isOnline = false)
     val viewModel = createViewModel(repository, FakeAuthRepository(GM), connectivity)
@@ -274,7 +273,7 @@ class GameManagementViewModelTest {
     runCurrent()
 
     assertEquals(
-        GroupActionState.Error(NEEDS_CONNECTION),
+        GroupActionState.Error(CreateGroupError.OFFLINE),
         viewModel.uiState.value.createState,
     )
     assertEquals(0, repository.newGroupIdRequests)
@@ -295,7 +294,7 @@ class GameManagementViewModelTest {
     runCurrent()
 
     assertEquals(
-        GroupActionState.Error(NEEDS_CONNECTION),
+        GroupActionState.Error(CreateGroupError.OFFLINE),
         viewModel.uiState.value.createState,
     )
   }
@@ -516,7 +515,7 @@ class GameManagementViewModelTest {
     val viewModel = createViewModel(repository, FakeAuthRepository())
     advanceUntilIdle()
 
-    assertEquals(GroupLoadState.Error("offline"), viewModel.uiState.value.loadState)
+    assertEquals(GroupLoadState.Error, viewModel.uiState.value.loadState)
     viewModel.loadGroups()
     advanceUntilIdle()
 
@@ -536,7 +535,7 @@ class GameManagementViewModelTest {
 
     advanceUntilIdle()
 
-    assertEquals(GroupLoadState.Error("auth offline"), viewModel.uiState.value.loadState)
+    assertEquals(GroupLoadState.Error, viewModel.uiState.value.loadState)
     assertTrue(viewModel.uiState.value.groups.isEmpty())
   }
 
@@ -646,7 +645,7 @@ class GameManagementViewModelTest {
         repository.createdGroups,
     )
     assertEquals(
-        GroupActionState.Success("created-group", "The Adventure was created."),
+        GroupActionState.Success("created-group", "The Adventure"),
         viewModel.uiState.value.createState,
     )
     assertFalse(viewModel.uiState.value.isCreateDialogOpen)
@@ -661,7 +660,7 @@ class GameManagementViewModelTest {
     viewModel.openCreateDialog()
     viewModel.createGroup()
     assertEquals(
-        GroupActionState.Error("A group name is required."),
+        GroupActionState.Error(CreateGroupError.NAME_REQUIRED),
         viewModel.uiState.value.createState,
     )
 
@@ -672,7 +671,7 @@ class GameManagementViewModelTest {
 
     assertEquals("New campaign", repository.createdGroups.single().name)
     assertEquals(
-        GroupActionState.Success("new-group", "New campaign was created."),
+        GroupActionState.Success("new-group", "New campaign"),
         viewModel.uiState.value.createState,
     )
     assertFalse(viewModel.uiState.value.isCreateDialogOpen)
@@ -757,7 +756,7 @@ class GameManagementViewModelTest {
     advanceUntilIdle()
 
     assertEquals(
-        GroupActionState.Error("A group name is required."),
+        GroupActionState.Error(CreateGroupError.NAME_REQUIRED),
         viewModel.uiState.value.createState,
     )
     assertTrue(repository.createdGroups.isEmpty())
@@ -773,7 +772,7 @@ class GameManagementViewModelTest {
     viewModel.createGroup("Campaign")
 
     assertEquals(
-        GroupActionState.Error("You must be signed in to create a group."),
+        GroupActionState.Error(CreateGroupError.NOT_SIGNED_IN),
         viewModel.uiState.value.createState,
     )
     assertTrue(repository.createdGroups.isEmpty())
@@ -794,7 +793,7 @@ class GameManagementViewModelTest {
     advanceUntilIdle()
 
     assertEquals(
-        GroupActionState.Error("Permission denied"),
+        GroupActionState.Error(CreateGroupError.CREATE_FAILED),
         viewModel.uiState.value.createState,
     )
     assertEquals(1, repository.createdGroups.size)
@@ -843,7 +842,7 @@ class GameManagementViewModelTest {
     createGate.complete(Unit)
     advanceUntilIdle()
     assertEquals(
-        GroupActionState.Success("new-group", "Campaign was created."),
+        GroupActionState.Success("new-group", "Campaign"),
         viewModel.uiState.value.createState,
     )
   }

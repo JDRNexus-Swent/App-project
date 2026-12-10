@@ -717,7 +717,7 @@ class HomeScreenS1Test {
     var retries = 0
     setHomeInWindow(
         LandscapeTestSizes.PORTRAIT_PHONE,
-        groupLoadState = GroupLoadState.Error("offline"),
+        groupLoadState = GroupLoadState.Error,
         onRetryGroups = { retries++ },
     )
 
