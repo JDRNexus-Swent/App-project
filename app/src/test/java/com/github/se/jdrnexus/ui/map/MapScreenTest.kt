@@ -33,7 +33,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.MapJoinError
 import com.github.se.jdrnexus.model.help.HelpSeenRepository
-import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.help.HelpViewModel
@@ -42,9 +41,7 @@ import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,18 +54,16 @@ class MapScreenTest {
 
   private val context = ApplicationProvider.getApplicationContext<Application>()
 
-  @Before
-  fun markMapHelpSeen() = runBlocking {
-    // The Map opens its help by itself on the first visit; these tests start past it.
-    HelpSeenRepositorySharedPreferences(context).markSeen(MAP_HELP_TOPIC)
-  }
+  /** The Map opens its help by itself on the first visit; these tests start past it. */
+  private val mapHelpSeen =
+      HelpViewModel(MAP_HELP_TOPIC, RecordingHelpSeenRepository(MAP_HELP_TOPIC))
 
   // ============ Search and filters ============
 
   @Test
   fun citySearchAndFiltersAreForwardedToViewModel() {
     val mapVM = FakeMapVM()
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, helpViewModel = mapHelpSeen) } }
 
     composeTestRule.onNodeWithTag(C.Tag.map_city_search_field).performTextInput("Lausanne")
     composeTestRule.onNodeWithTag(C.Tag.map_city_search_button).performClick()
@@ -85,7 +80,9 @@ class MapScreenTest {
     val mapVM = FakeMapVM()
     composeTestRule.setContent {
       SampleAppTheme {
-        CompositionLocalProvider(LocalIsOnline provides isOnline) { MapScreen(mapVM) }
+        CompositionLocalProvider(LocalIsOnline provides isOnline) {
+          MapScreen(mapVM, helpViewModel = mapHelpSeen)
+        }
       }
     }
 
@@ -99,7 +96,7 @@ class MapScreenTest {
   @Test
   fun filterPanelFollowsViewModelState() {
     val mapVM = FakeMapVM(MapUiState(filtersExpanded = true))
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, helpViewModel = mapHelpSeen) } }
     composeTestRule.onNodeWithTag(C.Tag.map_available_seats_filter).assertIsDisplayed()
 
     composeTestRule.onNodeWithTag(C.Tag.map_filters_toggle).performClick()
@@ -111,7 +108,7 @@ class MapScreenTest {
   @Test
   fun keyboardSearchKeySearchesTheTypedCity() {
     val mapVM = FakeMapVM()
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, helpViewModel = mapHelpSeen) } }
     val cityField = composeTestRule.onNodeWithTag(C.Tag.map_city_search_field)
 
     cityField.performTextInput("Lausanne")
@@ -123,7 +120,7 @@ class MapScreenTest {
   @Test
   fun blankSearchIsForwardedSoViewModelCanReportIt() {
     val mapVM = FakeMapVM()
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, helpViewModel = mapHelpSeen) } }
 
     composeTestRule.onNodeWithTag(C.Tag.map_city_search_button).performClick()
     assertEquals("", mapVM.searchedCity)
@@ -138,7 +135,7 @@ class MapScreenTest {
   @Test
   fun loadingShowsProgressIndicator() {
     val mapVM = FakeMapVM(MapUiState(loadingOperations = setOf(MapOperation.GAMES)))
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, helpViewModel = mapHelpSeen) } }
 
     composeTestRule
         .onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate))
@@ -159,7 +156,7 @@ class MapScreenTest {
                     ),
             )
         )
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, helpViewModel = mapHelpSeen) } }
 
     statusMessage().assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.map_retry).performClick()
@@ -188,7 +185,7 @@ class MapScreenTest {
     // A new MapMessage value must get its sentence checked here too.
     assertEquals(MapMessage.entries.toSet(), sentences.keys)
     val mapVM = FakeMapVM()
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, helpViewModel = mapHelpSeen) } }
 
     sentences.forEach { (message, sentence) ->
       mapVM.state.value =
@@ -203,7 +200,7 @@ class MapScreenTest {
         FakeMapVM(
             MapUiState(cityQuery = "Geneva", status = retryableError(MapOperation.CITY_SEARCH))
         )
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, helpViewModel = mapHelpSeen) } }
 
     composeTestRule.onNodeWithTag(C.Tag.map_retry).performClick()
 
@@ -220,7 +217,7 @@ class MapScreenTest {
             Manifest.permission.ACCESS_COARSE_LOCATION,
         )
     val mapVM = FakeMapVM(MapUiState(status = retryableError(MapOperation.DEVICE_LOCATION)))
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, helpViewModel = mapHelpSeen) } }
 
     composeTestRule.onNodeWithTag(C.Tag.map_retry).performClick()
     // The granted result is posted to the main thread rather than delivered during the click.
@@ -236,7 +233,7 @@ class MapScreenTest {
   fun selectedGameDetailsUseViewModelData() {
     val mapVM =
         FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGameId = SUNKEN_CROWN.id))
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, helpViewModel = mapHelpSeen) } }
 
     composeTestRule.onNodeWithTag(C.Tag.map_selected_game_title).assertIsDisplayed()
     composeTestRule.onNodeWithText("The Sunken Crown").assertIsDisplayed()
@@ -296,7 +293,7 @@ class MapScreenTest {
             )
         )
     mapVM.isOnline.value = online
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, helpViewModel = mapHelpSeen) } }
     return mapVM
   }
 
@@ -437,7 +434,7 @@ class MapScreenTest {
                 searchedCity = MapCoordinates(46.2044, 6.1432, label = "Geneva"),
             )
         )
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, helpViewModel = mapHelpSeen) } }
 
     composeTestRule
         .onNodeWithText(context.getString(R.string.map_distance_from_place, 3.5, "Geneva"))
@@ -457,7 +454,7 @@ class MapScreenTest {
                 searchedCity = MapCoordinates(46.2044, 6.1432),
             )
         )
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, helpViewModel = mapHelpSeen) } }
 
     val searchedCity = context.getString(R.string.map_searched_city)
     composeTestRule
@@ -469,7 +466,7 @@ class MapScreenTest {
   fun singleOpenSeatIsWrittenInSingular() {
     val game = SUNKEN_CROWN.copy(availableSeats = 1)
     val mapVM = FakeMapVM(MapUiState(games = listOf(game), selectedGameId = game.id))
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, helpViewModel = mapHelpSeen) } }
 
     composeTestRule.onNodeWithText("1 seat open").assertIsDisplayed()
   }
@@ -478,7 +475,7 @@ class MapScreenTest {
   fun aSessionOfTheUsersGroupSaysSo() {
     val own = SUNKEN_CROWN.copy(isOwnGroup = true)
     val mapVM = FakeMapVM(MapUiState(games = listOf(own), selectedGameId = own.id))
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, helpViewModel = mapHelpSeen) } }
 
     composeTestRule
         .onNodeWithTag(C.Tag.map_selected_game_own)
@@ -492,7 +489,7 @@ class MapScreenTest {
   fun aPublicSessionIsANearbyAdventure() {
     val mapVM =
         FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGameId = SUNKEN_CROWN.id))
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, helpViewModel = mapHelpSeen) } }
 
     composeTestRule
         .onNodeWithText(context.getString(R.string.map_nearby_adventure))
@@ -529,7 +526,7 @@ class MapScreenTest {
   /** Draws the Map with the "Group joined" popup open for The Sunken Crown. */
   private fun showGroupJoinedPopup(): FakeMapVM {
     val mapVM = FakeMapVM(MapUiState(join = MapJoinUiState(joinedGame = SUNKEN_CROWN)))
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, helpViewModel = mapHelpSeen) } }
     return mapVM
   }
 
@@ -537,7 +534,7 @@ class MapScreenTest {
   private fun openDetailsFor(game: MapGameUiModel): FakeMapVM {
     val mapVM =
         FakeMapVM(MapUiState(games = listOf(game), selectedGameId = game.id, isDetailsOpen = true))
-    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM) } }
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, helpViewModel = mapHelpSeen) } }
     return mapVM
   }
 
@@ -630,7 +627,9 @@ class MapScreenTest {
     val mapVM = FakeMapVM()
     var selectedTab: String? = null
     composeTestRule.setContent {
-      SampleAppTheme { MapScreen(mapVM, onTabSelected = { selectedTab = it }) }
+      SampleAppTheme {
+        MapScreen(mapVM, onTabSelected = { selectedTab = it }, helpViewModel = mapHelpSeen)
+      }
     }
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()

@@ -49,6 +49,7 @@ import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.PendingWritesWorkspaceRepository
 import com.github.se.jdrnexus.utils.TestScreenLifecycleOwner
 import com.github.se.jdrnexus.utils.tapInOneFrame
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -75,7 +76,7 @@ class SignInScreenTest {
       onSignUp: () -> Unit = {},
       lifecycleOwner: LifecycleOwner? = null,
   ) {
-    val viewModel = AuthViewModel(repository)
+    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
     composeTestRule.setContent {
       CompositionLocalProvider(
           LocalLifecycleOwner provides (lifecycleOwner ?: LocalLifecycleOwner.current)

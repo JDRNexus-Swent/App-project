@@ -2,7 +2,6 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.dice
 
-import androidx.lifecycle.ViewModel
 import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.dice.DiceLogic
 import com.github.se.jdrnexus.model.dice.DiceRollResult
@@ -24,10 +23,8 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 
@@ -57,6 +54,7 @@ class DiceViewModelTest {
 
   private lateinit var diceLogic: DiceLogic
   private lateinit var diceRepository: FakeDiceRepository
+  private val online = FakeConnectivityRepository()
   private val testDispatcher = StandardTestDispatcher()
 
   @Before
@@ -73,7 +71,7 @@ class DiceViewModelTest {
 
   @Test
   fun `initial state is correct`() {
-    val viewModel = DiceViewModel(diceLogic, diceRepository)
+    val viewModel = DiceViewModel(diceLogic, diceRepository, online)
     val state = viewModel.uiState.value
 
     assertEquals(DiceType.D20, state.selectedDice)
@@ -84,46 +82,19 @@ class DiceViewModelTest {
   }
 
   @Test
-  fun `factory creates DiceViewModel successfully`() {
-    val factory = DiceViewModelFactory(diceLogic, diceRepository, "group_1")
-    val viewModel = factory.create(DiceViewModel::class.java)
-    assertNotNull(viewModel)
-  }
-
-  @Test
-  fun `factory throws exception for unknown ViewModel class`() {
-    val factory = DiceViewModelFactory(diceLogic, diceRepository, null)
-
-    class DummyViewModel : ViewModel()
-
-    try {
-      factory.create(DummyViewModel::class.java)
-      fail("An IllegalArgumentException should have been thrown")
-    } catch (e: IllegalArgumentException) {
-      // Check the fail message is the good one
-      assertTrue(e.message?.contains("Unknown ViewModel class") == true)
-    }
-  }
-
-  @Test
   fun startsWithTheGivenModifier() {
-    val viewModel = DiceViewModel(diceLogic, diceRepository, initialModifier = STAT_MODIFIER)
+    val viewModel =
+        DiceViewModel(diceLogic, diceRepository, online, initialModifier = STAT_MODIFIER)
 
     assertEquals(STAT_MODIFIER, viewModel.uiState.value.modifier)
   }
 
   @Test
-  fun factoryGivesTheInitialModifierToTheViewModel() {
-    val factory =
-        DiceViewModelFactory(diceLogic, diceRepository, GROUP_ID, initialModifier = STAT_MODIFIER)
-
-    assertEquals(STAT_MODIFIER, factory.create(DiceViewModel::class.java).uiState.value.modifier)
-  }
-
-  @Test
   fun initialModifierOutOfTheLimitsStartsAtTheNearestLimit() {
-    val tooHigh = DiceViewModel(diceLogic, diceRepository, initialModifier = ABOVE_MAX_MODIFIER)
-    val tooLow = DiceViewModel(diceLogic, diceRepository, initialModifier = BELOW_MIN_MODIFIER)
+    val tooHigh =
+        DiceViewModel(diceLogic, diceRepository, online, initialModifier = ABOVE_MAX_MODIFIER)
+    val tooLow =
+        DiceViewModel(diceLogic, diceRepository, online, initialModifier = BELOW_MIN_MODIFIER)
 
     assertEquals(SPECIFIED_MAX_MODIFIER, tooHigh.uiState.value.modifier)
     assertEquals(SPECIFIED_MIN_MODIFIER, tooLow.uiState.value.modifier)
@@ -132,7 +103,7 @@ class DiceViewModelTest {
   @Test
   fun groupRollWithTheInitialModifierIsSavedForTheGroup() = runTest {
     val viewModel =
-        DiceViewModel(diceLogic, diceRepository, GROUP_ID, initialModifier = STAT_MODIFIER)
+        DiceViewModel(diceLogic, diceRepository, online, GROUP_ID, initialModifier = STAT_MODIFIER)
     val result =
         DiceRollResult(DiceType.D20, ROLLED_VALUE, STAT_MODIFIER, ROLLED_VALUE + STAT_MODIFIER)
     every { diceLogic.roll(DiceType.D20, STAT_MODIFIER) } returns result
@@ -145,7 +116,8 @@ class DiceViewModelTest {
 
   @Test
   fun initialModifierCanStillBeChangedBeforeRolling() {
-    val viewModel = DiceViewModel(diceLogic, diceRepository, initialModifier = STAT_MODIFIER)
+    val viewModel =
+        DiceViewModel(diceLogic, diceRepository, online, initialModifier = STAT_MODIFIER)
 
     viewModel.increaseModifier(1)
 
@@ -154,14 +126,14 @@ class DiceViewModelTest {
 
   @Test
   fun `selectDice updates selected dice type`() {
-    val viewModel = DiceViewModel(diceLogic, diceRepository)
+    val viewModel = DiceViewModel(diceLogic, diceRepository, online)
     viewModel.selectDice(DiceType.D10)
     assertEquals(DiceType.D10, viewModel.uiState.value.selectedDice)
   }
 
   @Test
   fun `setModifier applies bounds between -20 and 20`() {
-    val viewModel = DiceViewModel(diceLogic, diceRepository)
+    val viewModel = DiceViewModel(diceLogic, diceRepository, online)
 
     // Normal assignment
     viewModel.setModifier(15)
@@ -178,7 +150,7 @@ class DiceViewModelTest {
 
   @Test
   fun `increaseModifier applies bounds between -20 and 20`() {
-    val viewModel = DiceViewModel(diceLogic, diceRepository)
+    val viewModel = DiceViewModel(diceLogic, diceRepository, online)
 
     // Normal addition
     viewModel.increaseModifier(5)
@@ -195,7 +167,7 @@ class DiceViewModelTest {
 
   @Test
   fun `rollDice in offline mode generates result without saving`() = runTest {
-    val viewModel = DiceViewModel(diceLogic, diceRepository = null) // No groupId
+    val viewModel = DiceViewModel(diceLogic, diceRepository, online) // No groupId
     val result = DiceRollResult(DiceType.D20, 15, 0, 15)
     every { diceLogic.roll(any(), any()) } returns result
 
@@ -208,7 +180,7 @@ class DiceViewModelTest {
 
   @Test
   fun `rollDice in online mode saves result successfully`() = runTest {
-    val viewModel = DiceViewModel(diceLogic, diceRepository, groupId = "group_1")
+    val viewModel = DiceViewModel(diceLogic, diceRepository, online, groupId = "group_1")
     val result = DiceRollResult(DiceType.D20, 15, 0, 15)
     every { diceLogic.roll(any(), any()) } returns result
     diceRepository.saveResult = Result.success(Unit)
@@ -222,7 +194,7 @@ class DiceViewModelTest {
 
   @Test
   fun `rollDice handles repository save failure`() = runTest {
-    val viewModel = DiceViewModel(diceLogic, diceRepository, groupId = "group_1")
+    val viewModel = DiceViewModel(diceLogic, diceRepository, online, groupId = "group_1")
     val result = DiceRollResult(DiceType.D20, 10, 0, 10)
     val errorMsg = "Permission error"
 
@@ -238,7 +210,7 @@ class DiceViewModelTest {
   @Test
   fun groupRollSyncFailsWithNeedsConnectionWithoutSavingWhileOffline() = runTest {
     val connectivity = FakeConnectivityRepository(isOnline = false)
-    val viewModel = DiceViewModel(diceLogic, diceRepository, "group_1", connectivity)
+    val viewModel = DiceViewModel(diceLogic, diceRepository, connectivity, "group_1")
     every { diceLogic.roll(any(), any()) } returns DiceRollResult(DiceType.D20, 12, 0, 12)
 
     viewModel.rollDice()
@@ -251,7 +223,7 @@ class DiceViewModelTest {
   @Test
   fun groupRollSyncStopsWithNeedsConnectionWhenTheConnectionDrops() = runTest {
     val connectivity = FakeConnectivityRepository(isOnline = true)
-    val viewModel = DiceViewModel(diceLogic, diceRepository, "group_1", connectivity)
+    val viewModel = DiceViewModel(diceLogic, diceRepository, connectivity, "group_1")
     every { diceLogic.roll(any(), any()) } returns DiceRollResult(DiceType.D20, 12, 0, 12)
     diceRepository.saveGate = CompletableDeferred()
     viewModel.rollDice()
@@ -267,7 +239,7 @@ class DiceViewModelTest {
   @Test
   fun groupRollIsSavedWhileOnline() = runTest {
     val connectivity = FakeConnectivityRepository(isOnline = true)
-    val viewModel = DiceViewModel(diceLogic, diceRepository, "group_1", connectivity)
+    val viewModel = DiceViewModel(diceLogic, diceRepository, connectivity, "group_1")
     val result = DiceRollResult(DiceType.D20, 12, 0, 12)
     every { diceLogic.roll(any(), any()) } returns result
 
@@ -280,7 +252,7 @@ class DiceViewModelTest {
 
   @Test
   fun `rollDice ignores request if already rolling`() {
-    val viewModel = DiceViewModel(diceLogic, diceRepository)
+    val viewModel = DiceViewModel(diceLogic, diceRepository, online)
     val result = DiceRollResult(DiceType.D20, 10, 0, 10)
     every { diceLogic.roll(any(), any()) } returns result
 
@@ -293,7 +265,7 @@ class DiceViewModelTest {
 
   @Test
   fun `onRollAnimationFinished resets isRolling state`() {
-    val viewModel = DiceViewModel(diceLogic, diceRepository)
+    val viewModel = DiceViewModel(diceLogic, diceRepository, online)
     every { diceLogic.roll(any(), any()) } returns DiceRollResult(DiceType.D20, 10, 0, 10)
 
     viewModel.rollDice()
@@ -305,7 +277,7 @@ class DiceViewModelTest {
 
   @Test
   fun `dismissError clears errorMessage`() = runTest {
-    val viewModel = DiceViewModel(diceLogic, diceRepository, groupId = "group_1")
+    val viewModel = DiceViewModel(diceLogic, diceRepository, online, groupId = "group_1")
     every { diceLogic.roll(any(), any()) } returns DiceRollResult(DiceType.D20, 10, 0, 10)
     diceRepository.saveResult = Result.failure(Exception("Error"))
 
@@ -318,7 +290,7 @@ class DiceViewModelTest {
 
   @Test
   fun `rollDice formats error message correctly on repository failure`() = runTest {
-    val viewModel = DiceViewModel(diceLogic, diceRepository, groupId = "group_1")
+    val viewModel = DiceViewModel(diceLogic, diceRepository, online, groupId = "group_1")
     val result = DiceRollResult(DiceType.D20, 10, 0, 10)
     val simulatedError = "Permission denied"
 

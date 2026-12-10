@@ -60,6 +60,7 @@ import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.GroupRepositoryProvider
 import com.github.se.jdrnexus.model.group.RecentGroupsRepository
 import com.github.se.jdrnexus.model.group.RecentGroupsRepositoryProvider
+import com.github.se.jdrnexus.model.help.HelpSeenRepositoryProvider
 import com.github.se.jdrnexus.model.image.ImageRepository
 import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
@@ -83,7 +84,6 @@ import com.github.se.jdrnexus.ui.authentication.SignUpScreen
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.dice.DiceOfflineScreen
 import com.github.se.jdrnexus.ui.dice.DiceViewModel
-import com.github.se.jdrnexus.ui.dice.DiceViewModelFactory
 import com.github.se.jdrnexus.ui.editor.EditFileCharacter
 import com.github.se.jdrnexus.ui.editor.EditFileLore
 import com.github.se.jdrnexus.ui.editor.EditFileViewModel
@@ -91,6 +91,7 @@ import com.github.se.jdrnexus.ui.game.gm.GameScreenGM
 import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel
 import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel
 import com.github.se.jdrnexus.ui.game.player.GameScreenPlayer
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.CAMPAIGNS_HELP_TOPIC
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementScreen
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GroupRole
@@ -100,6 +101,7 @@ import com.github.se.jdrnexus.ui.gameManagement.sessions.PlanSessionScreen
 import com.github.se.jdrnexus.ui.gameManagement.sessions.PlanSessionViewModel
 import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceScreen
 import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceViewModel
+import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.home.HomeScreen
 import com.github.se.jdrnexus.ui.home.NearYouSection
 import com.github.se.jdrnexus.ui.home.NearYouViewModel
@@ -108,6 +110,7 @@ import com.github.se.jdrnexus.ui.home.UpcomingSessionsSection
 import com.github.se.jdrnexus.ui.home.toUpcomingSessionsState
 import com.github.se.jdrnexus.ui.image.ImageViewerScreen
 import com.github.se.jdrnexus.ui.image.ImageViewerViewModel
+import com.github.se.jdrnexus.ui.map.MAP_HELP_TOPIC
 import com.github.se.jdrnexus.ui.map.MapScreen
 import com.github.se.jdrnexus.ui.map.MapViewModel
 import com.github.se.jdrnexus.ui.notification.NotificationDestination
@@ -314,7 +317,19 @@ fun JDRNexusApp(
     imageRepository: ImageRepository? = null,
     recentGroupsRepository: RecentGroupsRepository? = null,
 ) {
-  val activeAuthViewModel = authViewModel ?: viewModel(factory = AuthViewModel.Factory)
+  val activeAuthViewModel =
+      authViewModel
+          ?: viewModel(
+              factory =
+                  viewModelFactory {
+                    initializer {
+                      AuthViewModel(
+                          repository = AuthRepositoryProvider.repository,
+                          workspaceRepository = WorkspaceRepositoryProvider.repository,
+                      )
+                    }
+                  }
+          )
   val activeAuthRepository = authRepository ?: AuthRepositoryProvider.repository
   val activeGroupRepository = groupRepository ?: GroupRepositoryProvider.repository
   val activeWorkspaceRepository = workspaceRepository ?: WorkspaceRepositoryProvider.repository
@@ -446,6 +461,7 @@ fun JDRNexusApp(
             repository = activeWorkspaceRepository,
             authRepository = activeAuthRepository,
             connectivityRepository = activeConnectivityRepository,
+            imageRepository = ImageRepositoryProvider.repository,
         )
       }
     }
@@ -530,7 +546,17 @@ fun JDRNexusApp(
               homeGameManagementViewModel.uiState.collectAsStateWithLifecycle()
           val nearYouViewModel =
               viewModel<NearYouViewModel>(
-                  factory = NearYouViewModel.factory(activeConnectivityRepository)
+                  factory =
+                      viewModelFactory {
+                        initializer {
+                          NearYouViewModel(
+                              mapRepository = MapRepositoryProvider.mapRepository,
+                              locationRepository =
+                                  MapRepositoryProvider.locationRepository(context),
+                              connectivityRepository = activeConnectivityRepository,
+                          )
+                        }
+                      }
               )
           val nearYouState by nearYouViewModel.uiState.collectAsStateWithLifecycle()
           HomeScreen(
@@ -636,12 +662,43 @@ fun JDRNexusApp(
                 }
               },
               rootPathLabel = stringResource(R.string.search_personal_space_path),
-              searchViewModel = personalSearchViewModel ?: viewModel<DocumentSearchViewModel>(),
+              searchViewModel =
+                  personalSearchViewModel
+                      ?: viewModel<DocumentSearchViewModel>(
+                          factory =
+                              viewModelFactory {
+                                initializer {
+                                  DocumentSearchViewModel(
+                                      scope = DocumentSearchScope.Personal,
+                                      repository = WorkspaceRepositoryProvider.repository,
+                                      authRepository = AuthRepositoryProvider.repository,
+                                      groupRepository = activeGroupRepository,
+                                  )
+                                }
+                              }
+                      ),
           )
         }
 
         composable(route = AllRoutes.Dice.name) {
-          DiceOfflineScreen(onClose = { navigation.popBackStack() })
+          // No group: the rolls stay on the device and the dice repository is never called.
+          val diceViewModel: DiceViewModel =
+              viewModel(
+                  factory =
+                      viewModelFactory {
+                        initializer {
+                          DiceViewModel(
+                              diceLogic = DiceLogic(),
+                              diceRepository = diceRepository ?: DiceRepositoryProvider.repository,
+                              connectivityRepository = activeConnectivityRepository,
+                          )
+                        }
+                      }
+              )
+          DiceOfflineScreen(
+              diceViewModel = diceViewModel,
+              onClose = { navigation.popBackStack() },
+          )
         }
 
         composable(
@@ -661,13 +718,17 @@ fun JDRNexusApp(
           val diceViewModel: DiceViewModel =
               viewModel(
                   factory =
-                      DiceViewModelFactory(
-                          diceLogic = DiceLogic(),
-                          diceRepository = diceRepository ?: DiceRepositoryProvider.repository,
-                          groupId = groupId,
-                          connectivityRepository = activeConnectivityRepository,
-                          initialModifier = initialModifier,
-                      )
+                      viewModelFactory {
+                        initializer {
+                          DiceViewModel(
+                              diceLogic = DiceLogic(),
+                              diceRepository = diceRepository ?: DiceRepositoryProvider.repository,
+                              connectivityRepository = activeConnectivityRepository,
+                              groupId = groupId,
+                              initialModifier = initialModifier,
+                          )
+                        }
+                      }
               )
           DiceOfflineScreen(
               diceViewModel = diceViewModel,
@@ -699,8 +760,19 @@ fun JDRNexusApp(
             }
           }
 
+          val campaignsHelpViewModel: HelpViewModel =
+              viewModel(
+                  factory =
+                      viewModelFactory {
+                        initializer {
+                          HelpViewModel(CAMPAIGNS_HELP_TOPIC, HelpSeenRepositoryProvider.repository)
+                        }
+                      }
+              )
+
           GameManagementScreen(
               gameManagementViewModel = activeGameManagementViewModel,
+              helpViewModel = campaignsHelpViewModel,
               focusGroupId = backStackEntry.arguments?.getString(CampaignsRoute.groupIdArgument),
               profilePictureUrl = rememberProfilePictureUrl(activeProfilePictureViewModel),
               onEnterWorkspace = { groupId ->
@@ -950,14 +1022,30 @@ fun JDRNexusApp(
               mapVM =
                   viewModel<MapViewModel>(
                       factory =
-                          MapViewModel.factory(
-                              groupRepository = activeGroupRepository,
-                              authRepository = activeAuthRepository,
-                              plannedSessionRepository = activePlannedSessionRepository,
-                              connectivityRepository = activeConnectivityRepository,
-                          )
+                          viewModelFactory {
+                            initializer {
+                              MapViewModel(
+                                  mapRepository = MapRepositoryProvider.mapRepository,
+                                  locationRepository =
+                                      MapRepositoryProvider.locationRepository(context),
+                                  plannedSessionRepository = activePlannedSessionRepository,
+                                  groupRepository = activeGroupRepository,
+                                  authRepository = activeAuthRepository,
+                                  connectivityRepository = activeConnectivityRepository,
+                              )
+                            }
+                          }
                   ),
               onTabSelected = navigation::navigateToTab,
+              helpViewModel =
+                  viewModel(
+                      factory =
+                          viewModelFactory {
+                            initializer {
+                              HelpViewModel(MAP_HELP_TOPIC, HelpSeenRepositoryProvider.repository)
+                            }
+                          }
+                  ),
           )
         }
 
@@ -1085,6 +1173,7 @@ fun JDRNexusApp(
                             initializer {
                               ProfileViewModel(
                                   connectivityRepository = activeConnectivityRepository,
+                                  profileRepository = ProfileRepositoryProvider.repository,
                                   authRepository = activeAuthRepository,
                               )
                             }

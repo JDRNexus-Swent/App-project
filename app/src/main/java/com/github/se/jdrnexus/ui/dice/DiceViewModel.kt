@@ -2,7 +2,6 @@
 package com.github.se.jdrnexus.ui.dice
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.OfflineException
@@ -26,54 +25,24 @@ const val MAX_DICE_MODIFIER = 20
 fun limitDiceModifier(modifier: Int): Int = modifier.coerceIn(MIN_DICE_MODIFIER, MAX_DICE_MODIFIER)
 
 /**
- * Factory responsible for instantiating the DiceViewModel with its required dependencies. This
- * class tells the Android framework exactly how to construct the ViewModel.
- */
-class DiceViewModelFactory(
-    private val diceLogic: DiceLogic,
-    private val diceRepository: DiceRepository?,
-    private val groupId: String? = null,
-    private val connectivityRepository: ConnectivityRepository? = null,
-    private val initialModifier: Int = 0,
-) : ViewModelProvider.Factory {
-
-  @Suppress("UNCHECKED_CAST")
-  override fun <T : ViewModel> create(modelClass: Class<T>): T {
-    // Verify that the requested ViewModel class matches our DiceViewModel
-    if (modelClass.isAssignableFrom(DiceViewModel::class.java)) {
-      // Construct and return the ViewModel with the provided parameters
-      return DiceViewModel(
-          diceLogic,
-          diceRepository,
-          groupId,
-          connectivityRepository,
-          initialModifier,
-      )
-          as T
-    }
-    throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
-  }
-}
-
-/**
  * ViewModel managing the state and logic of the Dice Screen.
  *
  * @property diceLogic The logic component responsible for math generation.
- * @property diceRepository Where the rolls of the group [groupId] are saved; may be null when
+ * @property diceRepository Where the rolls of the group [groupId] are saved; never called when
  *   [groupId] is null.
- * @property groupId The ID of the current campaign group. If null, the app operates in
- *   offline/local mode and skips database synchronization.
  * @property connectivityRepository Tells whether the device is online, for group rolls: saving one
  *   needs the server, so offline, or when the connection drops while it is saved, the save stops
- *   with an error instead of waiting forever. May be null when [groupId] is null.
+ *   with an error instead of waiting forever.
+ * @property groupId The ID of the current campaign group. If null, the app operates in
+ *   offline/local mode and skips database synchronization.
  * @param initialModifier The modifier the dice start with, for example a stat of the player's
  *   character; brought within [MIN_DICE_MODIFIER]..[MAX_DICE_MODIFIER].
  */
 class DiceViewModel(
     private val diceLogic: DiceLogic,
-    private val diceRepository: DiceRepository?,
+    private val diceRepository: DiceRepository,
+    private val connectivityRepository: ConnectivityRepository,
     private val groupId: String? = null,
-    private val connectivityRepository: ConnectivityRepository? = null,
     initialModifier: Int = 0,
 ) : ViewModel(), DiceInterfaceVM {
 
@@ -103,9 +72,6 @@ class DiceViewModel(
     // Prevent starting a new roll if one is already in progress
     if (currentState.isRolling) return
 
-    val repository = groupId?.let {
-      checkNotNull(diceRepository) { "A dice repository is required for group rolls." }
-    }
     val result = diceLogic.roll(currentState.selectedDice, currentState.modifier)
 
     _uiState.update {
@@ -115,13 +81,13 @@ class DiceViewModel(
       )
     }
 
-    if (groupId != null && repository != null) {
+    if (groupId != null) {
       // Launch a coroutine in the ViewModel's scope so it doesn't block the main thread
       viewModelScope.launch {
-        val save = suspend { repository.saveRollResult(groupId, result) }
+        val save = suspend { diceRepository.saveRollResult(groupId, result) }
         val saveResult =
             try {
-              connectivityRepository?.isOnline?.failWhenOffline(save) ?: save()
+              connectivityRepository.isOnline.failWhenOffline(save)
             } catch (offline: OfflineException) {
               Result.failure(offline)
             }

@@ -76,10 +76,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.MapJoinError
-import com.github.se.jdrnexus.model.help.HelpSeenRepositoryProvider
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DialogFrame
 import com.github.se.jdrnexus.ui.components.GameDetailsDialog
@@ -130,14 +128,7 @@ fun MapScreen(
     mapVM: MapVM,
     modifier: Modifier = Modifier,
     onTabSelected: (String) -> Unit = {},
-    helpViewModel: HelpViewModel =
-        viewModel(
-            factory =
-                HelpViewModel.factory(
-                    topic = MAP_HELP_TOPIC,
-                    repository = HelpSeenRepositoryProvider.repository,
-                )
-        ),
+    helpViewModel: HelpViewModel,
 ) {
   val uiState by mapVM.uiState.collectAsState()
   val isOnline by mapVM.isOnline.collectAsState()

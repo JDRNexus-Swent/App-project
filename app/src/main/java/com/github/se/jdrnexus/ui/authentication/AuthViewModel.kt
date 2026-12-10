@@ -11,18 +11,13 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.authentication.AuthError
 import com.github.se.jdrnexus.model.authentication.AuthRepository
-import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
-import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.CancellationException
@@ -97,12 +92,11 @@ sealed interface SessionState {
  *
  * @param repository Authenticates the user.
  * @param workspaceRepository Tells, before signing out, whether changes made offline have not
- *   reached the server yet (see [requestSignOut]). Null skips that check, for the screens that
- *   never sign out.
+ *   reached the server yet (see [requestSignOut]).
  */
 class AuthViewModel(
     private val repository: AuthRepository,
-    private val workspaceRepository: WorkspaceRepository? = null,
+    private val workspaceRepository: WorkspaceRepository,
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(AuthUiState())
@@ -269,7 +263,7 @@ class AuthViewModel(
     if (_uiState.value.status is AuthStatus.Loading) return
     setStatus(AuthStatus.Loading)
     viewModelScope.launch {
-      if (workspaceRepository?.hasPendingWrites() == true) {
+      if (workspaceRepository.hasPendingWrites()) {
         _uiState.update { it.copy(status = AuthStatus.Idle, isSignOutWarningShown = true) }
       } else {
         performSignOut()
@@ -499,13 +493,6 @@ class AuthViewModel(
   }
 
   companion object {
-    /** Creates the ViewModel with the Firebase repository. */
-    val Factory: ViewModelProvider.Factory = viewModelFactory {
-      initializer {
-        AuthViewModel(AuthRepositoryProvider.repository, WorkspaceRepositoryProvider.repository)
-      }
-    }
-
     /** Shortest password sign-up accepts. */
     const val MIN_PASSWORD_LENGTH = 6
     /** Pattern an email must match before any request is sent. */

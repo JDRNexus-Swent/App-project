@@ -3,7 +3,6 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.game.gm
 
-import androidx.lifecycle.ViewModel
 import com.github.se.jdrnexus.model.game.GameActivityEntry
 import com.github.se.jdrnexus.model.game.GameCombatNPC
 import com.github.se.jdrnexus.model.game.GameNpc
@@ -234,28 +233,6 @@ class GameGMViewModelTest {
     assertEquals(Npc("n1", "Innkeeper", null, "Friendly"), state.npcs.single())
     assertFalse(state.isLoading)
     assertEquals("", state.error)
-  }
-
-  @Test
-  // Creates the GM ViewModel and rejects unsupported ViewModel types.
-  fun factoryCreatesViewModelAndRejectsUnknownTypes() {
-    val factory =
-        GameViewModelGMViewModelFactory(
-            repository,
-            workspace,
-            groups,
-            groupId,
-            FakeConnectivityRepository(),
-        )
-    Assert.assertNotNull(factory.create(GameViewModelGMViewModel::class.java))
-
-    class DummyViewModel : ViewModel()
-    try {
-      factory.create(DummyViewModel::class.java)
-      Assert.fail("An IllegalArgumentException should have been thrown")
-    } catch (failure: IllegalArgumentException) {
-      assertTrue(failure.message.orEmpty().contains("Unknown ViewModel class"))
-    }
   }
 
   @Test

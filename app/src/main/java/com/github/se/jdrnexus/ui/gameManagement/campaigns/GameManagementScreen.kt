@@ -74,10 +74,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.CampaignGroup
-import com.github.se.jdrnexus.model.help.HelpSeenRepositoryProvider
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
@@ -159,14 +157,7 @@ fun GameManagementScreen(
     onPlanSession: (String) -> Unit,
     onTabSelected: (String) -> Unit,
     gameManagementViewModel: GameManagementViewModel,
-    helpViewModel: HelpViewModel =
-        viewModel(
-            factory =
-                HelpViewModel.factory(
-                    topic = CAMPAIGNS_HELP_TOPIC,
-                    repository = HelpSeenRepositoryProvider.repository,
-                )
-        ),
+    helpViewModel: HelpViewModel,
     onProfileClick: (() -> Unit)? = null,
     profilePictureUrl: String = "",
     unreadNotificationCount: Int = 0,

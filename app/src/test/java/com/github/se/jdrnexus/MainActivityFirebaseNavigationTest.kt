@@ -26,6 +26,7 @@ import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeProfileRepository
 import com.github.se.jdrnexus.utils.FakeRecentGroupsRepository
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
+import com.github.se.jdrnexus.utils.PendingWritesWorkspaceRepository
 import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -105,7 +106,7 @@ class MainActivityFirebaseNavigationTest {
     val firebaseAuth = FirebaseEmulatorTestUtils.getAuth()
 
     val authRepository = AuthRepositoryFirebase(firebaseAuth)
-    val authViewModel = AuthViewModel(authRepository)
+    val authViewModel = AuthViewModel(authRepository, PendingWritesWorkspaceRepository())
     val gameManagementViewModel =
         GameManagementViewModel(
             GroupRepositoryFirestore(FirebaseEmulatorTestUtils.getFirestore()),

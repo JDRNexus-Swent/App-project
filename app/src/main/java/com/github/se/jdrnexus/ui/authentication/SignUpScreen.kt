@@ -52,7 +52,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DivideWithDiamonds
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
@@ -60,7 +59,7 @@ import com.github.se.jdrnexus.ui.components.darkFieldColors
 
 @Composable
 fun SignUpScreen(
-    signUpViewModel: AuthViewModel = viewModel(),
+    signUpViewModel: AuthViewModel,
     onRegister: () -> Unit = {},
     onSignInScreen: () -> Unit = {},
 ) {

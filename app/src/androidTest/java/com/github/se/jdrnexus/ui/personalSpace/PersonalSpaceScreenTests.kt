@@ -44,7 +44,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
-import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
+import com.github.se.jdrnexus.model.group.GroupRepositoryProvider
+import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileEdit
 import com.github.se.jdrnexus.model.workspace.JDRFile
@@ -53,6 +54,7 @@ import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.FolderItem
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.AlwaysOnline
 import com.github.se.jdrnexus.utils.FolderCardAction
 import com.github.se.jdrnexus.utils.assertSharedFolderCard
 import kotlinx.coroutines.awaitCancellation
@@ -142,6 +144,8 @@ class PersonalSpaceScreenTests {
           FakeWorkspaceRepository(flowOf(items)),
           FakeAuthRepository(),
           AlwaysOnline,
+          GroupRepositoryProvider.repository,
+          ImageRepositoryProvider.repository,
       )
 
   private fun setScreen(
@@ -501,6 +505,8 @@ class PersonalSpaceScreenTests {
             FakeWorkspaceRepository(flowOf(files)),
             FakeAuthRepository(initialUser = null),
             AlwaysOnline,
+            GroupRepositoryProvider.repository,
+            ImageRepositoryProvider.repository,
         )
     setScreen(viewModel)
 
@@ -513,7 +519,15 @@ class PersonalSpaceScreenTests {
   @Test
   fun loadingStateShowsProgressIndicator() {
     val repository = FakeWorkspaceRepository(flow { awaitCancellation() })
-    setScreen(PersonalSpaceViewModel(repository, FakeAuthRepository(), AlwaysOnline))
+    setScreen(
+        PersonalSpaceViewModel(
+            repository,
+            FakeAuthRepository(),
+            AlwaysOnline,
+            GroupRepositoryProvider.repository,
+            ImageRepositoryProvider.repository,
+        )
+    )
 
     composeTestRule
         .onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate))
@@ -524,7 +538,15 @@ class PersonalSpaceScreenTests {
   @Test
   fun errorStateShowsMessageAndRetryFetchesAgain() {
     val repository = FakeWorkspaceRepository(flow { throw IllegalStateException("Network down") })
-    setScreen(PersonalSpaceViewModel(repository, FakeAuthRepository(), AlwaysOnline))
+    setScreen(
+        PersonalSpaceViewModel(
+            repository,
+            FakeAuthRepository(),
+            AlwaysOnline,
+            GroupRepositoryProvider.repository,
+            ImageRepositoryProvider.repository,
+        )
+    )
 
     composeTestRule.onNodeWithText("Network down").assertIsDisplayed()
     assertEquals(1, repository.rootFetchCount)
@@ -721,7 +743,15 @@ class PersonalSpaceScreenTests {
   private fun renamableScreen(): Pair<FakeWorkspaceRepository, MutableStateFlow<List<JDRFile>>> {
     val stored = MutableStateFlow(files.map { it.copy(ownerId = "test-user") })
     val repository = FakeWorkspaceRepository(stored, stored)
-    setScreen(PersonalSpaceViewModel(repository, FakeAuthRepository(), AlwaysOnline))
+    setScreen(
+        PersonalSpaceViewModel(
+            repository,
+            FakeAuthRepository(),
+            AlwaysOnline,
+            GroupRepositoryProvider.repository,
+            ImageRepositoryProvider.repository,
+        )
+    )
     return repository to stored
   }
 
@@ -902,9 +932,4 @@ class PersonalSpaceScreenTests {
 
     override suspend fun signOut(): AuthResult<Unit> = AuthResult.Success(Unit)
   }
-}
-
-/** Connectivity that is always online: these tests do not exercise the online-only delete. */
-private object AlwaysOnline : ConnectivityRepository {
-  override val isOnline = flowOf(true)
 }

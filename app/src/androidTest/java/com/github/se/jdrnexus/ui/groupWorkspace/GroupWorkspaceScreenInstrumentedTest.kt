@@ -38,6 +38,7 @@ import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileEdit
 import com.github.se.jdrnexus.model.workspace.JDRFile
@@ -1141,6 +1142,7 @@ class GroupWorkspaceScreenInstrumentedTest {
             object : ConnectivityRepository {
               override val isOnline = snapshotFlow { onlineState.value }
             },
+            ImageRepositoryProvider.repository,
         )
     viewModelStore = ViewModelStore().also { it.put("workspace", viewModel) }
     if (setContent) {

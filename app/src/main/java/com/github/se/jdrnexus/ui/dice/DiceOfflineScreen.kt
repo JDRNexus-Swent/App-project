@@ -100,9 +100,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.dice.DiceLogic
 import com.github.se.jdrnexus.model.dice.DiceRollResult
 import com.github.se.jdrnexus.model.dice.DiceType
 import com.github.se.jdrnexus.model.sensor.AccelerometerShakeDetector
@@ -191,14 +189,7 @@ internal const val LANDING_ANIMATION_MILLIS = 450
  */
 @Composable
 fun DiceOfflineScreen(
-    diceViewModel: DiceViewModel =
-        viewModel(
-            factory =
-                DiceViewModelFactory(
-                    diceLogic = DiceLogic(),
-                    diceRepository = null,
-                )
-        ),
+    diceViewModel: DiceViewModel,
     shakeDetector: ShakeDetector = rememberAccelerometerShakeDetector(),
     onClose: () -> Unit = {},
     dieView: DieView = LocalDieView.current,

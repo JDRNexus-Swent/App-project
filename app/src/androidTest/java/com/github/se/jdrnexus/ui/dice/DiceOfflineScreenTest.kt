@@ -32,6 +32,7 @@ import com.github.se.jdrnexus.model.dice.DiceType
 import com.github.se.jdrnexus.model.sensor.ShakeDetector
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.AlwaysOnline
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
@@ -90,14 +91,9 @@ class DiceOfflineScreenTest {
   // Turns a hung test into a failure naming it, instead of blocking CI until it is cancelled.
   @get:Rule val timeout: Timeout = Timeout.seconds(30)
 
-  /** Builds the real ViewModel through its factory; [groupId] makes it sync rolls online. */
+  /** Builds the real ViewModel; [groupId] makes it sync rolls online. */
   private fun createViewModel(groupId: String? = null): DiceViewModel =
-      DiceViewModelFactory(
-              diceLogic = DiceLogic(),
-              diceRepository = FailingDiceRepository,
-              groupId = groupId,
-          )
-          .create(DiceViewModel::class.java)
+      DiceViewModel(DiceLogic(), FailingDiceRepository, AlwaysOnline, groupId)
 
   private fun setScreen(
       vm: DiceViewModel = createViewModel(),
@@ -322,23 +318,6 @@ class DiceOfflineScreenTest {
       val bottom = tile.getUnclippedBoundsInRoot().bottom
       assertTrue("$type tile ends at $bottom, off screen", bottom <= screenHeight)
     }
-  }
-
-  @Test
-  fun defaultViewModelFromTheFactoryDrivesTheScreen() {
-    // No ViewModel passed: the screen builds its own through DiceViewModelFactory, as in the app.
-    // No roll here, so the test never depends on the roll animation.
-    composeTestRule.setContent { SampleAppTheme { DiceOfflineScreen(dieView = FlatDieView) } }
-
-    node(C.Tag.dice_offline_selected_type).assertTextEquals("D20")
-    node(C.Tag.dice_offline_result).assertTextEquals("?")
-
-    node(C.Tag.diceOfflineSelect("D6")).performScrollTo().performClick()
-    node(C.Tag.dice_offline_modifier_increase).performScrollTo().performClick()
-
-    node(C.Tag.dice_offline_selected_type).assertTextEquals("D6")
-    node(C.Tag.dice_offline_modifier_value).assertTextEquals("+1")
-    node(C.Tag.dice_offline_range).assertTextEquals("Range: 2 – 7")
   }
 
   @Test

@@ -6,7 +6,6 @@ package com.github.se.jdrnexus.ui.editor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
-import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.sheet.CharacterAction
 import com.github.se.jdrnexus.model.sheet.CharacterFile
@@ -20,7 +19,6 @@ import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
-import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.toEdit
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -33,13 +31,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class EditFileViewModel(
-    workspaceRepository: WorkspaceRepository? = null,
-    groupRepository: GroupRepository? = null,
-    private val authRepository: AuthRepository? = null,
+    private val workspaceRepository: WorkspaceRepository,
+    private val groupRepository: GroupRepository,
+    private val authRepository: AuthRepository,
 ) : ViewModel(), EditFileInterfaceVM {
-  private val repository by lazy { workspaceRepository ?: WorkspaceRepositoryProvider.repository }
-  private val groups = groupRepository
-  private val auth by lazy { authRepository ?: AuthRepositoryProvider.repository }
 
   private val _uiState = MutableStateFlow(EditFileUiState())
   override val uiState: StateFlow<EditFileUiState> = _uiState.asStateFlow()
@@ -52,7 +47,7 @@ class EditFileViewModel(
     loadJob = viewModelScope.launch {
       val file =
           try {
-            repository.getFile(fileId).getOrThrow()
+            workspaceRepository.getFile(fileId).getOrThrow()
           } catch (e: CancellationException) {
             throw e
           } catch (e: Exception) {
@@ -386,7 +381,7 @@ class EditFileViewModel(
     _uiState.update { it.copy(isSaving = true, isSaved = false, error = null) }
     viewModelScope.launch {
       try {
-        repository.updateFile(updatedFile.toEdit()).getOrThrow()
+        workspaceRepository.updateFile(updatedFile.toEdit()).getOrThrow()
         _uiState.update { current ->
           current.copy(
               file = updatedFile,
@@ -578,8 +573,8 @@ class EditFileViewModel(
       file: JDRFile,
       groupId: String,
   ): Boolean {
-    val userId = auth.authState.first()?.uid ?: return false
-    val group = groups?.getGroupFlow(groupId)?.first() ?: return false
+    val userId = authRepository.authState.first()?.uid ?: return false
+    val group = groupRepository.getGroupFlow(groupId).first() ?: return false
     val isMember = group.gameMasterId == userId || userId in group.participantIds
     return isMember && file.ownerId == userId
   }
