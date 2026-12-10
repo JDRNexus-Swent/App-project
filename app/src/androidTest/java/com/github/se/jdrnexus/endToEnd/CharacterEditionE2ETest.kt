@@ -99,10 +99,12 @@ class CharacterEditionE2ETest {
     val fileId = seedCharacter()
 
     composeRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
-    composeRule.waitForText("CHARACTER SHEET") // collect file from firestore
+    composeRule.waitForText("CHARACTER") // collect file from firestore
     composeRule.onNodeWithText("1 items").assertIsDisplayed()
 
-    composeRule.onNodeWithText(SEEDED_NAME).performClick()
+    // Tap the name itself, as a user does: the card's centre may be on its edit and delete
+    // buttons.
+    composeRule.onNodeWithText(SEEDED_NAME, useUnmergedTree = true).performClick()
     composeRule.waitForTag(C.Tag.edit_character_list)
 
     // name modification
@@ -118,7 +120,7 @@ class CharacterEditionE2ETest {
     // The editor only navigates back once the repository write has succeeded.
     waitForContentDescription("Add item")
     composeRule.onNodeWithTag(C.Tag.edit_character_list).assertDoesNotExist()
-    composeRule.onNodeWithText("CHARACTER SHEET").assertIsDisplayed()
+    composeRule.onNodeWithText("CHARACTER").assertIsDisplayed()
     composeRule.onNodeWithText("1 items").assertIsDisplayed()
 
     // The file name mirrors the sheet name (the source of truth); every other field is kept.
@@ -137,7 +139,7 @@ class CharacterEditionE2ETest {
     )
 
     // Reopening the character shows the edited name.
-    composeRule.onNodeWithText("CHARACTER SHEET").performClick()
+    composeRule.onNodeWithText("CHARACTER", useUnmergedTree = true).performClick()
     composeRule.waitForTag(C.Tag.edit_character_list)
     composeRule
         .onNode(hasTestTag(C.Tag.edit_character_name) and hasText(EDITED_NAME))

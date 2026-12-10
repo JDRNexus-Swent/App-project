@@ -4,6 +4,15 @@ package com.github.se.jdrnexus.model.group
 
 import android.util.Log
 import com.github.se.jdrnexus.model.firestore.safeFirestoreRequest
+import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.AVAILABLE_SEATS_FIELD
+import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.DATE_FIELD
+import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.DESCRIPTION_FIELD
+import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.MAP_SESSIONS_COLLECTION
+import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.TITLE_FIELD
+import com.github.se.jdrnexus.model.plannedSession.PlannedSession
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepositoryFirestore.Companion.FREE_SEATS_FIELD
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepositoryFirestore.Companion.NEXT_SESSION_ID
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepositoryFirestore.Companion.SESSIONS_COLLECTION
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.MAX_BATCH_WRITES
@@ -13,6 +22,7 @@ import com.github.se.jdrnexus.model.workspace.filesPlacedIn
 import com.github.se.jdrnexus.model.workspace.planGroupDeletion
 import com.github.se.jdrnexus.model.workspace.planMemberRemoval
 import com.github.se.jdrnexus.model.workspace.removePlacementUpdate
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -35,6 +45,8 @@ class GroupRepositoryFirestore(private val firestore: FirebaseFirestore) : Group
     private const val REDEMPTIONS_COLLECTION_PATH = "redemptions"
     private const val INVITE_CODE_FIELD = "inviteCode"
     private const val MAX_CODE_ATTEMPTS = 5
+    private const val GROUP_IDS_FIELD = "groupIds"
+    private const val PARTICIPANT_IDS_FIELD = "participantIds"
   }
 
   private val groupsCollection = firestore.collection(GROUPS_COLLECTION_PATH)
@@ -72,11 +84,28 @@ class GroupRepositoryFirestore(private val firestore: FirebaseFirestore) : Group
   }
 
   override suspend fun updateGroup(group: CampaignGroup): Result<Unit> = safeFirestoreRequest {
-    // The root folder shows the group's name, so both are updated in the same batch.
-    val batch = firestore.batch()
-    batch.update(groupsCollection.document(group.id), group.toMap())
-    batch.update(documentsCollection.document(group.id), mapOf("name" to group.name))
-    batch.commit().await()
+    val groupRef = groupsCollection.document(group.id)
+    val listingRef = firestore.collection(MAP_SESSIONS_COLLECTION).document(group.id)
+    // The root folder and the map listing show the group's name (and the listing its description),
+    // so all are written together. The listing is read in the transaction: a session saved
+    // meanwhile makes Firestore run it again, so the listing never keeps an old name/description.
+    firestore
+        .runTransaction { transaction ->
+          val listing = transaction.get(listingRef)
+          transaction.update(groupRef, group.toMap())
+          transaction.update(documentsCollection.document(group.id), mapOf("name" to group.name))
+          if (listing.exists()) {
+            transaction.update(
+                listingRef,
+                mapOf(
+                    TITLE_FIELD to group.name.take(PlannedSession.MAX_TEXT_LENGTH),
+                    DESCRIPTION_FIELD to
+                        group.description.take(PlannedSession.MAX_DESCRIPTION_LENGTH),
+                ),
+            )
+          }
+        }
+        .await()
   }
 
   override suspend fun deleteGroup(groupId: String): Result<Unit> = safeFirestoreRequest {
@@ -350,6 +379,58 @@ class GroupRepositoryFirestore(private val firestore: FirebaseFirestore) : Group
 
         getGroup(groupId).getOrElse { throw InvitationException(InvitationError.NETWORK) }
       }
+
+  override suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit> {
+    if (userId.isBlank()) return Result.failure(MapJoinException(MapJoinError.NOT_SIGNED_IN))
+    val groupRef = groupsCollection.document(groupId)
+    val listingRef = firestore.collection(MAP_SESSIONS_COLLECTION).document(groupId)
+    val userRef = usersCollection.document(userId)
+    // The listing is read in the transaction: if another user takes a seat meanwhile, Firestore
+    // runs it again with the new count, so the last seat is never given twice. A refusal is
+    // returned, not thrown, so it does not come back wrapped in a Firestore error.
+    val refusal =
+        try {
+          firestore
+              .runTransaction { transaction ->
+                val listing = transaction.get(listingRef)
+                val memberOf = transaction.get(userRef).get(GROUP_IDS_FIELD) as? List<*>
+                if (memberOf?.contains(groupId) == true) return@runTransaction null
+                val start = listing.getTimestamp(DATE_FIELD)
+                val seats = listing.getLong(AVAILABLE_SEATS_FIELD) ?: 0
+                when {
+                  !listing.exists() || start == null || start <= Timestamp.now() ->
+                      MapJoinError.UNAVAILABLE
+                  seats <= 0 -> MapJoinError.FULL
+                  else -> {
+                    transaction.update(
+                        groupRef,
+                        PARTICIPANT_IDS_FIELD,
+                        FieldValue.arrayUnion(userId),
+                    )
+                    transaction.set(
+                        userRef,
+                        mapOf(GROUP_IDS_FIELD to FieldValue.arrayUnion(groupId)),
+                        SetOptions.merge(),
+                    )
+                    transaction.update(listingRef, AVAILABLE_SEATS_FIELD, seats - 1)
+                    transaction.update(
+                        groupRef.collection(SESSIONS_COLLECTION).document(NEXT_SESSION_ID),
+                        FREE_SEATS_FIELD,
+                        FieldValue.increment(-1),
+                    )
+                    null
+                  }
+                }
+              }
+              .await()
+        } catch (e: CancellationException) {
+          throw e // Cancelling a coroutine is not a failure of the operation.
+        } catch (e: Exception) {
+          Log.w("GroupRepositoryFirestore", "Joining group $groupId from the Map failed", e)
+          MapJoinError.NETWORK
+        }
+    return refusal?.let { Result.failure(MapJoinException(it)) } ?: Result.success(Unit)
+  }
 
   private suspend fun <T> invitationRequest(
       onPermissionDenied: InvitationError,

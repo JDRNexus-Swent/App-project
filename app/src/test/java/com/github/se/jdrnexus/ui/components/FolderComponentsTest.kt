@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -13,7 +14,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
@@ -23,7 +26,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Tests of the [FolderCard] shared by the Group Workspace and the Personal Space. */
+/**
+ * Tests of the [FolderCard], [ItemActions] and [ConfirmItemDialog] shared by the Group Workspace
+ * and the Personal Space.
+ */
 @RunWith(AndroidJUnit4::class)
 class FolderComponentsTest {
   @get:Rule val composeTestRule = createComposeRule()
@@ -148,6 +154,145 @@ class FolderComponentsTest {
     composeTestRule
         .onNodeWithContentDescription("Show Secret", useUnmergedTree = true)
         .assertIsDisplayed()
+  }
+
+  // ---- ItemActions, the buttons of every workspace card
+
+  @Test
+  fun itemActionsShowOnlyTheGivenButtonsAndCallThem() {
+    val calls = mutableListOf<String>()
+    setCard {
+      ItemActions(
+          file = folder,
+          onEdit = { calls += "edit" },
+          onRemove = null,
+          removeDescription = R.string.workspace_remove_description,
+      )
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.workspaceEdit("maps")).performClick()
+
+    assertActions(edit = 1, remove = 0, visibility = 0)
+    assertEquals(listOf("edit"), calls)
+  }
+
+  @Test
+  fun itemActionsLabelTheRemoveButtonWithTheGivenText() {
+    setCard {
+      Column {
+        ItemActions(
+            file = folder,
+            onEdit = null,
+            onRemove = {},
+            removeDescription = R.string.workspace_remove_description,
+        )
+        ItemActions(
+            file = folder.copy(id = "notes", name = "Notes"),
+            onEdit = null,
+            onRemove = {},
+            removeDescription = R.string.workspace_edit_description,
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithContentDescription("Remove Maps").assertIsDisplayed()
+    composeTestRule.onNodeWithContentDescription("Edit Notes").assertIsDisplayed()
+  }
+
+  // ---- ConfirmItemDialog, the confirmation shared by both workspaces
+
+  private val dialogTags =
+      ConfirmItemDialogTags(
+          dialog = C.Tag.workspace_remove_item_dialog,
+          message = C.Tag.workspace_remove_item_message,
+          confirm = C.Tag.workspace_remove_item_confirm,
+          progress = C.Tag.workspace_remove_item_progress,
+          cancel = C.Tag.workspace_remove_item_cancel,
+          needsConnection = "remove_item_needs_connection",
+      )
+
+  private fun setDialog(
+      errorMessage: String = "",
+      isInProgress: Boolean = false,
+      confirmEnabled: Boolean = !isInProgress,
+      isOnline: Boolean = true,
+      onConfirm: () -> Unit = {},
+      onCancel: () -> Unit = {},
+  ) = setCard {
+    ConfirmItemDialog(
+        title = "Remove Maps?",
+        message = "Maps will be removed.",
+        confirmLabel = "Remove",
+        errorMessage = errorMessage,
+        isInProgress = isInProgress,
+        confirmEnabled = confirmEnabled,
+        isOnline = isOnline,
+        onConfirm = onConfirm,
+        onCancel = onCancel,
+        tags = dialogTags,
+    )
+  }
+
+  @Test
+  fun confirmDialogShowsItsTitleMessageAndError() {
+    setDialog(errorMessage = "Refused.")
+
+    composeTestRule.onNodeWithText("Remove Maps?").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(dialogTags.message).assertTextEquals("Maps will be removed.")
+    composeTestRule.onNodeWithText("Refused.").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(dialogTags.needsConnection).assertDoesNotExist()
+  }
+
+  @Test
+  fun confirmAndCancelCallTheirOwnCallback() {
+    val calls = mutableListOf<String>()
+    setDialog(onConfirm = { calls += "confirm" }, onCancel = { calls += "cancel" })
+
+    composeTestRule.onNodeWithTag(dialogTags.confirm).performClick()
+    composeTestRule.onNodeWithTag(dialogTags.cancel).performClick()
+
+    assertEquals(listOf("confirm", "cancel"), calls)
+  }
+
+  @Test
+  fun whileInProgressBothButtonsAreDisabledAndAProgressIsShown() {
+    setDialog(isInProgress = true, confirmEnabled = true)
+
+    composeTestRule.onNodeWithTag(dialogTags.progress, useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(dialogTags.confirm).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(dialogTags.cancel).assertIsNotEnabled()
+  }
+
+  @Test
+  fun dismissingTheIdleDialogCancels() {
+    var cancels = 0
+    setDialog(onCancel = { cancels++ })
+
+    Espresso.pressBack()
+    composeTestRule.waitForIdle()
+
+    assertEquals(1, cancels)
+  }
+
+  @Test
+  fun theDialogCannotBeDismissedWhileInProgress() {
+    var cancels = 0
+    setDialog(isInProgress = true, onCancel = { cancels++ })
+
+    Espresso.pressBack()
+    composeTestRule.waitForIdle()
+
+    assertEquals(0, cancels)
+    composeTestRule.onNodeWithTag(dialogTags.dialog).assertIsDisplayed()
+  }
+
+  @Test
+  fun offlineTheDialogSaysAConnectionIsNeeded() {
+    setDialog(isOnline = false, confirmEnabled = false)
+
+    composeTestRule.onNodeWithTag(dialogTags.needsConnection).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(dialogTags.confirm).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(dialogTags.cancel).assertIsEnabled()
   }
 
   private fun assertActions(edit: Int, remove: Int, visibility: Int) {

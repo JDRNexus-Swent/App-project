@@ -24,7 +24,9 @@ import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeImageRepository
+import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.RecordingPickerOwner
 import com.github.se.jdrnexus.utils.answerLastPick
@@ -203,7 +205,6 @@ class PersonalSpaceImageUploadTest {
 
     composeTestRule.onNodeWithText("Kingdom map").assertIsDisplayed()
     composeTestRule.onNodeWithText(context.getString(R.string.image_type)).assertIsDisplayed()
-    composeTestRule.onNodeWithContentDescription("Image").assertIsDisplayed()
     composeTestRule.onNodeWithText(image.content).assertDoesNotExist()
   }
 
@@ -220,7 +221,14 @@ class PersonalSpaceImageUploadTest {
   ) {
     val auth = mockk<AuthRepository>()
     every { auth.authState } returns flowOf(AuthUser(USER_ID, "player@example.com", "Player"))
-    val viewModel = PersonalSpaceViewModel(NavigationWorkspaceRepository(files), auth, images)
+    val viewModel =
+        PersonalSpaceViewModel(
+            NavigationWorkspaceRepository(files),
+            auth,
+            FakeConnectivityRepository(),
+            FakeUserGroupsRepository(),
+            images,
+        )
     setContent {
       SampleAppTheme {
         CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {

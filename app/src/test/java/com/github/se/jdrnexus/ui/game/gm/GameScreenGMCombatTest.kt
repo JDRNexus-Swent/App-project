@@ -181,6 +181,39 @@ class GameScreenGMCombatTest {
     assertEquals(listOf("startCombat"), calls)
   }
 
+  @Test
+  fun startCombatIsDisabledWhileTheCombatChangeIsSaved() {
+    setContent(
+        EXAMPLE_COMBAT.copy(
+            isCombatActive = false,
+            currentCombatantId = null,
+            isChangingCombat = true,
+        )
+    )
+
+    tag(C.Tag.game_gm_start_combat).assertIsNotEnabled().performClick()
+
+    assertEquals(emptyList<String>(), calls)
+  }
+
+  @Test
+  fun endCombatEndsTheCombatOnce() {
+    setContent(EXAMPLE_COMBAT)
+
+    tag(C.Tag.game_gm_end_combat).assertIsEnabled().performClick()
+
+    assertEquals(listOf("endCombat"), calls)
+  }
+
+  @Test
+  fun endCombatIsDisabledWhileTheCombatChangeIsSaved() {
+    setContent(EXAMPLE_COMBAT.copy(isChangingCombat = true))
+
+    tag(C.Tag.game_gm_end_combat).assertIsNotEnabled().performClick()
+
+    assertEquals(emptyList<String>(), calls)
+  }
+
   // ==================== Add combatant ====================
 
   @Test

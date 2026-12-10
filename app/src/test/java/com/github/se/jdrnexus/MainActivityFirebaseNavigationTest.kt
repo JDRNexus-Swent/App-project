@@ -1,6 +1,7 @@
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus
 
 import androidx.compose.ui.test.assertIsDisplayed
@@ -20,7 +21,10 @@ import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.authentication.AuthViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewModel
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
+import com.github.se.jdrnexus.utils.FakeNotificationRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
+import com.github.se.jdrnexus.utils.FakeProfileRepository
+import com.github.se.jdrnexus.utils.FakeRecentGroupsRepository
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
 import java.util.UUID
 import org.junit.Assert.assertEquals
@@ -108,6 +112,9 @@ class MainActivityFirebaseNavigationTest {
             authRepository,
             FakeConnectivityRepository(),
             FakePlannedSessionRepository(),
+            FakeNotificationRepository(),
+            FakeProfileRepository(),
+            FakeRecentGroupsRepository(),
         )
     val email = "campaign-${UUID.randomUUID()}@example.com"
     composeTestRule.setContent {

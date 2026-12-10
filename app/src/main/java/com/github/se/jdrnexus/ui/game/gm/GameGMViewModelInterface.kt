@@ -101,6 +101,8 @@ data class Npc(
  *   during a combat where nobody has the turn yet: one started with nobody in it, or one saved
  *   before turns existed. In both cases, the next turn goes to the first combatant of the order.
  * @property isAdvancingTurn Whether a [GameViewModelGM.nextTurn] request is still being saved.
+ * @property isChangingCombat Whether a [GameViewModelGM.startCombat] or [GameViewModelGM.endCombat]
+ *   request is still being saved.
  * @property playerSheets The players' character sheets placed in the group, sorted by name: they
  *   join as player characters.
  * @property enemySheets The Game Master's own character sheets placed in the group, hidden ones
@@ -116,6 +118,7 @@ data class GameViewModelGMUiState(
     val combatants: List<Combatant> = emptyList(),
     val currentCombatantId: String? = null,
     val isAdvancingTurn: Boolean = false,
+    val isChangingCombat: Boolean = false,
     val playerSheets: List<CombatSheet> = emptyList(),
     val enemySheets: List<CombatSheet> = emptyList(),
     val isCombatActive: Boolean = false,
@@ -210,10 +213,16 @@ interface GameViewModelGM {
    */
   fun nextTurn()
 
-  /** Starts a new combat encounter, with the turn on the first combatant. */
+  /**
+   * Starts a new combat encounter, with the turn on the first combatant. Does nothing while a start
+   * or end of combat is being saved, so a double tap starts the combat once.
+   */
   fun startCombat()
 
-  /** Ends the current combat encounter and clears the turn marker. */
+  /**
+   * Ends the current combat encounter and clears the turn marker. Does nothing while a start or end
+   * of combat is being saved, so a double tap ends the combat once.
+   */
   fun endCombat()
 
   // ==================== 2. Activity Feed ====================
