@@ -382,8 +382,6 @@ fun JDRNexusApp(
   val activeWorkspaceRepository = workspaceRepository ?: WorkspaceRepositoryProvider.repository
   val activePlannedSessionRepository =
       plannedSessionRepository ?: PlannedSessionRepositoryProvider.repository
-  val activeGameSessionRepository =
-      gameSessionRepository ?: GameSessionRepositoryProvider.repository
 
   val context = LocalContext.current
   val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -823,19 +821,9 @@ fun JDRNexusApp(
             }
           }
 
-          val campaignsHelpViewModel: HelpViewModel =
-              viewModel(
-                  factory =
-                      viewModelFactory {
-                        initializer {
-                          HelpViewModel(CAMPAIGNS_HELP_TOPIC, HelpSeenRepositoryProvider.repository)
-                        }
-                      }
-              )
-
           GameManagementScreen(
               gameManagementViewModel = activeGameManagementViewModel,
-              helpViewModel = campaignsHelpViewModel,
+              helpViewModel = helpViewModel(CAMPAIGNS_HELP_TOPIC, authRepository),
               focusGroupId = backStackEntry.arguments?.getString(CampaignsRoute.groupIdArgument),
               profilePictureUrl = rememberProfilePictureUrl(activeProfilePictureViewModel),
               onEnterWorkspace = { groupId ->
@@ -928,7 +916,8 @@ fun JDRNexusApp(
                       viewModelFactory {
                         initializer {
                           GameViewModelGMViewModel(
-                              sessionRepository = activeGameSessionRepository,
+                              sessionRepository =
+                                  gameSessionRepository ?: GameSessionRepositoryProvider.repository,
                               workspaceRepository = activeWorkspaceRepository,
                               groupRepository = activeGroupRepository,
                               groupId = groupId,
@@ -969,7 +958,8 @@ fun JDRNexusApp(
                               workspaceRepository = activeWorkspaceRepository,
                               groupRepository = activeGroupRepository,
                               authRepository = activeAuthRepository,
-                              sessionRepository = activeGameSessionRepository,
+                              sessionRepository =
+                                  gameSessionRepository ?: GameSessionRepositoryProvider.repository,
                           )
                         }
                       }
@@ -1099,16 +1089,8 @@ fun JDRNexusApp(
                             }
                           }
                   ),
+              helpViewModel = helpViewModel(MAP_HELP_TOPIC, authRepository),
               onTabSelected = navigation::navigateToTab,
-              helpViewModel =
-                  viewModel(
-                      factory =
-                          viewModelFactory {
-                            initializer {
-                              HelpViewModel(MAP_HELP_TOPIC, HelpSeenRepositoryProvider.repository)
-                            }
-                          }
-                  ),
           )
         }
 
@@ -1265,6 +1247,20 @@ private fun NavHostController.showSignInAfterSessionEnded(route: String) {
     popUpTo(graph.id) { inclusive = true }
     launchSingleTop = true
   }
+}
+
+/**
+ * Returns the ViewModel of the help [topic] for the calling screen, owned by that screen's back
+ * stack entry. An injected [authRepository] also supplies the account for help preferences.
+ */
+@Composable
+private fun helpViewModel(topic: String, authRepository: AuthRepository?): HelpViewModel {
+  val repository =
+      remember(authRepository) {
+        authRepository?.let(HelpSeenRepositoryProvider::forAuthRepository)
+            ?: HelpSeenRepositoryProvider.repository
+      }
+  return viewModel(factory = viewModelFactory { initializer { HelpViewModel(topic, repository) } })
 }
 
 @Preview(showBackground = true)

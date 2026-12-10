@@ -142,8 +142,8 @@ internal fun gameManagementColors(): GameManagementColors {
  * can load its shared files. Selecting "Play" invokes [onPlay] with that group's ID and the user's
  * role in it, so the destination can open the matching game screen. [gameManagementViewModel]
  * provides the loading and creation state. [helpViewModel] decides when the help sheet is shown: by
- * itself on the first visit on this device, then when the top bar's help button is tapped. The top
- * bar's profile button, shown only when [onProfileClick] is given, invokes it and shows
+ * itself on the account's first visit, then when the top bar's help button is tapped. The top bar's
+ * profile button, shown only when [onProfileClick] is given, invokes it and shows
  * [profilePictureUrl], the signed-in user's picture (empty for none). Its notification bell, shown
  * only when [onNotificationsClick] is given, invokes it and shows [unreadNotificationCount] on its
  * badge. A [focusGroupId] opens the list on that group's card. A border fades out after the
@@ -168,6 +168,7 @@ fun GameManagementScreen(
   val isOnline by gameManagementViewModel.isOnline.collectAsState()
   val helpState by helpViewModel.uiState.collectAsState()
   LaunchedEffect(gameManagementViewModel) { gameManagementViewModel.loadGroups() }
+  RequestNotificationPermissionForReminders(hasPlannedSession = uiState.nextSessions.isNotEmpty())
 
   GameManagementScreenContent(
       uiState = uiState,

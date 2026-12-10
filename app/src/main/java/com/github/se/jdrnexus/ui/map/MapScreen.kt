@@ -119,16 +119,16 @@ private val LOCATION_PERMISSIONS =
  * needs an Activity result launcher, which a ViewModel cannot hold; its outcome is reported to
  * [MapVM.onLocationPermissionResult].
  *
+ * @param helpViewModel decides when the Map help sheet is shown: by itself on the account's first
+ *   visit, then when the search panel's help button is tapped.
  * @param onTabSelected receives the label of the bottom-bar tab the user pressed.
- * @param helpViewModel decides when the Map help sheet is shown: by itself on the first visit on
- *   this device, then when the search panel's help button is tapped.
  */
 @Composable
 fun MapScreen(
     mapVM: MapVM,
+    helpViewModel: HelpViewModel,
     modifier: Modifier = Modifier,
     onTabSelected: (String) -> Unit = {},
-    helpViewModel: HelpViewModel,
 ) {
   val uiState by mapVM.uiState.collectAsState()
   val isOnline by mapVM.isOnline.collectAsState()
