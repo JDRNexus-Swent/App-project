@@ -192,6 +192,7 @@ dependencies {
   implementation(libs.compose.preview)
   implementation(libs.coil.compose)
   implementation(libs.coil.network.okhttp)
+  implementation(libs.reorderable)
   debugImplementation(libs.compose.tooling)
   // UI Tests
   globalTestImplementation(libs.compose.test.junit)

@@ -20,12 +20,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.AlertDialog
@@ -41,6 +43,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,6 +56,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
@@ -61,6 +67,10 @@ import com.github.se.jdrnexus.model.soundboard.Soundboard
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
+import sh.calvin.reorderable.ReorderableColumn
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.ReorderableListItemScope
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /** MIME type of the files the Game Master can import: the soundboard only plays mp3. */
 private const val MP3_MIME_TYPE = "audio/mpeg"
@@ -254,9 +264,14 @@ private fun nameErrorText(error: SoundboardNameError): String =
 // ============ Ambience ============
 
 /**
- * The ambience card: the playlist tabs, Add playlist, the selected playlist's name, its tracks (or
- * a hint when it has none) and Add track. Add track opens the system file picker for an mp3 and
- * imports it into the selected playlist; it is disabled until a playlist exists.
+ * The ambience card: the playlist tabs, Add playlist, the selected playlist's name and remove
+ * button, its tracks (or a hint when it has none) and Add track. Add track opens the system file
+ * picker for an mp3 and imports it into the selected playlist; it is disabled until a playlist
+ * exists. A long press drags a tab to reorder the playlists, and a track's handle drags it within
+ * the playlist; both also offer move actions to accessibility services.
+ *
+ * Known limits of the track drag: it only reaches rows on screen (the card doesn't scroll while
+ * dragging), and a track import that finishes mid-drag cancels the drag without moving the track.
  */
 @Composable
 private fun AmbienceEditor(
@@ -274,6 +289,13 @@ private fun AmbienceEditor(
         if (uri != null && playlistId != null) viewModel.importTrack(playlistId, uri)
       }
   val trackCount = selected?.tracks?.size ?: 0
+  val tabsState = rememberLazyListState()
+  val reorderableTabs =
+      rememberReorderableLazyListState(tabsState) { from, to ->
+        viewModel.movePlaylist(from.key as String, to.index)
+      }
+  val moveLeft = stringResource(R.string.soundboard_edit_move_left)
+  val moveRight = stringResource(R.string.soundboard_edit_move_right)
 
   SoundboardSection(
       title = stringResource(R.string.soundboard_ambience),
@@ -281,17 +303,30 @@ private fun AmbienceEditor(
           pluralStringResource(R.plurals.soundboard_edit_tracks_count, trackCount, trackCount),
   ) {
     LazyRow(
+        state = tabsState,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-      items(draft.playlists, key = { it.id }) { playlist ->
-        PlaylistTab(
-            playlist = playlist,
-            isSelected = playlist.id == uiState.selectedPlaylistId,
-            isPlaying = false,
-            onClick = { viewModel.selectPlaylist(playlist.id) },
-            enabled = canEdit,
-        )
+      itemsIndexed(draft.playlists, key = { _, playlist -> playlist.id }) { index, playlist ->
+        ReorderableItem(reorderableTabs, key = playlist.id) {
+          PlaylistTab(
+              playlist = playlist,
+              isSelected = playlist.id == uiState.selectedPlaylistId,
+              isPlaying = false,
+              onClick = { viewModel.selectPlaylist(playlist.id) },
+              enabled = canEdit,
+              modifier =
+                  Modifier.longPressDraggableHandle(enabled = canEdit).moveActions(
+                      index,
+                      draft.playlists.lastIndex,
+                      canEdit,
+                      moveLeft,
+                      moveRight,
+                  ) {
+                    viewModel.movePlaylist(playlist.id, it)
+                  },
+          )
+        }
       }
     }
     // Under the tabs rather than after them, so it stays visible however many playlists exist.
@@ -305,41 +340,74 @@ private fun AmbienceEditor(
     }
     if (draft.playlists.isEmpty()) EmptyHint(R.string.soundboard_edit_no_playlist)
     if (selected != null) {
-      // Keyed by playlist: switching to another playlist, new or existing, starts a fresh field
-      // (cursor at the start, no focus) instead of keeping the previous playlist's cursor.
-      key(selected.id) {
-        OutlinedTextField(
-            value = selected.name,
-            onValueChange = { viewModel.renamePlaylist(selected.id, it) },
-            enabled = canEdit,
-            label = { Text(stringResource(R.string.soundboard_edit_playlist_name)) },
-            isError = selected.name.isBlank(),
-            supportingText =
+      Row(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+      ) {
+        // Keyed by playlist: switching to another playlist, new or existing, starts a fresh field
+        // (cursor at the start, no focus) instead of keeping the previous playlist's cursor.
+        key(selected.id) {
+          OutlinedTextField(
+              value = selected.name,
+              onValueChange = { viewModel.renamePlaylist(selected.id, it) },
+              enabled = canEdit,
+              label = { Text(stringResource(R.string.soundboard_edit_playlist_name)) },
+              isError = selected.name.isBlank(),
+              supportingText =
+                  if (selected.name.isBlank()) {
+                    { Text(stringResource(R.string.soundboard_edit_name_required)) }
+                  } else null,
+              singleLine = true,
+              modifier = Modifier.weight(1f).testTag(C.Tag.soundboard_edit_playlist_name),
+          )
+        }
+        RemoveButton(
+            contentDescription =
                 if (selected.name.isBlank()) {
-                  { Text(stringResource(R.string.soundboard_edit_name_required)) }
-                } else null,
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag(C.Tag.soundboard_edit_playlist_name),
+                  stringResource(R.string.soundboard_edit_remove_unnamed_playlist_cd)
+                } else stringResource(R.string.soundboard_edit_remove_playlist_cd, selected.name),
+            enabled = canEdit,
+            onClick = { viewModel.removePlaylist(selected.id) },
+            tag = C.Tag.soundboard_edit_remove_playlist,
         )
       }
-      if (selected.tracks.isEmpty()) EmptyHint(R.string.soundboard_no_tracks)
-      selected.tracks.forEach { track ->
-        // Keyed by sound, so a field keeps its focus on its own sound when a row above is removed.
-        key(track.audio.id) {
-          SoundRow(
-              icon = Icons.Outlined.MusicNote,
-              name = track.name,
-              subtitle =
-                  stringResource(
-                      R.string.soundboard_edit_track_subtitle,
-                      formatDuration(track.audio.durationMs),
-                  ),
-              enabled = canEdit,
-              onRename = { viewModel.renameTrack(selected.id, track.audio.id, it) },
-              onRemove = { viewModel.removeTrack(selected.id, track.audio.id) },
-              nameTag = C.Tag.soundboardEditTrackName(track.audio.id),
-              removeTag = C.Tag.soundboardEditTrackRemove(track.audio.id),
-          )
+      if (selected.tracks.isEmpty()) {
+        EmptyHint(R.string.soundboard_no_tracks)
+      } else {
+        ReorderableColumn(
+            list = selected.tracks,
+            onSettle = { from, to ->
+              selected.tracks.getOrNull(from)?.let {
+                viewModel.moveTrack(selected.id, it.audio.id, to)
+              }
+            },
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) { index, track, _ ->
+          // ReorderableColumn places rows by position. Keyed by sound, so a row that takes the
+          // position of a removed one starts unfocused instead of inheriting its focus; a row
+          // that shifts up loses its own.
+          key(track.audio.id) {
+            ReorderableItem {
+              SoundRow(
+                  icon = Icons.Outlined.MusicNote,
+                  name = track.name,
+                  subtitle =
+                      stringResource(
+                          R.string.soundboard_edit_track_subtitle,
+                          formatDuration(track.audio.durationMs),
+                      ),
+                  enabled = canEdit,
+                  onRename = { viewModel.renameTrack(selected.id, track.audio.id, it) },
+                  onRemove = { viewModel.removeTrack(selected.id, track.audio.id) },
+                  index = index,
+                  lastIndex = selected.tracks.lastIndex,
+                  onMove = { viewModel.moveTrack(selected.id, track.audio.id, it) },
+                  dragTag = C.Tag.soundboardEditTrackDrag(track.audio.id),
+                  nameTag = C.Tag.soundboardEditTrackName(track.audio.id),
+                  removeTag = C.Tag.soundboardEditTrackRemove(track.audio.id),
+              )
+            }
+          }
         }
       }
     }
@@ -361,7 +429,12 @@ private fun AmbienceEditor(
 
 /**
  * The sound effects card: one row per effect (or a hint when there are none) and Add sound, which
- * opens the system file picker for an mp3 and imports it as an effect with the default icon.
+ * opens the system file picker for an mp3 and imports it as an effect with the default icon. A
+ * row's handle drags it to reorder the effects, and offers move actions to accessibility services.
+ *
+ * Known limits of the drag: it only reaches rows on screen (the card doesn't scroll while
+ * dragging), and an effect import that finishes mid-drag cancels the drag without moving the
+ * effect.
  */
 @Composable
 private fun EffectsEditor(
@@ -385,23 +458,38 @@ private fun EffectsEditor(
               draft.effects.size,
           ),
   ) {
-    if (draft.effects.isEmpty()) EmptyHint(R.string.soundboard_edit_no_effects)
-    draft.effects.forEach { effect ->
-      key(effect.audio.id) {
-        SoundRow(
-            icon = effect.icon.imageVector(),
-            name = effect.name,
-            subtitle =
-                stringResource(
-                    R.string.soundboard_edit_effect_subtitle,
-                    formatDuration(effect.audio.durationMs),
-                ),
-            enabled = canEdit,
-            onRename = { viewModel.renameSoundEffect(effect.audio.id, it) },
-            onRemove = { viewModel.removeSoundEffect(effect.audio.id) },
-            nameTag = C.Tag.soundboardEditEffectName(effect.audio.id),
-            removeTag = C.Tag.soundboardEditEffectRemove(effect.audio.id),
-        )
+    if (draft.effects.isEmpty()) {
+      EmptyHint(R.string.soundboard_edit_no_effects)
+    } else {
+      ReorderableColumn(
+          list = draft.effects,
+          onSettle = { from, to ->
+            draft.effects.getOrNull(from)?.let { viewModel.moveSoundEffect(it.audio.id, to) }
+          },
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) { index, effect, _ ->
+        key(effect.audio.id) {
+          ReorderableItem {
+            SoundRow(
+                icon = effect.icon.imageVector(),
+                name = effect.name,
+                subtitle =
+                    stringResource(
+                        R.string.soundboard_edit_effect_subtitle,
+                        formatDuration(effect.audio.durationMs),
+                    ),
+                enabled = canEdit,
+                onRename = { viewModel.renameSoundEffect(effect.audio.id, it) },
+                onRemove = { viewModel.removeSoundEffect(effect.audio.id) },
+                index = index,
+                lastIndex = draft.effects.lastIndex,
+                onMove = { viewModel.moveSoundEffect(effect.audio.id, it) },
+                dragTag = C.Tag.soundboardEditEffectDrag(effect.audio.id),
+                nameTag = C.Tag.soundboardEditEffectName(effect.audio.id),
+                removeTag = C.Tag.soundboardEditEffectRemove(effect.audio.id),
+            )
+          }
+        }
       }
     }
     AddButton(
@@ -431,26 +519,47 @@ private fun EmptyHint(@StringRes message: Int) {
 }
 
 /**
- * One track or effect: its [icon], its [name] edited in place, its [subtitle] and a remove button.
- * Tapping the name edits it; each keystroke calls [onRename]. A blank name is shown as "Name
- * required" in the error colour, since the draft cannot be saved with it.
+ * One track or effect: a drag handle, its [icon], its [name] edited in place, its [subtitle] and a
+ * remove button. Tapping the name edits it; each keystroke calls [onRename]. A blank name is shown
+ * as "Name required" in the error colour, since the draft cannot be saved with it.
+ *
+ * The handle drags the row within its [ReorderableColumn], and offers Move up/down to accessibility
+ * services: they call [onMove] with the row's new [index], up to [lastIndex].
  */
 @Composable
-private fun SoundRow(
+private fun ReorderableListItemScope.SoundRow(
     icon: ImageVector,
     name: String,
     subtitle: String,
     enabled: Boolean,
     onRename: (String) -> Unit,
     onRemove: () -> Unit,
+    index: Int,
+    lastIndex: Int,
+    onMove: (Int) -> Unit,
+    dragTag: String,
     nameTag: String,
     removeTag: String,
 ) {
   val colors = MaterialTheme.colorScheme
+  val moveUp = stringResource(R.string.soundboard_edit_move_up)
+  val moveDown = stringResource(R.string.soundboard_edit_move_down)
   Row(
       horizontalArrangement = Arrangement.spacedBy(10.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
+    Icon(
+        Icons.Filled.DragIndicator,
+        contentDescription =
+            if (name.isBlank()) stringResource(R.string.soundboard_edit_reorder_unnamed_cd)
+            else stringResource(R.string.soundboard_edit_reorder_cd, name),
+        tint = colors.onSurfaceVariant,
+        modifier =
+            Modifier.draggableHandle(enabled = enabled)
+                .moveActions(index, lastIndex, enabled, moveUp, moveDown, onMove)
+                .testTag(dragTag)
+                .minimumInteractiveComponentSize(),
+    )
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = colors.surfaceContainerLow,
@@ -487,19 +596,69 @@ private fun SoundRow(
       )
       Text(subtitle, color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
     }
-    OutlinedIconButton(
-        onClick = onRemove,
+    RemoveButton(
+        contentDescription =
+            if (name.isBlank()) stringResource(R.string.soundboard_edit_remove_unnamed_cd)
+            else stringResource(R.string.soundboard_edit_remove_cd, name),
         enabled = enabled,
-        modifier = Modifier.size(32.dp).testTag(removeTag),
-        border = BorderStroke(1.dp, colors.outlineVariant),
-    ) {
-      Icon(
-          Icons.Filled.Remove,
-          contentDescription =
-              if (name.isBlank()) stringResource(R.string.soundboard_edit_remove_unnamed_cd)
-              else stringResource(R.string.soundboard_edit_remove_cd, name),
-          tint = colors.error,
-          modifier = Modifier.size(16.dp),
+        onClick = onRemove,
+        tag = removeTag,
+    )
+  }
+}
+
+/** The small outlined remove button of a sound or playlist, its icon in the error colour. */
+@Composable
+private fun RemoveButton(
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    tag: String,
+) {
+  val colors = MaterialTheme.colorScheme
+  OutlinedIconButton(
+      onClick = onClick,
+      enabled = enabled,
+      modifier = Modifier.size(32.dp).testTag(tag),
+      border = BorderStroke(1.dp, colors.outlineVariant),
+  ) {
+    Icon(
+        Icons.Filled.Remove,
+        contentDescription = contentDescription,
+        tint = colors.error,
+        modifier = Modifier.size(16.dp),
+    )
+  }
+}
+
+/**
+ * Accessibility actions that move an item one step, the non-drag way to reorder it: [previousLabel]
+ * calls [onMove] with `index - 1`, [nextLabel] with `index + 1`. Each is left out at its end of the
+ * list, and both while not [enabled].
+ */
+private fun Modifier.moveActions(
+    index: Int,
+    lastIndex: Int,
+    enabled: Boolean,
+    previousLabel: String,
+    nextLabel: String,
+    onMove: (Int) -> Unit,
+): Modifier = semantics {
+  customActions = buildList {
+    if (enabled && index > 0) {
+      add(
+          CustomAccessibilityAction(previousLabel) {
+            onMove(index - 1)
+            true
+          }
+      )
+    }
+    if (enabled && index < lastIndex) {
+      add(
+          CustomAccessibilityAction(nextLabel) {
+            onMove(index + 1)
+            true
+          }
       )
     }
   }
