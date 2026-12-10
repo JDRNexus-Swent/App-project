@@ -19,7 +19,8 @@ data class AuthUser(val uid: String, val email: String?, val username: String?)
  *
  * The repository returns the values for the failures its backend reports; `AuthViewModel` also uses
  * some of them for the checks it runs before calling the repository, such as [INVALID_EMAIL] and
- * [EMPTY_PASSWORD], and adds the ones about the password length and the Google picker.
+ * [EMPTY_PASSWORD], and adds the ones about the password length, the Google picker and an account
+ * that needs recovery ([ACCOUNT_NEEDS_RECOVERY]).
  */
 enum class AuthError {
   /** The email is empty or not shaped like an address. */
