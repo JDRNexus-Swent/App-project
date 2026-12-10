@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
@@ -166,7 +167,9 @@ class EditFileLoreTests {
     }
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("error")
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_error).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_error).assertTextEquals(errorMessage)
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_lore_error)
+        .assertTextEquals("Unable to save this file.")
   }
 
   @Test

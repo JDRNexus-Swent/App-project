@@ -63,13 +63,13 @@ fun EditFileLore(
       hasContent = state.lore != null,
       screenTitle = stringResource(R.string.edit_lore_title),
       backTestTag = C.Tag.edit_lore_back,
-      error = state.error,
+      error = state.error?.text(),
       emptyMessage = stringResource(R.string.edit_lore_empty),
       onBack = onBack,
   ) {
     val lore = state.lore ?: return@EditFileScaffold
     val enabled = !state.isReadOnly
-    val newSectionTitleError = state.fieldErrors[EditFileField.NewLoreSectionTitle]
+    val newSectionTitleError = state.fieldErrors[EditFileField.NewLoreSectionTitle]?.text()
 
     LazyColumn(
         modifier =
@@ -101,7 +101,8 @@ fun EditFileLore(
       items(lore.sections, key = { "section-${it.sectionID}" }) { section ->
         LoreSectionCard(
             section = section,
-            titleError = state.fieldErrors[EditFileField.LoreSectionTitle(section.sectionID)],
+            titleError =
+                state.fieldErrors[EditFileField.LoreSectionTitle(section.sectionID)]?.text(),
             onTitleChange = { viewModel.updateLoreSectionTitle(section.sectionID, it) },
             onDescriptionChange = { viewModel.updateLoreSectionDescription(section.sectionID, it) },
             onRemove = { viewModel.removeLoreSection(section.sectionID) },
@@ -135,7 +136,7 @@ fun EditFileLore(
       }
       item(key = "section-divider") { HorizontalDivider() }
       state.error?.let { error ->
-        item(key = "error") { EditFileErrorMessage(error, C.Tag.edit_lore_error) }
+        item(key = "error") { EditFileErrorMessage(error.text(), C.Tag.edit_lore_error) }
       }
       item(key = "save") {
         EditFileSaveButton(
@@ -239,13 +240,11 @@ private fun LoreSectionTitleField(
           Text(error)
         } else {
           val textMeasurer = rememberTextMeasurer()
+          val reservedError = EditFileError.LORE_SECTION_TITLE_ERROR.text()
           val style = LocalTextStyle.current
           // Reserve the message's height without creating a text node.
           Layout(content = {}) { _, constraints ->
-            val size =
-                textMeasurer
-                    .measure(LORE_SECTION_TITLE_ERROR, style, constraints = constraints)
-                    .size
+            val size = textMeasurer.measure(reservedError, style, constraints = constraints).size
             layout(size.width, size.height) {}
           }
         }

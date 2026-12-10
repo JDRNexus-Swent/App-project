@@ -1,5 +1,6 @@
 <!-- Co-authored-by: Codex <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
+<!-- Co-authored-by: OpenAI Codex <noreply@openai.com> -->
 <resources>
     <string name="app_name">JDRNexus</string>
     <string name="offline_banner">You\'re offline</string>
@@ -22,6 +23,26 @@
     <string name="edit_lore_new_section">New section</string>
     <string name="edit_lore_add_section">Confirm new section</string>
     <string name="edit_character_title">CHARACTER SHEET</string>
+    <string name="edit_file_error_action_not_found_error">Action not found.</string>
+    <string name="edit_file_error_action_name_error">Action name cannot be empty.</string>
+    <string name="edit_file_error_character_required_error">Load a character file before editing.</string>
+    <string name="edit_file_error_current_hp_error">Current HP must be a non-negative number.</string>
+    <string name="edit_file_error_current_hp_exceeds_max_error">Current HP cannot exceed maximum HP.</string>
+    <string name="edit_file_error_file_not_found">File not found.</string>
+    <string name="edit_file_error_folder_error">Folders cannot be edited as files.</string>
+    <string name="edit_file_error_invalid_json_error">Unable to read this file. Check its JSON format.</string>
+    <string name="edit_file_error_load_before_save_error">Load a file before saving.</string>
+    <string name="edit_file_error_load_error">Unable to load this file.</string>
+    <string name="edit_file_error_lore_required_error">Load a lore file before editing.</string>
+    <string name="edit_file_error_max_hp_error">Maximum HP must be a non-negative number.</string>
+    <string name="edit_file_error_save_error">Unable to save this file.</string>
+    <string name="edit_file_error_read_only_error">You cannot edit a file you do not own.</string>
+    <string name="edit_file_error_section_not_found_error">Section not found.</string>
+    <string name="edit_file_error_stat_not_found_error">Stat not found.</string>
+    <string name="edit_file_error_stat_name_error">Stat name cannot be empty.</string>
+    <string name="edit_file_error_stat_value_error">Stat value must be a finite number.</string>
+    <string name="edit_file_error_lore_section_title_error">Section title cannot be empty.</string>
+    <string name="edit_file_error_serialization_failed">Unable to serialize this file.</string>
     <string name="edit_character_loading">Loading character…</string>
     <string name="edit_character_empty">No character is loaded.</string>
     <string name="edit_character_name_label">Character name</string>

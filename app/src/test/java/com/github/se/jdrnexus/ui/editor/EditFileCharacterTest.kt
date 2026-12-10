@@ -99,10 +99,10 @@ class EditFileCharacterTest {
     composeTestRule
         .onNodeWithTag(C.Tag.edit_character_current_hp)
         .assert(hasText("25"))
-        .assert(hasText(EditFileViewModel.CURRENT_HP_EXCEEDS_MAX_ERROR))
+        .assert(hasText("Current HP cannot exceed maximum HP."))
     composeTestRule.runOnIdle {
       assertEquals(
-          mapOf(EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_EXCEEDS_MAX_ERROR),
+          mapOf(EditFileField.CharacterCurrentHp to EditFileError.CURRENT_HP_EXCEEDS_MAX_ERROR),
           viewModel.uiState.value.fieldErrors,
       )
     }
