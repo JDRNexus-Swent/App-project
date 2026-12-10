@@ -223,6 +223,22 @@ class MainActivityNavigationTest {
   }
 
   @Test
+  fun aTappedReminderIsDroppedOnSignUp() {
+    var openedCalls = 0
+    showApp(
+        FakeAuthRepository(initialUser = null),
+        groupRepository = groupRepository(),
+        groupToOpen = GAME_GROUP_ID,
+        onGroupOpened = { openedCalls++ },
+        startDestination = AllRoutes.SignUp,
+    )
+
+    waitForTag(C.Tag.sign_up_sign_in)
+    composeTestRule.onAllNodesWithText("The Sunken Crown").assertCountEquals(0)
+    composeTestRule.runOnIdle { assertEquals(1, openedCalls) }
+  }
+
+  @Test
   fun aTappedReminderIsDroppedWhenSignedOut() {
     var openedCalls = 0
     showApp(
@@ -2486,6 +2502,7 @@ class MainActivityNavigationTest {
       groupToOpen: String? = null,
       onGroupOpened: () -> Unit = {},
       lifecycleOwner: TestScreenLifecycleOwner? = null,
+      startDestination: AllRoutes? = null,
   ) {
     val context = ApplicationProvider.getApplicationContext<Context>()
     if (FirebaseApp.getApps(context).isEmpty()) {
@@ -2524,6 +2541,7 @@ class MainActivityNavigationTest {
             plannedSessionRepository = plannedSessionRepository,
             imageRepository = imageRepository,
             recentGroupsRepository = recentGroupsRepository,
+            startDestination = startDestination,
             groupToOpen = pendingGroup,
             onGroupOpened = {
               pendingGroup = null

@@ -7,6 +7,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Data
 import androidx.work.ListenableWorker
@@ -15,9 +16,11 @@ import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.github.se.jdrnexus.MainActivity
 import com.github.se.jdrnexus.R
+import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.utils.FakeAuthRepository
 import com.github.se.jdrnexus.utils.plannedSession
+import com.google.firebase.FirebaseApp
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -29,6 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowNotificationManager
 
 /**
@@ -202,5 +206,50 @@ class SessionReminderWorkerTest {
     val result = runWorker(data)
 
     assertEquals(ListenableWorker.Result.failure(), result)
+  }
+
+  @Test
+  fun workManagerCanBuildTheWorkerWithoutAFactory() = runTest {
+    // That constructor reads the app's repository providers, which may build Firebase ones.
+    if (FirebaseApp.getApps(context).isEmpty()) checkNotNull(FirebaseApp.initializeApp(context))
+    // Signed out: the job shows nothing and writes nothing, so it needs no network.
+    AuthRepositoryProvider.repository = FakeAuthRepository(user = null)
+    try {
+      // No worker factory: WorkManager calls the (context, params) constructor, as in the app.
+      val worker =
+          TestListenableWorkerBuilder<SessionReminderWorker>(context)
+              .setInputData(reminderData())
+              .build()
+
+      assertEquals(ListenableWorker.Result.success(), worker.doWork())
+    } finally {
+      AuthRepositoryProvider.resetToFirebase()
+    }
+  }
+
+  @Test
+  fun aJobMissingAnyFieldFails() = runTest {
+    val fields =
+        listOf(
+            SessionReminder.KEY_USER_ID,
+            SessionReminder.KEY_GROUP_ID,
+            SessionReminder.KEY_GROUP_NAME,
+            SessionReminder.KEY_PLACE_NAME,
+        )
+    for (field in fields) {
+      val data = Data.Builder().putAll(reminderData().keyValueMap - field).build()
+
+      assertEquals("without $field", ListenableWorker.Result.failure(), runWorker(data))
+    }
+  }
+
+  @Test
+  @Config(sdk = [Build.VERSION_CODES.S_V2])
+  fun belowAndroid13TheReminderNeedsNoPermission() = runTest {
+    shadowOf(context as Application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+
+    runWorker()
+
+    assertEquals(1, notificationManager.allNotifications.size)
   }
 }
