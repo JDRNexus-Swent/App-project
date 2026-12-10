@@ -12,7 +12,7 @@ It is built for both **players and game masters (GMs)**. A user can belong to se
 
 ## ✨ Features
 
-- **Home**: your upcoming sessions, open adventures within 5 km, your recent groups, and quick access to the dice and the soundboard.
+- **Home**: your upcoming sessions, open adventures within 10 km, your recent groups, and quick access to the dice and the soundboard.
 - **Personal space**: folders, character sheets, lore documents and images; sort, search, rename and delete them.
 - **Campaigns**: create a group with a description, invite players with a 6-character code, see its members. The GM can edit the description, remove a player or delete the group; a player can leave it.
 - **Shared campaign workspace**: share personal documents with a group, hide some from players ("secret GM" documents), and open them from the group workspace.
@@ -48,7 +48,7 @@ Compose screen  ──user actions──▶  ViewModel  ──calls──▶  Re
                                                  Firebase / Room / Android implementation
 ```
 
-- **Screens** (Jetpack Compose, Material 3) display a `UiState` and forward user actions. Each screen takes a ViewModel interface, so screen tests can use a fake.
+- **Screens** (Jetpack Compose, Material 3) display a `UiState` and forward user actions. Most screens take a ViewModel interface, so screen tests can use a fake.
 - **ViewModels** hold the screen state in a `StateFlow` and depend only on **repository interfaces**, never on Firebase.
 - **Repositories** do the data access and return `Result<T>` or a `Flow`. Firebase code lives only in their implementations (`…Firestore`, `…Firebase`).
 - **Backend**: Firebase Authentication, Cloud Firestore (with offline persistence), Cloud Storage (images, profile pictures) and Cloud Functions (`functions/`, clean-up after a group is deleted). Access is enforced by security rules in `firebase/`.
@@ -79,11 +79,11 @@ Tests mirror the same packages in `app/src/test/` (unit and Robolectric) and `ap
 | Campaigns and invitations | `GameManagementScreen` | `GameManagementViewModel` | `GroupRepository` |
 | Group members | `GroupManagementScreen` | `GroupManagementViewModel` | `GroupRepository` |
 | Group workspace | `GroupWorkspaceScreen` | `GroupWorkspaceViewModel` | `GroupRepository`, `WorkspaceRepository` |
-| Game (GM) | `GameScreenGM` | `GameViewModelGMViewModel` | `GameSessionRepository` |
-| Game (player) | `GameScreenPlayer` | `GamePlayerViewModel` | `WorkspaceRepository`, `GroupRepository` |
+| Game (GM) | `GameScreenGM` | `GameViewModelGMViewModel` | `GameSessionRepository`, `WorkspaceRepository`, `GroupRepository` |
+| Game (player) | `GameScreenPlayer` | `GamePlayerViewModel` | `GameSessionRepository`, `WorkspaceRepository`, `GroupRepository` |
 | Dice | `DiceOfflineScreen` | `DiceViewModel` | `DiceRepository` |
 | Session planning | `PlanSessionScreen` | `PlanSessionViewModel` | `PlannedSessionRepository` |
-| Map | `MapScreen`, `GameDetailsDialog` (shared with Campaigns) | `MapViewModel` | `MapRepository`, `MapLocationRepository`, `GroupRepository` (join from the map) |
+| Map | `MapScreen`, `GameDetailsDialog` (shared with Campaigns) | `MapViewModel` | `MapRepository`, `MapLocationRepository`, `PlannedSessionRepository` (your sessions), `GroupRepository` (join from the map) |
 | Soundboard | `SoundboardScreen`, `SoundboardEditScreen` | `SoundboardViewModel`, `SoundboardEditViewModel` | `SoundboardRepository` (Room) |
 | Profile | `ProfileScreen` | `ProfileViewModel` | `ProfileRepository` |
 | Notifications | `NotificationScreen` | `NotificationViewModel` | `NotificationRepository` |
@@ -190,7 +190,6 @@ Team guides:
 
 - [Figma, M3](https://www.figma.com/design/ZjG9mZc75jXXEqUHVstTES/JDRNexus?node-id=1088-1053&p=f&t=l4h3DmstNmtiqMMB-0)
 - [Figma, wireframes](https://www.figma.com/design/ZjG9mZc75jXXEqUHVstTES/JDRNexus?node-id=1138-369&p=f&t=l4h3DmstNmtiqMMB-0)
-- [Figma, current mockups](https://www.figma.com/design/ZjG9mZc75jXXEqUHVstTES/App-design?node-id=0-1&t=LaPPKQe3UxfPWKZE-1)
 
 ## 👥 Contributors
 
