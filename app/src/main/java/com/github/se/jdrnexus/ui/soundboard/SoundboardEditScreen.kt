@@ -442,7 +442,8 @@ private fun AmbienceEditor(
  * row's handle drags it to reorder the effects, and offers move actions to accessibility services.
  *
  * Known limits of the drag: it only reaches rows on screen (the card doesn't scroll while
- * dragging), and an effect import that finishes mid-drag cancels the drag without moving the effect.
+ * dragging), and an effect import that finishes mid-drag cancels the drag without moving the
+ * effect.
  */
 @Composable
 private fun EffectsEditor(
