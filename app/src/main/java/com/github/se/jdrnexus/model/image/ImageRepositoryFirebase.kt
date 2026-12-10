@@ -5,6 +5,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
+import com.github.se.jdrnexus.model.firestore.safeFirestoreRequest
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
@@ -190,15 +191,10 @@ class ImageRepositoryFirebase(
   private suspend fun <T> imageRequest(action: suspend () -> T): Result<T> =
       catching(action).fold({ Result.success(it) }, { Result.failure(it.toImageException()) })
 
-  // Runs [action] and returns its outcome as a Result; a cancellation is rethrown, not returned.
+  // Runs a Storage [action] and returns its outcome as a Result; a cancellation is rethrown. The
+  // shared helper does exactly this, but its name says Firestore.
   private suspend fun <T> catching(action: suspend () -> T): Result<T> =
-      try {
-        Result.success(action())
-      } catch (e: CancellationException) {
-        throw e
-      } catch (e: Exception) {
-        Result.failure(e)
-      }
+      safeFirestoreRequest(action)
 
   private fun Throwable.toImageException(): ImageException =
       when (this) {
