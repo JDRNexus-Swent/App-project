@@ -10,7 +10,6 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -23,7 +22,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
-import com.github.se.jdrnexus.utils.keyboardCapitalizesSentences
+import com.github.se.jdrnexus.utils.fieldsWithoutSentenceCapitals
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -117,7 +116,10 @@ class PlanSessionScreenTest {
   fun thePlaceFieldAsksTheKeyboardToCapitalizeSentences() {
     setContent()
 
-    assertTrue(composeTestRule.keyboardCapitalizesSentences(hasTestTag(C.Tag.plan_session_place)))
+    assertEquals(
+        emptyList<String>(),
+        composeTestRule.fieldsWithoutSentenceCapitals(C.Tag.plan_session_place),
+    )
   }
 
   @Test

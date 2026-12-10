@@ -19,7 +19,6 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasProgressBarRangeInfo
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -40,13 +39,12 @@ import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.theme.LightColorScheme
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
-import com.github.se.jdrnexus.utils.keyboardCapitalizesSentences
+import com.github.se.jdrnexus.utils.fieldsWithoutSentenceCapitals
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -127,8 +125,9 @@ class MapScreenTest {
   fun citySearchAsksTheKeyboardToCapitalizeSentences() {
     composeTestRule.setContent { SampleAppTheme { MapScreen(FakeMapVM()) } }
 
-    assertTrue(
-        composeTestRule.keyboardCapitalizesSentences(hasTestTag(C.Tag.map_city_search_field))
+    assertEquals(
+        emptyList<String>(),
+        composeTestRule.fieldsWithoutSentenceCapitals(C.Tag.map_city_search_field),
     )
   }
 
