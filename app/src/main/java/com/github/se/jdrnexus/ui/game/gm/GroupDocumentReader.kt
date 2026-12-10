@@ -47,6 +47,7 @@ import com.github.se.jdrnexus.ui.game.gm.sections.GroupDocumentsLoadError
  * @param loadFailed Whether the group's sheets could not be loaded.
  * @param onRetry Loads the group's sheets again after a failure.
  * @param onClose Closes the reader.
+ * @param modifier Applied to the root of the reader.
  */
 @Composable
 internal fun GroupDocumentReader(
@@ -55,10 +56,12 @@ internal fun GroupDocumentReader(
     loadFailed: Boolean,
     onRetry: () -> Unit,
     onClose: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
   BackHandler(onBack = onClose)
   Scaffold(
-      modifier = Modifier.testTag(C.Tag.game_gm_document_reader),
+      // The reader's tag sits on its content, so a tag the caller sets does not replace it.
+      modifier = modifier,
       topBar = {
         AppTopBar(
             title = document?.name ?: stringResource(R.string.game_gm_section_documents),
@@ -69,7 +72,7 @@ internal fun GroupDocumentReader(
       contentColor = MaterialTheme.colorScheme.onSurface,
   ) { padding ->
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(padding),
+        modifier = Modifier.fillMaxSize().padding(padding).testTag(C.Tag.game_gm_document_reader),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

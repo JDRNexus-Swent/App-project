@@ -163,7 +163,7 @@ class EditFileLoreTests {
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("save")
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).performClick()
     composeTestRule.waitUntil(timeoutMillis = testTimeoutMillis) {
-      viewModel.uiState.value.error == errorMessage
+      viewModel.uiState.value.error == EditFileError.SAVE_ERROR
     }
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("error")
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_error).assertIsDisplayed()

@@ -334,7 +334,7 @@ class EditFileCharacterTests {
     composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("save")
     composeTestRule.onNodeWithTag(C.Tag.edit_character_save).performClick()
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
-      viewModel.uiState.value.error == errorMessage
+      viewModel.uiState.value.error == EditFileError.SAVE_ERROR
     }
     composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("error")
     composeTestRule.onNodeWithTag(C.Tag.edit_character_error).assertIsDisplayed()

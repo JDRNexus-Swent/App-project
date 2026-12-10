@@ -50,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
@@ -305,7 +306,12 @@ private fun FormTextField(
       label = { Text(label) },
       isError = error != null,
       supportingText = error?.let { { Text(stringResource(it.messageId())) } },
-      keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+      // Compose applies the capitalization to text keyboards only, not to the number one.
+      keyboardOptions =
+          KeyboardOptions(
+              capitalization = KeyboardCapitalization.Sentences,
+              keyboardType = keyboardType,
+          ),
       modifier = Modifier.fillMaxWidth().testTag(tag),
   )
 }

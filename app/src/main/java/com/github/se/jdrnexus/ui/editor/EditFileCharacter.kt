@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
@@ -93,6 +94,7 @@ fun EditFileCharacter(
             onValueChange = viewModel::updateCharacterName,
             modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_character_name),
             label = { Text(stringResource(R.string.edit_character_name_label)) },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             singleLine = true,
             enabled = enabled,
         )
@@ -181,6 +183,8 @@ fun EditFileCharacter(
                 onValueChange = viewModel::onAddStatNameChange,
                 modifier = Modifier.weight(1f).testTag(C.Tag.edit_character_new_stat_name),
                 label = { Text(stringResource(R.string.edit_character_new_stat_name)) },
+                keyboardOptions =
+                    KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 singleLine = true,
                 isError = newStatNameError != null,
                 supportingText = newStatNameError?.let { message -> ({ Text(message) }) },
@@ -236,6 +240,7 @@ fun EditFileCharacter(
               onValueChange = viewModel::onAddActionNameChange,
               modifier = Modifier.fillMaxWidth().testTag(C.Tag.edit_character_new_action_name),
               label = { Text(stringResource(R.string.edit_character_new_action_name)) },
+              keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
               singleLine = true,
               isError = newActionNameError != null,
               supportingText = newActionNameError?.let { message -> ({ Text(message) }) },
@@ -247,6 +252,7 @@ fun EditFileCharacter(
               modifier =
                   Modifier.fillMaxWidth().testTag(C.Tag.edit_character_new_action_description),
               label = { Text(stringResource(R.string.edit_character_new_action_description)) },
+              keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
               singleLine = true,
               enabled = enabled,
           )
@@ -382,6 +388,7 @@ private fun ActionRow(
               Modifier.fillMaxWidth()
                   .testTag(C.Tag.editCharacterActionDescription(action.actionID)),
           label = { Text(stringResource(R.string.edit_character_description_label)) },
+          keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
           minLines = 2,
           enabled = enabled,
       )
@@ -464,6 +471,7 @@ private fun EditableTextField(
       },
       modifier = modifier,
       label = label,
+      keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
       singleLine = singleLine,
       minLines = minLines,
       isError = isError,
