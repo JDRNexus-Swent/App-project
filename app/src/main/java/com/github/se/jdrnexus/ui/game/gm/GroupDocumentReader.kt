@@ -60,7 +60,8 @@ internal fun GroupDocumentReader(
 ) {
   BackHandler(onBack = onClose)
   Scaffold(
-      modifier = modifier.testTag(C.Tag.game_gm_document_reader),
+      // The reader's tag sits on its content, so a tag the caller sets does not replace it.
+      modifier = modifier,
       topBar = {
         AppTopBar(
             title = document?.name ?: stringResource(R.string.game_gm_section_documents),
@@ -71,7 +72,7 @@ internal fun GroupDocumentReader(
       contentColor = MaterialTheme.colorScheme.onSurface,
   ) { padding ->
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(padding),
+        modifier = Modifier.fillMaxSize().padding(padding).testTag(C.Tag.game_gm_document_reader),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
