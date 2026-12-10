@@ -60,7 +60,7 @@ class MapRepositoryFirestoreTest {
               ),
           "title" to "Campaign",
           "gameMasterName" to "Alex",
-          "gameSystem" to "Pathfinder",
+          "description" to "A grim campaign",
           "dateTime" to Timestamp(Date.from(Instant.parse(date))),
           "availableSeats" to 2L,
       ) + overrides
@@ -89,8 +89,30 @@ class MapRepositoryFirestoreTest {
             gameMasterName = "Alex",
             dateTime = LocalDateTime.of(2026, 11, 5, 18, 30),
             availableSeats = 2,
+            description = "A grim campaign",
         )
     assertEquals(listOf(expected), repository.loadGamesNear(null))
+  }
+
+  @Test
+  fun aListingWithoutADescriptionReadsItAsEmpty() = runBlocking {
+    seed("one" to session(overrides = mapOf("description" to null)))
+
+    assertEquals("", repository.loadGamesNear(null).single().description)
+  }
+
+  @Test
+  fun theListingPlaceIsRead() = runBlocking {
+    seed("one" to session(overrides = mapOf("placeName" to "EPFL")))
+
+    assertEquals("EPFL", repository.loadGamesNear(null).single().placeName)
+  }
+
+  @Test
+  fun aListingWithoutAPlaceReadsItAsEmpty() = runBlocking {
+    seed("one" to session(overrides = mapOf("placeName" to null)))
+
+    assertEquals("", repository.loadGamesNear(null).single().placeName)
   }
 
   @Test

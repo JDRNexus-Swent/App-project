@@ -2,6 +2,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.map
 
+import com.github.se.jdrnexus.model.group.MapJoinError
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.StateFlow
 
@@ -25,6 +26,10 @@ data class MapGameUiModel(
      * Whether this is the next session of one of the user's groups rather than a public listing.
      */
     val isOwnGroup: Boolean = false,
+    /** The group's description; "" when it has none. */
+    val description: String = "",
+    /** The name of the session's place; "" when it is not known. */
+    val placeName: String = "",
 )
 
 /**
@@ -93,6 +98,18 @@ data class MapStatus(
     val canRetry: Boolean = false,
 )
 
+/** Joining the group of [MapUiState.selectedGame] from its details popup. */
+data class MapJoinUiState(
+    /** Whether a join request runs. While it does, the details popup stays open. */
+    val isJoining: Boolean = false,
+    /** Why the last join of the selected game failed, or null; cleared when the popup closes. */
+    val error: MapJoinError? = null,
+    /** Games refused as no longer available: their Join button stays disabled. */
+    val unavailableGameIds: Set<String> = emptySet(),
+    /** The game just joined, shown in the "Group joined" popup, or null when it is closed. */
+    val joinedGame: MapGameUiModel? = null,
+)
+
 /** Immutable state consumed by the map screen. */
 data class MapUiState(
     /** Games loaded for the map that match [filters]. */
@@ -123,6 +140,10 @@ data class MapUiState(
     val loadingOperations: Set<MapOperation> = emptySet(),
     /** Message shown over the map, or null when there is none. */
     val status: MapStatus? = null,
+    /** Whether the details popup of [selectedGame] is open; never true without a selected game. */
+    val isDetailsOpen: Boolean = false,
+    /** The join of [selectedGame] from its details popup. */
+    val join: MapJoinUiState = MapJoinUiState(),
 ) {
   /** Whether any map request is active. */
   val isLoading: Boolean
@@ -134,12 +155,29 @@ data class MapUiState(
    */
   val selectedGame: MapGameUiModel?
     get() = games.firstOrNull { it.id == selectedGameId }
+
+  /**
+   * Whether [MapVM.joinSelectedGame] sends a join for [selectedGame]: a game is selected, it is not
+   * one of the user's groups, it has a seat, it was not refused as no longer available, and no join
+   * runs. Being offline is not part of it: the join then fails with the retry message.
+   */
+  val canJoinSelectedGame: Boolean
+    get() =
+        selectedGame?.let {
+          !it.isOwnGroup &&
+              it.availableSeats > 0 &&
+              it.id !in join.unavailableGameIds &&
+              !join.isJoining
+        } ?: false
 }
 
 /** UI-facing contract for discovering and selecting nearby campaign sessions. */
 interface MapVM {
   /** The current state of the map screen. */
   val uiState: StateFlow<MapUiState>
+
+  /** Whether the device is online; joining a group needs a connection. */
+  val isOnline: StateFlow<Boolean>
 
   /**
    * Loads games around the searched city, otherwise around the device location, otherwise without a
@@ -167,4 +205,22 @@ interface MapVM {
 
   /** Stores [filters] and applies them to the loaded games at once. */
   fun onFiltersChange(filters: MapFilters)
+
+  /**
+   * Opens or closes the details popup of the selected game. Opening is ignored when no game is
+   * selected.
+   */
+  fun onDetailsOpenChange(open: Boolean)
+
+  /**
+   * Joins the group of the selected game, taking one of its seats. Ignored while a join runs and
+   * for a game of the user's own groups, without seats or no longer available. On success the
+   * details popup closes and [MapJoinUiState.joinedGame] opens the "Group joined" popup; on failure
+   * [MapJoinUiState.error] says why. Offline, or if the connection drops during the request, it
+   * fails with [MapJoinError.NETWORK].
+   */
+  fun joinSelectedGame()
+
+  /** Closes the "Group joined" popup. */
+  fun dismissJoined()
 }

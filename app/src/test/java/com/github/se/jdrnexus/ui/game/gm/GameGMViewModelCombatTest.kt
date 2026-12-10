@@ -215,6 +215,24 @@ class GameGMViewModelCombatTest {
     assertEquals("typed-goblin" to 3, currentTurn(viewModel))
   }
 
+  @Test
+  fun startingTheCombatAgainKeepsTheRoundAndTheTurn() = runTest {
+    val viewModel = combatOfAriaAndBorin()
+    // Borin's turn in round 2: a restarted combat would be back on Aria in round 1.
+    repeat(3) {
+      viewModel.nextTurn()
+      advanceUntilIdle()
+    }
+    val savesBefore = sessions.savedSessions.size
+
+    viewModel.startCombat()
+    advanceUntilIdle()
+
+    assertEquals("borin" to 2, currentTurn(viewModel))
+    assertEquals("Combat is already active.", viewModel.uiState.value.error)
+    assertEquals(savesBefore, sessions.savedSessions.size)
+  }
+
   /** A started combat of Aria (17) then Borin (12), on Aria's turn. */
   private fun TestScope.combatOfAriaAndBorin(): GameViewModelGMViewModel {
     sessions.session.value = GameSessionSnapshot(combatants = listOf(aria, borin))

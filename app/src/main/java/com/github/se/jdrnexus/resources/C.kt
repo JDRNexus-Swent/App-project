@@ -112,6 +112,7 @@ object C {
     const val game_management_group_name = "game_management_group_name"
     const val game_management_create_group_confirm = "game_management_create_group_confirm"
     const val create_group_needs_connection = "create_group_needs_connection"
+    const val create_group_description = "create_group_description"
     const val join_needs_connection = "join_needs_connection"
     const val invite_needs_connection = "invite_needs_connection"
     const val workspace_dialog_needs_connection = "workspace_dialog_needs_connection"
@@ -177,6 +178,18 @@ object C {
     /** Header of Home's Recent groups section, drawn by the layout. */
     const val home_section_recent = "home_section_recent"
 
+    /** Placeholder Home's Recent groups section shows while the groups load. */
+    const val recent_groups_loading = "recent_groups_loading"
+
+    /** Row of the group [groupId] in Home's Recent groups section. */
+    fun recentGroupRow(groupId: String) = "recent_group_row_$groupId"
+
+    /** "Manage" button of the group [groupId] in Home's Recent groups section. */
+    fun recentGroupManage(groupId: String) = "recent_group_manage_$groupId"
+
+    /** Border that marks the card of the group [groupId] on Campaigns after Home opened it. */
+    fun groupFocusBorder(groupId: String) = "group_focus_border_$groupId"
+
     /** Card Home shows instead of Upcoming and Recent when the user has no group. */
     const val home_no_group = "home_no_group"
 
@@ -188,6 +201,48 @@ object C {
 
     /** Retry button of the group-load error card. */
     const val home_groups_retry = "home_groups_retry"
+
+    /** Placeholder Home's Upcoming sessions section shows while it loads. */
+    const val home_upcoming_loading = "home_upcoming_loading"
+
+    /** Slim card Home's Upcoming sessions section shows when no session is planned. */
+    const val home_upcoming_empty = "home_upcoming_empty"
+
+    /** Upcoming Sessions could not load its data. */
+    const val home_upcoming_error = "home_upcoming_error"
+
+    /** The swipeable row of Upcoming sessions cards. */
+    const val home_upcoming_pager = "home_upcoming_pager"
+
+    /** Tag of the Upcoming sessions card at [index] (0 for the soonest session). */
+    fun homeUpcomingCard(index: Int) = "home_upcoming_card_$index"
+
+    /** Picture of an Upcoming sessions card. */
+    const val home_upcoming_image = "home_upcoming_image"
+
+    /** Placeholder of Home's Near you section while it loads. */
+    const val near_you_loading = "near_you_loading"
+
+    /** Text of Near you when no open adventure is within 10 km. */
+    const val near_you_empty = "near_you_empty"
+
+    /** Text of Near you when the location permission is not granted. */
+    const val near_you_location_off = "near_you_location_off"
+
+    /** "See more" chip under Near you, shown in every state, that opens the Map. */
+    const val near_you_open_map = "near_you_open_map"
+
+    /** Text of Near you when there is no connection. */
+    const val near_you_offline = "near_you_offline"
+
+    /** Text of Near you when the location or the adventures could not be loaded. */
+    const val near_you_error = "near_you_error"
+
+    /** Retry button of Near you's error state. */
+    const val near_you_retry = "near_you_retry"
+
+    /** The row of the adventure with the given [id] in Near you. */
+    fun nearYouAdventure(id: String) = "near_you_adventure_$id"
 
     /** The scrolling column holding the whole sign-in form. */
     const val sign_in_scroll_container = "sign_in_scroll_container"
@@ -222,6 +277,19 @@ object C {
     const val map_selected_game_own = "map_selected_game_own"
     const val map_selected_game_distance = "map_selected_game_distance"
     const val map_view_game_details = "map_view_game_details"
+    const val game_details_dialog = "game_details_dialog"
+    const val game_details_close = "game_details_close"
+    const val game_details_place = "game_details_place"
+    const val game_details_description = "game_details_description"
+    const val game_details_member = "game_details_member"
+    const val map_join_button = "map_join_button"
+    const val map_join_progress = "map_join_progress"
+    const val map_join_error = "map_join_error"
+    const val map_join_needs_connection = "map_join_needs_connection"
+    const val group_joined_dialog = "group_joined_dialog"
+    const val group_joined_message = "group_joined_message"
+    const val group_joined_back = "group_joined_back"
+    const val group_joined_close = "group_joined_close"
 
     const val dice_offline_screen = "dice_offline_screen"
     const val dice_offline_close = "dice_offline_close"
@@ -247,7 +315,6 @@ object C {
     const val plan_session_date = "plan_session_date"
     const val plan_session_time = "plan_session_time"
     const val plan_session_place = "plan_session_place"
-    const val plan_session_game_system = "plan_session_game_system"
     const val plan_session_seats = "plan_session_seats"
     const val plan_session_show_on_map = "plan_session_show_on_map"
     const val plan_session_save = "plan_session_save"
@@ -316,7 +383,7 @@ object C {
     const val workspace_remove_item_cancel = "remove_item_cancel"
     const val workspace_operation_progress = "workspace_operation_progress"
     const val workspace_loading = "workspace_loading"
-    const val workspace_header = "workspace_header"
+    const val workspace_summary = "workspace_summary"
     const val workspace_empty = "workspace_empty"
 
     fun workspaceItem(fileId: String) = "workspace_item_$fileId"
@@ -406,7 +473,15 @@ object C {
     const val group_management_confirm = "group_management_confirm"
     const val group_management_cancel = "group_management_cancel"
     const val group_management_retry = "group_management_retry"
+    const val group_management_edit_description = "group_management_edit_description"
+    const val group_management_description_dialog = "group_management_description_dialog"
+    const val group_management_description_close = "group_management_description_close"
+    const val group_management_description_field = "group_management_description_field"
+    const val group_management_description_save = "group_management_description_save"
+    const val group_management_description_cancel = "group_management_description_cancel"
     const val group_management_needs_connection = "group_management_needs_connection"
+    const val group_management_description_needs_connection =
+        "group_management_description_needs_connection"
 
     /** Tag of the row of the group member [uid] on the group management screen. */
     fun groupManagementMember(uid: String) = "group_management_member_$uid"
@@ -421,6 +496,9 @@ object C {
 
     /** Tag of the button removing the player [uid] on the group management screen. */
     fun groupManagementRemove(uid: String) = "group_management_remove_$uid"
+
+    /** The info button of the group [groupId]'s card on the Campaigns screen. */
+    fun campaignGroupDetails(groupId: String) = "campaign_group_details_$groupId"
 
     const val soundboard_loading = "soundboard_loading"
     const val soundboard_error = "soundboard_error"

@@ -1,6 +1,7 @@
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
 import android.net.Uri
@@ -29,6 +30,7 @@ import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.group.RecentGroupsRepository
 import com.github.se.jdrnexus.model.help.HelpSeenRepository
 import com.github.se.jdrnexus.model.notification.Notification
 import com.github.se.jdrnexus.model.notification.NotificationRepository
@@ -107,7 +109,7 @@ class GameManagementScreenTest {
   }
 
   @Test
-  fun groupCardShowsItsCampaignDetailsAndMembershipCount() {
+  fun groupCardShowsItsMembershipCountOnly() {
     setContent(
         uiState =
             stateFor(
@@ -122,12 +124,13 @@ class GameManagementScreenTest {
     )
 
     composeTestRule.onNodeWithText("The Sunken Crown").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Pathfinder 2e · 2 members").assertIsDisplayed()
+    composeTestRule.onNodeWithText("2 members").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Pathfinder 2e", substring = true).assertDoesNotExist()
     composeTestRule.onNodeWithText("1 group · Your next chapter, together.").assertIsDisplayed()
   }
 
   @Test
-  fun multipleGroupsShowPluralCountAndFallbackCampaignDetails() {
+  fun multipleGroupsShowPluralMemberCounts() {
     setContent(
         uiState =
             stateFor(
@@ -147,7 +150,7 @@ class GameManagementScreenTest {
     )
 
     composeTestRule.onNodeWithText("2 groups · Your next chapter, together.").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Campaign system not set · 1 member").assertIsDisplayed()
+    composeTestRule.onNodeWithText("1 member").assertIsDisplayed()
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Player"))
     composeTestRule.onNodeWithText("Player").assertIsDisplayed()
   }
@@ -181,15 +184,17 @@ class GameManagementScreenTest {
   }
 
   @Test
-  fun loadErrorShowsRepositoryMessageAndRetryInvokesCallback() {
+  fun loadErrorShowsMessageAndRetryInvokesCallback() {
     var retries = 0
     setContent(
-        uiState = GameManagementUiState(loadState = GroupLoadState.Error("No connection")),
+        uiState = GameManagementUiState(loadState = GroupLoadState.Error),
         onRetryLoad = { retries++ },
     )
 
     composeTestRule.onNodeWithText("Couldn't load groups").assertIsDisplayed()
-    composeTestRule.onNodeWithText("No connection").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText("Check your connection, then try again. Your memberships haven't changed.")
+        .assertIsDisplayed()
     composeTestRule.onNodeWithText("Retry loading").performClick()
 
     assertEquals(1, retries)
@@ -282,7 +287,7 @@ class GameManagementScreenTest {
                 .copy(
                     isCreateDialogOpen = true,
                     groupName = "Keep this name",
-                    createState = GroupActionState.Error("Offline"),
+                    createState = GroupActionState.Error(CreateGroupError.CREATE_FAILED),
                 ),
         onCreateGroup = { createClicks++ },
     )
@@ -327,7 +332,7 @@ class GameManagementScreenTest {
                     createState =
                         GroupActionState.Success(
                             groupId = "new-campaign",
-                            message = "New campaign was created.",
+                            groupName = "New campaign",
                         )
                 ),
         onDismissSuccess = { dismissClicks++ },
@@ -416,6 +421,12 @@ class GameManagementScreenTest {
 
               override suspend fun getProfileStats(userId: String) = error("Not used")
             },
+            // Nothing was opened recently.
+            object : RecentGroupsRepository {
+              override fun observe(userId: String) = flowOf(emptyList<String>())
+
+              override suspend fun open(userId: String, groupId: String) = Unit
+            },
         )
     // Already seen: the help would otherwise open by itself and cover the screen.
     val helpViewModel =
@@ -462,7 +473,7 @@ class GameManagementScreenTest {
     groupNameField.performTextInput("New campaign")
     composeTestRule.mainClock.advanceTimeBy(100)
     composeTestRule.onNodeWithTag(C.Tag.game_management_create_group_confirm).performClick()
-    composeTestRule.waitUntil(5_000) { viewModel.uiState.value.successMessage.isNotEmpty() }
+    composeTestRule.waitUntil(5_000) { viewModel.uiState.value.createdGroupName != null }
     composeTestRule.mainClock.advanceTimeBy(100)
     composeTestRule.onNodeWithText("New campaign was created.").assertIsDisplayed()
     assertEquals("New campaign", groupRepository.createdGroups.single().name)
@@ -591,6 +602,9 @@ class GameManagementScreenTest {
               groupId: String,
               gameMasterId: String,
           ): Result<String> = error("Not used")
+
+          override suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit> =
+              error("Not used")
 
           override suspend fun joinGroupWithCode(
               code: String,

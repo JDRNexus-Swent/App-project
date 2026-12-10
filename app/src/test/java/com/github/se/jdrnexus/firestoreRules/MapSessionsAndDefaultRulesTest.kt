@@ -37,7 +37,7 @@ class MapSessionsAndDefaultRulesTest {
             "dateTime" to Timestamp(1_800_000_000, 0),
             "title" to "Friday one-shot",
             "gameMasterName" to "Mira",
-            "gameSystem" to "Pathfinder",
+            "description" to "A grim campaign",
             "availableSeats" to 2,
             "placeName" to "Lausanne",
         )
@@ -140,7 +140,7 @@ class MapSessionsAndDefaultRulesTest {
                 "geohash" to "0".repeat(12),
                 "title" to "t".repeat(100),
                 "gameMasterName" to "m".repeat(100),
-                "gameSystem" to "s".repeat(100),
+                "description" to "d".repeat(500),
                 "placeName" to "p".repeat(200),
             )
     val listing = gm.collection("map_sessions").document(SESSION_ID)
@@ -172,7 +172,7 @@ class MapSessionsAndDefaultRulesTest {
             "date as a string" to SESSION + ("dateTime" to "2027-01-15"),
             "title above 100" to SESSION + ("title" to "t".repeat(101)),
             "Game Master name above 100" to SESSION + ("gameMasterName" to "m".repeat(101)),
-            "game system above 100" to SESSION + ("gameSystem" to "s".repeat(101)),
+            "description above 500" to SESSION + ("description" to "d".repeat(501)),
             "geohash above 12" to SESSION + ("geohash" to "0".repeat(13)),
             "place above 200" to SESSION + ("placeName" to "p".repeat(201)),
         )

@@ -571,7 +571,9 @@ class HomeScreenS1Test {
     setHomeInWindow(LandscapeTestSizes.PORTRAIT_PHONE)
 
     composeTestRule.onNodeWithTag(C.Tag.home_section_upcoming).assertTextEquals("Upcoming sessions")
-    composeTestRule.onNodeWithTag(C.Tag.home_section_near_you).assertTextEquals("Near you")
+    composeTestRule
+        .onNodeWithTag(C.Tag.home_section_near_you)
+        .assertTextEquals("Adventures near you")
     composeTestRule.onNodeWithTag(C.Tag.home_section_recent).assertTextEquals("Recent groups")
     val toolBar = bounds(C.Tag.home_tool_bar)
     val upcoming = bounds(UPCOMING_SLOT)
@@ -715,7 +717,7 @@ class HomeScreenS1Test {
     var retries = 0
     setHomeInWindow(
         LandscapeTestSizes.PORTRAIT_PHONE,
-        groupLoadState = GroupLoadState.Error("offline"),
+        groupLoadState = GroupLoadState.Error,
         onRetryGroups = { retries++ },
     )
 
@@ -804,6 +806,36 @@ class HomeScreenS1Test {
         }
       }
     }
+  }
+
+  @Test
+  fun recentGroupsSlotIsToldToDisableItsButtonsWhileSigningOut() {
+    val signOutResult = CompletableDeferred<AuthResult<Unit>>()
+    val viewModel =
+        AuthViewModel(
+            FakeAuthRepository { signOutResult.await() },
+            PendingWritesWorkspaceRepository(false),
+        )
+    var slotEnabled: Boolean? = null
+    composeTestRule.setContent {
+      SampleAppTheme {
+        HomeScreen(
+            viewModel,
+            recentGroups = { enabled ->
+              slotEnabled = enabled
+              Slot(RECENT_SLOT)
+            },
+        )
+      }
+    }
+    composeTestRule.waitForIdle()
+    assertEquals(true, slotEnabled)
+
+    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(false, slotEnabled)
+    signOutResult.complete(AuthResult.Success(Unit))
   }
 
   @Test
