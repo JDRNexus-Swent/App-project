@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.components
 
+import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -19,7 +20,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Tests of the [SortOrderButton] shared by the Group Workspace and the Personal Space. */
+/**
+ * Tests of the [SortOrderButton] and the [SortAndSearchActions] shared by the Group Workspace and
+ * the Personal Space.
+ */
 @RunWith(AndroidJUnit4::class)
 class SortOrderButtonTest {
   @get:Rule val composeTestRule = createComposeRule()
@@ -78,6 +82,30 @@ class SortOrderButtonTest {
     restorationTester.emulateSavedInstanceStateRestore()
 
     composeTestRule.onNodeWithTag(C.Tag.sortOrderOption("TYPE")).assertIsDisplayed()
+  }
+
+  @Test
+  fun sortAndSearchActionsPassOnTheChosenOrderAndTheSearchClick() {
+    var searches = 0
+    composeTestRule.setContent {
+      // A Row, like the actions slot of AppTopBar: alone, the two buttons would overlap.
+      SampleAppTheme {
+        Row {
+          SortAndSearchActions(
+              sortOrder = FileSortOrder.TYPE,
+              onSortOrderSelected = { selected += it },
+              onSearchClicked = { searches++ },
+          )
+        }
+      }
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.search_open).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.sort_order_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.sortOrderOption("NAME")).performClick()
+
+    assertEquals(1, searches)
+    assertEquals(listOf(FileSortOrder.NAME), selected)
   }
 
   private fun setButton(sortOrder: FileSortOrder) {

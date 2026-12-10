@@ -5,7 +5,6 @@ package com.github.se.jdrnexus.ui.groupWorkspace
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Description
@@ -33,7 +31,6 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -43,7 +40,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -63,28 +59,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.sheet.characterSheetSummary
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.EditItemDialog
 import com.github.se.jdrnexus.ui.components.FolderCard
-import com.github.se.jdrnexus.ui.components.JdrNexusLogo
 import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
-import com.github.se.jdrnexus.ui.components.OfflineBanner
 import com.github.se.jdrnexus.ui.components.OperationButtonContent
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
-import com.github.se.jdrnexus.ui.components.SortOrderButton
+import com.github.se.jdrnexus.ui.components.SortAndSearchActions
 import com.github.se.jdrnexus.ui.components.WorkspaceItemCard
 import com.github.se.jdrnexus.ui.components.color
 import com.github.se.jdrnexus.ui.components.workspaceFieldColors
@@ -187,108 +179,99 @@ fun GroupWorkspaceScreen(
   // At the root, system back is left to the navigation unless an upload needs the dialog.
   BackHandler(enabled = uiState.folderHistory.isNotEmpty() || isUploading) { navigateBack() }
 
-  Box(Modifier.fillMaxSize().background(color().background)) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-      JdrNexusLogo(Modifier.size(320.dp))
-    }
-
-    Scaffold(
-        containerColor = Color.Transparent,
-        floatingActionButton = {
-          if (uiState.loadState == LoadState.Success) {
-            WorkspaceFab(
-                enabled = isOnline,
-                onCreateItem = {
-                  gwViewModel.clearError()
-                  showCreateItemDialog = true
-                },
-                onAddFile = {
-                  gwViewModel.clearError()
-                  showAddFilesDialog = true
-                },
-            )
-          }
-        },
-        bottomBar = {
-          ScreenBottomBar(
-              selectedTab = "Campaigns",
-              onTabSelected = requestExit,
-          )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { padding ->
-      Column(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 14.dp)) {
-        WorkspaceHeader(
-            groupName =
-                if (uiState.currentFolderId.isEmpty()) groupName else uiState.currentFolderName,
-            itemCount = uiState.items.size,
+  Scaffold(
+      topBar = {
+        AppTopBar(
+            title = if (uiState.currentFolderId.isEmpty()) groupName else uiState.currentFolderName,
             onBack = { navigateBack() },
-            onSearchClicked = onSearchClicked,
-            sortButton = {
-              SortOrderButton(
+            trailingContent = {
+              SortAndSearchActions(
                   sortOrder = uiState.sortOrder,
                   onSortOrderSelected = gwViewModel::onSortOrderSelected,
-                  tint = color().primary,
+                  onSearchClicked = onSearchClicked,
               )
             },
-            roleLabel =
-                if (uiState.loadState == LoadState.Success) {
-                  if (uiState.isGameMaster) {
-                    stringResource(R.string.workspace_role_game_master)
-                  } else {
-                    stringResource(R.string.workspace_role_player)
-                  }
-                } else {
-                  null
-                },
         )
-        OfflineBanner()
-        NeedsConnectionHint(
-            isOnline = isOnline,
-            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
+      },
+      floatingActionButton = {
+        if (uiState.loadState == LoadState.Success) {
+          WorkspaceFab(
+              enabled = isOnline,
+              onCreateItem = {
+                gwViewModel.clearError()
+                showCreateItemDialog = true
+              },
+              onAddFile = {
+                gwViewModel.clearError()
+                showAddFilesDialog = true
+              },
+          )
+        }
+      },
+      bottomBar = {
+        ScreenBottomBar(
+            selectedTab = "Campaigns",
+            onTabSelected = requestExit,
         )
-
-        Spacer(Modifier.height(16.dp))
-
-        WorkspaceContent(
-            uiState = uiState,
-            groupId = groupId,
-            onItemClick = { file ->
-              if (file.type == DocumentType.FOLDER) {
-                gwViewModel.openFolder(file.id)
-              } else {
-                val canEdit = file.ownerId == uiState.currentUserId
-
-                if (onItemClicked != null) {
-                  onItemClicked(file, canEdit)
+      },
+      snackbarHost = { SnackbarHost(snackbarHostState) },
+  ) { padding ->
+    Column(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 14.dp)) {
+      WorkspaceSummary(
+          itemCount = uiState.items.size,
+          roleLabel =
+              if (uiState.loadState == LoadState.Success) {
+                if (uiState.isGameMaster) {
+                  stringResource(R.string.workspace_role_game_master)
                 } else {
-                  itemToViewId = file.id
+                  stringResource(R.string.workspace_role_player)
                 }
+              } else {
+                null
+              },
+      )
+      NeedsConnectionHint(
+          isOnline = isOnline,
+          modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
+      )
+
+      Spacer(Modifier.height(16.dp))
+
+      WorkspaceContent(
+          uiState = uiState,
+          groupId = groupId,
+          onItemClick = { file ->
+            if (file.type == DocumentType.FOLDER) {
+              gwViewModel.openFolder(file.id)
+            } else {
+              val canEdit = file.ownerId == uiState.currentUserId
+
+              if (onItemClicked != null) {
+                onItemClicked(file, canEdit)
+              } else {
+                itemToViewId = file.id
               }
-            },
-            onEdit = {
-              gwViewModel.clearError()
-              itemToEditId = it.id
-              // A character is renamed from the name its card shows: the sheet's.
-              editedName =
-                  if (it.type == DocumentType.CHARACTER) {
-                    characterSheetSummary(it.content).name ?: it.name
-                  } else {
-                    it.name
-                  }
-            },
-            onRemove = {
-              gwViewModel.clearError()
-              itemToRemoveId = it.id
-            },
-            currentUserId = uiState.currentUserId,
-            viewModel = gwViewModel,
-            isOnline = isOnline,
-        )
-      }
+            }
+          },
+          onEdit = {
+            gwViewModel.clearError()
+            itemToEditId = it.id
+            // A character is renamed from the name its card shows: the sheet's.
+            editedName =
+                if (it.type == DocumentType.CHARACTER) {
+                  characterSheetSummary(it.content).name ?: it.name
+                } else {
+                  it.name
+                }
+          },
+          onRemove = {
+            gwViewModel.clearError()
+            itemToRemoveId = it.id
+          },
+          currentUserId = uiState.currentUserId,
+          viewModel = gwViewModel,
+          isOnline = isOnline,
+      )
     }
   }
 
@@ -728,89 +711,19 @@ fun WorkspaceCard(
 }
 
 /**
- * Displays the workspace breadcrumb header and back navigation.
+ * The row under the group workspace's top bar: the user's role in the group, then the number of
+ * items in the open folder.
  *
- * @param groupName Current group or folder name.
- * @param itemCount Number of items in the current folder.
- * @param onBack Called when the back button is pressed.
- * @param roleLabel Role label associated with the current user.
- * @param onSearchClicked Called when the search action is pressed.
- * @param sortButton Shown just before the search action, to change the order of the items.
+ * @param itemCount Number of items in the open folder.
+ * @param roleLabel The user's role ("GAME MASTER" or "PLAYER"), or null while it is not known.
  */
 @Composable
-fun WorkspaceHeader(
-    groupName: String,
-    itemCount: Int,
-    onBack: () -> Unit,
-    roleLabel: String?,
-    onSearchClicked: () -> Unit = {},
-    sortButton: @Composable () -> Unit = {},
-) {
-
-  Column(modifier = Modifier.fillMaxWidth().testTag(C.Tag.workspace_header)) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-      IconButton(onClick = onBack) {
-        Icon(
-            Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = stringResource(R.string.workspace_back_description),
-            tint = color().primary,
-        )
-      }
-
-      Text(
-          stringResource(R.string.workspace_groups),
-          color = color().tertiary,
-          style = MaterialTheme.typography.bodyMedium,
-      )
-
-      Text(
-          stringResource(
-              R.string.workspace_breadcrumb,
-              stringResource(R.string.workspace_breadcrumb_separator),
-              groupName,
-          ),
-          color = color().onSecondary,
-          style = MaterialTheme.typography.bodyMedium,
-          maxLines = 1,
-      )
-
-      Spacer(Modifier.weight(1f))
-
-      sortButton()
-
-      IconButton(
-          onClick = onSearchClicked,
-          modifier = Modifier.testTag(C.Tag.search_open),
-      ) {
-        Icon(
-            imageVector = Icons.Filled.Search,
-            contentDescription = stringResource(R.string.search_open),
-            tint = color().primary,
-        )
-      }
-    }
-
-    Text(
-        text = groupName,
-        style = MaterialTheme.typography.headlineMedium,
-        color = color().onSecondary,
-        fontFamily = FontFamily.Serif,
-        fontSize = 30.sp,
-    )
-
-    Spacer(Modifier.height(8.dp))
-
-    Text(
-        text = pluralStringResource(R.plurals.workspace_item_count, itemCount, itemCount),
-        style = MaterialTheme.typography.bodyMedium,
-        color = color().tertiary,
-    )
-
-    Spacer(Modifier.height(10.dp))
-
+private fun WorkspaceSummary(itemCount: Int, roleLabel: String?) {
+  Row(
+      modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag(C.Tag.workspace_summary),
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+      verticalAlignment = Alignment.CenterVertically,
+  ) {
     roleLabel?.let { role ->
       Surface(
           shape = RoundedCornerShape(8.dp),
@@ -824,8 +737,11 @@ fun WorkspaceHeader(
         )
       }
     }
-
-    Spacer(Modifier.height(16.dp))
+    Text(
+        text = pluralStringResource(R.plurals.workspace_item_count, itemCount, itemCount),
+        style = MaterialTheme.typography.bodyMedium,
+        color = color().tertiary,
+    )
   }
 }
 

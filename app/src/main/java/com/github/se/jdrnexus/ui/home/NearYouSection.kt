@@ -1,3 +1,4 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.home
@@ -13,10 +14,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.LocationOff
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,8 +51,8 @@ import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
  *
  * Every time the screen resumes, including when Home is first shown, it reports through
  * [onLocationPermissionChecked] whether the location permission is granted, fine or coarse. Home
- * never asks for the permission: [onOpenMap] opens the Map, which does. [onRetry] is offered after
- * an error.
+ * never asks for the permission: the "See more" chip under the section, shown in every state, calls
+ * [onOpenMap] to open the Map, which does. [onRetry] is offered after an error.
  */
 @Composable
 fun NearYouSection(
@@ -76,9 +81,7 @@ fun NearYouSection(
               Icons.Filled.LocationOff,
               R.string.near_you_location_off,
               C.Tag.near_you_location_off,
-          ) {
-            NearYouAction(R.string.near_you_open_map, C.Tag.near_you_open_map, onOpenMap)
-          }
+          )
       NearYouState.Offline ->
           NearYouMessage(Icons.Filled.WifiOff, R.string.near_you_offline, C.Tag.near_you_offline)
       is NearYouState.Error ->
@@ -93,6 +96,19 @@ fun NearYouSection(
             NearYouAction(R.string.near_you_retry, C.Tag.near_you_retry, onRetry)
           }
     }
+    AssistChip(
+        onClick = onOpenMap,
+        label = { Text(stringResource(R.string.near_you_see_more)) },
+        leadingIcon = {
+          Icon(
+              Icons.Filled.Map,
+              contentDescription = null,
+              modifier = Modifier.size(AssistChipDefaults.IconSize),
+              tint = gameManagementColors().accent,
+          )
+        },
+        modifier = Modifier.testTag(C.Tag.near_you_open_map),
+    )
   }
 }
 

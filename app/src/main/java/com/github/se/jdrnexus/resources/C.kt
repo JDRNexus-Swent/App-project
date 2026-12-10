@@ -223,13 +223,13 @@ object C {
     /** Placeholder of Home's Near you section while it loads. */
     const val near_you_loading = "near_you_loading"
 
-    /** Text of Near you when no open adventure is within 5 km. */
+    /** Text of Near you when no open adventure is within 10 km. */
     const val near_you_empty = "near_you_empty"
 
     /** Text of Near you when the location permission is not granted. */
     const val near_you_location_off = "near_you_location_off"
 
-    /** Button of Near you that opens the Map. */
+    /** "See more" chip under Near you, shown in every state, that opens the Map. */
     const val near_you_open_map = "near_you_open_map"
 
     /** Text of Near you when there is no connection. */
@@ -383,7 +383,7 @@ object C {
     const val workspace_remove_item_cancel = "remove_item_cancel"
     const val workspace_operation_progress = "workspace_operation_progress"
     const val workspace_loading = "workspace_loading"
-    const val workspace_header = "workspace_header"
+    const val workspace_summary = "workspace_summary"
     const val workspace_empty = "workspace_empty"
 
     fun workspaceItem(fileId: String) = "workspace_item_$fileId"
