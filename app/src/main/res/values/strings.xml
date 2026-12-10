@@ -300,9 +300,10 @@
     <string name="profile_leave_message">Your profile or picture is still being saved. If you leave now, the change may be lost.</string>
     <string name="profile_leave_confirm">Leave anyway</string>
     <string name="profile_leave_stay">Stay</string>
-    <string name="profile_error_username_too_short">The username needs at least 3 characters.</string>
-    <string name="profile_error_username_too_long">The username holds at most 30 characters.</string>
-    <string name="profile_error_bio_too_long">The bio holds at most 300 characters.</string>
+    <string name="profile_error_username_required">Enter a username.</string>
+    <string name="profile_error_username_too_short">The username needs at least %1$d characters.</string>
+    <string name="profile_error_username_too_long">The username holds at most %1$d characters.</string>
+    <string name="profile_error_bio_too_long">The bio holds at most %1$d characters.</string>
     <string name="profile_error_account_changed">The signed-in account changed. Reload the profile.</string>
     <string name="profile_error_signed_out">You must be signed in.</string>
     <string name="profile_error_load_failed">Unable to load the profile.</string>

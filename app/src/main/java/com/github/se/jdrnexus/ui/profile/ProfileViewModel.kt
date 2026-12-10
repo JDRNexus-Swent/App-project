@@ -26,9 +26,9 @@ import kotlinx.coroutines.launch
 
 // ============ Validation rules ============
 
-private const val USERNAME_MIN_LENGTH = 3
-private const val USERNAME_MAX_LENGTH = 30
-private const val BIO_MAX_LENGTH = 300
+internal const val USERNAME_MIN_LENGTH = 3
+internal const val USERNAME_MAX_LENGTH = 30
+internal const val BIO_MAX_LENGTH = 300
 
 private fun usernameError(username: String): ProfileError? =
     when {

@@ -33,11 +33,6 @@ import org.junit.runner.RunWith
 class ProfileScreenOfflineTest {
   @get:Rule val composeTestRule = createComposeRule()
 
-  private companion object {
-    /** What Firestore reports when the profile load fails offline. */
-    const val RAW_FIRESTORE_ERROR = "UNAVAILABLE: Unable to resolve host firestore.googleapis.com"
-  }
-
   /** The edit form with a valid changed draft, which Save would send online. */
   private val editingState =
       LOADED_PROFILE_STATE.copy(isEditing = true, usernameDraft = "Morgan", canSave = true)
@@ -113,7 +108,7 @@ class ProfileScreenOfflineTest {
   }
 
   @Test
-  fun offlineAFailedLoadShowsTheHintInsteadOfTheRawErrorAndRetry() {
+  fun offlineAFailedLoadShowsTheHintInsteadOfTheErrorAndRetry() {
     setContent(
         RecordingProfileViewModel(
             ProfileUiState(isLoading = false, errorMessage = ProfileError.LOAD_FAILED),

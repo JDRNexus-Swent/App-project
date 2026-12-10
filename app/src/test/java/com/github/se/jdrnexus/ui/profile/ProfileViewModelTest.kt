@@ -6,6 +6,7 @@ import android.net.Uri
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
+import com.github.se.jdrnexus.model.profile.ProfileRequiredException
 import com.github.se.jdrnexus.model.profile.ProfileStats
 import com.github.se.jdrnexus.model.profile.UserProfile
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
@@ -522,6 +523,21 @@ class ProfileViewModelTest {
 
     assertEquals(ProfileError.PICTURE_FAILED, vm.uiState.value.errorMessage)
     assertEquals(oldPicture, vm.uiState.value.profile.pictureUrl)
+    assertFalse(vm.uiState.value.isSaving)
+  }
+
+  @Test
+  fun pictureUploadWithoutSavedProfileAsksToSaveTheProfileFirst() = runTest {
+    repository.profileResult = Result.success(SAVED_PROFILE)
+    repository.uploadResult = Result.failure(ProfileRequiredException())
+    val vm = viewModel()
+    runCurrent()
+
+    vm.updateProfilePicture(mockk())
+    runCurrent()
+
+    assertEquals(ProfileError.PROFILE_REQUIRED, vm.uiState.value.errorMessage)
+    assertEquals(SAVED_PROFILE, vm.uiState.value.profile)
     assertFalse(vm.uiState.value.isSaving)
   }
 

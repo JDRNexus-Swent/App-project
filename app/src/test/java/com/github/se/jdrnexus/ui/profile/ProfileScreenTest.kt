@@ -197,6 +197,54 @@ class ProfileScreenTest {
   }
 
   @Test
+  fun blankAndShortUsernamesAndLongBioShowTheirOwnFieldMessages() {
+    val state = loadedState.copy(isEditing = true, bioError = ProfileError.BIO_TOO_LONG)
+    val viewModel =
+        RecordingProfileViewModel(state.copy(usernameError = ProfileError.USERNAME_REQUIRED))
+    setContent(viewModel)
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.profile_username)
+        .performScrollTo()
+        .assertTextContains("Enter a username.")
+    composeTestRule
+        .onNodeWithTag(C.Tag.profile_bio)
+        .performScrollTo()
+        .assertTextContains("The bio holds at most 300 characters.")
+
+    composeTestRule.runOnIdle {
+      viewModel.uiState.value = state.copy(usernameError = ProfileError.USERNAME_TOO_SHORT)
+    }
+    composeTestRule
+        .onNodeWithTag(C.Tag.profile_username)
+        .performScrollTo()
+        .assertTextContains("The username needs at least 3 characters.")
+  }
+
+  @Test
+  fun accountAndPicturePrerequisiteErrorsShowTheirOwnMessages() {
+    val viewModel = RecordingProfileViewModel(loadedState)
+    setContent(viewModel)
+
+    for ((state, message) in
+        listOf(
+            ProfileUiState(isLoading = false, errorMessage = ProfileError.ACCOUNT_CHANGED) to
+                "The signed-in account changed. Reload the profile.",
+            ProfileUiState(isLoading = false, errorMessage = ProfileError.SIGNED_OUT) to
+                "You must be signed in.",
+            loadedState.copy(errorMessage = ProfileError.PROFILE_REQUIRED) to
+                "Save your profile before adding a picture.",
+        )) {
+      composeTestRule.runOnIdle { viewModel.uiState.value = state }
+      composeTestRule
+          .onNodeWithTag(C.Tag.profile_error)
+          .performScrollTo()
+          .assertIsDisplayed()
+          .assertTextContains(message)
+    }
+  }
+
+  @Test
   fun editActionShowsDraftsWithSaveAndCancelControls() {
     val viewModel = RecordingProfileViewModel(loadedState)
     setContent(viewModel)

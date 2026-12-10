@@ -504,18 +504,19 @@ private const val NO_DESCRIPTION = "No description"
 
 @Composable
 internal fun ProfileError.text(): String =
-    stringResource(
-        when (this) {
-          ProfileError.USERNAME_REQUIRED -> R.string.auth_error_invalid_username
-          ProfileError.USERNAME_TOO_SHORT -> R.string.profile_error_username_too_short
-          ProfileError.USERNAME_TOO_LONG -> R.string.profile_error_username_too_long
-          ProfileError.BIO_TOO_LONG -> R.string.profile_error_bio_too_long
-          ProfileError.ACCOUNT_CHANGED -> R.string.profile_error_account_changed
-          ProfileError.SIGNED_OUT -> R.string.profile_error_signed_out
-          ProfileError.LOAD_FAILED -> R.string.profile_error_load_failed
-          ProfileError.SAVE_FAILED -> R.string.profile_error_save_failed
-          ProfileError.PICTURE_FAILED -> R.string.profile_error_picture_failed
-          ProfileError.PROFILE_REQUIRED -> R.string.profile_error_profile_required
-          ProfileError.OFFLINE -> R.string.connection_lost
-        }
-    )
+    when (this) {
+      ProfileError.USERNAME_REQUIRED -> stringResource(R.string.profile_error_username_required)
+      ProfileError.USERNAME_TOO_SHORT ->
+          stringResource(R.string.profile_error_username_too_short, USERNAME_MIN_LENGTH)
+      ProfileError.USERNAME_TOO_LONG ->
+          stringResource(R.string.profile_error_username_too_long, USERNAME_MAX_LENGTH)
+      ProfileError.BIO_TOO_LONG ->
+          stringResource(R.string.profile_error_bio_too_long, BIO_MAX_LENGTH)
+      ProfileError.ACCOUNT_CHANGED -> stringResource(R.string.profile_error_account_changed)
+      ProfileError.SIGNED_OUT -> stringResource(R.string.profile_error_signed_out)
+      ProfileError.LOAD_FAILED -> stringResource(R.string.profile_error_load_failed)
+      ProfileError.SAVE_FAILED -> stringResource(R.string.profile_error_save_failed)
+      ProfileError.PICTURE_FAILED -> stringResource(R.string.profile_error_picture_failed)
+      ProfileError.PROFILE_REQUIRED -> stringResource(R.string.profile_error_profile_required)
+      ProfileError.OFFLINE -> stringResource(R.string.connection_lost)
+    }
