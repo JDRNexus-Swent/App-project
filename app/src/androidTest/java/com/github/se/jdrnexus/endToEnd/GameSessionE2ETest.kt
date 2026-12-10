@@ -1,7 +1,9 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.endToEnd
 
+import android.Manifest
 import android.content.Context
+import android.os.Build
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.github.se.jdrnexus.MainActivity
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
@@ -97,7 +100,13 @@ class GameSessionE2ETest {
   @Before
   fun setUp() {
     FirebaseAuth.getInstance().signOut()
-    markCampaignsHelpSeen()
+    // Once a session is planned, Campaigns asks for the notification permission (Android 13+).
+    // Granted up front, Android answers at once: its dialog never covers the app mid-test.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      InstrumentationRegistry.getInstrumentation()
+          .uiAutomation
+          .grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+    }
     // Saving a planned session turns its place into coordinates. The app does it with the
     // platform Geocoder, an online Google service with no timeout: on the CI emulator it can be
     // slow, fail or be missing, for reasons outside the app. The test answers with fixed
@@ -132,6 +141,7 @@ class GameSessionE2ETest {
 
     composeRule.signUpNewUser("game_e2e_$suffix", "game_e2e_$suffix@example.com")
     composeRule.waitForTag(C.Tag.home_title)
+    markCampaignsHelpSeen()
     composeRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
     composeRule.createGroupThroughUi(groupName)
     val groupId = findLedGroupId(groupName)
