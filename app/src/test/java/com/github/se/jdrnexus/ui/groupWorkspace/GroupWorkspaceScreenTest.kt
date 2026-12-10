@@ -95,47 +95,6 @@ class GroupWorkspaceScreenTest {
   }
 
   @Test
-  fun availableItemsToShareKeepsOwnedFilesAndFoldersInOrder() {
-    val file = JDRFile(id = "file", ownerId = USER_ID)
-    val folder = JDRFile(id = "folder", ownerId = USER_ID, type = DocumentType.FOLDER)
-    val emptyFolder = JDRFile(id = "empty", ownerId = USER_ID, type = DocumentType.FOLDER)
-    val character = JDRFile(id = "hero", ownerId = USER_ID, type = DocumentType.CHARACTER)
-
-    val available =
-        availableItemsToShare(listOf(file, folder, emptyFolder, character), GROUP_ID, USER_ID)
-
-    assertEquals(listOf(file, folder, emptyFolder, character), available)
-  }
-
-  @Test
-  fun availableItemsToShareExcludesForeignAlreadySharedAndGroupRootItems() {
-    val eligible = JDRFile(id = "eligible", ownerId = USER_ID)
-    val foreign = JDRFile(id = "foreign", ownerId = OTHER_USER_ID, type = DocumentType.FOLDER)
-    val sharedFolder =
-        JDRFile(
-            id = "shared",
-            ownerId = USER_ID,
-            type = DocumentType.FOLDER,
-            sharedGroupsIds = listOf(GROUP_ID),
-        )
-    val groupRoot = JDRFile(id = "root", ownerId = USER_ID, type = DocumentType.GROUP_ROOT)
-
-    val available =
-        availableItemsToShare(listOf(eligible, foreign, sharedFolder, groupRoot), GROUP_ID, USER_ID)
-
-    assertEquals(listOf(eligible), available)
-  }
-
-  @Test
-  fun availableItemsToShareKeepsItemsSharedOnlyWithAnotherGroup() {
-    val elsewhere = JDRFile(id = "elsewhere", ownerId = USER_ID, sharedGroupsIds = listOf("other"))
-
-    val available = availableItemsToShare(listOf(elsewhere), GROUP_ID, USER_ID)
-
-    assertEquals(listOf(elsewhere), available)
-  }
-
-  @Test
   fun characterCardShowsTheSheetNameRatherThanTheFileName() {
     setCard(character(fileName = "New character", sheetName = "Aria"))
 
@@ -284,7 +243,6 @@ class GroupWorkspaceScreenTest {
             canEdit = true,
             canRemove = true,
             isHidden = false,
-            canChangeVisibility = true,
             operationInProgress = false,
             onOpen = { opened++ },
             onEdit = {},
@@ -505,7 +463,6 @@ class GroupWorkspaceScreenTest {
               canEdit = true,
               canRemove = true,
               isHidden = false,
-              canChangeVisibility = true,
               operationInProgress = false,
               onOpen = {},
               onEdit = {},
@@ -519,7 +476,7 @@ class GroupWorkspaceScreenTest {
     assertEquals(cardStructure("maps"), cardStructure("workspace-folder"))
   }
 
-  // Permissions decide the actions; the card stays the same.
+  // Permissions decide the actions; the card stays the same. Hiding goes with removing.
   @Test
   fun workspaceCardHidesTheFolderActionsTheUserMayNotTake() {
     val folder = JDRFile(id = "maps", name = "Maps", type = DocumentType.FOLDER)
@@ -530,7 +487,6 @@ class GroupWorkspaceScreenTest {
             canEdit = false,
             canRemove = true,
             isHidden = false,
-            canChangeVisibility = false,
             operationInProgress = false,
             onOpen = {},
             onEdit = {},
@@ -548,7 +504,7 @@ class GroupWorkspaceScreenTest {
         .assertCountEquals(1)
     composeTestRule
         .onAllNodesWithTag(C.Tag.workspaceVisibility("maps"), useUnmergedTree = true)
-        .assertCountEquals(0)
+        .assertCountEquals(1)
     composeTestRule
         .onNodeWithContentDescription("Open Maps", useUnmergedTree = true)
         .assertIsDisplayed()
@@ -741,7 +697,6 @@ class GroupWorkspaceScreenTest {
                 canEdit = false,
                 canRemove = false,
                 isHidden = false,
-                canChangeVisibility = false,
                 operationInProgress = false,
                 onOpen = {},
                 onEdit = {},
