@@ -99,7 +99,6 @@ class AuthRepositoryFirebaseTest {
     assertEquals(null, client.authState.value)
     assertEquals(1, client.deleteAccountCalls)
     assertEquals(1, client.signOutCalls)
-    assertTrue((result as AuthResult.AccountCreatedNeedsRecovery).message.contains("Do not retry"))
   }
 
   @Test

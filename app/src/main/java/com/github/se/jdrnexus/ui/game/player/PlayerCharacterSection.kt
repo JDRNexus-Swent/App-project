@@ -4,19 +4,25 @@ package com.github.se.jdrnexus.ui.game.player
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,9 +35,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.sheet.CharacterFile
+import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
+import com.github.se.jdrnexus.model.sheet.CharacterStat
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.dice.formatModifier
 import com.github.se.jdrnexus.ui.dice.limitDiceModifier
@@ -48,6 +57,7 @@ internal fun diceModifierOf(statValue: Double): Int = limitDiceModifier(floor(st
  * descriptions, and save feedback.
  *
  * @param sheet Character data to display.
+ * @param statColumns Number of stat tiles per row at the available screen width.
  * @param uiState Session state providing HP validation, save progress, and error messages.
  * @param saveSucceeded Whether to show the save confirmation.
  * @param onHpChanged Called with the proposed current HP after a whole number is entered or a
@@ -57,6 +67,7 @@ internal fun diceModifierOf(statValue: Double): Int = limitDiceModifier(floor(st
  */
 internal fun LazyListScope.playerCharacterSection(
     sheet: CharacterFile,
+    statColumns: Int,
     uiState: GamePlayerUiState,
     saveSucceeded: Boolean,
     onHpChanged: (Int) -> Unit,
@@ -66,76 +77,45 @@ internal fun LazyListScope.playerCharacterSection(
   item {
     Text(
         sheet.name,
-        style = MaterialTheme.typography.headlineMedium,
+        style = MaterialTheme.typography.headlineSmall,
         modifier = Modifier.testTag(C.Tag.game_player_character_name),
     )
   }
-  item {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      NumericField(
-          value = sheet.hp.current.toString(),
-          error = uiState.hpError,
-          modifier = Modifier.fillMaxWidth().testTag(C.Tag.game_player_current_hp),
-          onValidValue = onHpChanged,
-      )
-      Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        OutlinedButton(
-            onClick = { onHpChanged(sheet.hp.current - 1) },
-            enabled = sheet.hp.current > 0,
-            modifier = Modifier.weight(1f).testTag(C.Tag.game_player_hp_decrease),
-        ) {
-          Text(stringResource(R.string.game_player_take_damage))
-        }
-        OutlinedButton(
-            onClick = { onHpChanged(sheet.hp.current + 1) },
-            enabled = sheet.hp.current < sheet.hp.max,
-            modifier = Modifier.weight(1f).testTag(C.Tag.game_player_hp_increase),
-        ) {
-          Text(stringResource(R.string.game_player_heal))
-        }
-      }
-      Text(stringResource(R.string.game_player_max_hp, sheet.hp.max.toString()))
-    }
-  }
+  item { PlayerVitality(sheet.hp, uiState.hpError, onHpChanged) }
   item {
     Text(
         stringResource(R.string.game_player_stats),
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.titleLarge,
     )
   }
-  items(sheet.stats, key = { it.statID }) { stat ->
-    val diceModifier = diceModifierOf(stat.value)
+  items(sheet.stats.chunked(statColumns), key = { "stats-${it.first().statID}" }) { stats ->
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Column {
-        Text(stat.name, style = MaterialTheme.typography.bodyLarge)
-        Text(stringResource(R.string.game_player_stat_value, stat.value.toString()))
-      }
-      OutlinedButton(
-          onClick = { onOpenDice(diceModifier) },
-          modifier = Modifier.testTag(C.Tag.gamePlayerStatRoll(stat.statID)),
-      ) {
-        Text(stringResource(R.string.game_player_roll, formatModifier(diceModifier)))
-      }
+      stats.forEach { stat -> PlayerStatTile(stat, onOpenDice, Modifier.weight(1f)) }
+      repeat(statColumns - stats.size) { Spacer(Modifier.weight(1f)) }
     }
   }
   item {
-    HorizontalDivider()
     Text(
         stringResource(R.string.game_player_actions),
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.titleLarge,
     )
   }
-  items(sheet.actions, key = { it.actionID }) { action ->
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      Text(action.name, style = MaterialTheme.typography.bodyLarge)
-      Text(action.description)
+  items(sheet.actions, key = { "action-${it.actionID}" }) { action ->
+    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+      Column(
+          modifier = Modifier.padding(12.dp),
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        Text(action.name, style = MaterialTheme.typography.titleSmall)
+        Text(
+            action.description,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
     }
   }
   uiState.error?.let { message ->
@@ -182,6 +162,115 @@ internal fun LazyListScope.playerCharacterSection(
   }
 }
 
+/** Shows committed HP alongside the editable field and requests one-point damage or healing. */
+@Composable
+private fun PlayerVitality(
+    hp: CharacterHealthPoints,
+    error: String?,
+    onHpChanged: (Int) -> Unit,
+) {
+  val colors = MaterialTheme.colorScheme
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(
+        stringResource(R.string.game_player_vitality),
+        style = MaterialTheme.typography.titleLarge,
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+      NumericField(
+          value = hp.current.toString(),
+          error = error,
+          modifier = Modifier.weight(1f).testTag(C.Tag.game_player_current_hp),
+          onValidValue = onHpChanged,
+      )
+      Text(
+          stringResource(R.string.game_player_max_hp, hp.max.toString()),
+          modifier = Modifier.weight(0.6f, fill = false),
+          style = MaterialTheme.typography.bodyMedium,
+      )
+    }
+    val progress = if (hp.max > 0) (hp.current.toFloat() / hp.max).coerceIn(0f, 1f) else 0f
+    LinearProgressIndicator(
+        progress = { progress },
+        modifier = Modifier.fillMaxWidth().height(6.dp).testTag(C.Tag.game_player_hp_progress),
+        color = colors.onBackground,
+        trackColor = colors.surface,
+        gapSize = 0.dp,
+        drawStopIndicator = {},
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      FilledTonalButton(
+          onClick = { onHpChanged(hp.current - 1) },
+          enabled = hp.current > 0,
+          modifier = Modifier.weight(1f).testTag(C.Tag.game_player_hp_decrease),
+          shape = MaterialTheme.shapes.medium,
+          colors =
+              ButtonDefaults.filledTonalButtonColors(
+                  containerColor = colors.errorContainer,
+                  contentColor = colors.onErrorContainer,
+              ),
+      ) {
+        Text(stringResource(R.string.game_player_take_damage), textAlign = TextAlign.Center)
+      }
+      Button(
+          onClick = { onHpChanged(hp.current + 1) },
+          enabled = hp.current < hp.max,
+          modifier = Modifier.weight(1f).testTag(C.Tag.game_player_hp_increase),
+          shape = MaterialTheme.shapes.medium,
+      ) {
+        Text(stringResource(R.string.game_player_heal), textAlign = TextAlign.Center)
+      }
+    }
+  }
+}
+
+/** Displays a stat's stored name and value with its existing dice action. */
+@Composable
+private fun PlayerStatTile(
+    stat: CharacterStat,
+    onOpenDice: (Int) -> Unit,
+    modifier: Modifier,
+) {
+  val diceModifier = diceModifierOf(stat.value)
+  OutlinedCard(modifier = modifier) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Text(
+          stat.name,
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          textAlign = TextAlign.Center,
+      )
+      Text(
+          stat.value.toString(),
+          style = MaterialTheme.typography.titleLarge,
+          textAlign = TextAlign.Center,
+      )
+      TextButton(
+          onClick = { onOpenDice(diceModifier) },
+          modifier = Modifier.fillMaxWidth().testTag(C.Tag.gamePlayerStatRoll(stat.statID)),
+          contentPadding = PaddingValues(horizontal = 4.dp),
+          shape = MaterialTheme.shapes.small,
+          colors =
+              ButtonDefaults.textButtonColors(
+                  containerColor = MaterialTheme.colorScheme.background,
+              ),
+      ) {
+        Text(stringResource(R.string.game_player_roll, formatModifier(diceModifier)))
+      }
+    }
+  }
+}
+
+/** Keeps the editor's draft while focused and sends only whole numbers for validation. */
 @Composable
 private fun NumericField(
     value: String,
@@ -210,6 +299,7 @@ private fun NumericField(
         parsed?.let(onValidValue)
       },
       label = { Text(stringResource(R.string.game_player_current_hp)) },
+      textStyle = MaterialTheme.typography.headlineSmall,
       singleLine = true,
       isError = displayedError != null,
       supportingText = displayedError?.let { message -> ({ Text(message) }) },

@@ -2,6 +2,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.groups
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
@@ -153,6 +155,49 @@ class GroupManagementScreenTest {
   }
 
   @Test
+  fun aPlayerLeavesAfterAConfirmationThatTellsWhatHappensToTheirDocuments() {
+    viewModel.uiState.value = managed.copy(canManage = false, canLeave = true)
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_leave).performClick()
+    composeTestRule.onNodeWithText("Leave \"The Sunken Crown\"?").assertIsDisplayed()
+    composeTestRule.onNodeWithText("personal files", substring = true).assertIsDisplayed()
+    assertEquals(0, viewModel.leaveCalls)
+    composeTestRule.onNodeWithTag(C.Tag.group_management_confirm).performClick()
+
+    assertEquals(1, viewModel.leaveCalls)
+  }
+
+  @Test
+  fun theGameMasterCannotLeave() {
+    setContent()
+
+    composeTestRule.onAllNodesWithTag(C.Tag.group_management_leave).assertCountEquals(0)
+  }
+
+  @Test
+  fun offlineAPlayerCannotLeaveAndIsToldWhy() {
+    viewModel.uiState.value = managed.copy(canManage = false, canLeave = true)
+    viewModel.isOnline.value = false
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_leave).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_needs_connection).assertIsDisplayed()
+  }
+
+  @Test
+  fun leavesOnceThePlayerHasLeftTheGroup() {
+    viewModel.uiState.value = managed.copy(canManage = false, canLeave = true)
+    setContent()
+    assertEquals(0, groupDeletedCalls)
+
+    viewModel.uiState.value = managed.copy(canManage = false, hasLeft = true)
+    composeTestRule.waitForIdle()
+
+    assertEquals(1, groupDeletedCalls)
+  }
+
+  @Test
   fun anOpenDialogSurvivesARotation() {
     val restorationTester = StateRestorationTester(composeTestRule)
     restorationTester.setContent { Screen() }
@@ -173,12 +218,13 @@ class GroupManagementScreenTest {
 
   @Test
   fun aPlayerSeesTheMembersTitleAndNoManagementButtons() {
-    viewModel.uiState.value = managed.copy(canManage = false)
+    viewModel.uiState.value = managed.copy(canManage = false, canLeave = true)
     setContent()
 
     composeTestRule.onNodeWithText("Group members").assertIsDisplayed()
     composeTestRule.onAllNodesWithTag(C.Tag.groupManagementRemove("p1")).assertCountEquals(0)
     composeTestRule.onAllNodesWithTag(C.Tag.group_management_delete).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.group_management_edit_description).assertCountEquals(0)
   }
 
   @Test
@@ -188,6 +234,29 @@ class GroupManagementScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.groupManagementRemove("p1")).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.group_management_delete).assertIsNotEnabled()
+  }
+
+  @Test
+  fun theScreenCannotBeLeftWhileAnActionRuns() {
+    viewModel.uiState.value = managed.copy(isWorking = true)
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_working).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+    Espresso.pressBack()
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
+    assertEquals(0, backs)
+    assertEquals(emptyList<String>(), tabs)
+
+    viewModel.uiState.value = managed
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onAllNodesWithTag(C.Tag.group_management_working).assertCountEquals(0)
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+    Espresso.pressBack()
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
+    assertEquals(2, backs)
+    assertEquals(listOf("Home"), tabs)
   }
 
   @Test
@@ -255,6 +324,7 @@ class GroupManagementScreenTest {
             GroupManagementError.LOAD_FAILED to "Couldn't load the group.",
             GroupManagementError.REMOVE_FAILED to "Couldn't remove the player. Try again.",
             GroupManagementError.DELETE_FAILED to "Couldn't delete the group. Try again.",
+            GroupManagementError.LEAVE_FAILED to "Couldn't leave the group. Try again.",
             GroupManagementError.TOO_MANY_DOCUMENTS to
                 "Too many shared documents to update at once. Remove some of them from the group, " +
                     "then try again. Nothing was changed.",
@@ -402,6 +472,8 @@ class GroupManagementScreenTest {
 
   @Composable
   private fun Screen() {
+    // Stands for the navigation, which gets the system back that the screen does not consume.
+    BackHandler { backs++ }
     SampleAppTheme(darkTheme = false) {
       GroupManagementScreen(
           viewModel = viewModel,
@@ -426,6 +498,12 @@ class GroupManagementScreenTest {
 
     override fun deleteGroup() {
       deleteCalls++
+    }
+
+    var leaveCalls = 0
+
+    override fun leaveGroup() {
+      leaveCalls++
     }
 
     var retries = 0
