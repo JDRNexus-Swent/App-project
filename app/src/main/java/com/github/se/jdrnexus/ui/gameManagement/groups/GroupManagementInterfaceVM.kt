@@ -31,9 +31,12 @@ enum class GroupManagementError {
   /** Deleting the group failed; the group is unchanged. */
   DELETE_FAILED,
 
+  /** Leaving the group failed; the player is still a member. */
+  LEAVE_FAILED,
+
   /**
-   * Removing a player or deleting the group was refused: too many documents would change at once.
-   * The group is unchanged.
+   * Removing a player, leaving or deleting the group was refused: too many documents would change
+   * at once. The group is unchanged.
    */
   TOO_MANY_DOCUMENTS,
 
@@ -41,14 +44,14 @@ enum class GroupManagementError {
   EDIT_FAILED,
 
   /**
-   * Removing a player, deleting the group or saving the description was refused, or stopped,
-   * because the device is offline. The group is unchanged.
+   * Removing a player, leaving, deleting the group or saving the description was refused, or
+   * stopped, because the device is offline. The group is unchanged.
    */
   NEEDS_CONNECTION,
 
   /**
-   * The connection dropped after removing a player or deleting the group was saved on the device:
-   * Firestore sends the change when the connection comes back, so it is shown as done.
+   * The connection dropped after removing a player, leaving or deleting the group was saved on the
+   * device: Firestore sends the change when the connection comes back, so it is shown as done.
    */
   FINISHES_ONLINE,
 }
@@ -60,10 +63,12 @@ enum class GroupManagementError {
  * @property members The Game Master first, then the players.
  * @property isLoading True until the group and its members' profiles are read for the first time.
  * @property canManage True when the signed-in user is the Game Master of the group.
- * @property isWorking True while a removal, the deletion of the group or the saving of its
- *   description is running.
+ * @property canLeave True when the signed-in user is a player of the group, who may leave it.
+ * @property isWorking True while a removal, a departure, the deletion of the group or the saving of
+ *   its description is running.
  * @property error The last failure, cleared when the next action starts.
  * @property isGroupDeleted True once the group no longer exists; the screen then leaves.
+ * @property hasLeft True once the signed-in player has left the group; the screen then leaves.
  * @property descriptionDraft The description being edited, or null when the edit dialog is closed.
  */
 data class GroupManagementUiState(
@@ -71,9 +76,11 @@ data class GroupManagementUiState(
     val members: List<GroupMember> = emptyList(),
     val isLoading: Boolean = true,
     val canManage: Boolean = false,
+    val canLeave: Boolean = false,
     val isWorking: Boolean = false,
     val error: GroupManagementError? = null,
     val isGroupDeleted: Boolean = false,
+    val hasLeft: Boolean = false,
     val descriptionDraft: String? = null,
 )
 
@@ -82,7 +89,7 @@ interface GroupManagementInterfaceVM {
   /** The current state of the screen. */
   val uiState: StateFlow<GroupManagementUiState>
 
-  /** Whether the device is online; removing a player and deleting the group need the server. */
+  /** Whether the device is online; removing a player, leaving and deleting the group need it. */
   val isOnline: StateFlow<Boolean>
 
   /**
@@ -93,6 +100,13 @@ interface GroupManagementInterfaceVM {
 
   /** Deletes the whole group. Ignored while another action runs or when the user is not the GM. */
   fun deleteGroup()
+
+  /**
+   * Removes the signed-in player from the group; their documents leave it and stay in their
+   * personal space. Ignored while another action runs or when the user cannot leave (see
+   * [GroupManagementUiState.canLeave]).
+   */
+  fun leaveGroup()
 
   /**
    * Follows the group again after it could not be read ([GroupManagementError.LOAD_FAILED]).

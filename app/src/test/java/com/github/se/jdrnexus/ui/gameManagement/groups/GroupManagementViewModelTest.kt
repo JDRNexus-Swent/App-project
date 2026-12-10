@@ -106,6 +106,19 @@ class GroupManagementViewModelTest {
   }
 
   @Test
+  fun aSignedOutUserCanNeitherManageNorLeave() = runTest {
+    val viewModel = viewModel(user = null)
+    advanceUntilIdle()
+
+    viewModel.leaveGroup()
+    advanceUntilIdle()
+
+    assertFalse(viewModel.state.canManage)
+    assertFalse(viewModel.state.canLeave)
+    assertEquals(emptyList<String>(), groups.removed)
+  }
+
+  @Test
   fun theListFollowsTheGroup() = runTest {
     val viewModel = viewModel()
     advanceUntilIdle()
@@ -206,6 +219,102 @@ class GroupManagementViewModelTest {
 
     assertEquals(GroupManagementError.DELETE_FAILED, viewModel.state.error)
     assertFalse(viewModel.state.isGroupDeleted)
+  }
+
+  @Test
+  fun aPlayerLeavesTheGroup() = runTest {
+    val viewModel = viewModel(AuthUser("p1", null, "Bob"))
+    advanceUntilIdle()
+    assertTrue(viewModel.state.canLeave)
+
+    viewModel.leaveGroup()
+    advanceUntilIdle()
+
+    assertEquals(listOf("p1"), groups.removed)
+    assertTrue(viewModel.state.hasLeft)
+  }
+
+  @Test
+  fun theGameMasterCannotLeave() = runTest {
+    val viewModel = viewModel()
+    advanceUntilIdle()
+
+    viewModel.leaveGroup()
+    advanceUntilIdle()
+
+    assertFalse(viewModel.state.canLeave)
+    assertEquals(emptyList<String>(), groups.removed)
+    assertFalse(viewModel.state.hasLeft)
+  }
+
+  @Test
+  fun anOfflineLeaveMakesNoRequestAndKeepsThePlayer() = runTest {
+    val viewModel =
+        viewModel(AuthUser("p1", null, "Bob"), FakeConnectivityRepository(isOnline = false))
+    advanceUntilIdle()
+
+    viewModel.leaveGroup()
+    advanceUntilIdle()
+
+    assertEquals(emptyList<String>(), groups.removed)
+    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
+    assertFalse(viewModel.state.isWorking)
+    assertFalse(viewModel.state.hasLeft)
+  }
+
+  @Test
+  fun aLeaveWrittenLocallyBeforeTheConnectionDropsStillLeaves() = runTest {
+    val connectivity = FakeConnectivityRepository(isOnline = true)
+    val viewModel = viewModel(AuthUser("p1", null, "Bob"), connectivity)
+    advanceUntilIdle()
+    groups.gate = CompletableDeferred()
+    viewModel.leaveGroup()
+    runCurrent()
+
+    // Firestore's local cache already shows the group without the player, then the server
+    // never answers: Firestore sends the write once the connection is back.
+    groups.group.value = group.copy(participantIds = listOf("gm", "p2"))
+    connectivity.online.value = false
+    runCurrent()
+
+    assertEquals(GroupManagementError.FINISHES_ONLINE, viewModel.state.error)
+    assertTrue(viewModel.state.hasLeft)
+  }
+
+  @Test
+  fun aLeaveRefusedByTheServerAfterTheLocalWriteKeepsThePlayer() = runTest {
+    val viewModel = viewModel(AuthUser("p1", null, "Bob"))
+    advanceUntilIdle()
+    groups.gate = CompletableDeferred()
+    groups.nextResult = Result.failure(Exception("denied"))
+    viewModel.leaveGroup()
+    runCurrent()
+
+    // Like Firestore: the local cache shows the group without the player at once, then the server
+    // refuses the write and the cache puts the player back.
+    groups.group.value = group.copy(participantIds = listOf("gm", "p2"))
+    runCurrent()
+    groups.group.value = group
+    groups.gate?.complete(Unit)
+    advanceUntilIdle()
+
+    assertEquals(GroupManagementError.LEAVE_FAILED, viewModel.state.error)
+    assertFalse(viewModel.state.hasLeft)
+    assertTrue(viewModel.state.canLeave)
+  }
+
+  @Test
+  fun aFailedLeaveReportsAnErrorAndKeepsThePlayer() = runTest {
+    val viewModel = viewModel(AuthUser("p1", null, "Bob"))
+    advanceUntilIdle()
+    groups.nextResult = Result.failure(Exception("denied"))
+
+    viewModel.leaveGroup()
+    advanceUntilIdle()
+
+    assertEquals(GroupManagementError.LEAVE_FAILED, viewModel.state.error)
+    assertFalse(viewModel.state.hasLeft)
+    assertTrue(viewModel.state.canLeave)
   }
 
   @Test
