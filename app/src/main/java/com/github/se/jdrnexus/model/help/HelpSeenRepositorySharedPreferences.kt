@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /** Name of the preferences file where [HelpSeenRepositorySharedPreferences] keeps its records. */
-private const val HELP_SEEN_PREFERENCES_NAME = "help_seen"
+internal const val HELP_SEEN_PREFERENCES_NAME = "help_seen"
 
 /**
  * [HelpSeenRepository] kept in the app's preferences on this device: one boolean per account and

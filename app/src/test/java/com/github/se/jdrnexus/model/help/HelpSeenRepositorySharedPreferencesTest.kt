@@ -9,6 +9,7 @@ import com.github.se.jdrnexus.utils.FakeAuthRepository
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -82,8 +83,8 @@ class HelpSeenRepositorySharedPreferencesTest {
     authRepository.currentUser.value = null
     repository().markSeen(TOPIC)
 
-    val preferences = context.getSharedPreferences("help_seen", Context.MODE_PRIVATE)
-    assertTrue(preferences.all.isEmpty())
+    val preferences = context.getSharedPreferences(HELP_SEEN_PREFERENCES_NAME, Context.MODE_PRIVATE)
+    assertEquals(emptyMap<String, Any?>(), preferences.all)
   }
 
   private fun TestScope.repository() =
