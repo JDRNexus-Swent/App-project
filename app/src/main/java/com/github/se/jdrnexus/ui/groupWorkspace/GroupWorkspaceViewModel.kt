@@ -473,12 +473,11 @@ class GroupWorkspaceViewModel(
         val uid = requireUid()
 
         _uiState.update { it.copy(currentUserId = uid) }
+        // Opening a folder reads the group once to check it; the first contents reuse that read.
+        var pendingFirstVisibility: ((JDRFile) -> Boolean)? =
+            if (folderId.isEmpty()) null else visibilityFor(uid)
         val folderName =
-            if (folderId.isEmpty()) {
-              ""
-            } else {
-              requireAccessibleFolder(folderId, visibilityFor(uid)).name
-            }
+            pendingFirstVisibility?.let { requireAccessibleFolder(folderId, it).name }.orEmpty()
 
         _uiState.update { it.copy(currentFolderName = folderName) }
         val effectiveFolderId = folderId.ifEmpty { groupId }
@@ -510,8 +509,10 @@ class GroupWorkspaceViewModel(
           }
 
           try {
-            // One read of the group decides the folder and every item it shows.
-            val canSee = visibilityFor(uid)
+            // One read of the group decides the folder and every item it shows; the first
+            // contents reuse the read made above.
+            val canSee = pendingFirstVisibility ?: visibilityFor(uid)
+            pendingFirstVisibility = null
             // Revalidate the selected folder when its contents or metadata change.
             if (folderId.isNotEmpty()) {
               requireAccessibleFolder(folderId, canSee)
