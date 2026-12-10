@@ -429,21 +429,17 @@ class GameManagementScreenTest {
   }
 
   @Test
-  fun notificationBellShowsUnreadCountAndReportsTaps() {
-    var notificationClicks = 0
+  fun notificationBellShowsUnreadCount() {
     setContent(
         uiState = stateFor(),
         unreadNotificationCount = UNREAD_NOTIFICATIONS,
-        onNotificationsClick = { notificationClicks++ },
+        onNotificationsClick = {},
     )
 
     composeTestRule
         .onNodeWithTag(C.Tag.notification_unread_badge, useUnmergedTree = true)
         .onChild()
         .assertTextEquals(UNREAD_NOTIFICATIONS.toString())
-    composeTestRule.onNodeWithTag(C.Tag.notification_bell).performClick()
-
-    assertEquals(1, notificationClicks)
   }
 
   @Test

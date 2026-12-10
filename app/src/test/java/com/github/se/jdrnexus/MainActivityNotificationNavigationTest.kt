@@ -129,13 +129,24 @@ class MainActivityNotificationNavigationTest {
   }
 
   @Test
-  fun campaignsBellOpensNotificationsAndBackReturnsToCampaigns() {
-    markCampaignsHelpSeen()
-    showApp(FakeNotificationViewModel(loadedNotifications(testNotification(ID))))
-    composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
-    waitForTag(C.Tag.game_management_create_group)
-
+  fun campaignsBadgeFollowsNotificationsArrivingWhileCampaignsIsShown() {
+    val viewModel = FakeNotificationViewModel(loadedNotifications(testNotification(ID)))
+    showCampaigns(viewModel)
     assertBadge("1")
+
+    // The repository pushes a new unread notification while the user stays on Campaigns.
+    viewModel.notificationUiState.update { state ->
+      state.copy(notifications = state.notifications + testNotification(OTHER_ID))
+    }
+
+    composeTestRule.waitForIdle()
+    assertBadge("2")
+  }
+
+  @Test
+  fun campaignsBellOpensNotificationsAndBackReturnsToCampaigns() {
+    showCampaigns(FakeNotificationViewModel(loadedNotifications(testNotification(ID))))
+
     composeTestRule.onNodeWithTag(C.Tag.notification_bell).performClick()
     waitForTag(C.Tag.notification_list)
     composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
@@ -238,6 +249,14 @@ class MainActivityNotificationNavigationTest {
   private fun markCampaignsHelpSeen() = runBlocking {
     HelpSeenRepositorySharedPreferences(ApplicationProvider.getApplicationContext())
         .markSeen(CAMPAIGNS_HELP_TOPIC)
+  }
+
+  /** Starts the app on Home, as [showApp] does, then opens Campaigns from the bottom bar. */
+  private fun showCampaigns(notificationViewModel: FakeNotificationViewModel) {
+    markCampaignsHelpSeen()
+    showApp(notificationViewModel)
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
+    waitForTag(C.Tag.game_management_create_group)
   }
 
   private fun openNotifications(viewModel: FakeNotificationViewModel) {
