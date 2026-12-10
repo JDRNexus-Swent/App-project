@@ -54,9 +54,9 @@ import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.DialogFrame
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
-import com.github.se.jdrnexus.ui.components.appFieldColors
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.RoleBadge
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementFieldColors
 
 /**
  * Shows the members of a campaign group and, for its Game Master, the buttons that remove a player
@@ -440,15 +440,7 @@ private fun DescriptionDialog(
                 color = colors.secondaryText,
             )
           },
-          colors =
-              appFieldColors(
-                  container = colors.raised,
-                  disabledContainer = colors.raised,
-                  border = colors.outline,
-                  focusedBorder = colors.accent,
-                  text = colors.text,
-                  cursor = colors.accent,
-              ),
+          colors = gameManagementFieldColors(colors),
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.group_management_description_field),
       )
       if (saveFailed) {

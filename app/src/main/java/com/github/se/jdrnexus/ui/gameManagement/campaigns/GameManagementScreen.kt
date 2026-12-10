@@ -51,6 +51,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -118,6 +119,18 @@ internal data class GameManagementColors(
     val bannerText: Color,
     val bannerColors: List<Color>,
 )
+
+/** Shared outlined field colours for Campaigns dialogs. */
+@Composable
+internal fun gameManagementFieldColors(colors: GameManagementColors): TextFieldColors =
+    appFieldColors(
+        container = colors.raised,
+        disabledContainer = colors.raised,
+        border = colors.outline,
+        focusedBorder = colors.accent,
+        text = colors.text,
+        cursor = colors.accent,
+    )
 
 /** Reads [GameManagementColors] from the current app theme. */
 @Composable
@@ -1157,15 +1170,7 @@ private fun CreateGroupDialog(
   val nameIsEmpty = uiState.groupName.isBlank()
   val showRequiredError = nameTouched && nameIsEmpty
   val isFailure = uiState.createError != null && !nameIsEmpty
-  val fieldColors =
-      appFieldColors(
-          container = colors.raised,
-          disabledContainer = colors.raised,
-          border = colors.outline,
-          focusedBorder = colors.accent,
-          text = colors.text,
-          cursor = colors.accent,
-      )
+  val fieldColors = gameManagementFieldColors(colors)
   val dialogContent: @Composable () -> Unit = {
     Column(
         modifier =

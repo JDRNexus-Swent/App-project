@@ -64,11 +64,11 @@ import com.github.se.jdrnexus.model.group.InvitationError
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DialogFrame
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
-import com.github.se.jdrnexus.ui.components.appFieldColors
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementColors
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.InvitationState
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.JoinState
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementFieldColors
 import kotlinx.coroutines.launch
 
 /** The text shown to the user for each invitation failure. */
@@ -333,15 +333,7 @@ internal fun JoinGroupDialog(
                 autoCorrectEnabled = false,
                 keyboardType = KeyboardType.Ascii,
             ),
-        colors =
-            appFieldColors(
-                container = colors.raised,
-                disabledContainer = colors.raised,
-                border = colors.outline,
-                focusedBorder = colors.accent,
-                text = colors.text,
-                cursor = colors.accent,
-            ),
+        colors = gameManagementFieldColors(colors),
         modifier = Modifier.fillMaxWidth().testTag(C.Tag.join_code_field),
     )
     val shownError = error?.withoutOfflineHint(isOnline)

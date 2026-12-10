@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.components
 
 import androidx.compose.foundation.Canvas
@@ -92,7 +93,7 @@ fun DivideWithDiamonds(color: Color, modifier: Modifier = Modifier) {
 }
 
 /**
- * Colours of every outlined text field in the app, so they all come from one place.
+ * Shared colours for the outlined fields with custom styling.
  *
  * The defaults are the look of the sign-in, sign-up and workspace fields; other screens pass their
  * own values. A colour left [Color.Unspecified] keeps Material's default for it.
