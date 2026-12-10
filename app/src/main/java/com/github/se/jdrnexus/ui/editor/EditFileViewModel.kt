@@ -391,6 +391,8 @@ class EditFileViewModel(
             DocumentType.IMAGE -> return reportError(EditFileError.FOLDER_ERROR)
           }
         } catch (e: JDRFileCodecException) {
+          // Defensive: validation above rejects every value the codec refuses, so this should not
+          // happen.
           return reportError(EditFileError.SERIALIZATION_FAILED)
         } catch (e: Exception) {
           return reportError(EditFileError.SAVE_ERROR)
@@ -425,14 +427,6 @@ class EditFileViewModel(
         }
       } catch (e: CancellationException) {
         throw e
-      } catch (e: JDRFileCodecException) {
-        _uiState.update {
-          it.copy(
-              isSaving = false,
-              isSaved = false,
-              error = EditFileError.SERIALIZATION_FAILED,
-          )
-        }
       } catch (e: Exception) {
         _uiState.update {
           it.copy(
@@ -563,8 +557,7 @@ class EditFileViewModel(
             put(EditFileField.CharacterMaxHp, EditFileError.MAX_HP_ERROR)
           }
           // A negative current HP keeps its own error even when the max is lower still, so fixing
-          // the
-          // max does not reveal a second error on a current HP the user did not change.
+          // the max does not reveal a second error on a current HP the user did not change.
           if (character.hp.current < 0) {
             put(EditFileField.CharacterCurrentHp, EditFileError.CURRENT_HP_ERROR)
           } else if (character.hp.current > character.hp.max) {

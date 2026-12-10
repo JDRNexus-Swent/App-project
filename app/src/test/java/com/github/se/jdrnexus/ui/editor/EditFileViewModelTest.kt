@@ -6,6 +6,7 @@ package com.github.se.jdrnexus.ui.editor
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
+import com.github.se.jdrnexus.model.connectivity.OfflineException
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.sheet.CharacterAction
@@ -941,6 +942,30 @@ class EditFileViewModelTest {
     assertEquals(EditFileError.SAVE_ERROR, failing.uiState.value.error)
     assertFalse(failing.uiState.value.isSaved)
     assertFalse(failing.uiState.value.isSaving)
+  }
+
+  @Test
+  fun loadReportsOfflineWhenTheRepositoryNeedsAConnection() = runTest {
+    val viewModel = EditFileViewModel(FakeRepository(loreFile, getFailure = OfflineException()))
+
+    viewModel.loadFile(loreFile.id)
+    runCurrent()
+
+    assertEquals(EditFileError.OFFLINE, viewModel.uiState.value.error)
+    assertFalse(viewModel.uiState.value.isLoading)
+  }
+
+  @Test
+  fun saveReportsOfflineWhenTheRepositoryNeedsAConnection() = runTest {
+    val repo = FakeRepository(loreFile, updateFailure = OfflineException())
+    val viewModel = loadedViewModel(loreFile, repo)
+    viewModel.updateLoreTitle("Valid title")
+
+    viewModel.saveJDRfile()
+    runCurrent()
+
+    assertEquals(EditFileError.OFFLINE, viewModel.uiState.value.error)
+    assertFalse(viewModel.uiState.value.isSaving)
   }
 
   @Test
