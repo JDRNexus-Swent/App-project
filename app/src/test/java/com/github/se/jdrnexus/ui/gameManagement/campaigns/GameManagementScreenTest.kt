@@ -23,6 +23,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -561,6 +562,27 @@ class GameManagementScreenTest {
   }
 
   @Test
+  fun notificationBellShowsUnreadCount() {
+    setContent(
+        uiState = stateFor(),
+        unreadNotificationCount = UNREAD_NOTIFICATIONS,
+        onNotificationsClick = {},
+    )
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.notification_unread_badge, useUnmergedTree = true)
+        .onChild()
+        .assertTextEquals(UNREAD_NOTIFICATIONS.toString())
+  }
+
+  @Test
+  fun notificationBellIsHiddenWithoutNotificationCallback() {
+    setContent(uiState = stateFor())
+
+    composeTestRule.onAllNodesWithTag(C.Tag.notification_bell).assertCountEquals(0)
+  }
+
+  @Test
   fun helpSheetIsHiddenWhileShowHelpIsFalse() {
     setContent(uiState = stateFor(), showHelp = false)
 
@@ -869,6 +891,8 @@ class GameManagementScreenTest {
       isOnline: MutableState<Boolean> = mutableStateOf(true),
       onProfileClick: (() -> Unit)? = null,
       profilePictureUrl: String = "",
+      unreadNotificationCount: Int = 0,
+      onNotificationsClick: (() -> Unit)? = null,
       onShowGroupDetails: (String) -> Unit = {},
       onDismissGroupDetails: () -> Unit = {},
       focusGroupId: String? = null,
@@ -914,6 +938,8 @@ class GameManagementScreenTest {
             onHelpClick = onHelpClick,
             onProfileClick = onProfileClick,
             profilePictureUrl = profilePictureUrl,
+            unreadNotificationCount = unreadNotificationCount,
+            onNotificationsClick = onNotificationsClick,
             renderDialogsAsWindow = false,
             focusGroupId = focusGroupId,
         )
@@ -943,6 +969,9 @@ class GameManagementScreenTest {
       )
 
   private companion object {
+    /** Unread notifications passed to the screen, shown on the bell's badge. */
+    const val UNREAD_NOTIFICATIONS = 2
+
     /** One frame of the paused test clock, in milliseconds. */
     const val FRAME_MILLIS = 100L
 
