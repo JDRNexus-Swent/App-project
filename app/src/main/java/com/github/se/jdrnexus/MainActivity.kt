@@ -55,19 +55,19 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.work.WorkManager
 import com.github.se.jdrnexus.model.authentication.AuthRepository
-import com.github.se.jdrnexus.model.authentication.AuthRepositoryFirebase
+import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepositoryProvider
 import com.github.se.jdrnexus.model.dice.DiceLogic
 import com.github.se.jdrnexus.model.dice.DiceRepository
-import com.github.se.jdrnexus.model.dice.DiceRepositoryFirestore
+import com.github.se.jdrnexus.model.dice.DiceRepositoryProvider
 import com.github.se.jdrnexus.model.game.GameSessionRepository
-import com.github.se.jdrnexus.model.game.GameSessionRepositoryFirestore
+import com.github.se.jdrnexus.model.game.GameSessionRepositoryProvider
 import com.github.se.jdrnexus.model.group.GroupRepository
-import com.github.se.jdrnexus.model.group.GroupRepositoryFirestore
+import com.github.se.jdrnexus.model.group.GroupRepositoryProvider
 import com.github.se.jdrnexus.model.group.RecentGroupsRepository
-import com.github.se.jdrnexus.model.group.RecentGroupsRepositorySharedPreferences
-import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
+import com.github.se.jdrnexus.model.group.RecentGroupsRepositoryProvider
+import com.github.se.jdrnexus.model.help.HelpSeenRepositoryProvider
 import com.github.se.jdrnexus.model.image.ImageRepository
 import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
@@ -146,7 +146,6 @@ import com.github.se.jdrnexus.ui.soundboard.SoundboardScreen
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModel
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModelInterface
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
-import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -367,22 +366,11 @@ fun JDRNexusApp(
     onGroupOpened: () -> Unit = {},
 ) {
   val activeAuthViewModel = authViewModel ?: viewModel(factory = AuthViewModel.Factory)
-  val activeAuthRepository = authRepository ?: AuthRepositoryFirebase()
-  val activeGroupRepository =
-      groupRepository ?: GroupRepositoryFirestore(FirebaseFirestore.getInstance())
+  val activeAuthRepository = authRepository ?: AuthRepositoryProvider.repository
+  val activeGroupRepository = groupRepository ?: GroupRepositoryProvider.repository
   val activeWorkspaceRepository = workspaceRepository ?: WorkspaceRepositoryProvider.repository
   val activePlannedSessionRepository =
       plannedSessionRepository ?: PlannedSessionRepositoryProvider.repository
-  fun campaignSessionRepository(): GameSessionRepository {
-    gameSessionRepository?.let {
-      return it
-    }
-    val firestore = FirebaseFirestore.getInstance()
-    return GameSessionRepositoryFirestore(
-        firestore,
-        DiceRepositoryFirestore(firestore, activeAuthRepository),
-    )
-  }
 
   val context = LocalContext.current
   val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -394,8 +382,7 @@ fun JDRNexusApp(
       connectivityRepository
           ?: remember(context) { ConnectivityRepositoryProvider.repository(context) }
   val activeRecentGroupsRepository =
-      recentGroupsRepository
-          ?: remember(context) { RecentGroupsRepositorySharedPreferences(context) }
+      recentGroupsRepository ?: RecentGroupsRepositoryProvider.repository
   // Factory of the GameManagementViewModel that Home and Campaigns each create when no
   // gameManagementViewModel is injected.
   val gameManagementViewModelFactory = viewModelFactory {
@@ -741,12 +728,7 @@ fun JDRNexusApp(
                   factory =
                       DiceViewModelFactory(
                           diceLogic = DiceLogic(),
-                          diceRepository =
-                              diceRepository
-                                  ?: DiceRepositoryFirestore(
-                                      FirebaseFirestore.getInstance(),
-                                      activeAuthRepository,
-                                  ),
+                          diceRepository = diceRepository ?: DiceRepositoryProvider.repository,
                           groupId = groupId,
                           connectivityRepository = activeConnectivityRepository,
                           initialModifier = initialModifier,
@@ -784,7 +766,7 @@ fun JDRNexusApp(
 
           GameManagementScreen(
               gameManagementViewModel = activeGameManagementViewModel,
-              helpViewModel = helpViewModel(CAMPAIGNS_HELP_TOPIC, activeAuthRepository),
+              helpViewModel = helpViewModel(CAMPAIGNS_HELP_TOPIC, authRepository),
               focusGroupId = backStackEntry.arguments?.getString(CampaignsRoute.groupIdArgument),
               profilePictureUrl = rememberProfilePictureUrl(activeProfilePictureViewModel),
               onEnterWorkspace = { groupId ->
@@ -877,7 +859,8 @@ fun JDRNexusApp(
                       viewModelFactory {
                         initializer {
                           GameViewModelGMViewModel(
-                              sessionRepository = campaignSessionRepository(),
+                              sessionRepository =
+                                  gameSessionRepository ?: GameSessionRepositoryProvider.repository,
                               workspaceRepository = activeWorkspaceRepository,
                               groupRepository = activeGroupRepository,
                               groupId = groupId,
@@ -918,7 +901,8 @@ fun JDRNexusApp(
                               workspaceRepository = activeWorkspaceRepository,
                               groupRepository = activeGroupRepository,
                               authRepository = activeAuthRepository,
-                              sessionRepository = campaignSessionRepository(),
+                              sessionRepository =
+                                  gameSessionRepository ?: GameSessionRepositoryProvider.repository,
                           )
                         }
                       }
@@ -951,7 +935,6 @@ fun JDRNexusApp(
               gwViewModel = groupWorkspaceViewModel,
               groupId = groupId,
               groupName = uiState.groupName,
-              personalItems = uiState.personalFiles,
               onBack = { navController.popBackStack() },
               onItemClicked = { file, _ -> openDocument(file, groupId) },
               onFileCreated = { file -> openDocument(file, groupId) },
@@ -1041,7 +1024,7 @@ fun JDRNexusApp(
                               connectivityRepository = activeConnectivityRepository,
                           )
                   ),
-              helpViewModel = helpViewModel(MAP_HELP_TOPIC, activeAuthRepository),
+              helpViewModel = helpViewModel(MAP_HELP_TOPIC, authRepository),
               onTabSelected = navigation::navigateToTab,
           )
         }
@@ -1202,18 +1185,17 @@ private fun NavHostController.showSignInAfterSessionEnded(route: String) {
 
 /**
  * Returns the ViewModel of the help [topic] for the calling screen, owned by that screen's back
- * stack entry. The help opens by itself on the first visit of the account [authRepository] reports.
+ * stack entry. An injected [authRepository] also supplies the account for help preferences.
  */
 @Composable
-private fun helpViewModel(topic: String, authRepository: AuthRepository): HelpViewModel =
-    viewModel(
-        factory =
-            HelpViewModel.factory(
-                topic = topic,
-                repository =
-                    HelpSeenRepositorySharedPreferences(LocalContext.current, authRepository),
-            )
-    )
+private fun helpViewModel(topic: String, authRepository: AuthRepository?): HelpViewModel {
+  val repository =
+      remember(authRepository) {
+        authRepository?.let(HelpSeenRepositoryProvider::forAuthRepository)
+            ?: HelpSeenRepositoryProvider.repository
+      }
+  return viewModel(factory = HelpViewModel.factory(topic, repository))
+}
 
 @Preview(showBackground = true)
 @Composable
