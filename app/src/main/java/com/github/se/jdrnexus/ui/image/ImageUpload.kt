@@ -31,6 +31,7 @@ import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DialogFrame
+import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.pickedImageName
 import com.github.se.jdrnexus.ui.components.rememberImagePicker
 import com.github.se.jdrnexus.ui.components.workspaceFieldColors
@@ -59,12 +60,15 @@ val ImageError.messageRes: Int
  * with the picture and the trimmed name, or "Image" when it is blank; Cancel, the close button,
  * back or a tap outside upload nothing. The dialog and its text survive a configuration change.
  *
- * @param renderDialogAsWindow Whether the name dialog opens in its own window; tests render it
+ * @param renderDialogsAsWindow Whether the name dialog opens in its own window; tests render it
  *   inline, as Robolectric never settles a text field in a dialog window.
+ * @param isOnline Whether the upload can reach the server. While it is false, Upload is disabled
+ *   and the dialog says a connection is needed; the name typed so far is kept.
  */
 @Composable
 fun rememberImageFilePicker(
-    renderDialogAsWindow: Boolean = true,
+    renderDialogsAsWindow: Boolean,
+    isOnline: Boolean = true,
     onPicked: (image: Uri, name: String) -> Unit,
 ): () -> Unit {
   val contentResolver = LocalContext.current.contentResolver
@@ -80,7 +84,8 @@ fun rememberImageFilePicker(
     ImageNameDialog(
         name = name,
         onNameChange = { name = it },
-        renderAsWindow = renderDialogAsWindow,
+        renderAsWindow = renderDialogsAsWindow,
+        isOnline = isOnline,
         onUpload = {
           picture = null
           onPicked(image, name.trim().ifEmpty { defaultName })
@@ -91,12 +96,16 @@ fun rememberImageFilePicker(
   return pick
 }
 
-/** The dialog of [rememberImageFilePicker] that asks for a picture's [name] before its upload. */
+/**
+ * The dialog of [rememberImageFilePicker] that asks for a picture's [name] before its upload, which
+ * needs the server: Upload is disabled while [isOnline] is false.
+ */
 @Composable
 private fun ImageNameDialog(
     name: String,
     onNameChange: (String) -> Unit,
     renderAsWindow: Boolean,
+    isOnline: Boolean,
     onUpload: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -115,8 +124,10 @@ private fun ImageNameDialog(
         colors = workspaceFieldColors(),
         modifier = Modifier.fillMaxWidth().testTag(C.Tag.image_name_input),
     )
+    NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.image_name_needs_connection)
     Button(
         onClick = onUpload,
+        enabled = isOnline,
         modifier = Modifier.fillMaxWidth().testTag(C.Tag.image_name_upload),
     ) {
       Text(stringResource(R.string.image_name_dialog_upload))

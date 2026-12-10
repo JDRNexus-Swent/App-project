@@ -28,6 +28,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.image.ImageError
+import com.github.se.jdrnexus.model.soundboard.FakeAudioProvider
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.utils.RecordingPickerOwner
 import com.github.se.jdrnexus.utils.answerLastPick
@@ -35,6 +36,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 
 /** Tests of the shared image-upload pieces in `ImageUpload.kt`. */
 @RunWith(AndroidJUnit4::class)
@@ -135,6 +137,21 @@ class ImageUploadTest {
   }
 
   @Test
+  fun theFieldStartsWithThePictureNameWithoutItsExtension() {
+    val provider = Robolectric.setupContentProvider(FakeAudioProvider::class.java, NAMED_AUTHORITY)
+    provider.files["7"] = FakeAudioProvider.Served("Harbour map.png", "image/png", ByteArray(1))
+    val named = Uri.parse("content://$NAMED_AUTHORITY/7")
+    val picked = showFilePicker()
+
+    composeTestRule.onNodeWithTag(PICK).performClick()
+    composeTestRule.runOnIdle { filePicker.answerLastPick(named) }
+
+    composeTestRule.onNodeWithTag(C.Tag.image_name_input).assertTextEquals(nameLabel, "Harbour map")
+    composeTestRule.onNodeWithTag(C.Tag.image_name_upload).performClick()
+    assertEquals(listOf(named to "Harbour map"), picked)
+  }
+
+  @Test
   fun anEmptyNameUploadsThePictureAsImage() {
     val picked = showFilePicker()
 
@@ -194,7 +211,7 @@ class ImageUploadTest {
   ) {
     CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
       val pick =
-          rememberImageFilePicker(renderDialogAsWindow = false) { image, name ->
+          rememberImageFilePicker(renderDialogsAsWindow = false) { image, name ->
             picked += image to name
           }
       Button(onClick = pick, modifier = Modifier.testTag(PICK)) { Text("Pick") }
@@ -222,6 +239,8 @@ class ImageUploadTest {
   private companion object {
     const val PICK = "pick"
     val PICTURE: Uri = Uri.parse("content://media/picker/0/42")
+    // Authority of a provider that names its pictures, as a file manager does.
+    const val NAMED_AUTHORITY = "com.github.se.jdrnexus.test.pictures"
     // SnackbarDuration.Short lasts 4 seconds.
     const val SNACKBAR_SHORT_MS = 4_500L
   }

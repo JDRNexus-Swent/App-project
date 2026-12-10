@@ -157,6 +157,7 @@ object C {
     const val image_name_input = "image_name_input"
     const val image_name_upload = "image_name_upload"
     const val image_name_cancel = "image_name_cancel"
+    const val image_name_needs_connection = "image_name_needs_connection"
     const val image_viewer_loading = "image_viewer_loading"
     const val image_viewer_picture = "image_viewer_picture"
     const val image_viewer_error = "image_viewer_error"

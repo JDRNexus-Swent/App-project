@@ -160,7 +160,7 @@ fun GroupWorkspaceScreen(
       onShown = gwViewModel::clearImageUploadError,
   )
   val pickImage =
-      rememberImageFilePicker(renderDialogsAsWindow) { image, name ->
+      rememberImageFilePicker(renderDialogsAsWindow, isOnline) { image, name ->
         gwViewModel.uploadImage(image, name)
       }
 
