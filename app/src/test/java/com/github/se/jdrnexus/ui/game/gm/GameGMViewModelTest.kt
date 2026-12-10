@@ -653,7 +653,7 @@ class GameGMViewModelTest {
     val viewModel = createViewModel()
     advanceUntilIdle()
 
-    assertEquals(GameSessionError.ACTIVITY_LOAD_ERROR, viewModel.uiState.value.error)
+    assertEquals(GameSessionError.ACTIVITY_SYNC_ERROR, viewModel.uiState.value.error)
     assertTrue(viewModel.uiState.value.activityFeedFailed)
     assertFalse(viewModel.uiState.value.isLoading)
   }

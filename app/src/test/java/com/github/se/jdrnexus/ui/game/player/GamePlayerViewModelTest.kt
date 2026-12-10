@@ -735,7 +735,7 @@ class GamePlayerViewModelTest {
     val viewModel = createViewModel(workspace)
     viewModel.loadSession(group.id)
     advanceUntilIdle()
-    assertEquals(GamePlayerError.SAVE_ERROR, viewModel.uiState.value.error)
+    assertEquals(GamePlayerError.LOAD_ERROR, viewModel.uiState.value.error)
 
     workspace.failure = null
     viewModel.loadSession(group.id)
