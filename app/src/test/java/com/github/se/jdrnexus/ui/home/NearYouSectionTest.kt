@@ -1,3 +1,4 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.home
@@ -6,10 +7,14 @@ import android.Manifest
 import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -97,7 +102,7 @@ class NearYouSectionTest {
     show(NearYouState.Loaded(emptyList()))
 
     assertOnlyShown(C.Tag.near_you_empty)
-    composeTestRule.onNodeWithText("No adventures within 5 km").assertIsDisplayed()
+    composeTestRule.onNodeWithText("No adventures within 10 km").assertIsDisplayed()
   }
 
   @Test
@@ -108,6 +113,40 @@ class NearYouSectionTest {
     composeTestRule.onNodeWithTag(C.Tag.near_you_open_map).performClick()
 
     assertEquals(1, mapOpened)
+  }
+
+  @Test
+  fun everyStateShowsOneSeeMoreButtonThatOpensTheMap() {
+    val states =
+        listOf(
+            NearYouState.Loading,
+            NearYouState.Loaded(listOf(NearYouAdventure("a", "Dragon Keep", "Morgane", 1.0))),
+            NearYouState.Loaded(emptyList()),
+            NearYouState.LocationOff,
+            NearYouState.Offline,
+            NearYouState.Error(NearYouError.LOAD_FAILED),
+        )
+    var shown by mutableStateOf<NearYouState>(NearYouState.Loading)
+    composeTestRule.mainClock.autoAdvance = false
+    composeTestRule.setContent {
+      SampleAppTheme {
+        NearYouSection(
+            state = shown,
+            onLocationPermissionChecked = {},
+            onOpenMap = { mapOpened++ },
+            onRetry = {},
+        )
+      }
+    }
+
+    states.forEachIndexed { index, state ->
+      shown = state
+      composeTestRule.mainClock.advanceTimeByFrame()
+      composeTestRule.onAllNodesWithTag(C.Tag.near_you_open_map).assertCountEquals(1)
+      composeTestRule.onNodeWithTag(C.Tag.near_you_open_map).assertTextEquals("See more")
+      composeTestRule.onNodeWithTag(C.Tag.near_you_open_map).performClick()
+      assertEquals("$state", index + 1, mapOpened)
+    }
   }
 
   @Test

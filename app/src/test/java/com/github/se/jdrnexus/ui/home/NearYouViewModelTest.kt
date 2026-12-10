@@ -1,3 +1,4 @@
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.home
 
@@ -92,8 +93,9 @@ class NearYouViewModelTest {
   }
 
   @Test
-  fun gameAtExactlyFiveKmIsKeptAndOneJustBeyondIsDropped() = runTest {
-    val viewModel = viewModel(FakeMapRepository(listOf(game("edge", 5.0), game("beyond", 5.0001))))
+  fun gameAtExactlyTenKmIsKeptAndOneJustBeyondIsDropped() = runTest {
+    val viewModel =
+        viewModel(FakeMapRepository(listOf(game("edge", 10.0), game("beyond", 10.0001))))
     grantAndLoad(viewModel)
 
     assertEquals(listOf("edge"), viewModel.ids())
@@ -101,11 +103,11 @@ class NearYouViewModelTest {
 
   @Test
   fun onlyFarGamesGiveAnEmptyListWhereANearOneGivesARow() = runTest {
-    val withNear = viewModel(FakeMapRepository(listOf(game("near", 1.0), game("far", 7.0))))
+    val withNear = viewModel(FakeMapRepository(listOf(game("near", 1.0), game("far", 12.0))))
     grantAndLoad(withNear)
     assertEquals(listOf("near"), withNear.ids())
 
-    val onlyFar = viewModel(FakeMapRepository(listOf(game("far", 7.0), game("farther", 30.0))))
+    val onlyFar = viewModel(FakeMapRepository(listOf(game("far", 12.0), game("farther", 30.0))))
     grantAndLoad(onlyFar)
 
     assertEquals(NearYouState.Loaded(emptyList()), onlyFar.uiState.value)
