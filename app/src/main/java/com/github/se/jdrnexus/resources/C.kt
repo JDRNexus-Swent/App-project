@@ -477,6 +477,7 @@ object C {
     fun gameGmRestore(key: String) = "game_gm_restore_$key"
 
     const val group_management_loading = "group_management_loading"
+    const val group_management_working = "group_management_working"
     const val group_management_error = "group_management_error"
     const val group_management_delete = "group_management_delete"
     const val group_management_leave = "group_management_leave"

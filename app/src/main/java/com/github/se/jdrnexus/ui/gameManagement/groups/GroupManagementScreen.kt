@@ -2,6 +2,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.groups
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -61,11 +62,12 @@ import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
  * or delete the group, each behind a confirmation dialog, and the one that edits the group's
  * description in a dialog; a player gets a button to leave the group instead, also behind a
  * confirmation. All of them need the server: offline they are disabled, and a "Needs a connection"
- * line explains why.
+ * line explains why. While an action runs, a progress indicator shows it, and back and the tabs do
+ * nothing: leaving the screen would cancel the request, or hide its failure.
  *
  * @param viewModel Provides the members, runs the removal, the departure and the deletion, holds
  *   and saves the description being edited, and retries a failed load.
- * @param onBack Called by the top bar's back button.
+ * @param onBack Called by the top bar's back button when no action is running.
  * @param onGroupDeleted Called once the group no longer exists or the user has left it, to leave
  *   the screen.
  * @param onTabSelected Called with the label of the bottom bar tab the user selects.
@@ -89,21 +91,32 @@ fun GroupManagementScreen(
   var confirmLeave by rememberSaveable { mutableStateOf(false) }
   val isGone = state.isGroupDeleted || state.hasLeft
   LaunchedEffect(isGone) { if (isGone) onGroupDeleted() }
+  // Consumes system back while an action runs; otherwise the navigation handles it.
+  BackHandler(enabled = state.isWorking) {}
 
   Scaffold(
       topBar = {
         val title =
             if (state.canManage) R.string.group_management_title else R.string.group_members_title
-        AppTopBar(stringResource(title), onBack = onBack)
+        AppTopBar(stringResource(title), onBack = { if (!state.isWorking) onBack() })
       },
-      bottomBar = { ScreenBottomBar(selectedTab = "Campaigns", onTabSelected = onTabSelected) },
+      bottomBar = {
+        ScreenBottomBar(
+            selectedTab = "Campaigns",
+            onTabSelected = onTabSelected,
+            enabled = !state.isWorking,
+        )
+      },
   ) { padding ->
     // The header stays in place; only the member list scrolls.
     Column(
         modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
+      Row(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+      ) {
         Column(Modifier.weight(1f)) {
           Text(state.groupName, style = MaterialTheme.typography.titleLarge)
           // A group always has its Game Master: no members means they are not known yet.
@@ -111,6 +124,12 @@ fun GroupManagementScreen(
             val count = state.members.size
             Text(pluralStringResource(R.plurals.group_management_member_count, count, count))
           }
+        }
+        if (state.isWorking) {
+          CircularProgressIndicator(
+              Modifier.size(18.dp).testTag(C.Tag.group_management_working),
+              strokeWidth = 2.dp,
+          )
         }
         if (state.canManage) {
           DestructiveButton(

@@ -2,6 +2,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.groups
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
@@ -235,6 +237,29 @@ class GroupManagementScreenTest {
   }
 
   @Test
+  fun theScreenCannotBeLeftWhileAnActionRuns() {
+    viewModel.uiState.value = managed.copy(isWorking = true)
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_working).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+    Espresso.pressBack()
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
+    assertEquals(0, backs)
+    assertEquals(emptyList<String>(), tabs)
+
+    viewModel.uiState.value = managed
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onAllNodesWithTag(C.Tag.group_management_working).assertCountEquals(0)
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+    Espresso.pressBack()
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
+    assertEquals(2, backs)
+    assertEquals(listOf("Home"), tabs)
+  }
+
+  @Test
   fun offlineTheGameMasterCannotRemoveOrDeleteAndIsToldWhy() {
     viewModel.isOnline.value = false
     setContent()
@@ -447,6 +472,8 @@ class GroupManagementScreenTest {
 
   @Composable
   private fun Screen() {
+    // Stands for the navigation, which gets the system back that the screen does not consume.
+    BackHandler { backs++ }
     SampleAppTheme(darkTheme = false) {
       GroupManagementScreen(
           viewModel = viewModel,
