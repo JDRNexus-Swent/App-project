@@ -683,8 +683,9 @@ class GroupWorkspaceScreenTest {
 
   /**
    * Shows the whole [GroupWorkspaceScreen] of the group [GROUP_NAME], whose Game Master is the
-   * signed-in [USER_ID], holding [items] or the content of [repository]. [connectivity] drives both
-   * the ViewModel and [LocalIsOnline], as `JDRNexusApp` does. [personalItems] are the user's Files.
+   * signed-in [USER_ID], holding [items]. When a [repository] is passed, its content is shown
+   * instead and [items] are ignored. [connectivity] drives both the ViewModel and [LocalIsOnline],
+   * as `JDRNexusApp` does. [personalItems] are the user's Files.
    */
   private fun showWorkspace(
       vararg items: JDRFile,
