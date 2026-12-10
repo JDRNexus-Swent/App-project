@@ -7,15 +7,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -24,8 +30,10 @@ import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.DialogFrame
 import com.github.se.jdrnexus.ui.components.pickedImageName
 import com.github.se.jdrnexus.ui.components.rememberImagePicker
+import com.github.se.jdrnexus.ui.components.workspaceFieldColors
 import kotlin.math.roundToInt
 
 /** Text shown to the user when an image upload fails with this error. */
@@ -45,16 +53,80 @@ val ImageError.messageRes: Int
       }
 
 /**
- * Remembers the photo picker used to add an image file. [onPicked] receives the chosen picture and
- * the name of its file, which is its display name without its image extension, or "Image" when
- * unknown.
+ * Remembers the photo picker used to add an image file. Once a picture is chosen, a dialog asks for
+ * its name, prefilled with the picture's display name without its image extension, or empty when
+ * the picker gives none (the Android photo picker only gives a media id). Upload calls [onPicked]
+ * with the picture and the trimmed name, or "Image" when it is blank; Cancel, the close button,
+ * back or a tap outside upload nothing. The dialog and its text survive a configuration change.
+ *
+ * @param renderDialogAsWindow Whether the name dialog opens in its own window; tests render it
+ *   inline, as Robolectric never settles a text field in a dialog window.
  */
 @Composable
-fun rememberImageFilePicker(onPicked: (image: Uri, name: String) -> Unit): () -> Unit {
+fun rememberImageFilePicker(
+    renderDialogAsWindow: Boolean = true,
+    onPicked: (image: Uri, name: String) -> Unit,
+): () -> Unit {
   val contentResolver = LocalContext.current.contentResolver
   val defaultName = stringResource(R.string.image_default_name)
-  return rememberImagePicker { image ->
-    onPicked(image, pickedImageName(contentResolver, image, defaultName))
+  // The picture waiting for its name, while the dialog is open.
+  var picture by rememberSaveable { mutableStateOf<Uri?>(null) }
+  var name by rememberSaveable { mutableStateOf("") }
+  val pick = rememberImagePicker { image ->
+    name = pickedImageName(contentResolver, image, fallback = "")
+    picture = image
+  }
+  picture?.let { image ->
+    ImageNameDialog(
+        name = name,
+        onNameChange = { name = it },
+        renderAsWindow = renderDialogAsWindow,
+        onUpload = {
+          picture = null
+          onPicked(image, name.trim().ifEmpty { defaultName })
+        },
+        onCancel = { picture = null },
+    )
+  }
+  return pick
+}
+
+/** The dialog of [rememberImageFilePicker] that asks for a picture's [name] before its upload. */
+@Composable
+private fun ImageNameDialog(
+    name: String,
+    onNameChange: (String) -> Unit,
+    renderAsWindow: Boolean,
+    onUpload: () -> Unit,
+    onCancel: () -> Unit,
+) {
+  DialogFrame(
+      title = stringResource(R.string.image_name_dialog_title),
+      tag = C.Tag.image_name_dialog,
+      closeTag = C.Tag.image_name_close,
+      renderAsWindow = renderAsWindow,
+      onDismiss = onCancel,
+  ) {
+    OutlinedTextField(
+        value = name,
+        onValueChange = onNameChange,
+        label = { Text(stringResource(R.string.workspace_name)) },
+        singleLine = true,
+        colors = workspaceFieldColors(),
+        modifier = Modifier.fillMaxWidth().testTag(C.Tag.image_name_input),
+    )
+    Button(
+        onClick = onUpload,
+        modifier = Modifier.fillMaxWidth().testTag(C.Tag.image_name_upload),
+    ) {
+      Text(stringResource(R.string.image_name_dialog_upload))
+    }
+    TextButton(
+        onClick = onCancel,
+        modifier = Modifier.align(Alignment.CenterHorizontally).testTag(C.Tag.image_name_cancel),
+    ) {
+      Text(stringResource(R.string.workspace_cancel))
+    }
   }
 }
 

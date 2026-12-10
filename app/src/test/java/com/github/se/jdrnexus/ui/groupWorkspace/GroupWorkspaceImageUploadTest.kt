@@ -31,7 +31,7 @@ import com.github.se.jdrnexus.utils.FakeImageRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.RecordingPickerOwner
-import com.github.se.jdrnexus.utils.answerLastPick
+import com.github.se.jdrnexus.utils.pickImageAndUpload
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
@@ -260,6 +260,7 @@ class GroupWorkspaceImageUploadTest {
               groupName = GROUP_NAME,
               onBack = { backs++ },
               onTabSelected = { tabs += it },
+              renderDialogsAsWindow = false,
           )
         }
       }
@@ -278,12 +279,14 @@ class GroupWorkspaceImageUploadTest {
     composeTestRule.waitForIdle()
   }
 
-  /** Chooses "Image" in the item-creation dialog; the photo picker answers with [picked]. */
+  /**
+   * Chooses "Image" in the item-creation dialog; the photo picker answers with [picked], which is
+   * uploaded under the proposed name.
+   */
   private fun chooseImageOption(picked: Uri? = picture) {
     openCreateItemDialog()
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_image).performClick()
-    composeTestRule.runOnIdle { picker.answerLastPick(picked) }
-    composeTestRule.waitForIdle()
+    composeTestRule.pickImageAndUpload(picker, picked)
   }
 
   private companion object {

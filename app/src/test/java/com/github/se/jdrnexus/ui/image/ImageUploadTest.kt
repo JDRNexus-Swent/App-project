@@ -8,6 +8,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,10 +17,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.R
@@ -40,6 +44,8 @@ class ImageUploadTest {
   private val context = ApplicationProvider.getApplicationContext<Context>()
   private val networkMessage = context.getString(R.string.image_error_network)
   private val formatMessage = context.getString(R.string.image_error_format)
+  private val nameLabel = context.getString(R.string.workspace_name)
+  private val filePicker = RecordingPickerOwner()
 
   @Test
   fun eachErrorHasItsMessage() {
@@ -112,22 +118,87 @@ class ImageUploadTest {
   }
 
   @Test
-  fun filePickerNamesAPictureWithoutKnownNameImage() {
-    val picture = Uri.parse("content://media/picker/0/42")
-    val picker = RecordingPickerOwner()
-    val picked = mutableListOf<Pair<Uri, String>>()
-    composeTestRule.setContent {
-      CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
-        val pick = rememberImageFilePicker { image, name -> picked += image to name }
-        Button(onClick = pick, modifier = Modifier.testTag(PICK)) { Text("Pick") }
-      }
+  fun aPickedPictureIsUploadedOnlyOnceNamed() {
+    val picked = showFilePicker()
+
+    pickPicture()
+    // The picker gives no name here, so the field starts empty.
+    composeTestRule.onNodeWithTag(C.Tag.image_name_dialog).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.image_name_input).assertTextEquals(nameLabel, "")
+    assertEquals(emptyList<Pair<Uri, String>>(), picked)
+
+    composeTestRule.onNodeWithTag(C.Tag.image_name_input).performTextInput("  Harbour map ")
+    composeTestRule.onNodeWithTag(C.Tag.image_name_upload).performClick()
+
+    assertEquals(listOf(PICTURE to "Harbour map"), picked)
+    composeTestRule.onNodeWithTag(C.Tag.image_name_dialog).assertDoesNotExist()
+  }
+
+  @Test
+  fun anEmptyNameUploadsThePictureAsImage() {
+    val picked = showFilePicker()
+
+    pickPicture()
+    composeTestRule.onNodeWithTag(C.Tag.image_name_upload).performClick()
+
+    assertEquals(listOf(PICTURE to context.getString(R.string.image_default_name)), picked)
+  }
+
+  @Test
+  fun cancelOrCloseUploadsNothing() {
+    val picked = showFilePicker()
+
+    for (tag in listOf(C.Tag.image_name_cancel, C.Tag.image_name_close)) {
+      pickPicture()
+      composeTestRule.onNodeWithTag(tag).performClick()
+
+      composeTestRule.onNodeWithTag(C.Tag.image_name_dialog).assertDoesNotExist()
     }
+    assertEquals(emptyList<Pair<Uri, String>>(), picked)
+  }
 
+  @Test
+  fun theNameDialogAndItsTextSurviveRecreation() {
+    val picked = mutableListOf<Pair<Uri, String>>()
+    val restoration = StateRestorationTester(composeTestRule)
+    restoration.setContent { FilePickerButton(filePicker, picked) }
+    pickPicture()
+    composeTestRule.onNodeWithTag(C.Tag.image_name_input).performTextInput("Map")
+
+    restoration.emulateSavedInstanceStateRestore()
+
+    composeTestRule.onNodeWithTag(C.Tag.image_name_input).assertTextEquals(nameLabel, "Map")
+    composeTestRule.onNodeWithTag(C.Tag.image_name_upload).performClick()
+    assertEquals(listOf(PICTURE to "Map"), picked)
+  }
+
+  /** Shows a button opening [rememberImageFilePicker]; returns what it hands over to upload. */
+  private fun showFilePicker(): List<Pair<Uri, String>> {
+    val picked = mutableListOf<Pair<Uri, String>>()
+    composeTestRule.setContent { FilePickerButton(filePicker, picked) }
+    return picked
+  }
+
+  /** Taps the button of [FilePickerButton] and answers the picker with [PICTURE]. */
+  private fun pickPicture() {
     composeTestRule.onNodeWithTag(PICK).performClick()
-    composeTestRule.runOnIdle { picker.answerLastPick(picture) }
+    composeTestRule.runOnIdle { filePicker.answerLastPick(PICTURE) }
     composeTestRule.waitForIdle()
+  }
 
-    assertEquals(listOf(picture to context.getString(R.string.image_default_name)), picked)
+  /** [rememberImageFilePicker] behind a button, with its name dialog drawn inline. */
+  @Composable
+  private fun FilePickerButton(
+      picker: RecordingPickerOwner,
+      picked: MutableList<Pair<Uri, String>>,
+  ) {
+    CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
+      val pick =
+          rememberImageFilePicker(renderDialogAsWindow = false) { image, name ->
+            picked += image to name
+          }
+      Button(onClick = pick, modifier = Modifier.testTag(PICK)) { Text("Pick") }
+    }
   }
 
   @Test
@@ -150,6 +221,7 @@ class ImageUploadTest {
 
   private companion object {
     const val PICK = "pick"
+    val PICTURE: Uri = Uri.parse("content://media/picker/0/42")
     // SnackbarDuration.Short lasts 4 seconds.
     const val SNACKBAR_SHORT_MS = 4_500L
   }

@@ -210,9 +210,10 @@ class DocumentSearchViewModel(
 
   private companion object {
     /**
-     * The types a result can have: each one opens from the search. A group root is the workspace
-     * itself, and an image cannot be opened yet.
+     * The types a result can have: each one opens from the search, an image in the image viewer. A
+     * group root is the workspace itself.
      */
-    val SEARCHABLE_TYPES = setOf(DocumentType.FOLDER, DocumentType.TEXT, DocumentType.CHARACTER)
+    val SEARCHABLE_TYPES =
+        setOf(DocumentType.FOLDER, DocumentType.TEXT, DocumentType.CHARACTER, DocumentType.IMAGE)
   }
 }

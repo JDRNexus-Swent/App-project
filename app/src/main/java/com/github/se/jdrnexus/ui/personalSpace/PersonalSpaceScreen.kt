@@ -68,6 +68,12 @@ import com.github.se.jdrnexus.ui.image.ImageUploadProgress
 import com.github.se.jdrnexus.ui.image.LeaveWhileUploadingDialog
 import com.github.se.jdrnexus.ui.image.rememberImageFilePicker
 
+/**
+ * Shows the user's personal files and folders.
+ *
+ * @param renderDialogsAsWindow Whether the image name dialog opens in its own window; tests render
+ *   it inline.
+ */
 @Composable
 fun PersonalSpaceScreen(
     onBackButton: () -> Unit,
@@ -76,6 +82,7 @@ fun PersonalSpaceScreen(
     onCreateFile: (JDRFile) -> Unit,
     onTabSelected: (String) -> Unit,
     onSearchClicked: () -> Unit = {},
+    renderDialogsAsWindow: Boolean = true,
 ) {
   val uiState by personalSpaceViewModel.uiState.collectAsState()
   val isOnline by personalSpaceViewModel.isOnline.collectAsState()
@@ -109,7 +116,8 @@ fun PersonalSpaceScreen(
   }
   BackHandler(onBack = handleBack)
 
-  val pickImage = rememberImageFilePicker(personalSpaceViewModel::uploadImage)
+  val pickImage =
+      rememberImageFilePicker(renderDialogsAsWindow, onPicked = personalSpaceViewModel::uploadImage)
   val snackbarHostState = remember { SnackbarHostState() }
   ImageUploadErrorEffect(
       error = uiState.imageUpload.error,

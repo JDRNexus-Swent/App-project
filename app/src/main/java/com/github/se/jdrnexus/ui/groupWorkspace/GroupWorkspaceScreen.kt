@@ -102,6 +102,8 @@ import kotlinx.coroutines.launch
  *   can edit the clicked item.
  * @param personalItems Personal files available to add to the group.
  * @param onFileCreated Called with a character or lore sheet created in this workspace, to open it.
+ * @param renderDialogsAsWindow Whether the image name dialog opens in its own window; tests render
+ *   it inline.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,6 +117,7 @@ fun GroupWorkspaceScreen(
     personalItems: List<JDRFile> = emptyList(),
     onSearchClicked: () -> Unit = {},
     onFileCreated: (JDRFile) -> Unit = {},
+    renderDialogsAsWindow: Boolean = true,
 ) {
   val uiState by gwViewModel.uiState.collectAsState()
   // Every action of the group workspace needs the server: offline they are disabled, and the
@@ -156,7 +159,10 @@ fun GroupWorkspaceScreen(
       enabled = !isDialogOpen,
       onShown = gwViewModel::clearImageUploadError,
   )
-  val pickImage = rememberImageFilePicker { image, name -> gwViewModel.uploadImage(image, name) }
+  val pickImage =
+      rememberImageFilePicker(renderDialogsAsWindow) { image, name ->
+        gwViewModel.uploadImage(image, name)
+      }
 
   // Close a dialog after a successful operation.
   // An error leaves the dialog open so the user can correct or retry.
