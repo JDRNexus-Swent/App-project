@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.sp
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DivideWithDiamonds
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
-import com.github.se.jdrnexus.ui.components.workspaceFieldColors
+import com.github.se.jdrnexus.ui.components.appFieldColors
 
 @Composable
 fun SignUpScreen(
@@ -169,7 +169,7 @@ fun SignUpScreen(
           placeholder = { Text(text = "Username", color = colors.tertiary) },
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.sign_up_username),
-          colors = workspaceFieldColors(),
+          colors = appFieldColors(),
           isError = uiState.usernameError != null,
           supportingText = { uiState.usernameError?.let { error -> Text(text = error.text()) } },
       )
@@ -199,7 +199,7 @@ fun SignUpScreen(
           placeholder = { Text(text = "You@example.com", color = colors.tertiary) },
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.sign_up_email),
-          colors = workspaceFieldColors(),
+          colors = appFieldColors(),
           isError = uiState.emailError != null,
           supportingText = { uiState.emailError?.let { error -> Text(text = error.text()) } },
       )
@@ -250,7 +250,7 @@ fun SignUpScreen(
           placeholder = { Text(text = "Enter your password", color = colors.tertiary) },
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.sign_up_password),
-          colors = workspaceFieldColors(),
+          colors = appFieldColors(),
           isError = uiState.passwordError != null,
           supportingText = { uiState.passwordError?.let { error -> Text(text = error.text()) } },
       )

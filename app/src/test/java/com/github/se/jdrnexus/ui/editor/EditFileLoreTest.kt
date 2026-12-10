@@ -44,6 +44,7 @@ import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.FakeAuthRepository
 import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
+import com.github.se.jdrnexus.utils.fieldsWithoutSentenceCapitals
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -212,6 +213,27 @@ class EditFileLoreTest {
     }
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_error).assertDoesNotExist()
     composeTestRule.runOnIdle { assertEquals(1, saved) }
+  }
+
+  @Test
+  // A tall window, so every field of the list is composed without scrolling.
+  @Config(qualifiers = "w411dp-h1600dp")
+  fun textFieldsAskTheKeyboardToCapitalizeSentences() {
+    val section = LoreSection("history", "History", "First settlements")
+    composeTestRule.setContent {
+      ThemedLoreEditor(RecordingLoreEditor(LoreFile("The Kingdom", listOf(section))))
+    }
+
+    assertEquals(
+        emptyList<String>(),
+        composeTestRule.fieldsWithoutSentenceCapitals(
+            C.Tag.edit_lore_title,
+            C.Tag.editLoreSectionTitle(section.sectionID),
+            C.Tag.editLoreSectionDescription(section.sectionID),
+            C.Tag.edit_lore_new_section_title,
+            C.Tag.edit_lore_new_section_description,
+        ),
+    )
   }
 
   /** Measures control positions relative to the title so list scrolling does not affect them. */

@@ -38,6 +38,7 @@ import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.theme.LightColorScheme
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.fieldsWithoutSentenceCapitals
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -115,6 +116,16 @@ class MapScreenTest {
     cityField.performImeAction()
 
     assertEquals("Lausanne", mapVM.searchedCity)
+  }
+
+  @Test
+  fun citySearchAsksTheKeyboardToCapitalizeSentences() {
+    composeTestRule.setContent { SampleAppTheme { MapScreen(FakeMapVM(), seenHelpViewModel) } }
+
+    assertEquals(
+        emptyList<String>(),
+        composeTestRule.fieldsWithoutSentenceCapitals(C.Tag.map_city_search_field),
+    )
   }
 
   @Test

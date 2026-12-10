@@ -42,6 +42,7 @@ import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.RecordingPickerOwner
 import com.github.se.jdrnexus.utils.TestScreenLifecycleOwner
+import com.github.se.jdrnexus.utils.fieldsWithoutSentenceCapitals
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -835,6 +836,23 @@ class SoundboardEditScreenTest {
     composeTestRule
         .onNodeWithTag(C.Tag.soundboard_edit_save_error)
         .assertTextContains("Every name must be filled in.")
+  }
+
+  // ============ Keyboard ============
+
+  @Test
+  fun nameFieldsAskTheKeyboardToCapitalizeSentences() {
+    setContent(ready)
+
+    assertEquals(
+        emptyList<String>(),
+        composeTestRule.fieldsWithoutSentenceCapitals(
+            C.Tag.soundboard_edit_name,
+            C.Tag.soundboard_edit_playlist_name,
+            C.Tag.soundboardEditTrackName("fire"),
+            C.Tag.soundboardEditEffectName("sword"),
+        ),
+    )
   }
 
   // ============ Helpers ============
