@@ -20,6 +20,21 @@ class SessionReminderNotifications(private val context: Context) {
 
   private val manager = NotificationManagerCompat.from(context)
 
+  /** Title of the reminder, in the phone notification and the bell. */
+  fun title(): String = context.getString(R.string.session_reminder_title)
+
+  /** Text of the reminder: the group, the start time and the place. */
+  fun text(reminder: SessionReminder): String {
+    val groupName =
+        reminder.groupName.ifBlank { context.getString(R.string.session_reminder_unnamed_group) }
+    return context.getString(
+        R.string.session_reminder_text,
+        groupName,
+        reminder.sessionTime.format(TIME_FORMAT),
+        reminder.placeName,
+    )
+  }
+
   /**
    * Posts [reminder]'s notification; tapping it opens [MainActivity] on the group. Posts nothing
    * when the user refused notifications: nothing else depends on it.
@@ -36,20 +51,11 @@ class SessionReminderNotifications(private val context: Context) {
       return
     }
     createChannel()
-    val groupName =
-        reminder.groupName.ifBlank { context.getString(R.string.session_reminder_unnamed_group) }
     val notification =
         NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle(context.getString(R.string.session_reminder_title))
-            .setContentText(
-                context.getString(
-                    R.string.session_reminder_text,
-                    groupName,
-                    reminder.sessionTime.format(TIME_FORMAT),
-                    reminder.placeName,
-                )
-            )
+            .setContentTitle(title())
+            .setContentText(text(reminder))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setContentIntent(openGroupIntent(reminder.groupId))
             .setAutoCancel(true)

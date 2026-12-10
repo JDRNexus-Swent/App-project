@@ -18,7 +18,9 @@ import com.github.se.jdrnexus.MainActivity
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 import com.github.se.jdrnexus.model.authentication.AuthUser
+import com.github.se.jdrnexus.model.notification.NotificationType
 import com.github.se.jdrnexus.utils.FakeAuthRepository
+import com.github.se.jdrnexus.utils.FakeNotificationRepository
 import com.github.se.jdrnexus.utils.plannedSession
 import com.google.firebase.FirebaseApp
 import java.time.LocalDateTime
@@ -46,6 +48,9 @@ class SessionReminderWorkerTest {
     const val USER_ID = "player-1"
     const val OTHER_USER_ID = "player-2"
     const val GROUP_ID = "group-1"
+
+    /** The bell entry id of the default reminder: user, group and session time. */
+    const val BELL_ENTRY_ID = "player-1_group-1_2026-12-12T20:00"
     const val OTHER_GROUP_ID = "group-2"
     const val GROUP_NAME = "The Sunken Crown"
     const val PLACE_NAME = "Lausanne"
@@ -57,6 +62,9 @@ class SessionReminderWorkerTest {
   private lateinit var context: Context
   private lateinit var notificationManager: ShadowNotificationManager
   private val auth = FakeAuthRepository(user(USER_ID))
+
+  /** The bell the worker writes to. */
+  private val bell = FakeNotificationRepository()
 
   /** Builds the worker with [auth] and the real notifications, as the app's constructor would. */
   private val workerFactory =
@@ -71,6 +79,7 @@ class SessionReminderWorkerTest {
                 workerParameters,
                 auth,
                 SessionReminderNotifications(appContext),
+                bell,
             )
       }
 
@@ -132,6 +141,7 @@ class SessionReminderWorkerTest {
 
     assertEquals(ListenableWorker.Result.success(), result)
     assertTrue(notificationManager.allNotifications.isEmpty())
+    assertTrue(bell.created.isEmpty())
   }
 
   @Test
@@ -142,6 +152,7 @@ class SessionReminderWorkerTest {
 
     assertEquals(ListenableWorker.Result.success(), result)
     assertTrue(notificationManager.allNotifications.isEmpty())
+    assertTrue(bell.created.isEmpty())
   }
 
   @Test
@@ -245,5 +256,48 @@ class SessionReminderWorkerTest {
     runWorker()
 
     assertEquals(1, notificationManager.allNotifications.size)
+  }
+
+  @Test
+  fun addsTheReminderToTheBell() = runTest {
+    runWorker()
+
+    val entry = bell.created.single()
+    assertEquals(BELL_ENTRY_ID, entry.id)
+    assertEquals(USER_ID, entry.userId)
+    assertEquals(USER_ID, entry.senderId)
+    assertEquals(NotificationType.SESSION_REMINDER, entry.type)
+    assertEquals(GROUP_ID, entry.groupId)
+    assertEquals(context.getString(R.string.session_reminder_title), entry.title)
+    assertEquals(expectedText(GROUP_NAME), entry.message)
+  }
+
+  @Test
+  fun addsToTheBellEvenWhenNotificationsAreRefused() = runTest {
+    shadowOf(context as Application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+
+    runWorker()
+
+    assertTrue(notificationManager.allNotifications.isEmpty())
+    assertEquals(BELL_ENTRY_ID, bell.created.single().id)
+  }
+
+  @Test
+  fun aRefusedBellWriteStillSucceeds() = runTest {
+    bell.createFailure =
+        IllegalStateException("PERMISSION_DENIED: already written by another phone")
+
+    val result = runWorker()
+
+    assertEquals(ListenableWorker.Result.success(), result)
+  }
+
+  @Test
+  fun anUnansweredBellWriteDoesNotHoldTheJob() = runTest {
+    bell.createNeverAnswers = true
+
+    val result = runWorker()
+
+    assertEquals(ListenableWorker.Result.success(), result)
   }
 }
