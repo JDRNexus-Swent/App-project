@@ -268,6 +268,9 @@ private fun nameErrorText(error: SoundboardNameError): String =
  * picker for an mp3 and imports it into the selected playlist; it is disabled until a playlist
  * exists. A long press drags a tab to reorder the playlists, and a track's handle drags it within
  * the playlist; both also offer move actions to accessibility services.
+ *
+ * Known limits of the track drag: it only reaches rows on screen (the card doesn't scroll while
+ * dragging), and a track import that finishes mid-drag cancels the drag without moving the track.
  */
 @Composable
 private fun AmbienceEditor(
@@ -361,7 +364,9 @@ private fun AmbienceEditor(
         }
         RemoveButton(
             contentDescription =
-                stringResource(R.string.soundboard_edit_remove_playlist_cd, selected.name),
+                if (selected.name.isBlank()) {
+                  stringResource(R.string.soundboard_edit_remove_unnamed_playlist_cd)
+                } else stringResource(R.string.soundboard_edit_remove_playlist_cd, selected.name),
             enabled = canEdit,
             onClick = { viewModel.removePlaylist(selected.id) },
             tag = C.Tag.soundboard_edit_remove_playlist,
@@ -435,6 +440,9 @@ private fun AmbienceEditor(
  * The sound effects card: one row per effect (or a hint when there are none) and Add sound, which
  * opens the system file picker for an mp3 and imports it as an effect with the default icon. A
  * row's handle drags it to reorder the effects, and offers move actions to accessibility services.
+ *
+ * Known limits of the drag: it only reaches rows on screen (the card doesn't scroll while
+ * dragging), and an effect import that finishes mid-drag cancels the drag without moving the effect.
  */
 @Composable
 private fun EffectsEditor(
@@ -547,7 +555,9 @@ private fun SoundRow(
   ) {
     Icon(
         Icons.Filled.DragIndicator,
-        contentDescription = stringResource(R.string.soundboard_edit_reorder_cd, name),
+        contentDescription =
+            if (name.isBlank()) stringResource(R.string.soundboard_edit_reorder_unnamed_cd)
+            else stringResource(R.string.soundboard_edit_reorder_cd, name),
         tint = colors.onSurfaceVariant,
         modifier = dragHandle.minimumInteractiveComponentSize(),
     )

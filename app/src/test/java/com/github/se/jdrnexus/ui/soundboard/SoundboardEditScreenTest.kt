@@ -350,6 +350,15 @@ class SoundboardEditScreenTest {
   }
 
   @Test
+  fun removePlaylistOfABlankPlaylistSaysUnnamedPlaylist() {
+    setContent(ready.copy(draft = draft.copy(playlists = listOf(tavern.copy(name = "")))))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.soundboard_edit_remove_playlist)
+        .assertContentDescriptionEquals("Remove unnamed playlist")
+  }
+
+  @Test
   fun newPlaylistNameFieldStartsWithTheCursorAtTheStart() {
     val vm = setContent(ready)
     moveSelectedPlaylistCursorTo(3)
@@ -613,6 +622,23 @@ class SoundboardEditScreenTest {
   }
 
   @Test
+  fun dragHandlesOfBlankRowsSayUnnamedSound() {
+    setContent(
+        ready.copy(
+            draft =
+                draft.copy(
+                    playlists = listOf(tavern.copy(tracks = listOf(byTheFire.copy(name = "")))),
+                    effects = listOf(sword.copy(name = "")),
+                )
+        )
+    )
+
+    listOf(C.Tag.soundboardEditTrackDrag("fire"), C.Tag.soundboardEditEffectDrag("sword")).forEach {
+      composeTestRule.onNodeWithTag(it).assertContentDescriptionEquals("Reorder unnamed sound")
+    }
+  }
+
+  @Test
   fun onlyItemsWithANeighbourOfferToMoveTowardsIt() {
     setContent(threeOfEach)
 
@@ -708,6 +734,18 @@ class SoundboardEditScreenTest {
     dragDownOneRow(C.Tag.soundboardEditEffectDrag("sword"), C.Tag.soundboardEditEffectDrag("door"))
 
     assertEquals(listOf("moveSoundEffect(sword, 1)"), vm.callsAfterLoad())
+  }
+
+  @Test
+  fun draggingATrackDuringAnImportMovesTheTrack() {
+    composeTestRule.mainClock.autoAdvance = false
+    val vm = setContent(threeOfEach.copy(status = SoundboardEditStatus.IMPORTING_TRACK))
+    composeTestRule.mainClock.advanceTimeBy(100)
+
+    dragDownOneRow(C.Tag.soundboardEditTrackDrag("fire"), C.Tag.soundboardEditTrackDrag("rain"))
+    composeTestRule.mainClock.advanceTimeBy(1_000)
+
+    assertEquals(listOf("moveTrack(tavern, fire, 1)"), vm.callsAfterLoad())
   }
 
   @Test
