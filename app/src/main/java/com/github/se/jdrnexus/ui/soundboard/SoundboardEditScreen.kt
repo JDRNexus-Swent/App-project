@@ -69,6 +69,7 @@ import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import sh.calvin.reorderable.ReorderableColumn
 import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.ReorderableListItemScope
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /** MIME type of the files the Game Master can import: the soundboard only plays mp3. */
@@ -295,8 +296,6 @@ private fun AmbienceEditor(
       }
   val moveLeft = stringResource(R.string.soundboard_edit_move_left)
   val moveRight = stringResource(R.string.soundboard_edit_move_right)
-  val moveUp = stringResource(R.string.soundboard_edit_move_up)
-  val moveDown = stringResource(R.string.soundboard_edit_move_down)
 
   SoundboardSection(
       title = stringResource(R.string.soundboard_ambience),
@@ -400,18 +399,10 @@ private fun AmbienceEditor(
                   enabled = canEdit,
                   onRename = { viewModel.renameTrack(selected.id, track.audio.id, it) },
                   onRemove = { viewModel.removeTrack(selected.id, track.audio.id) },
-                  dragHandle =
-                      Modifier.draggableHandle(enabled = canEdit)
-                          .moveActions(
-                              index,
-                              selected.tracks.lastIndex,
-                              canEdit,
-                              moveUp,
-                              moveDown,
-                          ) {
-                            viewModel.moveTrack(selected.id, track.audio.id, it)
-                          }
-                          .testTag(C.Tag.soundboardEditTrackDrag(track.audio.id)),
+                  index = index,
+                  lastIndex = selected.tracks.lastIndex,
+                  onMove = { viewModel.moveTrack(selected.id, track.audio.id, it) },
+                  dragTag = C.Tag.soundboardEditTrackDrag(track.audio.id),
                   nameTag = C.Tag.soundboardEditTrackName(track.audio.id),
                   removeTag = C.Tag.soundboardEditTrackRemove(track.audio.id),
               )
@@ -457,8 +448,6 @@ private fun EffectsEditor(
       rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let(viewModel::importSoundEffect)
       }
-  val moveUp = stringResource(R.string.soundboard_edit_move_up)
-  val moveDown = stringResource(R.string.soundboard_edit_move_down)
 
   SoundboardSection(
       title = stringResource(R.string.soundboard_effects),
@@ -492,12 +481,10 @@ private fun EffectsEditor(
                 enabled = canEdit,
                 onRename = { viewModel.renameSoundEffect(effect.audio.id, it) },
                 onRemove = { viewModel.removeSoundEffect(effect.audio.id) },
-                dragHandle =
-                    Modifier.draggableHandle(enabled = canEdit)
-                        .moveActions(index, draft.effects.lastIndex, canEdit, moveUp, moveDown) {
-                          viewModel.moveSoundEffect(effect.audio.id, it)
-                        }
-                        .testTag(C.Tag.soundboardEditEffectDrag(effect.audio.id)),
+                index = index,
+                lastIndex = draft.effects.lastIndex,
+                onMove = { viewModel.moveSoundEffect(effect.audio.id, it) },
+                dragTag = C.Tag.soundboardEditEffectDrag(effect.audio.id),
                 nameTag = C.Tag.soundboardEditEffectName(effect.audio.id),
                 removeTag = C.Tag.soundboardEditEffectRemove(effect.audio.id),
             )
@@ -534,22 +521,29 @@ private fun EmptyHint(@StringRes message: Int) {
 /**
  * One track or effect: a drag handle, its [icon], its [name] edited in place, its [subtitle] and a
  * remove button. Tapping the name edits it; each keystroke calls [onRename]. A blank name is shown
- * as "Name required" in the error colour, since the draft cannot be saved with it. [dragHandle]
- * makes the handle drag the row and carries its move actions.
+ * as "Name required" in the error colour, since the draft cannot be saved with it.
+ *
+ * The handle drags the row within its [ReorderableColumn], and offers Move up/down to accessibility
+ * services: they call [onMove] with the row's new [index], up to [lastIndex].
  */
 @Composable
-private fun SoundRow(
+private fun ReorderableListItemScope.SoundRow(
     icon: ImageVector,
     name: String,
     subtitle: String,
     enabled: Boolean,
     onRename: (String) -> Unit,
     onRemove: () -> Unit,
-    dragHandle: Modifier,
+    index: Int,
+    lastIndex: Int,
+    onMove: (Int) -> Unit,
+    dragTag: String,
     nameTag: String,
     removeTag: String,
 ) {
   val colors = MaterialTheme.colorScheme
+  val moveUp = stringResource(R.string.soundboard_edit_move_up)
+  val moveDown = stringResource(R.string.soundboard_edit_move_down)
   Row(
       horizontalArrangement = Arrangement.spacedBy(10.dp),
       verticalAlignment = Alignment.CenterVertically,
@@ -560,7 +554,11 @@ private fun SoundRow(
             if (name.isBlank()) stringResource(R.string.soundboard_edit_reorder_unnamed_cd)
             else stringResource(R.string.soundboard_edit_reorder_cd, name),
         tint = colors.onSurfaceVariant,
-        modifier = dragHandle.minimumInteractiveComponentSize(),
+        modifier =
+            Modifier.draggableHandle(enabled = enabled)
+                .moveActions(index, lastIndex, enabled, moveUp, moveDown, onMove)
+                .testTag(dragTag)
+                .minimumInteractiveComponentSize(),
     )
     Surface(
         shape = RoundedCornerShape(8.dp),

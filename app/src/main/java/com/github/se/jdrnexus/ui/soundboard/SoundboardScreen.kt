@@ -468,8 +468,8 @@ internal fun PlaylistTab(
     isSelected: Boolean,
     isPlaying: Boolean,
     onClick: () -> Unit,
-    enabled: Boolean = true,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
   val colors = MaterialTheme.colorScheme
   Surface(
