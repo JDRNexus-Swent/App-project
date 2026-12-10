@@ -204,7 +204,6 @@ class GameSessionE2ETest {
     confirmPicker()
 
     composeRule.onNodeWithTag(C.Tag.plan_session_place).performTextInput(PLACE)
-    composeRule.onNodeWithTag(C.Tag.plan_session_game_system).performTextInput("D&D 5e")
     composeRule.onNodeWithTag(C.Tag.plan_session_seats).performTextInput("3")
     composeRule.onNodeWithTag(C.Tag.plan_session_save).performScrollTo().performClick()
     return date
