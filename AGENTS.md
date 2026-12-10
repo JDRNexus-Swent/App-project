@@ -18,16 +18,17 @@ Where each layer lives (under `app/src/main/java/com/github/se/jdrnexus/`):
 | Composables shared by several screens | `ui/components/` |
 | Theme (colors, typography) | `ui/theme/` |
 | Test tags | `resources/C.kt` (`C.Tag`) |
-| Navigation graph, creation of ViewModels and repositories | `MainActivity.kt`, `NavigationHelper.kt` |
+| Navigation graph, creation of ViewModels | `MainActivity.kt` |
+| Navigation wrapper: drops taps during a transition, bottom bar rule; always navigate through it | `NavigationHelper.kt` |
 | Firestore and Storage security rules | `firebase/` |
 | Cloud Functions (clean-up after a deletion) | `functions/` |
 
 Rules:
 - **ViewModels never import Firebase** or a repository implementation; they depend on repository interfaces, passed in from outside so tests can give fakes.
-- Firebase code stays in `model/` (repository implementations `…Firestore` / `…Firebase` and their providers) and `MainActivity.kt`; never in `ui/`. New repositories return `Result<T>` (authentication: `AuthResult`) or a `Flow`, and wrap Firestore calls in `safeFirestoreRequest` (`model/firestore/`).
+- Firebase code stays in `model/` (repository implementations `…Firestore` / `…Firebase` and their providers); never in `ui/` or `MainActivity.kt`. New repositories return `Result<T>` (authentication: `AuthResult`) or a `Flow`, and wrap Firestore calls in `safeFirestoreRequest` (`model/firestore/`).
 - A ViewModel exposes its screen state as a read-only `StateFlow<…UiState>` (plus `isOnline` from `isOnlineIn` when it needs the connection state) and keeps its mutable state private. A screen takes the ViewModel's interface (`…InterfaceVM` / `…VM`) when it has one.
 - Before changing Firestore data (documents, groups, sharing, rules), read [`DATA_ARCHITECTURE.md`](DATA_ARCHITECTURE.md): every file and folder is one document in a flat `documents` collection, and its invariants and permissions are listed there.
-- Create dependencies where the feature already does (a factory in `MainActivity.kt`, a `…RepositoryProvider` or the ViewModel's `Factory`); follow the style of the feature you touch.
+- Creating dependencies, for new code: a repository gets a `…RepositoryProvider` in its `model/<feature>/` package, which builds its implementation; a ViewModel is created in `MainActivity.kt` with `viewModelFactory { initializer { … } }` and receives its repositories as constructor parameters.
 
 ## Coding standards
 
@@ -67,7 +68,7 @@ Full rules: [`TESTING.md`](TESTING.md).
 
 ## Build and test commands
 
-Run them from the repository root. They need JDK 17+, Node.js 22 and the Firebase CLI (`npm install -g firebase-tools`); the README covers `google-services.json` and the Maps key.
+Run them from the repository root. They need JDK 21 (the version CI uses), Node.js 22 and the Firebase CLI (`npm install -g firebase-tools`); the README covers `google-services.json` and the Maps key.
 
 ```bash
 # once, and after functions/package.json changes
