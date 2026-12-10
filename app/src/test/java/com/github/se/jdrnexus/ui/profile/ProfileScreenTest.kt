@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.profile
@@ -142,14 +143,14 @@ class ProfileScreenTest {
   fun loadFailureShowsInlineErrorAndRetryRequestsAnotherLoad() {
     val viewModel =
         RecordingProfileViewModel(
-            ProfileUiState(isLoading = false, errorMessage = "Could not load profile")
+            ProfileUiState(isLoading = false, errorMessage = ProfileError.LOAD_FAILED)
         )
     setContent(viewModel)
 
     composeTestRule
         .onNodeWithTag(C.Tag.profile_error)
         .assertIsDisplayed()
-        .assertTextContains("Could not load profile")
+        .assertTextContains("Unable to load the profile.")
     composeTestRule.onNodeWithTag(C.Tag.profile_retry).performClick()
 
     assertEquals(2, viewModel.loadCalls)
@@ -160,14 +161,14 @@ class ProfileScreenTest {
     val state =
         loadedState.copy(
             profile = UserProfile(userId = profile.userId),
-            errorMessage = "Could not update profile picture",
+            errorMessage = ProfileError.PICTURE_FAILED,
         )
 
     setContent(RecordingProfileViewModel(state))
 
     composeTestRule
         .onNodeWithTag(C.Tag.profile_error)
-        .assertTextContains("Could not update profile picture")
+        .assertTextContains("Unable to update the profile picture.")
     composeTestRule.onAllNodesWithTag(C.Tag.profile_retry).assertCountEquals(0)
   }
 
@@ -185,14 +186,14 @@ class ProfileScreenTest {
 
   @Test
   fun invalidUsernameShowsErrorInField() {
-    val state = loadedState.copy(isEditing = true, usernameError = "Username is too long")
+    val state = loadedState.copy(isEditing = true, usernameError = ProfileError.USERNAME_TOO_LONG)
 
     setContent(RecordingProfileViewModel(state))
 
     composeTestRule
         .onNodeWithTag(C.Tag.profile_username)
         .performScrollTo()
-        .assertTextContains("Username is too long")
+        .assertTextContains("The username holds at most 30 characters.")
   }
 
   @Test
@@ -245,7 +246,7 @@ class ProfileScreenTest {
                 isEditing = true,
                 usernameDraft = "Morgan",
                 bioDraft = "Dungeon guide",
-                errorMessage = "Could not save profile",
+                errorMessage = ProfileError.SAVE_FAILED,
             )
         )
 
@@ -255,7 +256,7 @@ class ProfileScreenTest {
         .onNodeWithTag(C.Tag.profile_error)
         .performScrollTo()
         .assertIsDisplayed()
-        .assertTextContains("Could not save profile")
+        .assertTextContains("Unable to save the profile.")
   }
 
   @Test

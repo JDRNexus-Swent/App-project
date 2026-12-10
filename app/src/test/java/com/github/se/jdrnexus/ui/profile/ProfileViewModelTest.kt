@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.profile
 
@@ -5,7 +6,6 @@ import android.net.Uri
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
-import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.profile.ProfileStats
 import com.github.se.jdrnexus.model.profile.UserProfile
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
@@ -87,7 +87,7 @@ class ProfileViewModelTest {
     val vm = viewModel()
     runCurrent()
 
-    assertEquals("Network down", vm.uiState.value.errorMessage)
+    assertEquals(ProfileError.LOAD_FAILED, vm.uiState.value.errorMessage)
     assertFalse(vm.uiState.value.isLoading)
   }
 
@@ -103,7 +103,7 @@ class ProfileViewModelTest {
     repository.gate!!.complete(Unit)
     runCurrent()
 
-    assertEquals("Permission denied", vm.uiState.value.errorMessage)
+    assertEquals(ProfileError.LOAD_FAILED, vm.uiState.value.errorMessage)
     assertFalse(vm.uiState.value.isLoading)
   }
 
@@ -195,7 +195,7 @@ class ProfileViewModelTest {
     val vm = viewModel(user = null)
     runCurrent()
 
-    assertEquals("You must be signed in.", vm.uiState.value.errorMessage)
+    assertEquals(ProfileError.SIGNED_OUT, vm.uiState.value.errorMessage)
     assertEquals(emptyList<String>(), repository.profileRequests)
   }
 
@@ -239,7 +239,7 @@ class ProfileViewModelTest {
 
     assertFalse(vm.uiState.value.isEditing)
     assertFalse(vm.uiState.value.canSave)
-    assertEquals("Network down", vm.uiState.value.errorMessage)
+    assertEquals(ProfileError.LOAD_FAILED, vm.uiState.value.errorMessage)
   }
 
   @Test
@@ -250,7 +250,7 @@ class ProfileViewModelTest {
 
     vm.onUsernameChange("  Al  ")
 
-    assertEquals("The username needs at least 3 characters.", vm.uiState.value.usernameError)
+    assertEquals(ProfileError.USERNAME_TOO_SHORT, vm.uiState.value.usernameError)
     assertFalse(vm.uiState.value.canSave)
   }
 
@@ -262,7 +262,7 @@ class ProfileViewModelTest {
 
     vm.onUsernameChange("a".repeat(31))
 
-    assertEquals("The username holds at most 30 characters.", vm.uiState.value.usernameError)
+    assertEquals(ProfileError.USERNAME_TOO_LONG, vm.uiState.value.usernameError)
     assertFalse(vm.uiState.value.canSave)
   }
 
@@ -274,7 +274,7 @@ class ProfileViewModelTest {
 
     vm.onUsernameChange("   ")
 
-    assertEquals("Enter a username.", vm.uiState.value.usernameError)
+    assertEquals(ProfileError.USERNAME_REQUIRED, vm.uiState.value.usernameError)
     assertFalse(vm.uiState.value.canSave)
   }
 
@@ -286,7 +286,7 @@ class ProfileViewModelTest {
 
     vm.onBioChange("b".repeat(301))
 
-    assertEquals("The bio holds at most 300 characters.", vm.uiState.value.bioError)
+    assertEquals(ProfileError.BIO_TOO_LONG, vm.uiState.value.bioError)
     assertFalse(vm.uiState.value.canSave)
   }
 
@@ -370,7 +370,7 @@ class ProfileViewModelTest {
     runCurrent()
 
     val state = vm.uiState.value
-    assertEquals("Permission denied", state.errorMessage)
+    assertEquals(ProfileError.SAVE_FAILED, state.errorMessage)
     assertTrue(state.isEditing)
     assertEquals("Aria the Bold", state.usernameDraft)
     assertEquals(SAVED_PROFILE, state.profile)
@@ -419,7 +419,7 @@ class ProfileViewModelTest {
 
     assertEquals(emptyList<Triple<String, String, String>>(), repository.updates)
     val state = vm.uiState.value
-    assertEquals("The signed-in account changed. Reload the profile.", state.errorMessage)
+    assertEquals(ProfileError.ACCOUNT_CHANGED, state.errorMessage)
     assertEquals(UserProfile(), state.profile)
     assertFalse(state.isEditing)
     assertFalse(state.isSaving)
@@ -487,7 +487,7 @@ class ProfileViewModelTest {
 
     assertEquals(emptyList<Pair<String, Uri>>(), repository.uploads)
     assertFalse(vm.uiState.value.isSaving)
-    assertEquals("Network down", vm.uiState.value.errorMessage)
+    assertEquals(ProfileError.LOAD_FAILED, vm.uiState.value.errorMessage)
   }
 
   @Test
@@ -502,7 +502,7 @@ class ProfileViewModelTest {
 
     assertEquals(emptyList<Pair<String, Uri>>(), repository.uploads)
     assertEquals(
-        "The signed-in account changed. Reload the profile.",
+        ProfileError.ACCOUNT_CHANGED,
         vm.uiState.value.errorMessage,
     )
     assertEquals(UserProfile(), vm.uiState.value.profile)
@@ -520,7 +520,7 @@ class ProfileViewModelTest {
     vm.updateProfilePicture(mockk())
     runCurrent()
 
-    assertEquals("Upload failed", vm.uiState.value.errorMessage)
+    assertEquals(ProfileError.PICTURE_FAILED, vm.uiState.value.errorMessage)
     assertEquals(oldPicture, vm.uiState.value.profile.pictureUrl)
     assertFalse(vm.uiState.value.isSaving)
   }
@@ -539,7 +539,7 @@ class ProfileViewModelTest {
 
     val state = vm.uiState.value
     assertEquals(emptyList<Triple<String, String, String>>(), repository.updates)
-    assertEquals(NEEDS_CONNECTION, state.errorMessage)
+    assertEquals(ProfileError.OFFLINE, state.errorMessage)
     assertFalse(state.isSaving)
     assertTrue(state.isEditing)
     assertEquals("Aria the Bold", state.usernameDraft)
@@ -565,7 +565,7 @@ class ProfileViewModelTest {
 
     val state = vm.uiState.value
     assertFalse(state.isSaving)
-    assertEquals(NEEDS_CONNECTION, state.errorMessage)
+    assertEquals(ProfileError.OFFLINE, state.errorMessage)
     assertTrue(state.isEditing)
     assertEquals(SAVED_PROFILE, state.profile)
   }
@@ -579,7 +579,7 @@ class ProfileViewModelTest {
     runCurrent()
 
     assertEquals(emptyList<Pair<String, Uri>>(), repository.uploads)
-    assertEquals(NEEDS_CONNECTION, vm.uiState.value.errorMessage)
+    assertEquals(ProfileError.OFFLINE, vm.uiState.value.errorMessage)
     assertEquals("", vm.uiState.value.profile.pictureUrl)
     assertFalse(vm.uiState.value.isSaving)
   }
@@ -598,7 +598,7 @@ class ProfileViewModelTest {
     runCurrent()
 
     assertFalse(vm.uiState.value.isSaving)
-    assertEquals(NEEDS_CONNECTION, vm.uiState.value.errorMessage)
+    assertEquals(ProfileError.OFFLINE, vm.uiState.value.errorMessage)
     assertEquals("", vm.uiState.value.profile.pictureUrl)
   }
 

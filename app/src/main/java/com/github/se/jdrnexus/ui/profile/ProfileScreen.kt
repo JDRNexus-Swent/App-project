@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.github.se.jdrnexus.ui.profile
 
 // Co-authored-by: Codex <codex@openai.com>
@@ -61,7 +62,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.profile.ProfileStats
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
@@ -201,8 +201,7 @@ private fun ProfileContent(
             ?.takeIf { isOnline }
             ?.let { error ->
               Text(
-                  if (error == NEEDS_CONNECTION) stringResource(R.string.connection_lost)
-                  else error,
+                  error.text(),
                   Modifier.testTag(C.Tag.profile_error),
                   color = colors.error,
               )
@@ -275,7 +274,7 @@ private fun ProfileEditor(
       value = state.usernameDraft,
       onValueChange = onUsernameChange,
       enabled = !state.isSaving,
-      error = state.usernameError,
+      error = state.usernameError?.text(),
   )
   ProfileTextField(
       label = "Description",
@@ -284,7 +283,7 @@ private fun ProfileEditor(
       value = state.bioDraft,
       onValueChange = onBioChange,
       enabled = !state.isSaving,
-      error = state.bioError,
+      error = state.bioError?.text(),
       minLines = 3,
   )
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -502,3 +501,21 @@ private const val NO_DESCRIPTION = "No description"
 //
 //  override fun updateProfilePicture(image: Uri) = Unit
 // }
+
+@Composable
+internal fun ProfileError.text(): String =
+    stringResource(
+        when (this) {
+          ProfileError.USERNAME_REQUIRED -> R.string.auth_error_invalid_username
+          ProfileError.USERNAME_TOO_SHORT -> R.string.profile_error_username_too_short
+          ProfileError.USERNAME_TOO_LONG -> R.string.profile_error_username_too_long
+          ProfileError.BIO_TOO_LONG -> R.string.profile_error_bio_too_long
+          ProfileError.ACCOUNT_CHANGED -> R.string.profile_error_account_changed
+          ProfileError.SIGNED_OUT -> R.string.profile_error_signed_out
+          ProfileError.LOAD_FAILED -> R.string.profile_error_load_failed
+          ProfileError.SAVE_FAILED -> R.string.profile_error_save_failed
+          ProfileError.PICTURE_FAILED -> R.string.profile_error_picture_failed
+          ProfileError.PROFILE_REQUIRED -> R.string.profile_error_profile_required
+          ProfileError.OFFLINE -> R.string.connection_lost
+        }
+    )

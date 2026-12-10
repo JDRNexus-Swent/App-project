@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.profile
 
@@ -16,7 +17,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.LOADED_PROFILE_STATE
@@ -85,7 +85,7 @@ class ProfileScreenOfflineTest {
   fun theConnectionErrorIsLeftToTheHintOfflineAndSaysToTryAgainOnceBackOnline() {
     val viewModel =
         RecordingProfileViewModel(
-            editingState.copy(errorMessage = NEEDS_CONNECTION),
+            editingState.copy(errorMessage = ProfileError.OFFLINE),
             isOnline = false,
         )
     setContent(viewModel)
@@ -116,7 +116,7 @@ class ProfileScreenOfflineTest {
   fun offlineAFailedLoadShowsTheHintInsteadOfTheRawErrorAndRetry() {
     setContent(
         RecordingProfileViewModel(
-            ProfileUiState(isLoading = false, errorMessage = RAW_FIRESTORE_ERROR),
+            ProfileUiState(isLoading = false, errorMessage = ProfileError.LOAD_FAILED),
             isOnline = false,
         )
     )

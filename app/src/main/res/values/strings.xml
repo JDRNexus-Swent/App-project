@@ -1,5 +1,6 @@
 <!-- Co-authored-by: Codex <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
+<!-- Co-authored-by: OpenAI Codex <noreply@openai.com> -->
 <resources>
     <string name="app_name">JDRNexus</string>
     <string name="offline_banner">You\'re offline</string>
@@ -299,6 +300,15 @@
     <string name="profile_leave_message">Your profile or picture is still being saved. If you leave now, the change may be lost.</string>
     <string name="profile_leave_confirm">Leave anyway</string>
     <string name="profile_leave_stay">Stay</string>
+    <string name="profile_error_username_too_short">The username needs at least 3 characters.</string>
+    <string name="profile_error_username_too_long">The username holds at most 30 characters.</string>
+    <string name="profile_error_bio_too_long">The bio holds at most 300 characters.</string>
+    <string name="profile_error_account_changed">The signed-in account changed. Reload the profile.</string>
+    <string name="profile_error_signed_out">You must be signed in.</string>
+    <string name="profile_error_load_failed">Unable to load the profile.</string>
+    <string name="profile_error_save_failed">Unable to save the profile.</string>
+    <string name="profile_error_picture_failed">Unable to update the profile picture.</string>
+    <string name="profile_error_profile_required">Save your profile before adding a picture.</string>
 
     <string name="notifications_title">Notifications</string>
     <string name="notifications_open">Notifications</string>
