@@ -1,8 +1,10 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.game.gm
 
 import com.github.se.jdrnexus.model.game.GameCombatNPC
 import com.github.se.jdrnexus.model.game.GamePlayerCombatant
+import com.github.se.jdrnexus.model.game.GameSessionError
 import com.github.se.jdrnexus.model.game.GameSessionSnapshot
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.sheet.CharacterFile
@@ -129,7 +131,7 @@ class GameGMViewModelCombatTest {
     viewModel.updateInitiative("ghost", 20)
     advanceUntilIdle()
 
-    assertEquals("Combatant was not found.", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.COMBATANT_NOT_FOUND, viewModel.uiState.value.error)
     assertEquals(savesBefore, sessions.savedSessions.size)
   }
 
@@ -185,7 +187,7 @@ class GameGMViewModelCombatTest {
     advanceUntilIdle()
 
     assertEquals("aria" to 1, currentTurn(viewModel))
-    assertEquals("Permission denied", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.SESSION_SAVE_ERROR, viewModel.uiState.value.error)
     assertFalse(viewModel.uiState.value.isAdvancingTurn)
 
     sessions.sessionWriteFailure = null
@@ -215,7 +217,7 @@ class GameGMViewModelCombatTest {
     assertEquals(1, sessions.sessionWriteAttempts - attemptsBefore)
     assertTrue(state.isCombatActive)
     assertEquals("aria" to 1, currentTurn(viewModel))
-    assertEquals("", state.error)
+    assertEquals(null, state.error)
     assertFalse(state.isChangingCombat)
   }
 
@@ -236,7 +238,7 @@ class GameGMViewModelCombatTest {
     val state = viewModel.uiState.value
     assertEquals(1, sessions.sessionWriteAttempts - attemptsBefore)
     assertFalse(state.isCombatActive)
-    assertEquals("", state.error)
+    assertEquals(null, state.error)
     assertFalse(state.isChangingCombat)
   }
 
@@ -251,7 +253,7 @@ class GameGMViewModelCombatTest {
     advanceUntilIdle()
 
     assertFalse(viewModel.uiState.value.isCombatActive)
-    assertEquals("Permission denied", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.SESSION_SAVE_ERROR, viewModel.uiState.value.error)
     assertFalse(viewModel.uiState.value.isChangingCombat)
 
     sessions.sessionWriteFailure = null
@@ -295,7 +297,7 @@ class GameGMViewModelCombatTest {
     advanceUntilIdle()
 
     assertEquals("borin" to 2, currentTurn(viewModel))
-    assertEquals("Combat is already active.", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.COMBAT_ACTIVE, viewModel.uiState.value.error)
     assertEquals(savesBefore, sessions.savedSessions.size)
   }
 

@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.game
 
@@ -14,7 +15,7 @@ fun List<GameCombatant>.inTurnOrder(): List<GameCombatant> =
 
 /** Starts a combat at round one, with the turn on the first combatant of the order. */
 fun GameSessionSnapshot.withCombatStarted(): GameSessionSnapshot {
-  require(!isCombatActive) { "Combat is already active." }
+  if (!(!isCombatActive)) throw GameSessionException(GameSessionError.COMBAT_ACTIVE)
   return copy(
       isCombatActive = true,
       currentRound = 1,
@@ -40,7 +41,7 @@ fun GameSessionSnapshot.withNextTurn(): GameSessionSnapshot {
     index == -1 -> copy(currentCombatantId = order.first().id)
     index < order.lastIndex -> copy(currentCombatantId = order[index + 1].id)
     else -> {
-      check(currentRound < Int.MAX_VALUE) { "Combat round cannot be advanced further." }
+      if (!(currentRound < Int.MAX_VALUE)) throw GameSessionException(GameSessionError.ROUND_LIMIT)
       copy(currentCombatantId = order.first().id, currentRound = currentRound + 1)
     }
   }
@@ -51,7 +52,8 @@ fun GameSessionSnapshot.withNextTurn(): GameSessionSnapshot {
  * turn, the turn goes to the first combatant of the new order.
  */
 fun GameSessionSnapshot.withCombatant(combatant: GameCombatant): GameSessionSnapshot {
-  require(combatants.none { it.id == combatant.id }) { "Combatant already exists." }
+  if (!(combatants.none { it.id == combatant.id }))
+      throw GameSessionException(GameSessionError.COMBATANT_EXISTS)
   val added = copy(combatants = combatants + combatant)
   return if (isCombatActive && currentCombatantId == null) {
     added.copy(currentCombatantId = added.combatants.inTurnOrder().first().id)
@@ -60,7 +62,8 @@ fun GameSessionSnapshot.withCombatant(combatant: GameCombatant): GameSessionSnap
 
 /** Changes the initiative of a combatant; the order is sorted again, the turn does not move. */
 fun GameSessionSnapshot.withInitiative(combatantId: String, initiative: Int): GameSessionSnapshot {
-  require(combatants.any { it.id == combatantId }) { "Combatant was not found." }
+  if (!(combatants.any { it.id == combatantId }))
+      throw GameSessionException(GameSessionError.COMBATANT_NOT_FOUND)
   return copy(
       combatants =
           combatants.map { combatant ->

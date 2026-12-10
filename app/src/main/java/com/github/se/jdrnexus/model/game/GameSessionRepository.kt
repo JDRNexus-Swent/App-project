@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.game
@@ -70,56 +71,50 @@ data class GameSessionSnapshot(
 ) {
   /** Checks the invariants required before this session can be persisted or used by the UI. */
   fun validate() {
-    require(currentRound >= 1) { "Combat round must be at least one." }
-    require(combatants.map { it.id }.toSet().size == combatants.size) {
-      "Combatant IDs must be unique."
-    }
+    if (!(currentRound >= 1)) throw GameSessionException(GameSessionError.INVALID_ROUND)
+    if (!(combatants.map { it.id }.toSet().size == combatants.size))
+        throw GameSessionException(GameSessionError.DUPLICATE_COMBATANT_IDS)
     combatants.forEach { combatant ->
       when (combatant) {
         is GamePlayerCombatant -> validatePlayer(combatant)
         is GameCombatNPC -> validateEnemy(combatant)
       }
     }
-    require(currentCombatantId == null || isCombatActive) {
-      "Only an active combat has a current turn."
-    }
-    require(currentCombatantId == null || combatants.any { it.id == currentCombatantId }) {
-      "The current combatant is not in the combat."
-    }
-    require(npcs.map { it.id }.toSet().size == npcs.size) { "NPC IDs must be unique." }
+    if (!(currentCombatantId == null || isCombatActive))
+        throw GameSessionException(GameSessionError.INACTIVE_TURN)
+    if (!(currentCombatantId == null || combatants.any { it.id == currentCombatantId }))
+        throw GameSessionException(GameSessionError.CURRENT_COMBATANT_MISSING)
+    if (!(npcs.map { it.id }.toSet().size == npcs.size))
+        throw GameSessionException(GameSessionError.DUPLICATE_NPC_IDS)
     npcs.forEach { npc ->
-      require(npc.id.isNotBlank() && npc.name.isNotBlank()) { "NPC ID and name are required." }
+      if (!(npc.id.isNotBlank() && npc.name.isNotBlank()))
+          throw GameSessionException(GameSessionError.INVALID_NPC)
     }
   }
 
   private fun validatePlayer(player: GamePlayerCombatant) {
-    require(
-        player.id.isNotBlank() &&
+    if (
+        !(player.id.isNotBlank() &&
             player.sheetId.isNotBlank() &&
             player.ownerId.isNotBlank() &&
-            player.name.isNotBlank()
-    ) {
-      "Player character ID, sheet, owner and name are required."
-    }
+            player.name.isNotBlank())
+    )
+        throw GameSessionException(GameSessionError.INVALID_PLAYER)
   }
 
   private fun validateEnemy(enemy: GameCombatNPC) {
-    require(enemy.id.isNotBlank() && enemy.character.name.isNotBlank()) {
-      "Enemy ID and name are required."
-    }
-    require(enemy.sourceSheetId == null || enemy.sourceSheetId.isNotBlank()) {
-      "Enemy source sheet ID cannot be blank."
-    }
-    require(enemy.character.hp.max > 0 && enemy.character.hp.current in 0..enemy.character.hp.max) {
-      "Enemy HP must be between zero and max HP."
-    }
-    require(
-        enemy.character.stats
+    if (!(enemy.id.isNotBlank() && enemy.character.name.isNotBlank()))
+        throw GameSessionException(GameSessionError.INVALID_ENEMY)
+    if (!(enemy.sourceSheetId == null || enemy.sourceSheetId.isNotBlank()))
+        throw GameSessionException(GameSessionError.INVALID_ENEMY_SHEET)
+    if (!(enemy.character.hp.max > 0 && enemy.character.hp.current in 0..enemy.character.hp.max))
+        throw GameSessionException(GameSessionError.INVALID_ENEMY_HP)
+    if (
+        !(enemy.character.stats
             .filter { it.statID == "armorClass" }
-            .all { it.value.isFinite() && it.value >= 0.0 }
-    ) {
-      "Enemy AC must be finite and non-negative."
-    }
+            .all { it.value.isFinite() && it.value >= 0.0 })
+    )
+        throw GameSessionException(GameSessionError.INVALID_ENEMY_AC)
   }
 }
 

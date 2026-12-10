@@ -1,0 +1,43 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
+package com.github.se.jdrnexus.model.game
+
+/** Errors reported by GameSession operations and validation. */
+enum class GameSessionError {
+  SESSION_LOAD_ERROR,
+  SESSION_SAVE_ERROR,
+  ACTIVITY_LOAD_ERROR,
+  ACTIVITY_SYNC_ERROR,
+  SHEETS_LOAD_ERROR,
+  GROUP_NOT_FOUND_ERROR,
+  PLAYER_SHEET_NOT_FOUND_ERROR,
+  ENEMY_SHEET_NOT_FOUND_ERROR,
+  PLAYER_ALREADY_IN_COMBAT_ERROR,
+  UNREADABLE_SHEET_ERROR,
+  OFFLINE,
+  SESSION_NOT_LOADED,
+  ENEMY_ID_REQUIRED,
+  ENEMY_NAME_REQUIRED,
+  NPC_ID_REQUIRED,
+  NPC_NAME_REQUIRED,
+  NPC_EXISTS,
+  NPC_ID_CHANGED,
+  NPC_NOT_FOUND,
+  COMBAT_ACTIVE,
+  ROUND_LIMIT,
+  COMBATANT_EXISTS,
+  COMBATANT_NOT_FOUND,
+  INVALID_ROUND,
+  DUPLICATE_COMBATANT_IDS,
+  INACTIVE_TURN,
+  CURRENT_COMBATANT_MISSING,
+  DUPLICATE_NPC_IDS,
+  INVALID_NPC,
+  INVALID_PLAYER,
+  INVALID_ENEMY,
+  INVALID_ENEMY_SHEET,
+  INVALID_ENEMY_HP,
+  INVALID_ENEMY_AC,
+}
+
+/** An expected failure that can be shown on the Game Master screen. */
+class GameSessionException(val error: GameSessionError) : IllegalArgumentException(error.name)

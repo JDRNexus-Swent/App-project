@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <noreply@openai.com>
 package com.github.se.jdrnexus.ui.game.player
@@ -6,6 +7,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
+import com.github.se.jdrnexus.model.connectivity.OfflineException
 import com.github.se.jdrnexus.model.game.GameActivityEntry
 import com.github.se.jdrnexus.model.game.GamePlayerCombatant
 import com.github.se.jdrnexus.model.game.GameSessionRepository
@@ -104,7 +106,7 @@ class GamePlayerViewModel(
         _uiState.update {
           it.copy(
               isLoading = false,
-              error = e.message?.takeIf(String::isNotBlank) ?: LOAD_ERROR,
+              error = e.toPlayerError(GamePlayerError.LOAD_ERROR),
               yourTurnRound = null,
           )
         }
@@ -114,12 +116,12 @@ class GamePlayerViewModel(
 
   override fun updateCharacterHp(current: Int) {
     val state = _uiState.value
-    val sheet = state.character ?: return reportError(CHARACTER_REQUIRED_ERROR)
+    val sheet = state.character ?: return reportError(GamePlayerError.CHARACTER_REQUIRED_ERROR)
     val hp = sheet.character.hp
     val hpError =
         when {
-          current < 0 -> CURRENT_HP_ERROR
-          current > hp.max -> CURRENT_HP_EXCEEDS_MAX_ERROR
+          current < 0 -> GamePlayerError.CURRENT_HP_ERROR
+          current > hp.max -> GamePlayerError.CURRENT_HP_EXCEEDS_MAX_ERROR
           else -> null
         }
     if (hpError != null) return _uiState.update { it.copy(hpError = hpError) }
@@ -139,13 +141,13 @@ class GamePlayerViewModel(
   override fun saveCharacter() {
     val state = _uiState.value
     if (state.isSaving) return
-    val sheet = state.character ?: return reportError(CHARACTER_REQUIRED_ERROR)
+    val sheet = state.character ?: return reportError(GamePlayerError.CHARACTER_REQUIRED_ERROR)
 
     val content =
         try {
           JDRFileJsonCodec.serializeCharacter(sheet.character)
         } catch (e: Exception) {
-          return reportError(e.message?.takeIf(String::isNotBlank) ?: SAVE_ERROR)
+          return reportError(e.toPlayerError(GamePlayerError.SAVE_ERROR))
         }
     val updatedFile = sheet.file.copy(content = content)
 
@@ -169,7 +171,7 @@ class GamePlayerViewModel(
         throw e
       } catch (e: Exception) {
         _uiState.update {
-          it.copy(isSaving = false, error = e.message?.takeIf(String::isNotBlank) ?: SAVE_ERROR)
+          it.copy(isSaving = false, error = e.toPlayerError(GamePlayerError.SAVE_ERROR))
         }
       } finally {
         _uiState.update { current ->
@@ -191,7 +193,7 @@ class GamePlayerViewModel(
                   onFailure = { failure ->
                     GamePlayerNavigation.SaveFailed(
                         destination,
-                        failure.message?.takeIf(String::isNotBlank) ?: SAVE_ERROR,
+                        failure.toPlayerError(GamePlayerError.SAVE_ERROR),
                     )
                   },
               )
@@ -204,7 +206,7 @@ class GamePlayerViewModel(
     if (state.isSaving) {
       state = uiState.first { !it.isSaving }
       state.error?.let {
-        return Result.failure(IllegalStateException(it))
+        return Result.failure(GamePlayerSaveException(it))
       }
     }
     while (state.character?.hasUnsavedChanges == true) {
@@ -212,10 +214,10 @@ class GamePlayerViewModel(
       saveCharacter()
       state = uiState.first { !it.isSaving }
       state.error?.let {
-        return Result.failure(IllegalStateException(it))
+        return Result.failure(GamePlayerSaveException(it))
       }
       if (state.character == attempted) {
-        return Result.failure(IllegalStateException(SAVE_ERROR))
+        return Result.failure(GamePlayerSaveException(GamePlayerError.SAVE_ERROR))
       }
     }
     return Result.success(Unit)
@@ -306,8 +308,8 @@ class GamePlayerViewModel(
   /** Maps one combined repository emission into screen state, keeping unsaved local edits. */
   private fun applySnapshot(snapshot: Snapshot) {
     val (userId, group, files, turn) = snapshot
-    if (userId == null) return failSession(SIGNED_OUT_ERROR)
-    if (group == null) return failSession(GROUP_NOT_FOUND_ERROR)
+    if (userId == null) return failSession(GamePlayerError.SIGNED_OUT_ERROR)
+    if (group == null) return failSession(GamePlayerError.GROUP_NOT_FOUND_ERROR)
 
     _uiState.update { current ->
       val localEdit = current.character?.takeIf { it.hasUnsavedChanges }
@@ -329,14 +331,17 @@ class GamePlayerViewModel(
           groupName = group.name,
           isLoading = false,
           error =
-              current.error?.takeUnless { it == SIGNED_OUT_ERROR || it == GROUP_NOT_FOUND_ERROR },
+              current.error?.takeUnless {
+                it == GamePlayerError.SIGNED_OUT_ERROR ||
+                    it == GamePlayerError.GROUP_NOT_FOUND_ERROR
+              },
           yourTurnRound =
               turn?.takeIf { it.ownerId == userId && it.sheetId == character?.file?.id }?.round,
       )
     }
   }
 
-  private fun failSession(message: String) {
+  private fun failSession(message: GamePlayerError) {
     _uiState.update {
       it.copy(
           character = null,
@@ -349,7 +354,7 @@ class GamePlayerViewModel(
     }
   }
 
-  private fun reportError(message: String) {
+  private fun reportError(message: GamePlayerError) {
     _uiState.update { it.copy(error = message) }
   }
 
@@ -364,13 +369,15 @@ class GamePlayerViewModel(
     /** Delay before retry number [attempt] (from 0) of a failed listener. */
     private fun retryDelayMillis(attempt: Long): Long =
         FIRST_RETRY_DELAY_MS shl attempt.coerceAtMost(MAX_RETRY_DOUBLINGS.toLong()).toInt()
-
-    const val CHARACTER_REQUIRED_ERROR = "You have no character in this session."
-    const val CURRENT_HP_ERROR = "Current HP must be a non-negative number."
-    const val CURRENT_HP_EXCEEDS_MAX_ERROR = "Current HP cannot exceed maximum HP."
-    const val GROUP_NOT_FOUND_ERROR = "This group no longer exists."
-    const val LOAD_ERROR = "Unable to load this session."
-    const val SAVE_ERROR = "Unable to save this character."
-    const val SIGNED_OUT_ERROR = "You must be signed in to join a session."
   }
 }
+
+private fun Throwable.toPlayerError(fallback: GamePlayerError): GamePlayerError =
+    when (this) {
+      is GamePlayerSaveException -> error
+      is OfflineException -> GamePlayerError.OFFLINE
+      else -> fallback
+    }
+
+private class GamePlayerSaveException(val error: GamePlayerError) :
+    IllegalStateException(error.name)

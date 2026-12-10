@@ -1,18 +1,15 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.game.gm
 
 import com.github.se.jdrnexus.model.game.GameCombatNPC
+import com.github.se.jdrnexus.model.game.GameSessionError
 import com.github.se.jdrnexus.model.game.GameSessionSnapshot
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.sheet.CharacterFile
 import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.Placement
-import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel.Companion.ENEMY_SHEET_NOT_FOUND_ERROR
-import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel.Companion.GROUP_NOT_FOUND_ERROR
-import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel.Companion.PLAYER_ALREADY_IN_COMBAT_ERROR
-import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel.Companion.PLAYER_SHEET_NOT_FOUND_ERROR
-import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel.Companion.UNREADABLE_SHEET_ERROR
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
 import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
@@ -131,7 +128,7 @@ class GameGMViewModelCombatSheetsTest {
 
     val state = createViewModel().also { advanceUntilIdle() }.uiState.value
 
-    assertEquals("Workspace offline", state.error)
+    assertEquals(GameSessionError.SHEETS_LOAD_ERROR, state.error)
     assertFalse(state.isLoading)
   }
 
@@ -187,7 +184,7 @@ class GameGMViewModelCombatSheetsTest {
     advanceUntilIdle()
 
     val state = viewModel.uiState.value
-    assertEquals(GROUP_NOT_FOUND_ERROR, state.error)
+    assertEquals(GameSessionError.GROUP_NOT_FOUND_ERROR, state.error)
     assertEquals(emptyList<CombatSheet>(), state.playerSheets + state.enemySheets)
   }
 
@@ -237,7 +234,7 @@ class GameGMViewModelCombatSheetsTest {
     viewModel.addPlayerCombatant("aria-sheet", 5)
     advanceUntilIdle()
 
-    assertEquals(PLAYER_ALREADY_IN_COMBAT_ERROR, viewModel.uiState.value.error)
+    assertEquals(GameSessionError.PLAYER_ALREADY_IN_COMBAT_ERROR, viewModel.uiState.value.error)
     assertEquals(listOf(17), viewModel.uiState.value.combatants.map { it.initiative })
     assertEquals(1, sessions.savedSessions.size)
   }
@@ -256,7 +253,10 @@ class GameGMViewModelCombatSheetsTest {
     val asEnemy = viewModel.uiState.value.error
 
     assertEquals(
-        listOf(PLAYER_SHEET_NOT_FOUND_ERROR, ENEMY_SHEET_NOT_FOUND_ERROR),
+        listOf(
+            GameSessionError.PLAYER_SHEET_NOT_FOUND_ERROR,
+            GameSessionError.ENEMY_SHEET_NOT_FOUND_ERROR,
+        ),
         listOf(asPlayer, asEnemy),
     )
     assertEquals(0, sessions.sessionWriteAttempts)
@@ -280,7 +280,7 @@ class GameGMViewModelCombatSheetsTest {
     viewModel.addEnemyFromSheet("broken", 10)
     advanceUntilIdle()
 
-    assertEquals(UNREADABLE_SHEET_ERROR, viewModel.uiState.value.error)
+    assertEquals(GameSessionError.UNREADABLE_SHEET_ERROR, viewModel.uiState.value.error)
     assertEquals(emptyList<Combatant>(), viewModel.uiState.value.combatants)
   }
 

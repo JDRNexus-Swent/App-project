@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <codex@openai.com>
@@ -47,7 +48,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
+import com.github.se.jdrnexus.model.game.GameSessionError
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
@@ -309,15 +310,14 @@ internal fun GameScreenGMContent(
         // Offline, the "Needs a connection" lines already say why a change was not saved. Back
         // online, the change stopped by the lost connection has to be made again: the error says
         // so.
-        if (uiState.error.isNotBlank() && !(uiState.error == NEEDS_CONNECTION && !isOnline)) {
+        if (uiState.error != null && !(uiState.error == GameSessionError.OFFLINE && !isOnline)) {
           item {
             Column(
                 modifier = Modifier.fillMaxWidth().testTag(C.Tag.game_gm_error),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               Text(
-                  if (uiState.error == NEEDS_CONNECTION) stringResource(R.string.connection_lost)
-                  else uiState.error,
+                  uiState.error.text(),
                   color = MaterialTheme.colorScheme.error,
               )
               TextButton(onClick = onRetry) { Text(stringResource(R.string.game_gm_retry)) }
@@ -390,3 +390,48 @@ internal fun GameScreenGMContent(
   }
   selectedNpc?.let { npc -> GmNpcDialog(npc, onDismiss = { selectedNpcId = null }) }
 }
+
+@Composable
+internal fun GameSessionError.text(): String =
+    stringResource(
+        when (this) {
+          GameSessionError.SESSION_LOAD_ERROR -> R.string.game_gm_error_session_load_error
+          GameSessionError.SESSION_SAVE_ERROR -> R.string.game_gm_error_session_save_error
+          GameSessionError.ACTIVITY_LOAD_ERROR -> R.string.game_gm_error_activity_load_error
+          GameSessionError.ACTIVITY_SYNC_ERROR -> R.string.game_gm_error_activity_sync_error
+          GameSessionError.SHEETS_LOAD_ERROR -> R.string.game_gm_error_sheets_load_error
+          GameSessionError.GROUP_NOT_FOUND_ERROR -> R.string.invitation_error_group_not_found
+          GameSessionError.PLAYER_SHEET_NOT_FOUND_ERROR ->
+              R.string.game_gm_error_player_sheet_not_found_error
+          GameSessionError.ENEMY_SHEET_NOT_FOUND_ERROR ->
+              R.string.game_gm_error_enemy_sheet_not_found_error
+          GameSessionError.PLAYER_ALREADY_IN_COMBAT_ERROR ->
+              R.string.game_gm_error_player_already_in_combat_error
+          GameSessionError.UNREADABLE_SHEET_ERROR -> R.string.game_gm_error_unreadable_sheet_error
+          GameSessionError.OFFLINE -> R.string.connection_lost
+          GameSessionError.SESSION_NOT_LOADED -> R.string.game_gm_error_session_not_loaded
+          GameSessionError.ENEMY_ID_REQUIRED -> R.string.game_gm_error_enemy_id_required
+          GameSessionError.ENEMY_NAME_REQUIRED -> R.string.game_gm_error_enemy_name_required
+          GameSessionError.NPC_ID_REQUIRED -> R.string.game_gm_error_npc_id_required
+          GameSessionError.NPC_NAME_REQUIRED -> R.string.game_gm_error_npc_name_required
+          GameSessionError.NPC_EXISTS -> R.string.game_gm_error_npc_exists
+          GameSessionError.NPC_ID_CHANGED -> R.string.game_gm_error_npc_id_changed
+          GameSessionError.NPC_NOT_FOUND -> R.string.game_gm_error_npc_not_found
+          GameSessionError.COMBAT_ACTIVE -> R.string.game_gm_error_combat_active
+          GameSessionError.ROUND_LIMIT -> R.string.game_gm_error_round_limit
+          GameSessionError.COMBATANT_EXISTS -> R.string.game_gm_error_combatant_exists
+          GameSessionError.COMBATANT_NOT_FOUND -> R.string.game_gm_error_combatant_not_found
+          GameSessionError.INVALID_ROUND -> R.string.game_gm_error_invalid_round
+          GameSessionError.DUPLICATE_COMBATANT_IDS -> R.string.game_gm_error_duplicate_combatant_ids
+          GameSessionError.INACTIVE_TURN -> R.string.game_gm_error_inactive_turn
+          GameSessionError.CURRENT_COMBATANT_MISSING ->
+              R.string.game_gm_error_current_combatant_missing
+          GameSessionError.DUPLICATE_NPC_IDS -> R.string.game_gm_error_duplicate_npc_ids
+          GameSessionError.INVALID_NPC -> R.string.game_gm_error_invalid_npc
+          GameSessionError.INVALID_PLAYER -> R.string.game_gm_error_invalid_player
+          GameSessionError.INVALID_ENEMY -> R.string.game_gm_error_invalid_enemy
+          GameSessionError.INVALID_ENEMY_SHEET -> R.string.game_gm_error_invalid_enemy_sheet
+          GameSessionError.INVALID_ENEMY_HP -> R.string.game_gm_error_invalid_enemy_hp
+          GameSessionError.INVALID_ENEMY_AC -> R.string.game_gm_error_invalid_enemy_ac
+        }
+    )
