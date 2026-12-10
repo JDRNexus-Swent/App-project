@@ -592,7 +592,10 @@ service cloud.firestore {
         && request.resource.data.senderId is string
         && request.resource.data.senderId == uid()
         && request.resource.data.type
-             in ['GROUP_INVITATION', 'MEMBERSHIP_CHANGE', 'CAMPAIGN_UPDATE']
+             in ['GROUP_INVITATION', 'MEMBERSHIP_CHANGE', 'CAMPAIGN_UPDATE', 'SESSION_REMINDER']
+        // A session reminder is only ever written by the user's own phone, to themselves.
+        && (request.resource.data.type != 'SESSION_REMINDER'
+            || request.resource.data.userId == uid())
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.message is string

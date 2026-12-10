@@ -89,7 +89,7 @@ fun SignInScreen(
   val isLoading = uiState.status is AuthStatus.Loading
   val isAuthenticationLocked = isLoading || uiState.status is AuthStatus.Success
   val errorMessage =
-      (uiState.status as? AuthStatus.Error)?.message?.takeUnless {
+      (uiState.status as? AuthStatus.Error)?.error?.takeUnless {
         it == uiState.emailError || it == uiState.passwordError
       }
 
@@ -189,7 +189,7 @@ fun SignInScreen(
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.sign_in_email),
           colors = appFieldColors(),
           isError = uiState.emailError != null,
-          supportingText = { uiState.emailError?.let { error -> Text(text = error) } },
+          supportingText = { uiState.emailError?.let { error -> Text(text = error.text()) } },
       )
       Spacer(modifier = Modifier.height(20.dp))
 
@@ -241,10 +241,10 @@ fun SignInScreen(
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.sign_in_password),
           colors = appFieldColors(),
           isError = uiState.passwordError != null,
-          supportingText = { uiState.passwordError?.let { error -> Text(text = error) } },
+          supportingText = { uiState.passwordError?.let { error -> Text(text = error.text()) } },
       )
       errorMessage?.let { error ->
-        Text(text = error, modifier = Modifier.fillMaxWidth(), color = colors.error)
+        Text(text = error.text(), modifier = Modifier.fillMaxWidth(), color = colors.error)
       }
 
       Spacer(Modifier.height(4.dp))

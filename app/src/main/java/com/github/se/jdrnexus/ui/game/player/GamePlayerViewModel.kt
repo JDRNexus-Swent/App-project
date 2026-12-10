@@ -326,6 +326,7 @@ class GamePlayerViewModel(
 
       current.copy(
           character = character,
+          groupName = group.name,
           isLoading = false,
           error =
               current.error?.takeUnless { it == SIGNED_OUT_ERROR || it == GROUP_NOT_FOUND_ERROR },
@@ -339,6 +340,7 @@ class GamePlayerViewModel(
     _uiState.update {
       it.copy(
           character = null,
+          groupName = null,
           isLoading = false,
           error = message,
           hpError = null,

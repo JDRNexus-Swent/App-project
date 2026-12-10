@@ -2,6 +2,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.groups
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -60,13 +61,16 @@ import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
 /**
  * Shows the members of a campaign group and, for its Game Master, the buttons that remove a player
  * or delete the group, each behind a confirmation dialog, and the one that edits the group's
- * description in a dialog. All three need the server: offline they are disabled, and a "Needs a
- * connection" line explains why.
+ * description in a dialog; a player gets a button to leave the group instead, also behind a
+ * confirmation. All of them need the server: offline they are disabled, and a "Needs a connection"
+ * line explains why. While an action runs, a progress indicator shows it, and back and the tabs do
+ * nothing: leaving the screen would cancel the request, or hide its failure.
  *
- * @param viewModel Provides the members, runs the removal and the deletion, holds and saves the
- *   description being edited, and retries a failed load.
- * @param onBack Called by the top bar's back button.
- * @param onGroupDeleted Called once the group no longer exists, to leave the screen.
+ * @param viewModel Provides the members, runs the removal, the departure and the deletion, holds
+ *   and saves the description being edited, and retries a failed load.
+ * @param onBack Called by the top bar's back button when no action is running.
+ * @param onGroupDeleted Called once the group no longer exists or the user has left it, to leave
+ *   the screen.
  * @param onTabSelected Called with the label of the bottom bar tab the user selects.
  * @param renderDialogsAsWindow Whether the description dialog opens in its own window; tests render
  *   it inline, because a text field in a dialog window never lets Robolectric go idle.
@@ -85,22 +89,35 @@ fun GroupManagementScreen(
   // Saveable, so an open dialog survives a rotation.
   var playerToRemove by rememberSaveable { mutableStateOf<String?>(null) }
   var confirmDelete by rememberSaveable { mutableStateOf(false) }
-  LaunchedEffect(state.isGroupDeleted) { if (state.isGroupDeleted) onGroupDeleted() }
+  var confirmLeave by rememberSaveable { mutableStateOf(false) }
+  val isGone = state.isGroupDeleted || state.hasLeft
+  LaunchedEffect(isGone) { if (isGone) onGroupDeleted() }
+  // Consumes system back while an action runs; otherwise the navigation handles it.
+  BackHandler(enabled = state.isWorking) {}
 
   Scaffold(
       topBar = {
         val title =
             if (state.canManage) R.string.group_management_title else R.string.group_members_title
-        AppTopBar(stringResource(title), onBack = onBack)
+        AppTopBar(stringResource(title), onBack = { if (!state.isWorking) onBack() })
       },
-      bottomBar = { ScreenBottomBar(selectedTab = "Campaigns", onTabSelected = onTabSelected) },
+      bottomBar = {
+        ScreenBottomBar(
+            selectedTab = "Campaigns",
+            onTabSelected = onTabSelected,
+            enabled = !state.isWorking,
+        )
+      },
   ) { padding ->
     // The header stays in place; only the member list scrolls.
     Column(
         modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
+      Row(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+      ) {
         Column(Modifier.weight(1f)) {
           Text(state.groupName, style = MaterialTheme.typography.titleLarge)
           // A group always has its Game Master: no members means they are not known yet.
@@ -109,22 +126,32 @@ fun GroupManagementScreen(
             Text(pluralStringResource(R.plurals.group_management_member_count, count, count))
           }
         }
+        if (state.isWorking) {
+          CircularProgressIndicator(
+              Modifier.size(18.dp).testTag(C.Tag.group_management_working),
+              strokeWidth = 2.dp,
+          )
+        }
         if (state.canManage) {
-          OutlinedButton(
-              onClick = { confirmDelete = true },
+          DestructiveButton(
+              label = stringResource(R.string.group_management_delete),
               enabled = actionsEnabled,
-              colors =
-                  ButtonDefaults.outlinedButtonColors(
-                      contentColor = MaterialTheme.colorScheme.error
-                  ),
-              modifier = Modifier.testTag(C.Tag.group_management_delete),
-          ) {
-            Text(stringResource(R.string.group_management_delete))
-          }
+              tag = C.Tag.group_management_delete,
+              onClick = { confirmDelete = true },
+          )
+        } else if (state.canLeave) {
+          DestructiveButton(
+              label = stringResource(R.string.group_management_leave),
+              enabled = actionsEnabled,
+              tag = C.Tag.group_management_leave,
+              onClick = { confirmLeave = true },
+          )
         }
       }
-      if (state.canManage) {
+      if (state.canManage || state.canLeave) {
         NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.group_management_needs_connection)
+      }
+      if (state.canManage) {
         OutlinedButton(
             onClick = viewModel::openDescriptionEditor,
             enabled = actionsEnabled,
@@ -207,6 +234,29 @@ fun GroupManagementScreen(
         onConfirm = viewModel::deleteGroup,
         onDismiss = { confirmDelete = false },
     )
+  }
+  if (confirmLeave) {
+    ConfirmDialog(
+        title = stringResource(R.string.group_management_leave_title, state.groupName),
+        message = stringResource(R.string.group_management_leave_message),
+        confirmLabel = stringResource(R.string.group_management_leave),
+        confirmEnabled = isOnline,
+        onConfirm = viewModel::leaveGroup,
+        onDismiss = { confirmLeave = false },
+    )
+  }
+}
+
+/** An outlined button in the error color, for an action that removes something; tagged [tag]. */
+@Composable
+private fun DestructiveButton(label: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
+  OutlinedButton(
+      onClick = onClick,
+      enabled = enabled,
+      colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+      modifier = Modifier.testTag(tag),
+  ) {
+    Text(label)
   }
 }
 
@@ -436,6 +486,7 @@ private fun GroupManagementError.messageId(): Int =
       GroupManagementError.LOAD_FAILED -> R.string.group_management_load_failed
       GroupManagementError.REMOVE_FAILED -> R.string.group_management_remove_failed
       GroupManagementError.DELETE_FAILED -> R.string.group_management_delete_failed
+      GroupManagementError.LEAVE_FAILED -> R.string.group_management_leave_failed
       GroupManagementError.TOO_MANY_DOCUMENTS -> R.string.group_management_too_many_documents
       GroupManagementError.EDIT_FAILED -> R.string.group_management_edit_failed
       GroupManagementError.NEEDS_CONNECTION -> R.string.group_management_needs_connection

@@ -178,7 +178,7 @@ internal interface FirebaseAuthClient {
 }
 
 internal class AuthOperationException(val error: AuthError, cause: Throwable? = null) :
-    Exception(error.message, cause)
+    Exception(error.name, cause)
 
 private class FirebaseAuthClientFirebase(private val firebaseAuth: FirebaseAuth) :
     FirebaseAuthClient {
