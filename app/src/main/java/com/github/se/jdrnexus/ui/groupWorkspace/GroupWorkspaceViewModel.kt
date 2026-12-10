@@ -26,6 +26,7 @@ import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.Placement
+import com.github.se.jdrnexus.model.workspace.PlayerVisibility
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.isContainer
@@ -182,78 +183,18 @@ class GroupWorkspaceViewModel(
     }
   }
 
-  private suspend fun hasOwnedDescendant(
-      folderId: String,
-      uid: String,
-      visited: MutableSet<String> = mutableSetOf(),
-  ): Boolean {
-    if (!visited.add(folderId)) return false
-
-    val children = repository.getGroupFolderFiles(folderId, groupId).first()
-
-    for (child in children) {
-      if (groupId !in child.sharedGroupsIds) continue
-      if (child.placements[groupId] == null) continue
-
-      if (child.ownerId == uid) return true
-
-      if (child.isContainer() && hasOwnedDescendant(child.id, uid, visited)) {
-        return true
+  /**
+   * Who may see which item of this group for [uid]: everything for the Game Master, nothing for a
+   * non-member, and the [PlayerVisibility] rule for a player, from one read of the whole group
+   * workspace. Build it once per operation and reuse it for every item of that operation.
+   */
+  private suspend fun visibilityFor(uid: String): (JDRFile) -> Boolean =
+      when (role) {
+        GroupWorkspaceRole.GAME_MASTER -> SEES_EVERYTHING
+        GroupWorkspaceRole.PLAYER ->
+            PlayerVisibility(repository.fetchAllGroupFiles(groupId), groupId, uid)::canSee
+        null -> SEES_NOTHING
       }
-    }
-
-    return false
-  }
-
-  private suspend fun canSeeItem(
-      item: JDRFile,
-      uid: String,
-  ): Boolean {
-    // The GM can see all items in the group workspace.
-    when (role) {
-      GroupWorkspaceRole.GAME_MASTER -> return true
-      GroupWorkspaceRole.PLAYER -> Unit
-      null -> return false
-    }
-
-    // A player can only see items that have a valid placement in this group.
-    if (groupId !in item.sharedGroupsIds) return false
-
-    val placement = item.placements[groupId] ?: return false
-
-    // Players retain access to their own items, even when hidden.
-    if (item.ownerId == uid) return true
-
-    // A player can see a folder if it contains one of their own items,
-    // even when the folder or one of its ancestors is hidden.
-    if (item.isContainer() && hasOwnedDescendant(item.id, uid)) {
-      return true
-    }
-
-    // Other items are invisible if they or any ancestor folder is hidden.
-    if (placement.isHidden) return false
-
-    var parentId = placement.folderId
-    val visited = mutableSetOf<String>()
-
-    while (parentId != groupId) {
-      // Malformed or cyclic folder paths must not grant access.
-      if (parentId.isBlank() || !visited.add(parentId)) return false
-
-      val parent = repository.getFile(parentId).getOrThrow() ?: return false
-
-      if (groupId !in parent.sharedGroupsIds) return false
-
-      val parentPlacement = parent.placements[groupId] ?: return false
-
-      if (!parent.isContainer()) return false
-      if (parentPlacement.isHidden) return false
-
-      parentId = parentPlacement.folderId
-    }
-
-    return true
-  }
 
   /**
    * Retrieves and validates a folder before allowing the user to access it.
@@ -261,12 +202,15 @@ class GroupWorkspaceViewModel(
    * The folder must exist, be a regular folder, belong to the current group, and be visible to the
    * user.
    */
-  private suspend fun requireAccessibleFolder(folderId: String, uid: String): JDRFile {
+  private suspend fun requireAccessibleFolder(
+      folderId: String,
+      canSee: (JDRFile) -> Boolean,
+  ): JDRFile {
     val folder = getItem(folderId, "Folder not found")
     check(folder.isContainer()) { "The requested item is not a folder." }
 
     requireBelongsToGroup(folder)
-    check(canSeeItem(folder, uid)) { "You cannot access this folder." }
+    check(canSee(folder)) { "You cannot access this folder." }
     return folder
   }
 
@@ -281,9 +225,9 @@ class GroupWorkspaceViewModel(
       folderId: String,
   ) {
     requireBelongsToGroup(item)
-    val uid = requireUid()
+    val canSee = visibilityFor(requireUid())
     val effectiveFolderId = folderId.ifEmpty { groupId }
-    if (folderId.isNotEmpty()) requireAccessibleFolder(folderId, uid)
+    if (folderId.isNotEmpty()) requireAccessibleFolder(folderId, canSee)
 
     val placement =
         item.placements[groupId] ?: error("This item does not belong to the current group.")
@@ -291,7 +235,7 @@ class GroupWorkspaceViewModel(
     check(placement.folderId == effectiveFolderId) {
       "This item is not in the current workspace folder."
     }
-    check(canSeeItem(item, uid)) { "You cannot access this item." }
+    check(canSee(item)) { "You cannot access this item." }
   }
 
   init {
@@ -529,12 +473,11 @@ class GroupWorkspaceViewModel(
         val uid = requireUid()
 
         _uiState.update { it.copy(currentUserId = uid) }
+        // Opening a folder reads the group once to check it; the first contents reuse that read.
+        var pendingFirstVisibility: ((JDRFile) -> Boolean)? =
+            if (folderId.isEmpty()) null else visibilityFor(uid)
         val folderName =
-            if (folderId.isEmpty()) {
-              ""
-            } else {
-              requireAccessibleFolder(folderId, uid).name
-            }
+            pendingFirstVisibility?.let { requireAccessibleFolder(folderId, it).name }.orEmpty()
 
         _uiState.update { it.copy(currentFolderName = folderName) }
         val effectiveFolderId = folderId.ifEmpty { groupId }
@@ -566,20 +509,18 @@ class GroupWorkspaceViewModel(
           }
 
           try {
+            // One read of the group decides the folder and every item it shows; the first
+            // contents reuse the read made above.
+            val canSee = pendingFirstVisibility ?: visibilityFor(uid)
+            pendingFirstVisibility = null
             // Revalidate the selected folder when its contents or metadata change.
             if (folderId.isNotEmpty()) {
-              requireAccessibleFolder(folderId, uid)
+              requireAccessibleFolder(folderId, canSee)
             }
             // Ignore this result if a newer request has started.
             if (requestGeneration != fetchGeneration) return@collect
 
-            val visibleItems = buildList {
-              for (item in items) {
-                if (canSeeItem(item, uid)) {
-                  add(item)
-                }
-              }
-            }
+            val visibleItems = items.filter(canSee)
 
             _uiState.update {
               it.copy(
@@ -713,7 +654,7 @@ class GroupWorkspaceViewModel(
     val uid = requireUid()
     val parent =
         if (parentId.isNotEmpty()) {
-          requireAccessibleFolder(parentId, uid)
+          requireAccessibleFolder(parentId, visibilityFor(uid))
         } else {
           null
         }
@@ -794,7 +735,7 @@ class GroupWorkspaceViewModel(
         val uid = requireUid()
 
         if (parentId.isNotEmpty()) {
-          requireAccessibleFolder(parentId, uid)
+          requireAccessibleFolder(parentId, visibilityFor(uid))
         }
 
         val item = getItem(itemId, "Item not found")
@@ -939,6 +880,11 @@ class GroupWorkspaceViewModel(
   }
 
   internal companion object {
+    /** The Game Master's visibility: every item of the group. */
+    private val SEES_EVERYTHING: (JDRFile) -> Boolean = { true }
+    /** A non-member's visibility: no item. */
+    private val SEES_NOTHING: (JDRFile) -> Boolean = { false }
+
     const val CHARACTER_SHEET_UNREADABLE = "Unable to rename: the character sheet cannot be read."
     const val LORE_SHEET_UNREADABLE = "Unable to rename: the lore sheet cannot be read."
     const val NOT_A_SHEET = "Only character and lore sheets can be created here."

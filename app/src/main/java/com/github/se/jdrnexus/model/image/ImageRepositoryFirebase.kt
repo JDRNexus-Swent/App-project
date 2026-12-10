@@ -16,6 +16,8 @@ import com.google.firebase.storage.StorageMetadata
 import com.google.firebase.storage.StorageReference
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -29,12 +31,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * [ImageRepository] on Firebase Storage. The image file's record is written, read and deleted
  * through [workspaceRepository]; the picked picture's type and size are read through
- * [contentResolver].
+ * [contentResolver], on [ioDispatcher].
  */
 class ImageRepositoryFirebase(
     private val storage: FirebaseStorage,
     private val contentResolver: ContentResolver,
     private val workspaceRepository: WorkspaceRepository,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ImageRepository {
 
   override suspend fun uploadImage(
@@ -43,10 +46,14 @@ class ImageRepositoryFirebase(
       onProgress: (Float) -> Unit,
   ): Result<JDRFile> = imageRequest {
     if (file.ownerId.isBlank()) throw ImageException(ImageError.NOT_SIGNED_IN)
-    val type = contentResolver.getType(image)
+    // Both lookups call another process and may read the disk, so they stay off the caller's
+    // thread. The size is only read for a supported type.
+    val type = withContext(ioDispatcher) { contentResolver.getType(image) }
     if (type !in IMAGE_TYPES) throw ImageException(ImageError.UNSUPPORTED_FORMAT)
     // An unknown size (-1) is left to the Storage rule, which also refuses over 10 MiB.
-    if (sizeOf(image) > MAX_BYTES) throw ImageException(ImageError.TOO_LARGE)
+    if (withContext(ioDispatcher) { sizeOf(image) } > MAX_BYTES) {
+      throw ImageException(ImageError.TOO_LARGE)
+    }
 
     val path = "images/${file.ownerId}/${file.id}"
     val picture = storage.reference.child(path)

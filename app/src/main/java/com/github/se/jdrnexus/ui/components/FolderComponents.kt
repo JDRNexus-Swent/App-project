@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,8 +17,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -39,6 +43,7 @@ import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,6 +53,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
+import com.github.se.jdrnexus.model.sheet.characterSheetSummary
+import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
@@ -64,6 +71,8 @@ import com.github.se.jdrnexus.resources.C
  * @param onToggleVisibility Hides or shows the folder, or null when the user may not change it.
  * @param isHidden Whether the folder is hidden, which picks the visibility icon.
  * @param actionsEnabled Whether the actions can be clicked; false while an operation runs.
+ * @param removeDescription Accessibility label of the remove action, taking the folder's name. It
+ *   defaults to the Group Workspace's "Remove"; the Personal Space passes its "Delete".
  */
 @Composable
 fun FolderCard(
@@ -74,6 +83,7 @@ fun FolderCard(
     onToggleVisibility: (() -> Unit)? = null,
     isHidden: Boolean = false,
     actionsEnabled: Boolean = true,
+    @StringRes removeDescription: Int = R.string.workspace_remove_description,
 ) {
   WorkspaceItemCard(
       file = folder,
@@ -89,17 +99,89 @@ fun FolderCard(
       onToggleVisibility = onToggleVisibility,
       isHidden = isHidden,
       actionsEnabled = actionsEnabled,
+      removeDescription = removeDescription,
   )
 }
 
 /**
- * The layout shared by workspace cards: every Group Workspace card, folders ([FolderCard]) and
- * files alike, and the Personal Space folder cards. It shows an icon in a lighter square, the type
- * label, title and description, the allowed actions and, for a folder, the open arrow. An action is
- * shown only when its callback is not null.
+ * The card of a file (character sheet, lore or image), shared by the Group Workspace and the
+ * Personal Space so their files look like their folders ([FolderCard]): same layout, icon and
+ * buttons. A character shows the name and HP read from its sheet, never its JSON; other files show
+ * their name. An action is shown only when its callback is given.
+ *
+ * @param file The file to show.
+ * @param onOpen Called when the card is clicked, to open the file.
+ * @param onEdit Edits the file, or null when the user may not edit it.
+ * @param onRemove Removes or deletes the file, or null when the user may not.
+ * @param removeDescription Accessibility label of the remove action, taking the file's name.
+ * @param onToggleVisibility Hides or shows the file, or null when the user may not change it.
+ * @param isHidden Whether the file is hidden, which picks the visibility icon.
+ * @param actionsEnabled Whether the actions can be clicked; false while an operation runs.
  */
 @Composable
-internal fun WorkspaceItemCard(
+fun FileCard(
+    file: JDRFile,
+    onOpen: () -> Unit,
+    onEdit: (() -> Unit)?,
+    onRemove: (() -> Unit)?,
+    @StringRes removeDescription: Int,
+    onToggleVisibility: (() -> Unit)?,
+    isHidden: Boolean,
+    actionsEnabled: Boolean,
+) {
+  // A character's content is its sheet JSON: show what it holds, never the JSON itself.
+  val character =
+      if (file.type == DocumentType.CHARACTER) {
+        remember(file.content) { characterSheetSummary(file.content) }
+      } else {
+        null
+      }
+  WorkspaceItemCard(
+      file = file,
+      icon =
+          when (file.type) {
+            DocumentType.IMAGE -> Icons.Filled.Image
+            DocumentType.TEXT -> Icons.Default.Description
+            else -> Icons.Default.People
+          },
+      typeLabel =
+          stringResource(
+              when (file.type) {
+                DocumentType.IMAGE -> R.string.image_type
+                DocumentType.TEXT -> R.string.workspace_text_type
+                else -> R.string.workspace_character_type
+              }
+          ),
+      title =
+          if (character == null) file.name
+          else character.name ?: stringResource(R.string.workspace_new_character),
+      // Only a character's HP is shown: a lore's content is JSON and an image's a storage path.
+      description =
+          character?.hp?.let { stringResource(R.string.workspace_character_hp, it.current, it.max) }
+              ?: "",
+      emptyDescription = stringResource(R.string.workspace_no_description),
+      showOpenArrow = false,
+      onOpen = onOpen,
+      onEdit = onEdit,
+      onRemove = onRemove,
+      onToggleVisibility = onToggleVisibility,
+      isHidden = isHidden,
+      actionsEnabled = actionsEnabled,
+      removeDescription = removeDescription,
+  )
+}
+
+/**
+ * The layout shared by the workspace cards of both workspaces: folders ([FolderCard]) and files
+ * ([FileCard]). It shows an icon in a lighter square, the type label, title and description, the
+ * allowed actions ([ItemActions]) and, for a folder, the open arrow. An action is shown only when
+ * its callback is not null.
+ *
+ * [removeDescription] is the accessibility label of the remove action, taking the item's name. It
+ * has no default, so a caller cannot forget it and say "Remove" where it means "Delete".
+ */
+@Composable
+private fun WorkspaceItemCard(
     file: JDRFile,
     icon: ImageVector,
     typeLabel: String,
@@ -113,6 +195,7 @@ internal fun WorkspaceItemCard(
     onToggleVisibility: (() -> Unit)?,
     isHidden: Boolean,
     actionsEnabled: Boolean,
+    @StringRes removeDescription: Int,
 ) {
   val colors = MaterialTheme.colorScheme
   Card(
@@ -166,42 +249,15 @@ internal fun WorkspaceItemCard(
             color = colors.tertiary,
         )
 
-        if (onEdit != null || onRemove != null || onToggleVisibility != null) {
-          Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            onEdit?.let {
-              CardAction(
-                  icon = Icons.Default.Edit,
-                  description = stringResource(R.string.workspace_edit_description, file.name),
-                  tag = C.Tag.workspaceEdit(file.id),
-                  enabled = actionsEnabled,
-                  onClick = it,
-              )
-            }
-            onRemove?.let {
-              CardAction(
-                  icon = Icons.Default.Delete,
-                  description = stringResource(R.string.workspace_remove_description, file.name),
-                  tag = C.Tag.workspaceRemove(file.id),
-                  enabled = actionsEnabled,
-                  onClick = it,
-              )
-            }
-            onToggleVisibility?.let {
-              CardAction(
-                  icon = if (isHidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                  description =
-                      if (isHidden) {
-                        stringResource(R.string.workspace_show_description, file.name)
-                      } else {
-                        stringResource(R.string.workspace_hide_description, file.name)
-                      },
-                  tag = C.Tag.workspaceVisibility(file.id),
-                  enabled = actionsEnabled,
-                  onClick = it,
-              )
-            }
-          }
-        }
+        ItemActions(
+            file = file,
+            onEdit = onEdit,
+            onRemove = onRemove,
+            onToggleVisibility = onToggleVisibility,
+            isHidden = isHidden,
+            actionsEnabled = actionsEnabled,
+            removeDescription = removeDescription,
+        )
       }
 
       if (showOpenArrow) {
@@ -211,6 +267,66 @@ internal fun WorkspaceItemCard(
             tint = colors.primary,
         )
       }
+    }
+  }
+}
+
+/**
+ * The action buttons of a workspace card, shared by every card of the Group Workspace and the
+ * Personal Space so their buttons look and behave the same. An action is shown only when its
+ * callback is not null; nothing is shown when all are null.
+ *
+ * @param file The item the actions apply to; its name labels them for accessibility.
+ * @param onEdit Edits the item, or null when the user may not edit it.
+ * @param onRemove Removes or deletes the item, or null when the user may not.
+ * @param onToggleVisibility Hides or shows the item, or null when the user may not change it.
+ * @param isHidden Whether the item is hidden, which picks the visibility icon.
+ * @param actionsEnabled Whether the actions can be clicked; false while an operation runs.
+ * @param removeDescription Accessibility label of the remove action, taking the item's name.
+ */
+@Composable
+fun ItemActions(
+    file: JDRFile,
+    onEdit: (() -> Unit)?,
+    onRemove: (() -> Unit)?,
+    @StringRes removeDescription: Int,
+    onToggleVisibility: (() -> Unit)? = null,
+    isHidden: Boolean = false,
+    actionsEnabled: Boolean = true,
+) {
+  if (onEdit == null && onRemove == null && onToggleVisibility == null) return
+  Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    onEdit?.let {
+      CardAction(
+          icon = Icons.Default.Edit,
+          description = stringResource(R.string.workspace_edit_description, file.name),
+          tag = C.Tag.workspaceEdit(file.id),
+          enabled = actionsEnabled,
+          onClick = it,
+      )
+    }
+    onRemove?.let {
+      CardAction(
+          icon = Icons.Default.Delete,
+          description = stringResource(removeDescription, file.name),
+          tag = C.Tag.workspaceRemove(file.id),
+          enabled = actionsEnabled,
+          onClick = it,
+      )
+    }
+    onToggleVisibility?.let {
+      CardAction(
+          icon = if (isHidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+          description =
+              if (isHidden) {
+                stringResource(R.string.workspace_show_description, file.name)
+              } else {
+                stringResource(R.string.workspace_hide_description, file.name)
+              },
+          tag = C.Tag.workspaceVisibility(file.id),
+          enabled = actionsEnabled,
+          onClick = it,
+      )
     }
   }
 }
@@ -313,6 +429,90 @@ fun EditItemDialog(
       dismissButton = {
         TextButton(
             modifier = Modifier.testTag(C.Tag.workspace_edit_item_cancel),
+            enabled = !isInProgress,
+            onClick = onCancel,
+        ) {
+          Text(stringResource(R.string.workspace_cancel), color = color().primary)
+        }
+      },
+  )
+}
+
+/** Test tags of a [ConfirmItemDialog], so each screen's dialog keeps its own. */
+data class ConfirmItemDialogTags(
+    val dialog: String,
+    val message: String,
+    val confirm: String,
+    val progress: String,
+    val cancel: String,
+    val needsConnection: String,
+)
+
+/**
+ * The dialog asking to confirm an action on an item, shared by the Group Workspace (removing an
+ * item from the group) and the Personal Space (deleting an item) so both look and behave the same.
+ * It cannot be dismissed while [isInProgress].
+ *
+ * @param title Title of the dialog.
+ * @param message What the action will do.
+ * @param confirmLabel Label of the confirm button.
+ * @param errorMessage Error of the last attempt, shown above the message, or blank for none.
+ * @param isInProgress Whether the action is running: shows a progress in the confirm button and
+ *   disables cancelling.
+ * @param confirmEnabled Whether the confirm button can be clicked; never while [isInProgress].
+ * @param onConfirm Called when the user confirms.
+ * @param onCancel Called when the user cancels or dismisses the dialog.
+ * @param tags Test tags of the dialog and its parts.
+ * @param isOnline Whether the device is online. A screen whose action needs the server passes it:
+ *   offline, a "Needs a connection" line tagged [ConfirmItemDialogTags.needsConnection] is shown.
+ */
+@Composable
+fun ConfirmItemDialog(
+    title: String,
+    message: String,
+    confirmLabel: String,
+    errorMessage: String,
+    isInProgress: Boolean,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+    tags: ConfirmItemDialogTags,
+    confirmEnabled: Boolean = !isInProgress,
+    isOnline: Boolean = true,
+) {
+  AlertDialog(
+      modifier = Modifier.testTag(tags.dialog),
+      containerColor = color().surface,
+      onDismissRequest = {
+        if (!isInProgress) {
+          onCancel()
+        }
+      },
+      title = { Text(title, color = color().tertiary) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          if (errorMessage.isNotBlank()) {
+            Text(text = errorMessage, color = MaterialTheme.colorScheme.error)
+          }
+          Text(message, modifier = Modifier.testTag(tags.message), color = color().onSecondary)
+          NeedsConnectionHint(isOnline = isOnline, tag = tags.needsConnection)
+        }
+      },
+      confirmButton = {
+        TextButton(
+            modifier = Modifier.testTag(tags.confirm),
+            enabled = confirmEnabled && !isInProgress,
+            onClick = onConfirm,
+        ) {
+          OperationButtonContent(
+              isInProgress = isInProgress,
+              progressTag = tags.progress,
+              label = confirmLabel,
+          )
+        }
+      },
+      dismissButton = {
+        TextButton(
+            modifier = Modifier.testTag(tags.cancel),
             enabled = !isInProgress,
             onClick = onCancel,
         ) {

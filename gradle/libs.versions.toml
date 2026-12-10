@@ -40,6 +40,8 @@ sceneview = "4.61.0"
 # Local database of the soundboards, and the code generator its annotations need.
 room = "2.8.5"
 ksp = "2.3.14"
+# Background jobs: the session reminders and their periodic sync.
+work = "2.12.0"
 # Drag to reorder the soundboard editor's playlists, tracks and effects.
 reorderable = "3.1.0"
 
@@ -97,6 +99,8 @@ sceneview = { group = "io.github.sceneview", name = "sceneview", version.ref = "
 androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
+androidx-work-runtime = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
+androidx-work-testing = { group = "androidx.work", name = "work-testing", version.ref = "work" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

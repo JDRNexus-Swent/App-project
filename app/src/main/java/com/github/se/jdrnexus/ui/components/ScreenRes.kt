@@ -90,10 +90,8 @@ fun DivideWithDiamonds(color: Color, modifier: Modifier = Modifier) {
 }
 
 /**
- * Provides the custom colors used by the outlined text fields on the authentication screens.
- *
- * This keeps the styling of the Sign In and Sign Up input fields consistent and avoids duplicating
- * the same OutlinedTextFieldDefaults configuration in both screens.
+ * Provides the custom colors of the app's outlined text fields. Screens call [workspaceFieldColors]
+ * rather than this, which gives it the theme's colors.
  *
  * @param container Background color of the text field.
  * @param border Border color of the text field.

@@ -28,6 +28,9 @@ import kotlinx.coroutines.CompletableDeferred
  *   completed.
  * @param linkFor The download link of an image file; [downloadUrlOf] unless a test needs a picture
  *   Coil can open without network.
+ * @property deleteResult What [deleteItemAndPictures] returns.
+ * @property deleteGate When set, [deleteItemAndPictures] waits for it before returning, so a test
+ *   can observe the state while the delete runs.
  */
 class FakeImageRepository(
     var failure: ImageError? = null,
@@ -103,7 +106,17 @@ class FakeImageRepository(
     return getDownloadUrl(file).map { ImageLink(file.name, it) }
   }
 
-  override suspend fun deleteItemAndPictures(fileId: String): Result<Unit> = error("Not used")
+  var deleteResult: Result<Unit> = Result.success(Unit)
+  var deleteGate: CompletableDeferred<Unit>? = null
+
+  /** The id of every item [deleteItemAndPictures] received, in order. */
+  val deletedItems = mutableListOf<String>()
+
+  override suspend fun deleteItemAndPictures(fileId: String): Result<Unit> {
+    deletedItems += fileId
+    deleteGate?.await()
+    return deleteResult
+  }
 }
 
 /** The download link [FakeImageRepository] returns for [file]. */
