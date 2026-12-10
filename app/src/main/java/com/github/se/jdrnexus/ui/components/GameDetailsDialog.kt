@@ -4,6 +4,7 @@ package com.github.se.jdrnexus.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -24,7 +25,8 @@ import com.github.se.jdrnexus.resources.C
  * Popup with the details of a campaign game: its [title], the [placeLine] when known, and what the
  * Game Master wrote about the adventure ([description]). Shared by the Map ("View game details")
  * and the Campaigns card's info button, on the same [DialogFrame] as the other dialogs. When the
- * text is taller than the window, it scrolls under the title.
+ * text is taller than the window, it scrolls between the title and the [actions], which stay
+ * visible.
  *
  * @param title the popup's title.
  * @param description the group's description; a blank one says the Game Master hasn't written one.
@@ -32,7 +34,10 @@ import com.github.se.jdrnexus.resources.C
  * @param isMember whether to show the "You're a member of this group." line; the Map shows it for
  *   the user's own sessions, and Campaigns, where every group is the user's, leaves it out.
  * @param onDismiss called by the close button, back and a tap outside.
- * @param renderAsWindow whether to show the popup in its own window; tests render it inline.
+ * @param dismissEnabled whether the close button is enabled; the Map disables it while a join runs.
+ * @param actions shown at the bottom of the card; the Map puts the Join button there.
+ * @param renderAsWindow whether to show the popup in its own window; tests render it inline, where
+ *   its height can be bounded.
  */
 @Composable
 fun GameDetailsDialog(
@@ -41,6 +46,8 @@ fun GameDetailsDialog(
     placeLine: String?,
     isMember: Boolean,
     onDismiss: () -> Unit,
+    dismissEnabled: Boolean = true,
+    actions: @Composable ColumnScope.() -> Unit = {},
     renderAsWindow: Boolean = true,
 ) {
   val colors = MaterialTheme.colorScheme
@@ -50,9 +57,11 @@ fun GameDetailsDialog(
       closeTag = C.Tag.game_details_close,
       renderAsWindow = renderAsWindow,
       onDismiss = onDismiss,
+      dismissEnabled = dismissEnabled,
   ) {
+    // Takes the height left by the title and the actions, and scrolls within it.
     Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+        modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       placeLine?.let {
@@ -88,5 +97,6 @@ fun GameDetailsDialog(
         )
       }
     }
+    actions()
   }
 }

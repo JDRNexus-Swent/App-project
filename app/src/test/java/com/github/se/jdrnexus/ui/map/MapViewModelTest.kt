@@ -5,8 +5,11 @@ package com.github.se.jdrnexus.ui.map
 
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthUser
+import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.group.MapJoinError
+import com.github.se.jdrnexus.model.group.MapJoinException
 import com.github.se.jdrnexus.model.map.DeviceLocationError
 import com.github.se.jdrnexus.model.map.DeviceLocationException
 import com.github.se.jdrnexus.model.map.MapGame
@@ -17,6 +20,7 @@ import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionError
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeAuthRepository
+import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeMapLocationRepository
 import com.github.se.jdrnexus.utils.FakeMapRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
@@ -57,7 +61,8 @@ class MapViewModelTest {
       groups: GroupRepository = FakeUserGroupsRepository(),
       auth: AuthRepository = FakeAuthRepository(),
       now: () -> LocalDateTime = LocalDateTime::now,
-  ) = MapViewModel(repository, locations, sessions, groups, auth, now)
+      connectivity: ConnectivityRepository = FakeConnectivityRepository(),
+  ) = MapViewModel(repository, locations, sessions, groups, auth, connectivity, now)
 
   // ==========================================
   // OWN GROUP SESSIONS
@@ -1441,6 +1446,287 @@ class MapViewModelTest {
       filterIndexed { index, value ->
         index == 0 || value != this[index - 1]
       }
+
+  // ==========================================
+  // JOINING FROM THE DETAILS
+  // ==========================================
+
+  private val joinGroups = FakeUserGroupsRepository()
+  private val connectivity = FakeConnectivityRepository()
+
+  // The signed-in MEMBER sees two public games, "open" (2 seats) and "full" (none), with the
+  // details
+  // of "open" open.
+  private fun TestScope.joinViewModel(
+      auth: AuthRepository = FakeAuthRepository(MEMBER)
+  ): MapViewModel {
+    val repository =
+        FakeMapRepository(games = listOf(game("open", seats = 2), game("full", seats = 0)))
+    val viewModel =
+        createViewModel(
+            repository,
+            FakeMapLocationRepository(),
+            groups = joinGroups,
+            auth = auth,
+            now = { NOW },
+            connectivity = connectivity,
+        )
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+    viewModel.selectGame("open")
+    viewModel.onDetailsOpenChange(true)
+    return viewModel
+  }
+
+  @Test
+  fun joiningTheSelectedGameOpensTheGroupJoinedPopup() = runTest {
+    val viewModel = joinViewModel()
+
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    assertEquals(listOf("open" to MEMBER.uid), joinGroups.joinCalls)
+    val state = viewModel.uiState.value
+    assertFalse(state.isDetailsOpen)
+    assertFalse(state.join.isJoining)
+    assertNull(state.join.error)
+    assertEquals("Campaign open", state.join.joinedGame?.title)
+  }
+
+  @Test
+  fun aSecondJoinWhileOneRunsIsIgnored() = runTest {
+    val viewModel = joinViewModel()
+    val gate = CompletableDeferred<Unit>()
+    joinGroups.joinGate = gate
+
+    viewModel.joinSelectedGame()
+    runCurrent()
+    assertTrue(viewModel.uiState.value.join.isJoining)
+    viewModel.joinSelectedGame()
+    gate.complete(Unit)
+    advanceUntilIdle()
+
+    assertEquals(1, joinGroups.joinCalls.size)
+  }
+
+  @Test
+  fun theDetailsCannotCloseWhileJoining() = runTest {
+    val viewModel = joinViewModel()
+    val gate = CompletableDeferred<Unit>()
+    joinGroups.joinGate = gate
+
+    viewModel.joinSelectedGame()
+    runCurrent()
+    viewModel.onDetailsOpenChange(false)
+
+    assertTrue(viewModel.uiState.value.isDetailsOpen)
+    gate.complete(Unit)
+    advanceUntilIdle()
+  }
+
+  @Test
+  fun aFullGameShowsItsErrorAndHasNoSeatLeft() = runTest {
+    val viewModel = joinViewModel()
+    joinGroups.joinResult = Result.failure(MapJoinException(MapJoinError.FULL))
+
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertEquals(MapJoinError.FULL, state.join.error)
+    assertTrue(state.isDetailsOpen)
+    assertEquals(0, state.selectedGame?.availableSeats)
+    assertNull(state.join.joinedGame)
+  }
+
+  @Test
+  fun anUnavailableGameShowsItsErrorAndCannotBeJoinedAgain() = runTest {
+    val viewModel = joinViewModel()
+    joinGroups.joinResult = Result.failure(MapJoinException(MapJoinError.UNAVAILABLE))
+
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    assertEquals(MapJoinError.UNAVAILABLE, viewModel.uiState.value.join.error)
+    assertEquals(setOf("open"), viewModel.uiState.value.join.unavailableGameIds)
+    assertEquals(1, joinGroups.joinCalls.size)
+  }
+
+  @Test
+  fun anyOtherFailureShowsTheRetryError() = runTest {
+    val viewModel = joinViewModel()
+    joinGroups.joinResult = Result.failure(MapJoinException(MapJoinError.NETWORK))
+
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    assertEquals(MapJoinError.NETWORK, viewModel.uiState.value.join.error)
+  }
+
+  @Test
+  fun aFailedJoinCanBeRetried() = runTest {
+    val viewModel = joinViewModel()
+    joinGroups.joinResult = Result.failure(MapJoinException(MapJoinError.NETWORK))
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    joinGroups.joinResult = Result.success(Unit)
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    assertEquals(2, joinGroups.joinCalls.size)
+    assertNull(viewModel.uiState.value.join.error)
+    assertEquals("open", viewModel.uiState.value.join.joinedGame?.id)
+  }
+
+  @Test
+  fun joiningIsIgnoredWithoutSeats() = runTest {
+    val viewModel = joinViewModel()
+    viewModel.selectGame("full")
+    viewModel.onDetailsOpenChange(true)
+
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    assertEquals(emptyList<Pair<String, String>>(), joinGroups.joinCalls)
+  }
+
+  @Test
+  fun joiningIsIgnoredForAnOwnGroup() = runTest {
+    // Free seats, so that only its being the user's own group stops the join.
+    sessions.saveNextSession(ownSession().copy(freeSeats = 2))
+    val own = createViewModel(sessions = sessions, groups = groups, auth = auth, now = { NOW })
+    runCurrent()
+    own.selectGame(OWN_ID)
+    own.onDetailsOpenChange(true)
+
+    own.joinSelectedGame()
+    advanceUntilIdle()
+
+    assertEquals(emptyList<Pair<String, String>>(), groups.joinCalls)
+    assertNull(own.uiState.value.join.joinedGame)
+  }
+
+  @Test
+  fun aGameThatFillsUpUnderTheOpenSeatsFilterKeepsItsPopupAndMessage() = runTest {
+    val viewModel = joinViewModel()
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
+    joinGroups.joinResult = Result.failure(MapJoinException(MapJoinError.FULL))
+
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertTrue(state.isDetailsOpen)
+    assertEquals(MapJoinError.FULL, state.join.error)
+    assertEquals(0, state.selectedGame?.availableSeats)
+  }
+
+  @Test
+  fun aGameThatFilledUpFollowsTheFiltersOnceItsPopupCloses() = runTest {
+    val viewModel = joinViewModel()
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
+    joinGroups.joinResult = Result.failure(MapJoinException(MapJoinError.FULL))
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    viewModel.onDetailsOpenChange(false)
+
+    assertEquals(emptyList<String>(), viewModel.uiState.value.games.map { it.id })
+    assertNull(viewModel.uiState.value.selectedGameId)
+  }
+
+  @Test
+  fun joiningSignedOutFailsWithoutARequest() = runTest {
+    val viewModel = joinViewModel(auth = FakeAuthRepository(null))
+
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    assertEquals(MapJoinError.NOT_SIGNED_IN, viewModel.uiState.value.join.error)
+    assertEquals(emptyList<Pair<String, String>>(), joinGroups.joinCalls)
+  }
+
+  @Test
+  fun anUnexpectedJoinFailureAsksToRetry() = runTest {
+    val viewModel = joinViewModel()
+    joinGroups.joinResult = Result.failure(IllegalStateException("unexpected"))
+
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    assertEquals(MapJoinError.NETWORK, viewModel.uiState.value.join.error)
+  }
+
+  @Test
+  fun offlineAJoinFailsWithTheRetryError() = runTest {
+    val viewModel = joinViewModel()
+    connectivity.online.value = false
+
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertEquals(MapJoinError.NETWORK, state.join.error)
+    assertFalse(state.join.isJoining)
+    assertTrue(state.isDetailsOpen)
+    assertNull(state.join.joinedGame)
+    assertEquals(emptyList<Pair<String, String>>(), joinGroups.joinCalls)
+  }
+
+  @Test
+  fun losingTheConnectionDuringAJoinFailsWithTheRetryError() = runTest {
+    val viewModel = joinViewModel()
+    // Never released: the join hangs, as a Firestore request does offline.
+    joinGroups.joinGate = CompletableDeferred()
+
+    viewModel.joinSelectedGame()
+    runCurrent()
+    connectivity.online.value = false
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertEquals(MapJoinError.NETWORK, state.join.error)
+    assertFalse(state.join.isJoining)
+    assertNull(state.join.joinedGame)
+  }
+
+  @Test
+  fun dismissingTheGroupJoinedPopupClosesIt() = runTest {
+    val viewModel = joinViewModel()
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    viewModel.dismissJoined()
+
+    assertNull(viewModel.uiState.value.join.joinedGame)
+  }
+
+  @Test
+  fun theJoinErrorClearsWhenTheDetailsClose() = runTest {
+    val viewModel = joinViewModel()
+    joinGroups.joinResult = Result.failure(MapJoinException(MapJoinError.NETWORK))
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    viewModel.onDetailsOpenChange(false)
+
+    assertNull(viewModel.uiState.value.join.error)
+  }
+
+  @Test
+  fun theJoinErrorClearsWhenAnotherGameIsSelected() = runTest {
+    val viewModel = joinViewModel()
+    joinGroups.joinResult = Result.failure(MapJoinException(MapJoinError.NETWORK))
+    viewModel.joinSelectedGame()
+    advanceUntilIdle()
+
+    viewModel.selectGame("full")
+
+    assertNull(viewModel.uiState.value.join.error)
+  }
 
   private fun game(
       id: String,

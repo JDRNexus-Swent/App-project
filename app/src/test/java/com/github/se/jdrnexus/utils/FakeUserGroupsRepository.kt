@@ -4,15 +4,18 @@ package com.github.se.jdrnexus.utils
 
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 /**
  * [GroupRepository] that only lists each user's groups, for screens that need to know which groups
  * the user belongs to. Set [groupsOf] (user id → groups) to change the lists; like the Firestore
  * listener, [getUserGroups] emits the current list first and again after each change. Set [failure]
- * to make the next emission fail. The other operations are not used and throw.
+ * to make the next emission fail. [joinGroupFromMap] answers [joinResult] and, like Firestore, adds
+ * the joined group to the user's list on success. The other operations are not used and throw.
  */
 class FakeUserGroupsRepository(groups: Map<String, List<CampaignGroup>> = emptyMap()) :
     GroupRepository {
@@ -52,8 +55,25 @@ class FakeUserGroupsRepository(groups: Map<String, List<CampaignGroup>> = emptyM
   override suspend fun regenerateInvitation(groupId: String, gameMasterId: String): Result<String> =
       error("Not used")
 
-  override suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit> =
-      error("Not used")
+  /** Result of the next joins; success by default. */
+  var joinResult: Result<Unit> = Result.success(Unit)
+
+  /** The (groupId, userId) of each join, in order. */
+  val joinCalls = mutableListOf<Pair<String, String>>()
+
+  /** When set, a join waits for it, so a test can look at the state while it runs. */
+  var joinGate: CompletableDeferred<Unit>? = null
+
+  override suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit> {
+    joinCalls += groupId to userId
+    joinGate?.await()
+    // Like Firestore: once joined, the user's groups include this one.
+    return joinResult.onSuccess {
+      groupsOf.update { all ->
+        all + (userId to (all[userId].orEmpty() + CampaignGroup(id = groupId)))
+      }
+    }
+  }
 
   override suspend fun joinGroupWithCode(code: String, userId: String): Result<CampaignGroup> =
       error("Not used")
