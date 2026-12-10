@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -53,6 +54,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
@@ -204,6 +206,7 @@ private fun SoundboardEditContent(
           label = { Text(stringResource(R.string.soundboard_edit_name_label)) },
           isError = uiState.nameError != null,
           supportingText = uiState.nameError?.let { { Text(nameErrorText(it)) } },
+          keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.soundboard_edit_name),
       )
@@ -318,6 +321,7 @@ private fun AmbienceEditor(
                 if (selected.name.isBlank()) {
                   { Text(stringResource(R.string.soundboard_edit_name_required)) }
                 } else null,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag(C.Tag.soundboard_edit_playlist_name),
         )
@@ -468,6 +472,7 @@ private fun SoundRow(
           value = name,
           onValueChange = onRename,
           enabled = enabled,
+          keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
           singleLine = true,
           textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
           cursorBrush = SolidColor(colors.primary),
