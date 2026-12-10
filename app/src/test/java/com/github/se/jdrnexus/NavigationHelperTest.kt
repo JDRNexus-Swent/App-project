@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus
@@ -34,9 +35,11 @@ class NavigationHelperTest {
     } answers { state = Lifecycle.State.STARTED }
     val navigation = NavigationHelper(navController)
 
-    navigation.navigate("campaigns")
-    navigation.navigate("files")
+    val opened = mutableListOf<String>()
+    navigation.navigate("campaigns", onNavigated = { opened += "campaigns" })
+    navigation.navigate("files", onNavigated = { opened += "files" })
 
+    assertEquals(listOf("campaigns"), opened)
     verify(exactly = 1) { navController.navigate("campaigns", any<NavOptions>(), isNull()) }
     verify(exactly = 0) { navController.navigate("files", any<NavOptions>(), isNull()) }
   }

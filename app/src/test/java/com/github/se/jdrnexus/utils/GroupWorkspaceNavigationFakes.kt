@@ -76,6 +76,9 @@ class NavigationGroupRepository(private val group: CampaignGroup) : GroupReposit
   override suspend fun regenerateInvitation(groupId: String, gameMasterId: String): Result<String> =
       error("Not used")
 
+  override suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit> =
+      error("Not used")
+
   override suspend fun joinGroupWithCode(code: String, userId: String): Result<CampaignGroup> =
       error("Not used")
 
@@ -114,7 +117,7 @@ class NavigationWorkspaceRepository(
     return Result.success(Unit)
   }
 
-  override suspend fun deleteFile(fileId: String): Result<Unit> = error("Not used")
+  override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> = error("Not used")
 
   override suspend fun getFile(fileId: String): Result<JDRFile?> =
       Result.success(files.firstOrNull { it.id == fileId })

@@ -10,7 +10,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onChild
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -169,11 +168,7 @@ class MainActivityNotificationNavigationTest {
 
     waitForText(GROUP_NAME)
     assertEquals(listOf(ID), viewModel.markedAsRead)
-    // The workspace's back button has no test tag: it is found by its description.
-    val context = ApplicationProvider.getApplicationContext<Context>()
-    composeTestRule
-        .onNodeWithContentDescription(context.getString(R.string.workspace_back_description))
-        .performClick()
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
     waitForTag(C.Tag.notification_list)
   }
 

@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.group
 
 /**
@@ -18,8 +19,9 @@ data class CampaignGroup(
     // might be interesting to add longitude latitude here when we will do the map
 ) {
   /**
-   * Converts the [CampaignGroup] object into a Map for safe Firestore updates. The [id] is
-   * deliberately excluded to prevent accidental overwrites of the document's reference key.
+   * The fields the Game Master may update: its name and description, as a Map for Firestore. The
+   * [id] (the document's key), [gameMasterId] and [participantIds] are left out, so an update never
+   * overwrites a member added or removed since the group was read.
    *
    * @return A map containing the updatable fields of the campaign group.
    */
@@ -27,8 +29,14 @@ data class CampaignGroup(
     return mapOf(
         "name" to name,
         "description" to description,
-        "gameMasterId" to gameMasterId,
-        "participantIds" to participantIds,
     )
+  }
+
+  companion object {
+    /**
+     * Longest description, in characters. The `campaign_groups` and `map_sessions` rules in
+     * `firestore.rules` apply the same limit.
+     */
+    const val MAX_DESCRIPTION_LENGTH = 500
   }
 }

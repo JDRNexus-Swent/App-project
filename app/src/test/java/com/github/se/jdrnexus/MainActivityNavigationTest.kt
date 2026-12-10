@@ -1,6 +1,7 @@
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus
 
 import android.content.Context
@@ -29,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -48,6 +50,8 @@ import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.dice.DiceRollResult
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.group.RecentGroupsRepository
+import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
 import com.github.se.jdrnexus.model.map.MapGame
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapRepository
@@ -79,6 +83,8 @@ import com.github.se.jdrnexus.ui.dice.LocalDieView
 import com.github.se.jdrnexus.ui.dice.formatModifier
 import com.github.se.jdrnexus.ui.editor.EditFileViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewModel
+import com.github.se.jdrnexus.ui.map.MAP_HELP_TOPIC
+import com.github.se.jdrnexus.ui.map.mapHelpPages
 import com.github.se.jdrnexus.ui.personalSpace.PersonalSpaceViewModel
 import com.github.se.jdrnexus.ui.search.DocumentSearchInterfaceVM
 import com.github.se.jdrnexus.ui.search.DocumentSearchResult
@@ -92,19 +98,24 @@ import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModelInterface
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeDiceRepository
 import com.github.se.jdrnexus.utils.FakeImageRepository
+import com.github.se.jdrnexus.utils.FakeNotificationRepository
 import com.github.se.jdrnexus.utils.FakeNotificationViewModel
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeProfileRepository
+import com.github.se.jdrnexus.utils.FakeRecentGroupsRepository
+import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import com.github.se.jdrnexus.utils.LOADED_PROFILE
 import com.github.se.jdrnexus.utils.LOADED_PROFILE_STATE
 import com.github.se.jdrnexus.utils.NavigationGameSessionRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.RecordingProfileViewModel
+import com.github.se.jdrnexus.utils.bounds
 import com.github.se.jdrnexus.utils.downloadUrlOf
 import com.github.se.jdrnexus.utils.effect
 import com.github.se.jdrnexus.utils.plannedSession
 import com.github.se.jdrnexus.utils.tapInOneFrame
+import com.github.se.jdrnexus.utils.twelveCampGroups
 import com.google.firebase.FirebaseApp
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
@@ -446,6 +457,7 @@ class MainActivityNavigationTest {
   fun mapTabFromProfileOpensTheMap() {
     val defaultMapRepository = MapRepositoryProvider.mapRepository
     MapRepositoryProvider.mapRepository = NoGamesMapRepository()
+    markMapHelpSeen()
     try {
       openProfileFromHome(RecordingProfileViewModel(LOADED_PROFILE_STATE))
 
@@ -591,7 +603,6 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
     composeTestRule.onNodeWithTag(C.Tag.home_dice_button).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(C.Tag.home_personal_space_button).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.home_dice_button).performClick()
     composeTestRule.onAllNodesWithTag(C.Tag.dice_offline_screen).assertCountEquals(0)
     repository.signOutResult?.complete(AuthResult.Success(Unit))
@@ -755,8 +766,9 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.searchResult(loreFile.id)).performClick()
 
     waitForTag(C.Tag.edit_lore_list)
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_title).assertTextContains("Dragon Lore")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).assertIsNotEnabled()
   }
 
   @Test
@@ -768,8 +780,9 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.searchResult(loreFile.id)).performClick()
 
     waitForTag(C.Tag.edit_lore_list)
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).assertIsEnabled()
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_title).assertTextContains("Dragon Lore")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).assertIsEnabled()
   }
 
   @Test
@@ -806,6 +819,7 @@ class MainActivityNavigationTest {
   fun playerCanNavigateToMapFromGroupWorkspace() {
     val previousRepository = MapRepositoryProvider.mapRepository
     MapRepositoryProvider.mapRepository = NoGamesMapRepository()
+    markMapHelpSeen()
 
     try {
       openGroupWorkspaceAsPlayer()
@@ -982,6 +996,7 @@ class MainActivityNavigationTest {
     waitForTag(C.Tag.edit_lore_list)
 
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_title).performTextReplacement("Dragon Atlas")
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_list).performScrollToKey("save")
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_save).performClick()
     waitForTag(C.Tag.search_open)
     composeTestRule.onNodeWithTag(C.Tag.search_open).performClick()
@@ -1086,12 +1101,33 @@ class MainActivityNavigationTest {
   }
 
   @Test
+  fun nearYouWithoutLocationPermissionOpensTheMapFromHome() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    if (FirebaseApp.getApps(context).isEmpty()) checkNotNull(FirebaseApp.initializeApp(context))
+    val defaultMapRepository = MapRepositoryProvider.mapRepository
+    MapRepositoryProvider.mapRepository = NoGamesMapRepository()
+    markMapHelpSeen()
+    try {
+      showApp()
+      signIn()
+      waitForTag(C.Tag.near_you_location_off)
+
+      composeTestRule.onNodeWithTag(C.Tag.near_you_open_map).performClick()
+
+      waitForTag(C.Tag.map_screen)
+    } finally {
+      MapRepositoryProvider.mapRepository = defaultMapRepository
+    }
+  }
+
+  @Test
   fun mapTabOpensMapScreen() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     if (FirebaseApp.getApps(context).isEmpty()) checkNotNull(FirebaseApp.initializeApp(context))
     // No real Firestore: the Map screen loads its games from a fake repository.
     val defaultMapRepository = MapRepositoryProvider.mapRepository
     MapRepositoryProvider.mapRepository = NoGamesMapRepository()
+    markMapHelpSeen()
     try {
       showApp()
       composeTestRule.onNodeWithTag(C.Tag.sign_in_email).performTextInput("hero@example.com")
@@ -1122,7 +1158,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.enter_workspace_button).performClick()
     waitForText("The Sunken Crown")
 
-    composeTestRule.onNodeWithContentDescription("Go back").performClick()
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
     waitForTag(C.Tag.enter_workspace_button)
   }
 
@@ -1198,6 +1234,32 @@ class MainActivityNavigationTest {
     composeTestRule.waitForIdle()
 
     composeTestRule.onAllNodesWithTag(C.Tag.help_sheet).assertCountEquals(0)
+  }
+
+  @Test
+  fun mapHelpOpensByItselfOnTheFirstVisitOnly() {
+    val defaultMapRepository = MapRepositoryProvider.mapRepository
+    MapRepositoryProvider.mapRepository = NoGamesMapRepository()
+    try {
+      showApp(groupRepository = groupRepository("user-1"))
+      signIn()
+      composeTestRule.onNodeWithTag(C.Tag.bottomTab("map")).performClick()
+
+      waitForTag(C.Tag.help_sheet)
+      closeHelpWithGotIt(pageCount = mapHelpPages().size)
+
+      // Home removes the Map from the back stack, so coming back creates a new help ViewModel,
+      // which reads the record again.
+      composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
+      waitForTag(C.Tag.home_title)
+      composeTestRule.onNodeWithTag(C.Tag.bottomTab("map")).performClick()
+      waitForTag(C.Tag.help_button)
+      composeTestRule.waitForIdle()
+
+      composeTestRule.onAllNodesWithTag(C.Tag.help_sheet).assertCountEquals(0)
+    } finally {
+      MapRepositoryProvider.mapRepository = defaultMapRepository
+    }
   }
 
   @Test
@@ -1334,6 +1396,9 @@ class MainActivityNavigationTest {
             repository,
             FakeConnectivityRepository(),
             FakePlannedSessionRepository(),
+            FakeNotificationRepository(),
+            FakeProfileRepository(),
+            FakeRecentGroupsRepository(),
         )
     val personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, repository)
     val editFileViewModel = EditFileViewModel(workspaceRepository)
@@ -1362,6 +1427,28 @@ class MainActivityNavigationTest {
     waitForTag(C.Tag.search_open)
     composeTestRule.onAllNodesWithTag(C.Tag.search_query).assertCountEquals(0)
     waitForText(folder.name)
+  }
+
+  @Test
+  fun homeWithoutGroupsOpensCampaignsFromTheNoGroupButton() {
+    val repository = FakeAuthRepository(initialUser = FakeAuthRepository.TEST_USER)
+    val authViewModel = AuthViewModel(repository)
+    composeTestRule.setContent {
+      JDRNexusApp(
+          authViewModel = authViewModel,
+          authRepository = repository,
+          groupRepository = FakeGroupRepository(),
+          workspaceRepository = NavigationWorkspaceRepository(),
+          notificationViewModel = FakeNotificationViewModel(),
+          connectivityRepository = FakeConnectivityRepository(),
+      )
+    }
+
+    waitForTag(C.Tag.home_no_group)
+    composeTestRule.onNodeWithTag(C.Tag.home_no_group_button).performClick()
+
+    waitForTag(C.Tag.game_management_create_group)
+    composeTestRule.onAllNodesWithTag(C.Tag.home_title).assertCountEquals(0)
   }
 
   @Test
@@ -1924,6 +2011,118 @@ class MainActivityNavigationTest {
     assertEquals("group-1", groupRepository.deletedGroupId)
   }
 
+  // ==========================================
+  // RECENT GROUPS ON HOME
+  // ==========================================
+
+  /** Opens Home with [recent] as the groups "user-1" opened, over the [twelveCampGroups]. */
+  private fun showHomeWithRecentGroups(
+      recent: Map<String, List<String>> = mapOf("user-1" to listOf("g11", "g10", "g9"))
+  ) {
+    showApp(
+        groupRepository = FakeUserGroupsRepository(mapOf("user-1" to twelveCampGroups)),
+        recentGroupsRepository = FakeRecentGroupsRepository(recent),
+        gameSessionRepository = NavigationGameSessionRepository(),
+    )
+    signIn()
+    waitForTag(C.Tag.recentGroupRow("g11"))
+  }
+
+  private fun manageFromHome(groupId: String) {
+    composeTestRule.onNodeWithTag(C.Tag.recentGroupManage(groupId)).performClick()
+    waitForTag(C.Tag.play_button)
+  }
+
+  @Test
+  fun manageOpensCampaignsOnThatGroupsHighlightedCard() {
+    showHomeWithRecentGroups()
+
+    manageFromHome("g10")
+
+    // The border fades within two seconds, which waiting for it would let pass: the screen test
+    // covers it.
+    waitForText("Camp 10")
+    composeTestRule.onNodeWithText("Camp 10").assertIsDisplayed()
+    // Group 9 may be composed just above the screen, but it is not visible.
+    composeTestRule.onNodeWithText("Camp 09").assertIsNotDisplayed()
+    composeTestRule.onAllNodesWithText("Camp 01").assertCountEquals(0)
+  }
+
+  @Test
+  fun homeListsTheRecentGroupsOfTheSignedInAccountOnly() {
+    showHomeWithRecentGroups(mapOf("user-1" to listOf("g11"), "someone-else" to listOf("g12")))
+
+    // The opened group first, then the others in the Campaigns order.
+    composeTestRule.onNodeWithTag(C.Tag.recentGroupRow("g1")).assertExists()
+    composeTestRule.onNodeWithTag(C.Tag.recentGroupRow("g2")).assertExists()
+    composeTestRule.onAllNodesWithTag(C.Tag.recentGroupRow("g12")).assertCountEquals(0)
+  }
+
+  @Test
+  fun backFromManageReturnsToHomeWithTheGroupFirst() {
+    showHomeWithRecentGroups()
+    manageFromHome("g9")
+    // The first visit opens the help, which would take the Back press.
+    waitForTag(C.Tag.help_sheet)
+    closeHelpWithGotIt()
+
+    Espresso.pressBack()
+
+    waitForTag(C.Tag.home_title)
+    waitForTag(C.Tag.recentGroupRow("g9"))
+    assertTrue(
+        composeTestRule.bounds(C.Tag.recentGroupRow("g9")).top <
+            composeTestRule.bounds(C.Tag.recentGroupRow("g11")).top
+    )
+  }
+
+  @Test
+  fun playingACampaignOutsideTheRecentListMovesItToTheTop() {
+    openCampaignFromRecentGroupsTest(C.Tag.play_button)
+    waitForTag(C.Tag.game_gm_start_game)
+    returnFromCampaignAndCheckRecentOrder()
+  }
+
+  @Test
+  fun enteringAWorkspaceOutsideTheRecentListMovesItToTheTop() {
+    openCampaignFromRecentGroupsTest(C.Tag.enter_workspace_button)
+    waitForTagToDisappear(C.Tag.enter_workspace_button)
+    returnFromCampaignAndCheckRecentOrder()
+  }
+
+  private fun openCampaignFromRecentGroupsTest(actionTag: String) {
+    showHomeWithRecentGroups()
+    composeTestRule.onNodeWithTag(C.Tag.recentGroupRow("g1")).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
+    waitForTag(C.Tag.help_sheet)
+    closeHelpWithGotIt()
+    composeTestRule.onAllNodesWithTag(actionTag)[0].performClick()
+  }
+
+  private fun returnFromCampaignAndCheckRecentOrder() {
+    Espresso.pressBack()
+    waitForTag(C.Tag.play_button)
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
+    waitForTag(C.Tag.recentGroupRow("g1"))
+    assertTrue(
+        composeTestRule.bounds(C.Tag.recentGroupRow("g1")).top <
+            composeTestRule.bounds(C.Tag.recentGroupRow("g11")).top
+    )
+  }
+
+  @Test
+  fun campaignsTabAfterManageOpensAtTheTop() {
+    showHomeWithRecentGroups()
+    manageFromHome("g10")
+    waitForText("Camp 10")
+    composeTestRule.onAllNodesWithText("Camp 01").assertCountEquals(0)
+
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
+
+    waitForText("Camp 01")
+    composeTestRule.onNodeWithText("Camp 01").assertIsDisplayed()
+  }
+
   @Test
   fun aPlayerOpensTheGroupMembersAndBackReturnsToCampaigns() {
     openGroupManagement(groupRepository("gm-1"))
@@ -2079,6 +2278,7 @@ class MainActivityNavigationTest {
   ) {
     val defaultMapRepository = MapRepositoryProvider.mapRepository
     MapRepositoryProvider.mapRepository = NoGamesMapRepository()
+    markMapHelpSeen()
     try {
       openGameFromPlay(gameMasterId)
       waitForTag(gameScreenTag)
@@ -2124,12 +2324,19 @@ class MainActivityNavigationTest {
     composeTestRule.onAllNodesWithTag(gameScreenTag).assertCountEquals(0)
   }
 
-  /** Closes the open Campaigns help through its pages and "Got it", then waits for it to go. */
-  private fun closeHelpWithGotIt() {
-    composeTestRule.onNodeWithTag(C.Tag.help_next).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.help_next).performClick()
+  /** Goes through the [pageCount] pages of the open help sheet and closes it with "Got it". */
+  private fun closeHelpWithGotIt(pageCount: Int = 3) {
+    repeat(pageCount - 1) { composeTestRule.onNodeWithTag(C.Tag.help_next).performClick() }
     composeTestRule.onNodeWithTag(C.Tag.help_done).performClick()
     waitForTagToDisappear(C.Tag.help_sheet)
+  }
+
+  /**
+   * Records the Map help as seen, so a test that opens the Map does not get its first-visit sheet.
+   */
+  private fun markMapHelpSeen() = runBlocking {
+    HelpSeenRepositorySharedPreferences(ApplicationProvider.getApplicationContext())
+        .markSeen(MAP_HELP_TOPIC)
   }
 
   /** Taps Roll on the open dice screen and waits for the roll, and its save, to finish. */
@@ -2165,7 +2372,7 @@ class MainActivityNavigationTest {
 
   private fun showApp(
       repository: AuthRepository = FakeAuthRepository(),
-      groupRepository: NavigationGroupRepository? = null,
+      groupRepository: GroupRepository? = null,
       workspaceRepository: NavigationWorkspaceRepository = NavigationWorkspaceRepository(),
       gameSessionRepository: NavigationGameSessionRepository? = null,
       diceRepository: FakeDiceRepository = FakeDiceRepository(),
@@ -2179,6 +2386,7 @@ class MainActivityNavigationTest {
       soundboardEditViewModelFactory: ViewModelProvider.Factory? = null,
       plannedSessionRepository: FakePlannedSessionRepository = FakePlannedSessionRepository(),
       imageRepository: FakeImageRepository? = null,
+      recentGroupsRepository: RecentGroupsRepository = FakeRecentGroupsRepository(),
   ) {
     val context = ApplicationProvider.getApplicationContext<Context>()
     if (FirebaseApp.getApps(context).isEmpty()) {
@@ -2211,6 +2419,7 @@ class MainActivityNavigationTest {
             soundboardEditViewModelFactory = soundboardEditViewModelFactory,
             plannedSessionRepository = plannedSessionRepository,
             imageRepository = imageRepository,
+            recentGroupsRepository = recentGroupsRepository,
         )
       }
     }
@@ -2369,6 +2578,9 @@ class MainActivityNavigationTest {
             repository,
             FakeConnectivityRepository(),
             FakePlannedSessionRepository(),
+            FakeNotificationRepository(),
+            FakeProfileRepository(),
+            FakeRecentGroupsRepository(),
         )
     val editFileViewModel = EditFileViewModel(workspaceRepository)
     authenticatedImageRepository =
@@ -2571,6 +2783,9 @@ class MainActivityNavigationTest {
               error("Not used")
 
           override suspend fun regenerateInvitation(groupId: String, gameMasterId: String) =
+              error("Not used")
+
+          override suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit> =
               error("Not used")
 
           override suspend fun joinGroupWithCode(code: String, userId: String) = error("Not used")

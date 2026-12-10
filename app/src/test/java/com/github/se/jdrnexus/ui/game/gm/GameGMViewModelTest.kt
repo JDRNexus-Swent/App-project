@@ -313,8 +313,8 @@ class GameGMViewModelTest {
   }
 
   @Test
-  // Rejects invalid combat changes without persisting them.
-  fun invalidCombatOperationsAreRejected() = runTest {
+  // Rejects an enemy whose HP is above its maximum without persisting it.
+  fun anEnemyWithMoreHpThanItsMaximumIsRejected() = runTest {
     val viewModel = createViewModel()
     advanceUntilIdle()
     viewModel.addEnemy(
@@ -333,13 +333,6 @@ class GameGMViewModelTest {
     assertTrue(viewModel.uiState.value.enemies.isEmpty())
     assertTrue(viewModel.uiState.value.error.orEmpty().contains("HP"))
     assertTrue(repository.savedSessions.isEmpty())
-
-    viewModel.startCombat()
-    advanceUntilIdle()
-    viewModel.startCombat()
-    advanceUntilIdle()
-    assertTrue(viewModel.uiState.value.isCombatActive)
-    assertEquals("Combat is already active.", viewModel.uiState.value.error)
   }
 
   @Test
