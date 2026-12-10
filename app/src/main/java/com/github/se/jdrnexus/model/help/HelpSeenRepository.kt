@@ -2,8 +2,8 @@
 package com.github.se.jdrnexus.model.help
 
 /**
- * Remembers which screens' help the user has already seen, so a screen opens its help by itself
- * only on the first visit. Each help is identified by a topic, such as "campaigns".
+ * Remembers which screens' help the signed-in user has already seen, so a screen opens its help by
+ * itself only on that user's first visit. Each help is identified by a topic, such as "campaigns".
  */
 interface HelpSeenRepository {
   /** Whether the help of [topic] has been seen and closed at least once. */

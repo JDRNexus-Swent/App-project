@@ -60,6 +60,7 @@ import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.GroupRepositoryFirestore
 import com.github.se.jdrnexus.model.group.RecentGroupsRepository
 import com.github.se.jdrnexus.model.group.RecentGroupsRepositorySharedPreferences
+import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
 import com.github.se.jdrnexus.model.image.ImageRepository
 import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
@@ -91,6 +92,7 @@ import com.github.se.jdrnexus.ui.game.gm.GameScreenGM
 import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel
 import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel
 import com.github.se.jdrnexus.ui.game.player.GameScreenPlayer
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.CAMPAIGNS_HELP_TOPIC
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementScreen
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GroupRole
@@ -100,6 +102,7 @@ import com.github.se.jdrnexus.ui.gameManagement.sessions.PlanSessionScreen
 import com.github.se.jdrnexus.ui.gameManagement.sessions.PlanSessionViewModel
 import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceScreen
 import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceViewModel
+import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.home.HomeScreen
 import com.github.se.jdrnexus.ui.home.NearYouSection
 import com.github.se.jdrnexus.ui.home.NearYouViewModel
@@ -108,6 +111,7 @@ import com.github.se.jdrnexus.ui.home.UpcomingSessionsSection
 import com.github.se.jdrnexus.ui.home.toUpcomingSessionsState
 import com.github.se.jdrnexus.ui.image.ImageViewerScreen
 import com.github.se.jdrnexus.ui.image.ImageViewerViewModel
+import com.github.se.jdrnexus.ui.map.MAP_HELP_TOPIC
 import com.github.se.jdrnexus.ui.map.MapScreen
 import com.github.se.jdrnexus.ui.map.MapViewModel
 import com.github.se.jdrnexus.ui.notification.NotificationDestination
@@ -705,6 +709,7 @@ fun JDRNexusApp(
 
           GameManagementScreen(
               gameManagementViewModel = activeGameManagementViewModel,
+              helpViewModel = helpViewModel(CAMPAIGNS_HELP_TOPIC, activeAuthRepository),
               focusGroupId = backStackEntry.arguments?.getString(CampaignsRoute.groupIdArgument),
               profilePictureUrl = rememberProfilePictureUrl(activeProfilePictureViewModel),
               onEnterWorkspace = { groupId ->
@@ -959,6 +964,7 @@ fun JDRNexusApp(
                               connectivityRepository = activeConnectivityRepository,
                           )
                   ),
+              helpViewModel = helpViewModel(MAP_HELP_TOPIC, activeAuthRepository),
               onTabSelected = navigation::navigateToTab,
           )
         }
@@ -1116,6 +1122,21 @@ private fun NavHostController.showSignInAfterSessionEnded(route: String) {
     launchSingleTop = true
   }
 }
+
+/**
+ * Returns the ViewModel of the help [topic] for the calling screen, owned by that screen's back
+ * stack entry. The help opens by itself on the first visit of the account [authRepository] reports.
+ */
+@Composable
+private fun helpViewModel(topic: String, authRepository: AuthRepository): HelpViewModel =
+    viewModel(
+        factory =
+            HelpViewModel.factory(
+                topic = topic,
+                repository =
+                    HelpSeenRepositorySharedPreferences(LocalContext.current, authRepository),
+            )
+    )
 
 @Preview(showBackground = true)
 @Composable

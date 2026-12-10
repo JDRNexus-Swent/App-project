@@ -1237,6 +1237,25 @@ class MainActivityNavigationTest {
   }
 
   @Test
+  fun campaignsHelpOpensForANewAccountOnADeviceWhereAnotherAccountClosedIt() {
+    val repository = FakeAuthRepository()
+    showApp(repository, groupRepository = groupRepository("user-1"))
+    signInAndOpenCampaigns()
+    waitForTag(C.Tag.help_sheet)
+    closeHelpWithGotIt()
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
+    waitForTag(C.Tag.home_logout)
+    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+    waitForTag(C.Tag.sign_in_email)
+
+    repository.emailSignInUser =
+        AuthUser(uid = "user-2", email = "new@example.com", username = "Newcomer")
+    signInAndOpenCampaigns()
+
+    waitForTag(C.Tag.help_sheet)
+  }
+
+  @Test
   fun mapHelpOpensByItselfOnTheFirstVisitOnly() {
     val defaultMapRepository = MapRepositoryProvider.mapRepository
     MapRepositoryProvider.mapRepository = NoGamesMapRepository()
@@ -2332,10 +2351,14 @@ class MainActivityNavigationTest {
   }
 
   /**
-   * Records the Map help as seen, so a test that opens the Map does not get its first-visit sheet.
+   * Records the Map help as seen by [FakeAuthRepository.TEST_USER], so a test that opens the Map
+   * does not get its first-visit sheet.
    */
   private fun markMapHelpSeen() = runBlocking {
-    HelpSeenRepositorySharedPreferences(ApplicationProvider.getApplicationContext())
+    HelpSeenRepositorySharedPreferences(
+            ApplicationProvider.getApplicationContext(),
+            FakeAuthRepository(FakeAuthRepository.TEST_USER),
+        )
         .markSeen(MAP_HELP_TOPIC)
   }
 
@@ -2659,6 +2682,8 @@ class MainActivityNavigationTest {
     val currentUser: AuthUser?
       get() = mutableAuthState.replayCache.lastOrNull()
 
+    /** The account [signInWithEmail] signs in; change it to switch accounts. */
+    var emailSignInUser = TEST_USER
     var signInCalls = 0
     var signUpCalls = 0
     var signOutResult: CompletableDeferred<AuthResult<Unit>>? = null
@@ -2682,8 +2707,8 @@ class MainActivityNavigationTest {
 
     override suspend fun signInWithEmail(email: String, password: String): AuthResult<AuthUser> {
       signInCalls++
-      mutableAuthState.tryEmit(TEST_USER)
-      return AuthResult.Success(TEST_USER)
+      mutableAuthState.tryEmit(emailSignInUser)
+      return AuthResult.Success(emailSignInUser)
     }
 
     override suspend fun signInWithGoogle(idToken: String): AuthResult<AuthUser> {

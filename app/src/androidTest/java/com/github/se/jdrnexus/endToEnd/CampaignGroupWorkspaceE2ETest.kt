@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.MainActivity
+import com.github.se.jdrnexus.model.authentication.AuthRepositoryFirebase
 import com.github.se.jdrnexus.model.group.GroupRepositoryFirestore
 import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
 import com.github.se.jdrnexus.model.workspace.DocumentType
@@ -57,11 +58,6 @@ class CampaignGroupWorkspaceE2ETest {
   @Before
   fun setUp() {
     FirebaseAuth.getInstance().signOut()
-    // The Campaigns help opens by itself on the first visit; it would cover the screen.
-    runBlocking {
-      HelpSeenRepositorySharedPreferences(ApplicationProvider.getApplicationContext())
-          .markSeen(CAMPAIGNS_HELP_TOPIC)
-    }
   }
 
   @After
@@ -163,6 +159,15 @@ class CampaignGroupWorkspaceE2ETest {
     composeRule.waitForTag(C.Tag.home_title)
     assertEquals(email, FirebaseAuth.getInstance().currentUser?.email)
     composeRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
+
+    // The Campaigns help opens by itself on the account's first visit; it would cover the screen.
+    runBlocking {
+      HelpSeenRepositorySharedPreferences(
+              ApplicationProvider.getApplicationContext(),
+              AuthRepositoryFirebase(),
+          )
+          .markSeen(CAMPAIGNS_HELP_TOPIC)
+    }
 
     // Seed one isolated personal file for the workspace add-file UI to offer.
     val fileId = seedPersonalFile(fileName)

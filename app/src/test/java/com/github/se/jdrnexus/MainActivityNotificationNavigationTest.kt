@@ -154,7 +154,10 @@ class MainActivityNotificationNavigationTest {
     // Campaigns opens its help by itself on the first visit, and Back would close that help
     // instead of returning to the notifications.
     runBlocking {
-      HelpSeenRepositorySharedPreferences(ApplicationProvider.getApplicationContext())
+      HelpSeenRepositorySharedPreferences(
+              ApplicationProvider.getApplicationContext(),
+              SignedInAuthRepository(),
+          )
           .markSeen(CAMPAIGNS_HELP_TOPIC)
     }
     openNotifications(viewModel)

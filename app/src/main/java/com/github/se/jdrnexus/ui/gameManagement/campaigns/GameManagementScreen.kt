@@ -76,10 +76,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.CampaignGroup
-import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
@@ -146,8 +144,8 @@ internal fun gameManagementColors(): GameManagementColors {
  * can load its shared files. Selecting "Play" invokes [onPlay] with that group's ID and the user's
  * role in it, so the destination can open the matching game screen. [gameManagementViewModel]
  * provides the loading and creation state. [helpViewModel] decides when the help sheet is shown: by
- * itself on the first visit on this device, then when the top bar's help button is tapped. The top
- * bar's profile button, shown only when [onProfileClick] is given, invokes it and shows
+ * itself on the account's first visit, then when the top bar's help button is tapped. The top bar's
+ * profile button, shown only when [onProfileClick] is given, invokes it and shows
  * [profilePictureUrl], the signed-in user's picture (empty for none). A [focusGroupId] opens the
  * list on that group's card. A border fades out after the first-visit help check finishes and any
  * open help sheet closes.
@@ -160,14 +158,7 @@ fun GameManagementScreen(
     onPlanSession: (String) -> Unit,
     onTabSelected: (String) -> Unit,
     gameManagementViewModel: GameManagementViewModel,
-    helpViewModel: HelpViewModel =
-        viewModel(
-            factory =
-                HelpViewModel.factory(
-                    topic = CAMPAIGNS_HELP_TOPIC,
-                    repository = HelpSeenRepositorySharedPreferences(LocalContext.current),
-                )
-        ),
+    helpViewModel: HelpViewModel,
     onProfileClick: (() -> Unit)? = null,
     profilePictureUrl: String = "",
     focusGroupId: String? = null,
