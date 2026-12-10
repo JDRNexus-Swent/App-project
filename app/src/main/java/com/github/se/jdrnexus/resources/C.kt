@@ -121,6 +121,12 @@ object C {
     const val sign_out_unsynced_confirm = "sign_out_unsynced_confirm"
     const val personal_space_new_character = "personal_space_new_character"
     const val personal_space_new_lore = "personal_space_new_lore"
+    const val personal_space_delete_dialog = "personal_space_delete_dialog"
+    const val personal_space_delete_message = "personal_space_delete_message"
+    const val personal_space_delete_confirm = "personal_space_delete_confirm"
+    const val personal_space_delete_progress = "personal_space_delete_progress"
+    const val personal_space_delete_cancel = "personal_space_delete_cancel"
+    const val personal_space_delete_needs_connection = "personal_space_delete_needs_connection"
     const val sort_order_button = "sort_order_button"
 
     fun sortOrderOption(order: String) = "sort_order_option_$order"

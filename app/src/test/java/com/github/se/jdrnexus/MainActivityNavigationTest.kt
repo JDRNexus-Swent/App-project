@@ -1045,7 +1045,9 @@ class MainActivityNavigationTest {
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
     waitForText(loreFile.name)
-    composeTestRule.onNodeWithText(loreFile.name).performClick()
+    // Tap the name itself, as a user does: the card's centre may be on its edit and delete
+    // buttons.
+    composeTestRule.onNodeWithText(loreFile.name, useUnmergedTree = true).performClick()
     waitForTag(C.Tag.edit_lore_list)
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_back).performClick()
 
@@ -1117,7 +1119,9 @@ class MainActivityNavigationTest {
     waitForText(atlasFolder.name)
     composeTestRule.onNodeWithText(atlasFolder.name).performClick()
     waitForText(kingdomMap.name)
-    composeTestRule.onNodeWithText(kingdomMap.name).performClick()
+    // Tap the name itself, as a user does: the card's centre may be on its edit and delete
+    // buttons.
+    composeTestRule.onNodeWithText(kingdomMap.name, useUnmergedTree = true).performClick()
     waitForTag(C.Tag.image_viewer_error)
   }
 

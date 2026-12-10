@@ -17,8 +17,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -40,6 +43,7 @@ import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +53,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
+import com.github.se.jdrnexus.model.sheet.characterSheetSummary
+import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
@@ -98,16 +104,84 @@ fun FolderCard(
 }
 
 /**
- * The layout shared by workspace cards: every Group Workspace card, folders ([FolderCard]) and
- * files alike, and the Personal Space folder cards. It shows an icon in a lighter square, the type
- * label, title and description, the allowed actions ([ItemActions]) and, for a folder, the open
- * arrow. An action is shown only when its callback is not null.
+ * The card of a file (character sheet, lore or image), shared by the Group Workspace and the
+ * Personal Space so their files look like their folders ([FolderCard]): same layout, icon and
+ * buttons. A character shows the name and HP read from its sheet, never its JSON; other files show
+ * their name. An action is shown only when its callback is given.
+ *
+ * @param file The file to show.
+ * @param onOpen Called when the card is clicked, to open the file.
+ * @param onEdit Edits the file, or null when the user may not edit it.
+ * @param onRemove Removes or deletes the file, or null when the user may not.
+ * @param removeDescription Accessibility label of the remove action, taking the file's name.
+ * @param onToggleVisibility Hides or shows the file, or null when the user may not change it.
+ * @param isHidden Whether the file is hidden, which picks the visibility icon.
+ * @param actionsEnabled Whether the actions can be clicked; false while an operation runs.
+ */
+@Composable
+fun FileCard(
+    file: JDRFile,
+    onOpen: () -> Unit,
+    onEdit: (() -> Unit)?,
+    onRemove: (() -> Unit)?,
+    @StringRes removeDescription: Int,
+    onToggleVisibility: (() -> Unit)?,
+    isHidden: Boolean,
+    actionsEnabled: Boolean,
+) {
+  // A character's content is its sheet JSON: show what it holds, never the JSON itself.
+  val character =
+      if (file.type == DocumentType.CHARACTER) {
+        remember(file.content) { characterSheetSummary(file.content) }
+      } else {
+        null
+      }
+  WorkspaceItemCard(
+      file = file,
+      icon =
+          when (file.type) {
+            DocumentType.IMAGE -> Icons.Filled.Image
+            DocumentType.TEXT -> Icons.Default.Description
+            else -> Icons.Default.People
+          },
+      typeLabel =
+          stringResource(
+              when (file.type) {
+                DocumentType.IMAGE -> R.string.image_type
+                DocumentType.TEXT -> R.string.workspace_text_type
+                else -> R.string.workspace_character_type
+              }
+          ),
+      title =
+          if (character == null) file.name
+          else character.name ?: stringResource(R.string.workspace_new_character),
+      // Only a character's HP is shown: a lore's content is JSON and an image's a storage path.
+      description =
+          character?.hp?.let { stringResource(R.string.workspace_character_hp, it.current, it.max) }
+              ?: "",
+      emptyDescription = stringResource(R.string.workspace_no_description),
+      showOpenArrow = false,
+      onOpen = onOpen,
+      onEdit = onEdit,
+      onRemove = onRemove,
+      onToggleVisibility = onToggleVisibility,
+      isHidden = isHidden,
+      actionsEnabled = actionsEnabled,
+      removeDescription = removeDescription,
+  )
+}
+
+/**
+ * The layout shared by the workspace cards of both workspaces: folders ([FolderCard]) and files
+ * ([FileCard]). It shows an icon in a lighter square, the type label, title and description, the
+ * allowed actions ([ItemActions]) and, for a folder, the open arrow. An action is shown only when
+ * its callback is not null.
  *
  * [removeDescription] is the accessibility label of the remove action, taking the item's name. It
  * has no default, so a caller cannot forget it and say "Remove" where it means "Delete".
  */
 @Composable
-internal fun WorkspaceItemCard(
+private fun WorkspaceItemCard(
     file: JDRFile,
     icon: ImageVector,
     typeLabel: String,

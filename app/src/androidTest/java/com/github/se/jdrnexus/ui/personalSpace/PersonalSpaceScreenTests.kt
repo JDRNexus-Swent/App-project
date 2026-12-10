@@ -24,6 +24,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -119,7 +120,8 @@ class PersonalSpaceScreenTests {
               id = "elara-moonwhisper",
               name = "Elara Moonwhisper",
               type = DocumentType.CHARACTER,
-              content = "Level 7 · Half-elf ranger",
+              content =
+                  """{"version":1,"type":"character","character":{"name":"Elara Moonwhisper"}}""",
           ),
           JDRFile(
               id = "sunken-citadel",
@@ -405,29 +407,23 @@ class PersonalSpaceScreenTests {
         id = "ashen-realms",
         name = "The Ashen Realms",
         description = "8 files · World lore & maps",
-        actions = setOf(FolderCardAction.EDIT),
+        actions = setOf(FolderCardAction.EDIT, FolderCardAction.REMOVE),
     )
     scrollToItem(hasTestTag(C.Tag.workspaceItem("silver-covenant")))
     composeTestRule.assertSharedFolderCard(
         id = "silver-covenant",
         name = "The Silver Covenant",
         description = "4 files · Allies & adversaries",
-        actions = setOf(FolderCardAction.EDIT),
+        actions = setOf(FolderCardAction.EDIT, FolderCardAction.REMOVE),
     )
 
     scrollToItem(hasText("Elara Moonwhisper"))
     composeTestRule.onNodeWithText("Elara Moonwhisper").assertIsDisplayed()
-    composeTestRule.onNodeWithText("CHARACTER SHEET").assertIsDisplayed()
-    composeTestRule
-        .onNodeWithContentDescription("Character", useUnmergedTree = true)
-        .assertIsDisplayed()
+    composeTestRule.onNodeWithText("CHARACTER").assertIsDisplayed()
 
     scrollToItem(hasText("The Sunken Citadel"))
     composeTestRule.onNodeWithText("The Sunken Citadel").assertIsDisplayed()
-    composeTestRule.onNodeWithText("TEXT DOCUMENT").assertIsDisplayed()
-    composeTestRule
-        .onNodeWithContentDescription("Text document", useUnmergedTree = true)
-        .assertIsDisplayed()
+    composeTestRule.onNodeWithText("TEXT").assertIsDisplayed()
   }
 
   @Test
@@ -438,7 +434,7 @@ class PersonalSpaceScreenTests {
     setScreen(viewModel(listOf(character)))
 
     composeTestRule.onNodeWithText("Hero").assertIsDisplayed()
-    composeTestRule.onNodeWithText("CHARACTER SHEET").assertIsDisplayed()
+    composeTestRule.onNodeWithText("CHARACTER").assertIsDisplayed()
     composeTestRule.onNodeWithText("\"version\"", substring = true).assertDoesNotExist()
     composeTestRule.onNodeWithText("{", substring = true).assertDoesNotExist()
   }
@@ -590,7 +586,9 @@ class PersonalSpaceScreenTests {
     setScreen(onDocumentClicked = { openedDocument = it })
 
     scrollToItem(hasText("Elara Moonwhisper"))
-    composeTestRule.onNodeWithText("Elara Moonwhisper").performClick()
+    // Tap the name itself, as a user does: the card's centre may be on its edit and delete
+    // buttons.
+    composeTestRule.onNodeWithText("Elara Moonwhisper", useUnmergedTree = true).performClick()
 
     assertEquals("elara-moonwhisper", openedDocument?.id)
     assertEquals(DocumentType.CHARACTER, openedDocument?.type)
@@ -728,29 +726,40 @@ class PersonalSpaceScreenTests {
   }
 
   @Test
-  fun onlyFoldersShowTheRenameAction() {
+  fun foldersAndDocumentsShowTheEditAndDeleteActions() {
     renamableScreen()
 
     scrollToItem(hasTestTag(C.Tag.workspaceItem("ashen-realms")))
     composeTestRule.onNodeWithTag(C.Tag.workspaceEdit("ashen-realms")).assertIsDisplayed()
     scrollToItem(hasTestTag(C.Tag.workspaceItem("silver-covenant")))
     composeTestRule.onNodeWithTag(C.Tag.workspaceEdit("silver-covenant")).assertIsDisplayed()
-    // Bring each document on screen first, so its missing action is checked on a composed row.
+    // A sheet and a text open in their editor from the edit button, under their name.
     scrollToItem(hasText("Elara Moonwhisper"))
-    composeTestRule.onAllNodesWithTag(C.Tag.workspaceEdit("elara-moonwhisper")).assertCountEquals(0)
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspaceEdit("elara-moonwhisper"), useUnmergedTree = true)
+        .assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspaceRemove("elara-moonwhisper"), useUnmergedTree = true)
+        .assertIsDisplayed()
     scrollToItem(hasText("The Sunken Citadel"))
-    composeTestRule.onAllNodesWithTag(C.Tag.workspaceEdit("sunken-citadel")).assertCountEquals(0)
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspaceEdit("sunken-citadel"), useUnmergedTree = true)
+        .assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspaceRemove("sunken-citadel"), useUnmergedTree = true)
+        .assertIsDisplayed()
   }
 
-  // Same folder card as the Group Workspace, with only the actions the Personal Space offers.
+  // Same folder card as the Group Workspace, with the actions the Personal Space offers: rename and
+  // delete.
   @Test
-  fun foldersUseTheSharedFolderCardWithOnlyTheRenameAction() {
+  fun foldersUseTheSharedFolderCardWithRenameAndDelete() {
     setScreen(viewModel(listOf(JDRFile(id = "maps", name = "Maps", type = DocumentType.FOLDER))))
 
     composeTestRule.assertSharedFolderCard(
         id = "maps",
         name = "Maps",
-        actions = setOf(FolderCardAction.EDIT),
+        actions = setOf(FolderCardAction.EDIT, FolderCardAction.REMOVE),
     )
   }
 
@@ -763,26 +772,22 @@ class PersonalSpaceScreenTests {
     composeTestRule.assertSharedFolderCard(id = "party", name = "Party")
   }
 
+  // Documents use the Group Workspace's file card, so they look like the folders.
   @Test
-  fun documentsKeepTheirOwnCard() {
+  fun documentsUseTheSharedFileCard() {
     setScreen()
 
-    // Bring each document on screen and check its own card first, so the missing shared card is
-    // checked on a composed row.
     scrollToItem(hasText("Elara Moonwhisper"))
     composeTestRule
-        .onNode(hasText("CHARACTER SHEET") and hasText("Elara Moonwhisper"))
-        .assertIsDisplayed()
-    composeTestRule
-        .onAllNodesWithTag(C.Tag.workspaceItem("elara-moonwhisper"), useUnmergedTree = true)
-        .assertCountEquals(0)
+        .onNodeWithTag(C.Tag.workspaceItemTitle("elara-moonwhisper"), useUnmergedTree = true)
+        .assertTextEquals("Elara Moonwhisper")
     scrollToItem(hasText("The Sunken Citadel"))
     composeTestRule
-        .onNode(hasText("TEXT DOCUMENT") and hasText("The Sunken Citadel"))
-        .assertIsDisplayed()
+        .onNodeWithTag(C.Tag.workspaceItemTitle("sunken-citadel"), useUnmergedTree = true)
+        .assertTextEquals("The Sunken Citadel")
     composeTestRule
-        .onAllNodesWithTag(C.Tag.workspaceItem("sunken-citadel"), useUnmergedTree = true)
-        .assertCountEquals(0)
+        .onNodeWithTag(C.Tag.workspaceItemDescription("sunken-citadel"), useUnmergedTree = true)
+        .assertTextEquals("No description available")
   }
 
   @Test
