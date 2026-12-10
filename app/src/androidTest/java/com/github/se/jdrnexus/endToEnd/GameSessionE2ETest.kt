@@ -2,6 +2,7 @@
 package com.github.se.jdrnexus.endToEnd
 
 import android.content.Context
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -138,15 +139,16 @@ class GameSessionE2ETest {
     val weakSheetId = seedGroupCharacterSheet(groupId, weak)
 
     // Plan the next session from the group card.
-    val date = LocalDate.now().plusMonths(1).withDayOfMonth(15)
-    planSession(date)
+    val date = planSession()
     composeRule.waitForTag(C.Tag.group_next_session)
+    composeRule.onNodeWithTag(C.Tag.group_next_session).assertTextContains(PLACE, substring = true)
     val planned = firestoreCall {
       plannedSessions.observeNextSession(groupId).filterNotNull().first()
     }
     assertEquals(date, planned.dateTime.toLocalDate())
     assertEquals(PLACE, planned.placeName)
     assertEquals(PLACE_LOCATION.latitude, planned.latitude, 0.0)
+    assertEquals(PLACE_LOCATION.longitude, planned.longitude, 0.0)
 
     // Open the game and add both sheets as combatants.
     composeRule.onNodeWithTag(C.Tag.play_button).performScrollTo().performClick()
@@ -178,11 +180,16 @@ class GameSessionE2ETest {
     assertEquals(1, session.currentRound)
   }
 
-  /** Fills the planning form for [date] at the default time, in [PLACE], and saves it. */
-  private fun planSession(date: LocalDate) {
+  /**
+   * Fills the planning form for next month's 15th at the default time, in [PLACE], saves it and
+   * returns that date.
+   */
+  private fun planSession(): LocalDate {
     composeRule.onNodeWithTag(C.Tag.plan_session_button).performScrollTo().performClick()
     composeRule.waitForTag(C.Tag.plan_session_date)
 
+    // Read just before the picker opens on the current month, so both agree on "today".
+    val date = LocalDate.now().plusMonths(1).withDayOfMonth(15)
     composeRule.onNodeWithTag(C.Tag.plan_session_date).performClick()
     // The picker opens on the current month; next month's 15th is always in the future. Its
     // descriptions come from Material in the device's language, English on the CI emulator.
@@ -200,6 +207,7 @@ class GameSessionE2ETest {
     composeRule.onNodeWithTag(C.Tag.plan_session_game_system).performTextInput("D&D 5e")
     composeRule.onNodeWithTag(C.Tag.plan_session_seats).performTextInput("3")
     composeRule.onNodeWithTag(C.Tag.plan_session_save).performScrollTo().performClick()
+    return date
   }
 
   private fun confirmPicker() =
