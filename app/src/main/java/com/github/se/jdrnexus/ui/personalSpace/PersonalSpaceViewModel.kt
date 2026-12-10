@@ -7,6 +7,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthRepositoryFirebase
+import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
+import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
+import com.github.se.jdrnexus.model.connectivity.failWhenOffline
+import com.github.se.jdrnexus.model.connectivity.isOnlineIn
+import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.group.GroupRepositoryProvider
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.model.image.ImageRepository
 import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
@@ -52,6 +58,8 @@ import kotlinx.coroutines.launch
  * - renamingItemId is the folder whose rename dialog is open, or null when it is closed.
  * - isCreatingFile is true while a character or lore sheet is being created; the add menu's sheet
  *   entries are disabled meanwhile.
+ * - deleteRequest is the item whose delete dialog is open, or null when it is closed; isDeleting is
+ *   true while it is being deleted, and deleteError holds why the last attempt failed.
  * - sortOrder is the order of items; it stays the same across folders.
  * - imageUpload is the image being added by [PersonalSpaceViewModel.uploadImage].
  */
@@ -71,26 +79,47 @@ data class PersonalSpaceUiState(
     val renameError: String = "",
     val isRenaming: Boolean = false,
     val isCreatingFile: Boolean = false,
+    val deleteRequest: DeleteRequest? = null,
+    val isDeleting: Boolean = false,
+    val deleteError: String = "",
     val sortOrder: FileSortOrder = DEFAULT_FILE_SORT_ORDER,
     val imageUpload: ImageUploadState = ImageUploadState(),
 )
+
+/**
+ * An item the user asked to delete, waiting for confirmation.
+ *
+ * @property groupNames The names of the groups the item is shared with, in the order of its
+ *   `sharedGroupsIds`: empty when it is shared with none, null until the device is online and they
+ *   have been read. A group whose name cannot be read is a null entry, which the screen names.
+ */
+data class DeleteRequest(val item: JDRFile, val groupNames: List<String?>?)
 
 // ============ Definition of the ViewModel ============
 /**
  * ViewModel of the Personal Space screen.
  *
- * @param imageRepository Stores added images; null uses [ImageRepositoryProvider.repository],
- *   resolved at the first upload so that a ViewModel built without Firebase never touches it.
+ * @param imageRepository Stores added images and deletes items with their pictures; null uses
+ *   [ImageRepositoryProvider.repository], resolved at the first upload or delete so that a
+ *   ViewModel built without Firebase never touches it.
  */
 class PersonalSpaceViewModel(
     private val repository: WorkspaceRepository = WorkspaceRepositoryProvider.repository,
     private val authRepository: AuthRepository = AuthRepositoryFirebase(),
+    private val connectivityRepository: ConnectivityRepository,
+    private val groupRepository: GroupRepository = GroupRepositoryProvider.repository,
     imageRepository: ImageRepository? = null,
 ) : ViewModel() {
 
   private val images: ImageRepository by lazy {
     imageRepository ?: ImageRepositoryProvider.repository
   }
+
+  /**
+   * Whether the device is online. Deleting needs the server, so the screen disables the delete
+   * dialog's confirmation and shows why while it is not; everything else works offline.
+   */
+  val isOnline: StateFlow<Boolean> = connectivityRepository.isOnlineIn(viewModelScope)
 
   // ============ Internal variables/functions ============
   private val _uiState = MutableStateFlow(PersonalSpaceUiState())
@@ -115,12 +144,16 @@ class PersonalSpaceViewModel(
     jobs.forEach(Job::cancel)
   }
 
-  private fun launchAction(action: suspend () -> Unit) {
+  private fun launchAction(action: suspend () -> Unit): Job {
     val job = viewModelScope.launch(start = CoroutineStart.LAZY) { action() }
     actionJobs.add(job)
     job.invokeOnCompletion { actionJobs.remove(job) }
     job.start()
+    return job
   }
+
+  /** Waits for the device to be online, then reads what the delete dialog shows. */
+  private var deleteDetailsJob: Job? = null
 
   /** UID of the signed-in user, read from the auth repository. */
   private suspend fun requireUid(): String =
@@ -458,6 +491,89 @@ class PersonalSpaceViewModel(
     }
   }
 
+  // ============ Deletion functions ============
+
+  /**
+   * Opens the delete dialog for [item]. Deleting needs the server, so nothing is read before the
+   * device is online: until then [DeleteRequest.groupNames] stays null and the screen says a
+   * connection is needed. Once online, the names of the groups the item is shared with are read
+   * from the user's groups (empty when it is shared with none); a group that cannot be found is a
+   * null name. Group roots cannot be deleted, and a call while an item is being deleted is ignored.
+   */
+  fun onDeleteSelected(item: JDRFile) {
+    if (item.type == DocumentType.GROUP_ROOT || _uiState.value.isDeleting) return
+    deleteDetailsJob?.cancel()
+    _uiState.update { it.copy(deleteRequest = DeleteRequest(item, null), deleteError = "") }
+
+    deleteDetailsJob = launchAction {
+      connectivityRepository.isOnline.first { it }
+      val groupIds = item.sharedGroupsIds
+      val names =
+          if (groupIds.isEmpty()) {
+            emptyList()
+          } else {
+            try {
+              val nameOf =
+                  groupRepository.getUserGroups(requireUid()).first().associate { it.id to it.name }
+              groupIds.map { nameOf[it]?.takeIf(String::isNotBlank) }
+            } catch (e: CancellationException) {
+              throw e
+            } catch (e: Exception) {
+              // The user must still be told that the item is shared, even without the names.
+              groupIds.map { null }
+            }
+          }
+      // Closing the dialog, opening it for another item or a user change cancels this job first.
+      currentCoroutineContext().ensureActive()
+      _uiState.update { it.copy(deleteRequest = DeleteRequest(item, names)) }
+    }
+  }
+
+  /** Closes the delete dialog without deleting anything, unless a delete is running. */
+  fun onDeleteDialogDismissed() {
+    if (_uiState.value.isDeleting) return
+    deleteDetailsJob?.cancel()
+    _uiState.update { it.copy(deleteRequest = null, deleteError = "") }
+  }
+
+  /**
+   * Call when the user confirms the delete dialog. Deletes the item through
+   * [ImageRepository.deleteItemAndPictures]: it leaves every group it is shared with, a folder is
+   * deleted with its content (the items other members put in it stay in their groups) and the
+   * pictures of deleted images leave Storage. Only the item's owner may delete it.
+   *
+   * Ignored until the group names are known (which needs the device online) and while a delete is
+   * running. Offline, or if the connection drops before the delete starts, it fails with
+   * [NEEDS_CONNECTION]. On success the dialog closes and the item-list flow loaded by [fetchItems]
+   * drops the item; on failure the dialog stays open and the error is exposed in
+   * [PersonalSpaceUiState.deleteError].
+   */
+  fun confirmDelete() {
+    val state = _uiState.value
+    val request = state.deleteRequest ?: return
+    if (state.isDeleting || request.groupNames == null) return
+    _uiState.update { it.copy(isDeleting = true, deleteError = "") }
+
+    launchAction {
+      try {
+        check(request.item.ownerId == requireUid()) { DELETE_NOT_OWNER_ERROR }
+        connectivityRepository.isOnline.failWhenOffline {
+          images.deleteItemAndPictures(request.item.id).getOrThrow()
+        }
+        currentCoroutineContext().ensureActive()
+        _uiState.update { it.copy(deleteRequest = null, deleteError = "") }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        currentCoroutineContext().ensureActive()
+        val message = e.message?.takeIf(String::isNotBlank) ?: DELETE_ERROR
+        _uiState.update { it.copy(deleteError = message) }
+      } finally {
+        _uiState.update { it.copy(isDeleting = false) }
+      }
+    }
+  }
+
   // ============ Image functions ============
 
   /**
@@ -514,6 +630,8 @@ class PersonalSpaceViewModel(
   }
 
   internal companion object {
+    const val DELETE_ERROR = "Unable to delete the item."
+    const val DELETE_NOT_OWNER_ERROR = "You cannot delete an item that you do not own."
     const val NOT_A_FOLDER_ERROR = "Only folders can be renamed here."
     const val RENAME_ERROR = "Unable to rename the folder."
     const val CREATE_FILE_ERROR = "Unable to create the file."

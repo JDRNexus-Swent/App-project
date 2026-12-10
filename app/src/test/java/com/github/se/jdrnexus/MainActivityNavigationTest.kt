@@ -709,7 +709,14 @@ class MainActivityNavigationTest {
   fun filesTopBarSortButtonPassesTheChosenOrderToTheViewModel() {
     val authRepository = FakeAuthRepository()
     val workspaceRepository = NavigationWorkspaceRepository()
-    val personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, authRepository)
+    val personalSpaceViewModel =
+        PersonalSpaceViewModel(
+            workspaceRepository,
+            authRepository,
+            FakeConnectivityRepository(),
+            FakeUserGroupsRepository(),
+            FakeImageRepository(),
+        )
     showApp(
         repository = authRepository,
         workspaceRepository = workspaceRepository,
@@ -949,7 +956,14 @@ class MainActivityNavigationTest {
     showApp(
         repository = authRepository,
         workspaceRepository = workspaceRepository,
-        personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, authRepository),
+        personalSpaceViewModel =
+            PersonalSpaceViewModel(
+                workspaceRepository,
+                authRepository,
+                FakeConnectivityRepository(),
+                FakeUserGroupsRepository(),
+                FakeImageRepository(),
+            ),
     )
     signIn()
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
@@ -981,7 +995,14 @@ class MainActivityNavigationTest {
     showApp(
         repository = authRepository,
         workspaceRepository = workspaceRepository,
-        personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, authRepository),
+        personalSpaceViewModel =
+            PersonalSpaceViewModel(
+                workspaceRepository,
+                authRepository,
+                FakeConnectivityRepository(),
+                FakeUserGroupsRepository(),
+                FakeImageRepository(),
+            ),
         personalSearchViewModel =
             DocumentSearchViewModel(
                 repository = workspaceRepository,
@@ -1024,7 +1045,9 @@ class MainActivityNavigationTest {
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
     waitForText(loreFile.name)
-    composeTestRule.onNodeWithText(loreFile.name).performClick()
+    // Tap the name itself, as a user does: the card's centre may be on its edit and delete
+    // buttons.
+    composeTestRule.onNodeWithText(loreFile.name, useUnmergedTree = true).performClick()
     waitForTag(C.Tag.edit_lore_list)
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_back).performClick()
 
@@ -1096,7 +1119,9 @@ class MainActivityNavigationTest {
     waitForText(atlasFolder.name)
     composeTestRule.onNodeWithText(atlasFolder.name).performClick()
     waitForText(kingdomMap.name)
-    composeTestRule.onNodeWithText(kingdomMap.name).performClick()
+    // Tap the name itself, as a user does: the card's centre may be on its edit and delete
+    // buttons.
+    composeTestRule.onNodeWithText(kingdomMap.name, useUnmergedTree = true).performClick()
     waitForTag(C.Tag.image_viewer_error)
   }
 
@@ -1419,7 +1444,14 @@ class MainActivityNavigationTest {
             FakeProfileRepository(),
             FakeRecentGroupsRepository(),
         )
-    val personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, repository)
+    val personalSpaceViewModel =
+        PersonalSpaceViewModel(
+            workspaceRepository,
+            repository,
+            FakeConnectivityRepository(),
+            FakeUserGroupsRepository(),
+            FakeImageRepository(),
+        )
     val editFileViewModel = EditFileViewModel(workspaceRepository)
     val searchViewModel = FakeSearchViewModel(folder)
     // The search is the first screen: there is no Personal Space under it to open the folder in.
@@ -1514,7 +1546,14 @@ class MainActivityNavigationTest {
     val workspaceRepository = FakeWorkspaceRepository(emptyList())
     val groupRepository = FakeGroupRepository()
     val authViewModel = AuthViewModel(authRepository)
-    val personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, authRepository)
+    val personalSpaceViewModel =
+        PersonalSpaceViewModel(
+            workspaceRepository,
+            authRepository,
+            FakeConnectivityRepository(),
+            FakeUserGroupsRepository(),
+            FakeImageRepository(),
+        )
     val editFileViewModel = EditFileViewModel(workspaceRepository)
     val searchViewModel =
         DocumentSearchViewModel(
@@ -2594,7 +2633,14 @@ class MainActivityNavigationTest {
         FakeWorkspaceRepository(listOfNotNull(personalFolder, loreFile) + extraFiles)
     val groupRepository = FakeGroupRepository()
     val authViewModel = AuthViewModel(repository)
-    val personalSpaceViewModel = PersonalSpaceViewModel(workspaceRepository, repository)
+    val personalSpaceViewModel =
+        PersonalSpaceViewModel(
+            workspaceRepository,
+            repository,
+            FakeConnectivityRepository(),
+            FakeUserGroupsRepository(),
+            FakeImageRepository(),
+        )
     val gameManagementViewModel =
         GameManagementViewModel(
             groupRepository,
