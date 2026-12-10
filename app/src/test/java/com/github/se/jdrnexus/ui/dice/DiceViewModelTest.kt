@@ -6,6 +6,7 @@ package com.github.se.jdrnexus.ui.dice
 import androidx.lifecycle.ViewModel
 import com.github.se.jdrnexus.model.dice.DiceLogic
 import com.github.se.jdrnexus.model.dice.DiceRollResult
+import com.github.se.jdrnexus.model.dice.DiceSignInRequiredException
 import com.github.se.jdrnexus.model.dice.DiceType
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeDiceRepository
@@ -317,20 +318,18 @@ class DiceViewModelTest {
   }
 
   @Test
-  fun `rollDice reports sync failure on repository failure`() = runTest {
+  fun groupRollReportsSignedOutWhenSyncRequiresSignIn() = runTest {
     val viewModel = DiceViewModel(diceLogic, diceRepository, groupId = "group_1")
     val result = DiceRollResult(DiceType.D20, 10, 0, 10)
-    val simulatedError = "Permission denied"
 
     every { diceLogic.roll(any(), any()) } returns result
-    // Simulate an error
-    diceRepository.saveResult = Result.failure(Exception(simulatedError))
+    diceRepository.saveResult = Result.failure(DiceSignInRequiredException())
 
     viewModel.rollDice()
     advanceUntilIdle()
 
     assertEquals(
-        DiceSyncError.SYNC_FAILED,
+        DiceSyncError.SIGNED_OUT,
         viewModel.uiState.value.errorMessage,
     )
   }

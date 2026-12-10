@@ -324,11 +324,19 @@ class DiceOfflineScreenLandscapeTest {
     }
     node(C.Tag.dice_offline_error).assertDoesNotExist()
 
-    uiState = uiState.copy(errorMessage = DiceSyncError.SYNC_FAILED)
-    node(C.Tag.dice_offline_error).assertIsDisplayed()
-    node(C.Tag.dice_offline_error_dismiss).performScrollTo().performClick()
-
-    node(C.Tag.dice_offline_error).assertDoesNotExist()
+    val messages =
+        listOf(
+            DiceSyncError.SYNC_FAILED to "Failed to sync roll.",
+            DiceSyncError.OFFLINE to "Failed to sync roll: Needs a connection.",
+            DiceSyncError.SIGNED_OUT to "Failed to sync roll: User is not authenticated",
+        )
+    for ((error, message) in messages) {
+      uiState = uiState.copy(errorMessage = error)
+      node(C.Tag.dice_offline_error).assertIsDisplayed()
+      composeTestRule.onNodeWithText(message).assertIsDisplayed()
+      node(C.Tag.dice_offline_error_dismiss).performScrollTo().performClick()
+      node(C.Tag.dice_offline_error).assertDoesNotExist()
+    }
     assertLandscapeLayout(screenSize)
   }
 
