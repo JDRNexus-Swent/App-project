@@ -22,6 +22,7 @@ It is built for both **players and game masters (GMs)**. A user can belong to se
 - **Soundboard**: import mp3 files, arrange them in playlists and play ambient sounds during a session (stored on the device).
 - **Profile**: username, bio, profile picture and activity counters (campaigns created, groups joined, files created).
 - **Notifications**: an in-app inbox with a badge in the top bar, for example when a player joins your group; tapping one opens the related campaign.
+- **Session reminders**: a phone notification one hour before your group's next session, also added to the in-app inbox.
 
 ## 📶 Offline mode
 
@@ -36,7 +37,7 @@ An offline banner is shown at the top of the screen, and each action that needs 
 
 ## 🏗 Architecture
 
-> Architecture diagram (M3): _link to come_
+> [Architecture diagram (M3)](https://github.com/JDRNexus-Swent/App-project/wiki#architecture-diagram-m3)
 
 The app follows **MVVM** with one-way data flow:
 
@@ -86,13 +87,14 @@ Tests mirror the same packages in `app/src/test/` (unit and Robolectric) and `ap
 | Soundboard | `SoundboardScreen`, `SoundboardEditScreen` | `SoundboardViewModel`, `SoundboardEditViewModel` | `SoundboardRepository` (Room) |
 | Profile | `ProfileScreen` | `ProfileViewModel` | `ProfileRepository` |
 | Notifications | `NotificationScreen` | `NotificationViewModel` | `NotificationRepository` |
+| Session reminders | phone notification | — (`SessionReminderSync`, background workers) | `PlannedSessionRepository`, `NotificationRepository` |
 | Connectivity | `OfflineBanner` | read by the ViewModels | `ConnectivityRepository` |
 
 ## 🛠 Tech stack
 
 - Kotlin, Jetpack Compose, Material 3, Navigation Compose
 - Firebase: Authentication (email/password and Google via Credential Manager), Cloud Firestore, Cloud Storage, Cloud Functions (Node 22)
-- Room (soundboard), Media3 ExoPlayer (sound playback), Coil (images)
+- Room (soundboard), Media3 ExoPlayer (sound playback), Coil (images), WorkManager (session reminders)
 - Google Maps Compose, SceneView/Filament (3D dice), device sensors (shake to roll)
 - Tests: JUnit, Robolectric, Compose UI tests, Firebase emulators; ktfmt, Jacoco, SonarCloud
 - Android: minSdk 28, targetSdk 34
@@ -186,7 +188,8 @@ Team guides:
 
 ## 🎨 Design
 
-- Figma (M3): _link to come_
+- [Figma, M3](https://www.figma.com/design/ZjG9mZc75jXXEqUHVstTES/JDRNexus?node-id=1088-1053&p=f&t=l4h3DmstNmtiqMMB-0)
+- [Figma, wireframes](https://www.figma.com/design/ZjG9mZc75jXXEqUHVstTES/JDRNexus?node-id=1138-369&p=f&t=l4h3DmstNmtiqMMB-0)
 - [Figma, current mockups](https://www.figma.com/design/ZjG9mZc75jXXEqUHVstTES/App-design?node-id=0-1&t=LaPPKQe3UxfPWKZE-1)
 
 ## 👥 Contributors
