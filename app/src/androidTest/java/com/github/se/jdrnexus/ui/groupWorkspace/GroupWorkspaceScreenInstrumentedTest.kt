@@ -555,16 +555,8 @@ class GroupWorkspaceScreenInstrumentedTest {
         )
 
     showScreen(
-        WorkspaceFakeRepository(),
+        WorkspaceFakeRepository(listOf(eligibleFile, eligibleFolder, shared, foreign, groupRoot)),
         Role.PLAYER,
-        personalItems =
-            listOf(
-                eligibleFile,
-                eligibleFolder,
-                shared,
-                foreign,
-                groupRoot,
-            ),
     )
 
     openActions()
@@ -575,9 +567,15 @@ class GroupWorkspaceScreenInstrumentedTest {
     composeTestRule.onNodeWithText("Notes").assertIsDisplayed()
     composeTestRule.onNodeWithText("Folder").assertIsDisplayed()
 
-    composeTestRule.onAllNodesWithText("Shared").assertCountEquals(0)
-    composeTestRule.onAllNodesWithText("Foreign").assertCountEquals(0)
-    composeTestRule.onAllNodesWithText("Group root").assertCountEquals(0)
+    // An item already in the group is listed in the workspace behind the dialog, not in it.
+    listOf("Shared", "Foreign", "Group root").forEach { name ->
+      composeTestRule
+          .onAllNodes(
+              hasText(name) and hasAnyAncestor(hasTestTag(C.Tag.workspace_add_files_dialog)),
+              useUnmergedTree = true,
+          )
+          .assertCountEquals(0)
+    }
 
     composeTestRule.onNodeWithTag(C.Tag.workspace_add_files_done, true).performClick()
     composeTestRule.onAllNodesWithTag(C.Tag.workspace_add_files_dialog, true).assertCountEquals(0)
@@ -589,7 +587,7 @@ class GroupWorkspaceScreenInstrumentedTest {
     val folder = JDRFile("personal-folder", "World", ownerId = USER, type = DocumentType.FOLDER)
     val child = JDRFile("map", "Map", ownerId = USER, personalParentId = folder.id)
     val repository = WorkspaceFakeRepository(initialFiles = listOf(folder, child))
-    showScreen(repository, Role.PLAYER, personalItems = listOf(folder, child))
+    showScreen(repository, Role.PLAYER)
 
     openActions()
     composeTestRule.onNodeWithTag(C.Tag.workspace_add_file, true).performClick()
@@ -614,7 +612,7 @@ class GroupWorkspaceScreenInstrumentedTest {
   fun selectingPersonalFileAddsItToWorkspace() {
     val personal = JDRFile("personal", "Notes", ownerId = USER)
     val repository = WorkspaceFakeRepository(listOf(personal))
-    showScreen(repository, Role.PLAYER, personalItems = listOf(personal))
+    showScreen(repository, Role.PLAYER)
 
     openActions()
     composeTestRule.onNodeWithTag(C.Tag.workspace_add_file, true).performClick()
@@ -640,7 +638,7 @@ class GroupWorkspaceScreenInstrumentedTest {
             initialFiles = listOf(personal),
             operationFailure = "Write denied",
         )
-    showScreen(repository, Role.PLAYER, personalItems = listOf(personal))
+    showScreen(repository, Role.PLAYER)
 
     openActions()
     composeTestRule.onNodeWithTag(C.Tag.workspace_add_file, true).performClick()
@@ -1055,7 +1053,6 @@ class GroupWorkspaceScreenInstrumentedTest {
           canEdit = false,
           canRemove = false,
           isHidden = false,
-          canChangeVisibility = false,
           operationInProgress = false,
           onOpen = {},
           onEdit = {},
@@ -1113,7 +1110,6 @@ class GroupWorkspaceScreenInstrumentedTest {
   private fun showScreen(
       repository: WorkspaceFakeRepository,
       role: Role,
-      personalItems: List<JDRFile> = emptyList(),
       onBack: () -> Unit = {},
       onTabSelected: (String) -> Unit = {},
       onItemClicked: ((JDRFile, Boolean) -> Unit)? = null,
@@ -1154,7 +1150,6 @@ class GroupWorkspaceScreenInstrumentedTest {
                 onBack = onBack,
                 onTabSelected = onTabSelected,
                 onItemClicked = onItemClicked,
-                personalItems = personalItems,
                 onFileCreated = onFileCreated,
             )
           }
