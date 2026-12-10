@@ -200,15 +200,17 @@ class PlannedSessionRepositoryFirestore(
       }
 
   companion object {
-    private const val SESSIONS_COLLECTION = "sessions"
-    private const val NEXT_SESSION_ID = "next"
+    // The session document and its seat field; GroupRepositoryFirestore.joinGroupFromMap also
+    // writes the seat.
+    const val SESSIONS_COLLECTION = "sessions"
+    const val NEXT_SESSION_ID = "next"
+    const val FREE_SEATS_FIELD = "freeSeats"
 
     // The Game Master's name when they have neither a profile name nor a sign-up name.
     private const val DEFAULT_GAME_MASTER_NAME = "Game Master"
     private const val GROUPS_COLLECTION = "campaign_groups"
     private const val NAME_FIELD = "name"
     private const val GROUP_DESCRIPTION_FIELD = "description"
-    private const val FREE_SEATS_FIELD = "freeSeats"
     private const val SHOW_ON_MAP_FIELD = "showOnMap"
     private const val GROUP_NAME_FIELD = "groupName"
   }

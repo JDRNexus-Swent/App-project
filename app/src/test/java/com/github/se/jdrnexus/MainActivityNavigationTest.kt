@@ -2739,6 +2739,9 @@ class MainActivityNavigationTest {
           override suspend fun regenerateInvitation(groupId: String, gameMasterId: String) =
               error("Not used")
 
+          override suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit> =
+              error("Not used")
+
           override suspend fun joinGroupWithCode(code: String, userId: String) = error("Not used")
         }
 

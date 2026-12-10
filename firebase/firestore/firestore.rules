@@ -15,7 +15,8 @@ rules_version = '2';
 //                              the proof ({ groupId }) that a user joined with the code, written in
 //                              the same batch as their addition to participantIds.
 //   map_sessions/{groupId}     public listings of the groups' planned sessions, shown on the map.
-//                              The id is the group id; only that group's GM writes it.
+//                              The id is the group id; only that group's GM writes it, except
+//                              the one seat a user joining from the map takes.
 //   profiles/{userId}          { username, bio, pictureUrl }: the profile a user shows. Only its
 //                              owner writes it; the users who share a group with them may read it.
 service cloud.firestore {
@@ -333,6 +334,44 @@ service cloud.firestore {
         && groupId in getAfter(userPath(uid())).data.get('groupIds', []);
     }
 
+    // Joining from the Map (DATA_ARCHITECTURE.md, 1.10): a user who is not a member yet takes one
+    // free seat of the listing and of the next session, in the same write as their membership.
+    function listingPath(groupId) {
+      return /databases/$(database)/documents/map_sessions/$(groupId);
+    }
+    function nextSessionPath(groupId) {
+      return /databases/$(database)/documents/campaign_groups/$(groupId)/sessions/next;
+    }
+    function isJoiningFromMap(groupId) {
+      return !(uid() in get(groupPath(groupId)).data.participantIds)
+        && uid() in getAfter(groupPath(groupId)).data.participantIds;
+    }
+    function takesOneSeatEach(groupId) {
+      let before = get(listingPath(groupId)).data;
+      return exists(listingPath(groupId))
+        && before.availableSeats > 0
+        && before.dateTime > request.time
+        && getAfter(listingPath(groupId)).data.availableSeats == before.availableSeats - 1
+        && getAfter(nextSessionPath(groupId)).data.freeSeats
+             == get(nextSessionPath(groupId)).data.freeSeats - 1;
+    }
+    function isMapJoin(groupId) {
+      let ids = request.resource.data.participantIds;
+      return changedKeys().hasOnly(['participantIds'])
+        && ids.size() == resource.data.participantIds.size() + 1
+        && ids.hasAll(resource.data.participantIds)
+        && ids[ids.size() - 1] == uid()
+        && takesOneSeatEach(groupId)
+        && groupId in getAfter(userPath(uid())).data.get('groupIds', []);
+    }
+    // The listing and the session: only their seat count, one less, taken by a joiner.
+    function isSeatTakenByJoiner(groupId, field) {
+      return changedKeys().hasOnly([field])
+        && request.resource.data[field] == resource.data[field] - 1
+        && isJoiningFromMap(groupId)
+        && takesOneSeatEach(groupId);
+    }
+
     match /campaign_groups/{groupId} {
       // Membership is part of the query used by GroupRepositoryFirestore.getUserGroups:
       // membership queries must filter on participantIds.
@@ -345,6 +384,7 @@ service cloud.firestore {
               || isInviteCodeEdit(groupId)
               || isParticipantAdded(groupId)
               || isSelfJoin(groupId)
+              || isMapJoin(groupId)
               || isParticipantRemoved(groupId));
       allow delete: if signedIn() && resource.data.gameMasterId == uid();
 
@@ -396,10 +436,12 @@ service cloud.firestore {
       }
 
       // The group's planned next session (DATA_ARCHITECTURE.md, 1.10): one document, `next`, so a
-      // group has at most one. Members read it; only the GM writes it. No shape check.
+      // group has at most one. Members read it; only the GM writes it, except the one seat a user
+      // joining from the Map takes. No shape check.
       match /sessions/next {
         allow read: if signedIn() && isMember(groupId);
         allow write: if signedIn() && isGm(groupId);
+        allow update: if signedIn() && isSeatTakenByJoiner(groupId, 'freeSeats');
       }
     }
 
@@ -441,6 +483,7 @@ service cloud.firestore {
     // (DATA_ARCHITECTURE.md, 1.10). Its id is the group id, so a group has at most one, and only
     // that group's GM writes it, with exactly these fields: in the same transaction as the session,
     // or when the group's name or description changes (GroupRepositoryFirestore.updateGroup).
+    // The only other write is the seat a user joining from the Map takes (isSeatTakenByJoiner).
     // The size limits mirror PlannedSession.MAX_TEXT_LENGTH / MAX_DESCRIPTION_LENGTH /
     // MAX_PLACE_LENGTH.
     function validListing() {
@@ -462,6 +505,8 @@ service cloud.firestore {
     match /map_sessions/{groupId} {
       allow read: if signedIn();
       allow create, update: if signedIn() && isGm(groupId) && validListing();
+      // A user joining from the Map takes one seat.
+      allow update: if signedIn() && isSeatTakenByJoiner(groupId, 'availableSeats');
       allow delete: if signedIn() && isGm(groupId);
     }
 

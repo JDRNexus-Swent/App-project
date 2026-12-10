@@ -63,6 +63,11 @@ class GroupRepositoryFirestoreTest {
 
     // The game master who creates the groups: the repository of most tests is signed in as them.
     private const val GM_ID = "gm1"
+
+    // The group joined from the Map in the joinGroupFromMap tests, and the user who joins it.
+    private const val MAP_GROUP_ID = "map-group"
+    private const val JOINER_ID = "joiner1"
+    private const val ONE_DAY_SECONDS = 86_400L
   }
 
   @Before
@@ -81,6 +86,7 @@ class GroupRepositoryFirestoreTest {
           "users",
           "invitations",
           "map_sessions",
+          "campaign_groups/$MAP_GROUP_ID/sessions",
       )
     }
   }
@@ -1089,5 +1095,164 @@ class GroupRepositoryFirestoreTest {
     assertTrue(result.exceptionOrNull() is TooManyDocumentsException)
     assertEquals(groupId, repository.getGroup(groupId).getOrNull()?.id)
     assertEquals(mapOf(groupId to Placement(groupId)), storedFile("gm-1").placements)
+  }
+
+  // ==========================================
+  // JOINING FROM THE MAP
+  // ==========================================
+
+  // Seeds MAP_GROUP_ID, run by GM_ID (its only member), with its next session and, unless [listed]
+  // is false, its listing, each with [seats] free seats and a session starting at [dateTime].
+  private suspend fun seedMapGroup(
+      seats: Long = 2,
+      dateTime: Timestamp = Timestamp(Timestamp.now().seconds + ONE_DAY_SECONDS, 0),
+      listed: Boolean = true,
+  ) {
+    FirebaseEmulatorTestUtils.writeGroupBypassingRules(
+        firestore,
+        MAP_GROUP_ID,
+        GM_ID,
+        listOf(GM_ID),
+    )
+    FirebaseEmulatorTestUtils.writeUserGroupIdsBypassingRules(firestore, GM_ID, MAP_GROUP_ID)
+    FirebaseEmulatorTestUtils.writeBypassingRules(
+        firestore,
+        "campaign_groups/$MAP_GROUP_ID/sessions/next",
+        mapOf("freeSeats" to seats, "dateTime" to dateTime, "showOnMap" to listed),
+    )
+    if (listed) {
+      FirebaseEmulatorTestUtils.writeBypassingRules(
+          firestore,
+          "map_sessions/$MAP_GROUP_ID",
+          listingOf("The Lantern Below") + mapOf("availableSeats" to seats, "dateTime" to dateTime),
+      )
+    }
+  }
+
+  private suspend fun storedSeats(path: String, field: String): Long? =
+      (FirebaseEmulatorTestUtils.readBypassingRules(firestore, path, Map::class.java)?.get(field)
+              as? Number)
+          ?.toLong()
+
+  private suspend fun storedParticipants(): Any? =
+      FirebaseEmulatorTestUtils.readBypassingRules(
+              firestore,
+              "campaign_groups/$MAP_GROUP_ID",
+              Map::class.java,
+          )
+          ?.get("participantIds")
+
+  private fun joinerRepository() =
+      GroupRepositoryFirestore(FirebaseEmulatorTestUtils.signInAs(JOINER_ID))
+
+  /** Joining adds the user to the group and takes one seat of the listing and of the session. */
+  @Test
+  fun joinGroupFromMapAddsTheUserAndTakesASeat() = runBlocking {
+    seedMapGroup(seats = 2)
+
+    val result = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, JOINER_ID)
+
+    assertTrue("joinGroupFromMap should succeed: $result", result.isSuccess)
+    assertEquals(listOf(GM_ID, JOINER_ID), storedParticipants())
+    assertEquals(listOf(MAP_GROUP_ID), FirebaseEmulatorTestUtils.userGroupIds(JOINER_ID))
+    assertEquals(1L, storedSeats("map_sessions/$MAP_GROUP_ID", "availableSeats"))
+    assertEquals(1L, storedSeats("campaign_groups/$MAP_GROUP_ID/sessions/next", "freeSeats"))
+  }
+
+  /** A user already in other groups joins too, and keeps those groups. */
+  @Test
+  fun joinGroupFromMapKeepsTheUsersOtherGroups() = runBlocking {
+    seedMapGroup(seats = 2)
+    FirebaseEmulatorTestUtils.writeUserGroupIdsBypassingRules(firestore, JOINER_ID, "other-group")
+
+    val result = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, JOINER_ID)
+
+    assertTrue("joinGroupFromMap should succeed: $result", result.isSuccess)
+    assertEquals(
+        listOf("other-group", MAP_GROUP_ID),
+        FirebaseEmulatorTestUtils.userGroupIds(JOINER_ID),
+    )
+  }
+
+  /** A listing without a free seat refuses the join with FULL and nothing changes. */
+  @Test
+  fun joinGroupFromMapFailsWithFullWhenNoSeatIsLeft() = runBlocking {
+    seedMapGroup(seats = 0)
+
+    val result = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, JOINER_ID)
+
+    assertEquals(MapJoinError.FULL, (result.exceptionOrNull() as? MapJoinException)?.error)
+    assertEquals(listOf(GM_ID), storedParticipants())
+    assertEquals(0L, storedSeats("map_sessions/$MAP_GROUP_ID", "availableSeats"))
+  }
+
+  /** A group without a listing refuses the join with UNAVAILABLE and nothing changes. */
+  @Test
+  fun joinGroupFromMapFailsWithUnavailableWithoutAListing() = runBlocking {
+    seedMapGroup(seats = 2, listed = false)
+
+    val result = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, JOINER_ID)
+
+    assertEquals(MapJoinError.UNAVAILABLE, (result.exceptionOrNull() as? MapJoinException)?.error)
+    assertEquals(listOf(GM_ID), storedParticipants())
+    assertEquals(2L, storedSeats("campaign_groups/$MAP_GROUP_ID/sessions/next", "freeSeats"))
+  }
+
+  /** A listing whose session has started refuses the join with UNAVAILABLE and nothing changes. */
+  @Test
+  fun joinGroupFromMapFailsWithUnavailableOnceTheSessionStarted() = runBlocking {
+    seedMapGroup(seats = 2, dateTime = Timestamp(Timestamp.now().seconds - ONE_DAY_SECONDS, 0))
+
+    val result = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, JOINER_ID)
+
+    assertEquals(MapJoinError.UNAVAILABLE, (result.exceptionOrNull() as? MapJoinException)?.error)
+    assertEquals(listOf(GM_ID), storedParticipants())
+    assertEquals(2L, storedSeats("map_sessions/$MAP_GROUP_ID", "availableSeats"))
+    assertEquals(2L, storedSeats("campaign_groups/$MAP_GROUP_ID/sessions/next", "freeSeats"))
+  }
+
+  /** A member who joins again succeeds and takes no seat. */
+  @Test
+  fun joinGroupFromMapIsASuccessForAMemberAndTakesNoSeat() = runBlocking {
+    seedMapGroup(seats = 2)
+
+    val result = repository.joinGroupFromMap(MAP_GROUP_ID, GM_ID)
+
+    assertTrue("joinGroupFromMap should succeed: $result", result.isSuccess)
+    assertEquals(listOf(GM_ID), storedParticipants())
+    assertEquals(2L, storedSeats("map_sessions/$MAP_GROUP_ID", "availableSeats"))
+    assertEquals(2L, storedSeats("campaign_groups/$MAP_GROUP_ID/sessions/next", "freeSeats"))
+  }
+
+  /**
+   * A write Firestore refuses (here the session is missing) fails with NETWORK; nothing changes.
+   */
+  @Test
+  fun joinGroupFromMapFailsWithNetworkWhenTheWriteFails() = runBlocking {
+    seedMapGroup(seats = 2)
+    FirebaseEmulatorTestUtils.deleteBypassingRules(
+        firestore,
+        "campaign_groups/$MAP_GROUP_ID/sessions/next",
+    )
+
+    val result = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, JOINER_ID)
+
+    assertEquals(MapJoinError.NETWORK, (result.exceptionOrNull() as? MapJoinException)?.error)
+    assertEquals(listOf(GM_ID), storedParticipants())
+    assertEquals(2L, storedSeats("map_sessions/$MAP_GROUP_ID", "availableSeats"))
+  }
+
+  /** A blank user id fails with NOT_SIGNED_IN without reaching Firestore. */
+  @Test
+  fun joinGroupFromMapFailsWithNotSignedInForABlankUser() = runBlocking {
+    seedMapGroup(seats = 2)
+
+    val result = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, " ")
+
+    assertEquals(
+        MapJoinError.NOT_SIGNED_IN,
+        (result.exceptionOrNull() as? MapJoinException)?.error,
+    )
+    assertEquals(listOf(GM_ID), storedParticipants())
   }
 }

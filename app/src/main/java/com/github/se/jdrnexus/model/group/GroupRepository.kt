@@ -152,7 +152,43 @@ interface GroupRepository {
    *   or NETWORK.
    */
   suspend fun joinGroupWithCode(code: String, userId: String): Result<CampaignGroup>
+
+  // ==========================================
+  // JOINING FROM THE MAP
+  // ==========================================
+
+  /**
+   * Adds [userId] to the group [groupId] from its public Map listing, taking one of its free seats:
+   * the membership, the user's group list, the listing's `availableSeats` and the next session's
+   * `freeSeats` change together, or nothing changes. When two users take the last seat at the same
+   * time, only one of them joins. A user who already belongs to the group succeeds and takes no
+   * seat.
+   *
+   * @param groupId The group whose listing the user saw on the Map.
+   * @param userId The id of the user who joins.
+   * @return A [Result] that fails with a [MapJoinException]: [MapJoinError.NOT_SIGNED_IN],
+   *   [MapJoinError.FULL], [MapJoinError.UNAVAILABLE] or [MapJoinError.NETWORK].
+   */
+  suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit>
 }
+
+/** Why joining a group from the Map failed. Carried by [MapJoinException]. */
+enum class MapJoinError {
+  /** The caller's user id is blank: nobody is signed in. */
+  NOT_SIGNED_IN,
+
+  /** The listing has no free seat left. */
+  FULL,
+
+  /** The group has no listing anymore, or its session has already started. */
+  UNAVAILABLE,
+
+  /** Any other failure: network, timeout, permission or unexpected error. */
+  NETWORK,
+}
+
+/** Failure of [GroupRepository.joinGroupFromMap]. */
+class MapJoinException(val error: MapJoinError) : Exception(error.name)
 
 /**
  * Why an invitation operation failed. Carried by [InvitationException], which every failed [Result]
