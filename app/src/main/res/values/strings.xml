@@ -530,4 +530,24 @@
     <string name="near_you_error_location">Couldn\'t get your location</string>
     <string name="near_you_error_load">Couldn\'t load adventures near you</string>
     <string name="near_you_retry">Retry</string>
+    <string name="auth_error_invalid_email">Enter a valid email address.</string>
+    <string name="auth_error_wrong_password">The password is incorrect.</string>
+    <string name="auth_error_invalid_credentials">The email or password is incorrect.</string>
+    <string name="auth_error_user_not_found">No account exists for this email address.</string>
+    <string name="auth_error_email_already_in_use">An account with this email address already exists.</string>
+    <string name="auth_error_account_exists_with_different_provider">An account already exists for this email using a different sign-in method.</string>
+    <string name="auth_error_weak_password">Choose a stronger password.</string>
+    <string name="auth_error_invalid_username">Enter a username.</string>
+    <string name="auth_error_empty_password">Enter your password.</string>
+    <string name="auth_error_session_not_found">The signed-in account is no longer available.</string>
+    <string name="auth_error_invalid_google_credential">Google sign-in could not be verified. Try again.</string>
+    <string name="auth_error_network_error">Couldn\'t connect. Check your internet connection and try again.</string>
+    <string name="auth_error_too_many_requests">Too many attempts. Wait a little and try again.</string>
+    <string name="auth_error_unknown">Something went wrong. Please try again.</string>
+    <string name="auth_error_password_too_short">Password must be at least %1$d characters.</string>
+    <string name="auth_error_unsupported_google_credential">Unsupported Google credential. Please try again.</string>
+    <string name="auth_error_no_google_account">No available Google account was found.</string>
+    <string name="auth_error_google_sign_in_unavailable">Unable to start Google sign-in. Please try again.</string>
+    <string name="auth_error_google_sign_in_failed">Google sign-in failed. Please try again.</string>
+    <string name="auth_error_account_needs_recovery">Your account was created, but setup and cleanup did not finish. Do not retry sign-up; try signing in with this email or contact support.</string>
 </resources>
