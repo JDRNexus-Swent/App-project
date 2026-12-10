@@ -2,23 +2,30 @@
 package com.github.se.jdrnexus.ui.groupWorkspace
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.authentication.AuthRepository
@@ -27,18 +34,20 @@ import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
-import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.FolderCard
+import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
+import com.github.se.jdrnexus.utils.groupFile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -46,8 +55,8 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Tests of the item-sharing picker filter, of the [WorkspaceFab] actions menu and of the
- * [WorkspaceCard] of [GroupWorkspaceScreen].
+ * Tests of the item-sharing picker filter, of the [WorkspaceFab] actions menu, of the
+ * [WorkspaceCard] and of the top bar and summary row of [GroupWorkspaceScreen].
  */
 @RunWith(AndroidJUnit4::class)
 class GroupWorkspaceScreenTest {
@@ -58,6 +67,7 @@ class GroupWorkspaceScreenTest {
     const val USER_ID = "user-1"
     const val OTHER_USER_ID = "user-2"
     const val CARD_ID = "card"
+    const val GROUP_NAME = "Crown"
   }
 
   /** Always signed in as [USER_ID]; the workspace never signs anyone in or out. */
@@ -216,28 +226,8 @@ class GroupWorkspaceScreenTest {
 
   @Test
   fun createDialogLoreOptionCreatesALoreAndPassesItOn() {
-    val group =
-        CampaignGroup(id = GROUP_ID, gameMasterId = USER_ID, participantIds = listOf(USER_ID))
-    val repository = NavigationWorkspaceRepository()
-    val viewModel =
-        GroupWorkspaceViewModel(
-            GROUP_ID,
-            NavigationGroupRepository(group),
-            repository,
-            SignedInAuthRepository,
-            FakeConnectivityRepository(),
-        )
     val created = mutableListOf<JDRFile>()
-    composeTestRule.setContent {
-      SampleAppTheme {
-        GroupWorkspaceScreen(
-            gwViewModel = viewModel,
-            groupId = GROUP_ID,
-            groupName = "Crown",
-            onFileCreated = { created += it },
-        )
-      }
-    }
+    val repository = showWorkspace(onFileCreated = { created += it })
     composeTestRule.waitUntil(5_000) {
       composeTestRule.onAllNodesWithTag(C.Tag.workspace_actions_fab).fetchSemanticsNodes().size == 1
     }
@@ -250,6 +240,42 @@ class GroupWorkspaceScreenTest {
     assertEquals(repository.createdFiles, created)
     assertEquals(DocumentType.TEXT, created.single().type)
     composeTestRule.onAllNodesWithTag(C.Tag.workspace_create_item_dialog).assertCountEquals(0)
+  }
+
+  // Whatever the user creates here also lands at the root of their personal Files: the dialog says
+  // so, then gives the tip on its own line.
+  @Test
+  fun createDialogSaysTheItemIsAlsoAddedToThePersonalRootAndGivesTheTip() {
+    val group =
+        CampaignGroup(id = GROUP_ID, gameMasterId = USER_ID, participantIds = listOf(USER_ID))
+    val viewModel =
+        GroupWorkspaceViewModel(
+            GROUP_ID,
+            NavigationGroupRepository(group),
+            NavigationWorkspaceRepository(),
+            SignedInAuthRepository,
+            FakeConnectivityRepository(),
+        )
+    composeTestRule.setContent {
+      SampleAppTheme {
+        GroupWorkspaceScreen(gwViewModel = viewModel, groupId = GROUP_ID, groupName = "Crown")
+      }
+    }
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithTag(C.Tag.workspace_actions_fab).fetchSemanticsNodes().size == 1
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.workspace_actions_fab).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item).performClick()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspace_create_item_personal_root_hint, useUnmergedTree = true)
+        .assertIsDisplayed()
+        .assertTextEquals("Also added to the root of your Files.")
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspace_create_item_share_tip, useUnmergedTree = true)
+        .assertIsDisplayed()
+        .assertTextEquals("Tip: create it in a Files folder, then add it here with Share.")
   }
 
   @Test
@@ -305,33 +331,11 @@ class GroupWorkspaceScreenTest {
   @Test
   fun offlineWorkspaceDisablesItsActionsUntilReconnect() {
     val connectivity = FakeConnectivityRepository(isOnline = false)
-    val item =
-        JDRFile(
-            id = CARD_ID,
-            name = "Notes",
-            ownerId = USER_ID,
-            sharedGroupsIds = listOf(GROUP_ID),
-            placements = mapOf(GROUP_ID to Placement(GROUP_ID, false)),
-        )
-    val group =
-        CampaignGroup(id = GROUP_ID, gameMasterId = USER_ID, participantIds = listOf(USER_ID))
-    val viewModel =
-        GroupWorkspaceViewModel(
-            GROUP_ID,
-            NavigationGroupRepository(group),
-            NavigationWorkspaceRepository(listOf(item)),
-            SignedInAuthRepository,
-            connectivity,
-        )
-    composeTestRule.setContent {
-      SampleAppTheme {
-        GroupWorkspaceScreen(gwViewModel = viewModel, groupId = GROUP_ID, groupName = "Crown")
-      }
-    }
-    composeTestRule.waitUntil(5_000) {
-      composeTestRule.onAllNodesWithTag(C.Tag.workspaceItem(CARD_ID)).fetchSemanticsNodes().size ==
-          1
-    }
+    showWorkspace(
+        groupFile(CARD_ID, GROUP_ID, USER_ID, name = "Notes"),
+        connectivity = connectivity,
+    )
+    waitForCard(CARD_ID)
 
     composeTestRule.onNodeWithTag(C.Tag.needs_connection).assertIsDisplayed()
     composeTestRule.onAllNodesWithTag(C.Tag.workspace_actions_fab).assertCountEquals(0)
@@ -346,34 +350,134 @@ class GroupWorkspaceScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.workspaceRemove(CARD_ID)).assertIsEnabled()
   }
 
-  // Same name and content, so the two cards can differ only by their icon and type label.
+  // The type order puts the folder "Zones" above the lore "Atlas"; the name order puts Atlas first.
+  @Test
+  fun topBarSortButtonChangesTheOrderOfTheWorkspace() {
+    val zones = groupFile("zones", GROUP_ID, USER_ID, type = DocumentType.FOLDER, name = "Zones")
+    val atlas = groupFile("atlas", GROUP_ID, USER_ID, name = "Atlas")
+    showWorkspace(atlas, zones)
+    waitForCard(atlas.id)
+    assertTrue(cardTop(zones.id) < cardTop(atlas.id))
+
+    composeTestRule.onNodeWithTag(C.Tag.sort_order_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.sortOrderOption(FileSortOrder.NAME.name)).performClick()
+
+    composeTestRule.waitForIdle()
+    assertTrue(cardTop(atlas.id) < cardTop(zones.id))
+  }
+
+  private fun cardTop(id: String) =
+      composeTestRule.onNodeWithTag(C.Tag.workspaceItem(id)).getUnclippedBoundsInRoot().top
+
+  // Same name, so the two cards can differ only by their icon, type label and description.
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  fun imageCardShowsTheTextIconAndLabel() {
-    val text = JDRFile(id = "text", name = "Map", type = DocumentType.TEXT, content = "North")
-    val image = text.copy(id = "image", type = DocumentType.IMAGE)
+  fun imageCardHasItsOwnIconAndLabelAndHidesItsStoragePath() {
+    val text = JDRFile(id = "text", name = "Map", type = DocumentType.TEXT)
+    val image =
+        JDRFile(id = "image", name = "Map", type = DocumentType.IMAGE, content = "images/u/image")
     setCards(text, image)
 
-    assertArrayEquals(cardPixels(text.id), cardPixels(image.id))
+    composeTestRule.onNodeWithText("IMAGE", useUnmergedTree = true).assertIsDisplayed()
+    assertTagText(C.Tag.workspaceItemDescription(image.id), "No description available")
+    assertFalse(cardPixels(text.id).contentEquals(cardPixels(image.id)))
   }
 
   private fun cardPixels(id: String): IntArray =
       composeTestRule.onNodeWithTag(C.Tag.workspaceItem(id)).captureToImage().toPixelMap().buffer
 
   @Test
-  fun headerCountsOneItemInTheSingularAndSeveralInThePlural() {
-    composeTestRule.setContent {
-      SampleAppTheme {
-        Column {
-          WorkspaceHeader(groupName = "One", itemCount = 1, onBack = {}, roleLabel = null)
-          WorkspaceHeader(groupName = "Two", itemCount = 2, onBack = {}, roleLabel = null)
-        }
-      }
+  fun topBarShowsTheGroupThenTheOpenFolderWithSortAndSearch() {
+    val maps = groupFile("maps", GROUP_ID, USER_ID, type = DocumentType.FOLDER, name = "Maps")
+    showWorkspace(maps)
+    waitForCard(maps.id)
+
+    topBarTitle(GROUP_NAME).assertIsDisplayed()
+    listOf(C.Tag.sort_order_button, C.Tag.search_open).forEach { tag ->
+      composeTestRule.onNode(inside(C.Tag.shared_top_bar, hasTestTag(tag))).assertIsDisplayed()
     }
 
-    composeTestRule.onAllNodesWithText("1 item · Shared group workspace").assertCountEquals(1)
-    composeTestRule.onAllNodesWithText("2 items · Shared group workspace").assertCountEquals(1)
+    composeTestRule.onNodeWithTag(C.Tag.workspaceItem(maps.id)).performClick()
+
+    waitForTopBarTitle("Maps")
+    topBarTitle(GROUP_NAME).assertDoesNotExist()
   }
+
+  @Test
+  fun topBarBackGoesUpOneFolderThenLeavesTheWorkspace() {
+    var backs = 0
+    val maps = groupFile("maps", GROUP_ID, USER_ID, type = DocumentType.FOLDER, name = "Maps")
+    val scroll = groupFile("scroll", GROUP_ID, USER_ID, folderId = maps.id, name = "Scroll")
+    showWorkspace(maps, scroll, onBack = { backs++ })
+    waitForCard(maps.id)
+    composeTestRule.onNodeWithTag(C.Tag.workspaceItem(maps.id)).performClick()
+    waitForCard(scroll.id)
+
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+
+    waitForCard(maps.id)
+    waitForTopBarTitle(GROUP_NAME)
+    assertEquals(0, backs)
+
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+
+    composeTestRule.runOnIdle { assertEquals(1, backs) }
+  }
+
+  // Offline, the top bar shows the banner: the screen must not draw a second one.
+  @Test
+  fun workspaceShowsNoLogoAndOneOfflineBanner() {
+    showWorkspace(
+        groupFile(CARD_ID, GROUP_ID, USER_ID, name = "Notes"),
+        connectivity = FakeConnectivityRepository(false),
+    )
+    waitForCard(CARD_ID)
+
+    composeTestRule.onAllNodesWithContentDescription("JDRNexus logo").assertCountEquals(0)
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.offline_banner, useUnmergedTree = true)
+        .assertCountEquals(1)
+  }
+
+  // The root holds one folder and the folder two files: one count is singular, the other plural.
+  @Test
+  fun summaryShowsTheRoleAndCountsItemsInTheSingularAndPlural() {
+    val maps = groupFile("maps", GROUP_ID, USER_ID, type = DocumentType.FOLDER, name = "Maps")
+    showWorkspace(
+        maps,
+        groupFile("north", GROUP_ID, USER_ID, folderId = maps.id, name = "North"),
+        groupFile("south", GROUP_ID, USER_ID, folderId = maps.id, name = "South"),
+    )
+    waitForCard(maps.id)
+
+    summaryText("GAME MASTER").assertIsDisplayed()
+    summaryText("1 item · Shared group workspace").assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag(C.Tag.workspaceItem(maps.id)).performClick()
+
+    waitForCard("north")
+    summaryText("2 items · Shared group workspace").assertIsDisplayed()
+  }
+
+  /** Nodes matching [matcher] inside the node tagged [tag]. */
+  private fun inside(tag: String, matcher: SemanticsMatcher) =
+      matcher and hasAnyAncestor(hasTestTag(tag))
+
+  /** The text [text] in the top bar's title. */
+  private fun topBarTitle(text: String) =
+      composeTestRule.onNode(inside(C.Tag.shared_top_bar, hasText(text)), useUnmergedTree = true)
+
+  private fun waitForTopBarTitle(text: String) =
+      composeTestRule.waitUntil(5_000) {
+        composeTestRule
+            .onAllNodes(inside(C.Tag.shared_top_bar, hasText(text)), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .isNotEmpty()
+      }
+
+  /** The text [text] in the role and item-count row under the top bar. */
+  private fun summaryText(text: String) =
+      composeTestRule.onNode(inside(C.Tag.workspace_summary, hasText(text)), useUnmergedTree = true)
 
   @Test
   fun actionsMenuLabelsTheSharingActionShareAndOpensTheSharingDialog() {
@@ -494,6 +598,51 @@ class GroupWorkspaceScreenTest {
                   (hp?.let { ""","hp":$it""" } ?: "") +
                   "}}",
       )
+
+  /**
+   * Shows the whole [GroupWorkspaceScreen] of the group [GROUP_NAME], whose Game Master is the
+   * signed-in [USER_ID], holding [items]. [connectivity] drives both the ViewModel and
+   * [LocalIsOnline], as `JDRNexusApp` does. Returns the workspace repository, to check what the
+   * screen created.
+   */
+  private fun showWorkspace(
+      vararg items: JDRFile,
+      connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
+      onBack: () -> Unit = {},
+      onFileCreated: (JDRFile) -> Unit = {},
+  ): NavigationWorkspaceRepository {
+    val group =
+        CampaignGroup(id = GROUP_ID, gameMasterId = USER_ID, participantIds = listOf(USER_ID))
+    val repository = NavigationWorkspaceRepository(items.toList())
+    val viewModel =
+        GroupWorkspaceViewModel(
+            GROUP_ID,
+            NavigationGroupRepository(group),
+            repository,
+            SignedInAuthRepository,
+            connectivity,
+        )
+    composeTestRule.setContent {
+      val isOnline by connectivity.online.collectAsState()
+      SampleAppTheme {
+        CompositionLocalProvider(LocalIsOnline provides isOnline) {
+          GroupWorkspaceScreen(
+              gwViewModel = viewModel,
+              groupId = GROUP_ID,
+              groupName = GROUP_NAME,
+              onBack = onBack,
+              onFileCreated = onFileCreated,
+          )
+        }
+      }
+    }
+    return repository
+  }
+
+  private fun waitForCard(id: String) =
+      composeTestRule.waitUntil(5_000) {
+        composeTestRule.onAllNodesWithTag(C.Tag.workspaceItem(id)).fetchSemanticsNodes().size == 1
+      }
 
   private fun setCard(file: JDRFile) = setCards(file)
 

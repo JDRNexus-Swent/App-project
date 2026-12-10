@@ -7,6 +7,7 @@ import com.github.se.jdrnexus.model.game.GameSessionSnapshot
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.sheet.CharacterFile
 import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
+import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
 import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
@@ -195,6 +196,72 @@ class GameGMViewModelCombatTest {
   }
 
   @Test
+  fun aDoubleStartCombatStartsTheCombatOnceWithoutAnError() = runTest {
+    sessions.session.value = GameSessionSnapshot(combatants = listOf(aria, borin))
+    val viewModel = createViewModel()
+    advanceUntilIdle()
+    val attemptsBefore = sessions.sessionWriteAttempts
+    val saveGate = CompletableDeferred<Unit>()
+    sessions.sessionWriteGate = saveGate
+
+    viewModel.startCombat()
+    advanceUntilIdle()
+    assertTrue(viewModel.uiState.value.isChangingCombat)
+    viewModel.startCombat()
+    saveGate.complete(Unit)
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertEquals(1, sessions.sessionWriteAttempts - attemptsBefore)
+    assertTrue(state.isCombatActive)
+    assertEquals("aria" to 1, currentTurn(viewModel))
+    assertEquals("", state.error)
+    assertFalse(state.isChangingCombat)
+  }
+
+  @Test
+  fun startCombatIsIgnoredWhileTheEndOfCombatIsSaved() = runTest {
+    val viewModel = combatOfAriaAndBorin()
+    val attemptsBefore = sessions.sessionWriteAttempts
+    val saveGate = CompletableDeferred<Unit>()
+    sessions.sessionWriteGate = saveGate
+
+    viewModel.endCombat()
+    advanceUntilIdle()
+    assertTrue(viewModel.uiState.value.isChangingCombat)
+    viewModel.startCombat()
+    saveGate.complete(Unit)
+    advanceUntilIdle()
+
+    val state = viewModel.uiState.value
+    assertEquals(1, sessions.sessionWriteAttempts - attemptsBefore)
+    assertFalse(state.isCombatActive)
+    assertEquals("", state.error)
+    assertFalse(state.isChangingCombat)
+  }
+
+  @Test
+  fun aFailedStartCombatReportsTheErrorAndCanBeRetried() = runTest {
+    sessions.session.value = GameSessionSnapshot(combatants = listOf(aria, borin))
+    val viewModel = createViewModel()
+    advanceUntilIdle()
+    sessions.sessionWriteFailure = IllegalStateException("Permission denied")
+
+    viewModel.startCombat()
+    advanceUntilIdle()
+
+    assertFalse(viewModel.uiState.value.isCombatActive)
+    assertEquals("Permission denied", viewModel.uiState.value.error)
+    assertFalse(viewModel.uiState.value.isChangingCombat)
+
+    sessions.sessionWriteFailure = null
+    viewModel.startCombat()
+    advanceUntilIdle()
+
+    assertTrue(viewModel.uiState.value.isCombatActive)
+  }
+
+  @Test
   fun aCombatSavedBeforeTurnsExistedGivesTheTurnToTheFirstCombatant() = runTest {
     // An old session: enemies typed by hand, an active combat and no turn marker.
     val typedGoblin = GameCombatNPC("typed-goblin", goblin, 0)
@@ -212,6 +279,24 @@ class GameGMViewModelCombatTest {
     advanceUntilIdle()
 
     assertEquals("typed-goblin" to 3, currentTurn(viewModel))
+  }
+
+  @Test
+  fun startingTheCombatAgainKeepsTheRoundAndTheTurn() = runTest {
+    val viewModel = combatOfAriaAndBorin()
+    // Borin's turn in round 2: a restarted combat would be back on Aria in round 1.
+    repeat(3) {
+      viewModel.nextTurn()
+      advanceUntilIdle()
+    }
+    val savesBefore = sessions.savedSessions.size
+
+    viewModel.startCombat()
+    advanceUntilIdle()
+
+    assertEquals("borin" to 2, currentTurn(viewModel))
+    assertEquals("Combat is already active.", viewModel.uiState.value.error)
+    assertEquals(savesBefore, sessions.savedSessions.size)
   }
 
   /** A started combat of Aria (17) then Borin (12), on Aria's turn. */
@@ -234,6 +319,7 @@ class GameGMViewModelCombatTest {
           GroupFilesWorkspaceRepository(),
           NavigationGroupRepository(CampaignGroup(id = GROUP_ID, gameMasterId = "gm")),
           GROUP_ID,
+          FakeConnectivityRepository(),
       )
 
   private fun player(id: String, name: String, initiative: Int) =

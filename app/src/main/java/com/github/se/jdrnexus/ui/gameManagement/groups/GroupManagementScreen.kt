@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
@@ -24,6 +26,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,21 +47,28 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.github.se.jdrnexus.R
+import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.components.DialogFrame
+import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.RoleBadge
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
 
 /**
  * Shows the members of a campaign group and, for its Game Master, the buttons that remove a player
- * or delete the group, each behind a confirmation dialog.
+ * or delete the group, each behind a confirmation dialog, and the one that edits the group's
+ * description in a dialog. All three need the server: offline they are disabled, and a "Needs a
+ * connection" line explains why.
  *
- * @param viewModel Provides the members, runs the removal and the deletion, and retries a failed
- *   load.
+ * @param viewModel Provides the members, runs the removal and the deletion, holds and saves the
+ *   description being edited, and retries a failed load.
  * @param onBack Called by the top bar's back button.
  * @param onGroupDeleted Called once the group no longer exists, to leave the screen.
  * @param onTabSelected Called with the label of the bottom bar tab the user selects.
+ * @param renderDialogsAsWindow Whether the description dialog opens in its own window; tests render
+ *   it inline, because a text field in a dialog window never lets Robolectric go idle.
  */
 @Composable
 fun GroupManagementScreen(
@@ -66,8 +76,11 @@ fun GroupManagementScreen(
     onBack: () -> Unit,
     onGroupDeleted: () -> Unit,
     onTabSelected: (String) -> Unit,
+    renderDialogsAsWindow: Boolean = true,
 ) {
   val state by viewModel.uiState.collectAsState()
+  val isOnline by viewModel.isOnline.collectAsState()
+  val actionsEnabled = isOnline && !state.isWorking
   // Saveable, so an open dialog survives a rotation.
   var playerToRemove by rememberSaveable { mutableStateOf<String?>(null) }
   var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -98,7 +111,7 @@ fun GroupManagementScreen(
         if (state.canManage) {
           OutlinedButton(
               onClick = { confirmDelete = true },
-              enabled = !state.isWorking,
+              enabled = actionsEnabled,
               colors =
                   ButtonDefaults.outlinedButtonColors(
                       contentColor = MaterialTheme.colorScheme.error
@@ -109,23 +122,38 @@ fun GroupManagementScreen(
           }
         }
       }
-      state.error?.let { error ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Text(
-              stringResource(error.messageId()),
-              color = MaterialTheme.colorScheme.error,
-              modifier = Modifier.weight(1f).testTag(C.Tag.group_management_error),
-          )
-          if (error == GroupManagementError.LOAD_FAILED) {
-            TextButton(
-                onClick = viewModel::retry,
-                modifier = Modifier.testTag(C.Tag.group_management_retry),
-            ) {
-              Text(stringResource(R.string.group_management_retry))
-            }
-          }
+      if (state.canManage) {
+        NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.group_management_needs_connection)
+        OutlinedButton(
+            onClick = viewModel::openDescriptionEditor,
+            enabled = actionsEnabled,
+            modifier = Modifier.testTag(C.Tag.group_management_edit_description),
+        ) {
+          Text(stringResource(R.string.group_management_edit_description))
         }
       }
+      // A failed save is shown in the edit dialog, which stays open. Offline, the hint above
+      // already says the connection is missing.
+      state.error
+          ?.takeIf { it != GroupManagementError.EDIT_FAILED }
+          ?.takeUnless { it == GroupManagementError.NEEDS_CONNECTION && !isOnline }
+          ?.let { error ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text(
+                  stringResource(error.messageId()),
+                  color = MaterialTheme.colorScheme.error,
+                  modifier = Modifier.weight(1f).testTag(C.Tag.group_management_error),
+              )
+              if (error == GroupManagementError.LOAD_FAILED) {
+                TextButton(
+                    onClick = viewModel::retry,
+                    modifier = Modifier.testTag(C.Tag.group_management_retry),
+                ) {
+                  Text(stringResource(R.string.group_management_retry))
+                }
+              }
+            }
+          }
       if (state.isLoading) {
         CircularProgressIndicator(Modifier.testTag(C.Tag.group_management_loading))
       } else {
@@ -134,7 +162,7 @@ fun GroupManagementScreen(
             MemberCard(
                 member = member,
                 canRemove = state.canManage && !member.isGameMaster,
-                enabled = !state.isWorking,
+                enabled = actionsEnabled,
                 onRemove = { playerToRemove = member.uid },
             )
           }
@@ -150,15 +178,31 @@ fun GroupManagementScreen(
         title = stringResource(R.string.group_management_remove_title),
         message = stringResource(R.string.group_management_remove_message, label),
         confirmLabel = stringResource(R.string.group_management_remove),
+        confirmEnabled = isOnline,
         onConfirm = { viewModel.removeMember(uid) },
         onDismiss = { playerToRemove = null },
     )
   }
+  state.descriptionDraft
+      ?.takeIf { state.canManage }
+      ?.let { draft ->
+        DescriptionDialog(
+            draft = draft,
+            isSaving = state.isWorking,
+            saveFailed = state.error == GroupManagementError.EDIT_FAILED,
+            isOnline = isOnline,
+            renderAsWindow = renderDialogsAsWindow,
+            onChange = viewModel::onDescriptionChange,
+            onSave = viewModel::saveDescription,
+            onDismiss = viewModel::closeDescriptionEditor,
+        )
+      }
   if (confirmDelete) {
     ConfirmDialog(
         title = stringResource(R.string.group_management_delete_title, state.groupName),
         message = stringResource(R.string.group_management_delete_message),
         confirmLabel = stringResource(R.string.group_management_delete),
+        confirmEnabled = isOnline,
         onConfirm = viewModel::deleteGroup,
         onDismiss = { confirmDelete = false },
     )
@@ -251,12 +295,16 @@ private fun MemberAvatar(member: GroupMember, modifier: Modifier = Modifier) {
   }
 }
 
-/** A dialog asking to confirm a destructive action; both buttons close it. */
+/**
+ * A dialog asking to confirm a destructive action; both buttons close it. The confirm button is
+ * disabled while not [confirmEnabled], e.g. when the connection drops with the dialog open.
+ */
 @Composable
 private fun ConfirmDialog(
     title: String,
     message: String,
     confirmLabel: String,
+    confirmEnabled: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -270,9 +318,12 @@ private fun ConfirmDialog(
               onDismiss()
               onConfirm()
             },
+            enabled = confirmEnabled,
             modifier = Modifier.testTag(C.Tag.group_management_confirm),
+            colors =
+                ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
         ) {
-          Text(confirmLabel, color = MaterialTheme.colorScheme.error)
+          Text(confirmLabel)
         }
       },
       dismissButton = {
@@ -286,10 +337,97 @@ private fun ConfirmDialog(
   )
 }
 
+/**
+ * Lets the Game Master edit the group's description [draft], up to
+ * [CampaignGroup.MAX_DESCRIPTION_LENGTH] characters. While [isSaving], nothing can be changed or
+ * closed; [saveFailed] shows the failure under the field, with the text kept for a new try. Saving
+ * needs the server: while not [isOnline], Save is disabled and a "Needs a connection" line says
+ * why, also when the connection drops with the dialog open.
+ *
+ * @param renderAsWindow whether the dialog opens in its own window; tests render it inline.
+ */
+@Composable
+private fun DescriptionDialog(
+    draft: String,
+    isSaving: Boolean,
+    saveFailed: Boolean,
+    isOnline: Boolean,
+    renderAsWindow: Boolean,
+    onChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+  val colors = gameManagementColors()
+  DialogFrame(
+      title = stringResource(R.string.group_management_edit_description),
+      tag = C.Tag.group_management_description_dialog,
+      closeTag = C.Tag.group_management_description_close,
+      renderAsWindow = renderAsWindow,
+      onDismiss = onDismiss,
+      dismissEnabled = !isSaving,
+  ) {
+    // Scrolls when the window is too short, e.g. in landscape with the keyboard open.
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      OutlinedTextField(
+          value = draft,
+          onValueChange = onChange,
+          enabled = !isSaving,
+          label = { Text(stringResource(R.string.group_description_label)) },
+          minLines = 3,
+          maxLines = 6,
+          isError = saveFailed,
+          supportingText = {
+            Text(
+                stringResource(
+                    R.string.group_description_counter,
+                    draft.length,
+                    CampaignGroup.MAX_DESCRIPTION_LENGTH,
+                ),
+                color = colors.secondaryText,
+            )
+          },
+          colors = gameManagementFieldColors(colors),
+          modifier = Modifier.fillMaxWidth().testTag(C.Tag.group_management_description_field),
+      )
+      if (saveFailed) {
+        Text(
+            stringResource(GroupManagementError.EDIT_FAILED.messageId()),
+            color = MaterialTheme.colorScheme.error,
+        )
+      }
+      NeedsConnectionHint(
+          isOnline = isOnline,
+          tag = C.Tag.group_management_description_needs_connection,
+      )
+      Row(modifier = Modifier.align(Alignment.End)) {
+        TextButton(
+            onClick = onDismiss,
+            enabled = !isSaving,
+            modifier = Modifier.testTag(C.Tag.group_management_description_cancel),
+        ) {
+          Text(stringResource(R.string.group_management_cancel))
+        }
+        TextButton(
+            onClick = onSave,
+            enabled = isOnline && !isSaving,
+            modifier = Modifier.testTag(C.Tag.group_management_description_save),
+        ) {
+          Text(stringResource(R.string.group_management_save))
+        }
+      }
+    }
+  }
+}
+
 private fun GroupManagementError.messageId(): Int =
     when (this) {
       GroupManagementError.LOAD_FAILED -> R.string.group_management_load_failed
       GroupManagementError.REMOVE_FAILED -> R.string.group_management_remove_failed
       GroupManagementError.DELETE_FAILED -> R.string.group_management_delete_failed
       GroupManagementError.TOO_MANY_DOCUMENTS -> R.string.group_management_too_many_documents
+      GroupManagementError.EDIT_FAILED -> R.string.group_management_edit_failed
+      GroupManagementError.NEEDS_CONNECTION -> R.string.group_management_needs_connection
     }

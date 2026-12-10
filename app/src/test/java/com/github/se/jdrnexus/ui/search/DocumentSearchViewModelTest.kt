@@ -560,7 +560,8 @@ class DocumentSearchViewModelTest {
     override suspend fun updateFile(edit: FileEdit, waitForServer: Boolean): Result<Unit> =
         Result.success(Unit)
 
-    override suspend fun deleteFile(fileId: String): Result<Unit> = Result.success(Unit)
+    override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> =
+        Result.success(emptyList())
 
     override suspend fun getFile(fileId: String): Result<JDRFile?> = Result.success(null)
 
@@ -635,6 +636,9 @@ class DocumentSearchViewModelTest {
         groupId: String,
         gameMasterId: String,
     ): Result<String> = Result.success("Not used")
+
+    override suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit> =
+        error("Not used")
 
     override suspend fun joinGroupWithCode(code: String, userId: String): Result<CampaignGroup> =
         Result.failure(IllegalStateException("Not used"))

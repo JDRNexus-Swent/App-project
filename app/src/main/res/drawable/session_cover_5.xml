@@ -1,0 +1,50 @@
+<!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
+<!-- Original artwork made for JDRNexus with AI assistance. Fixed colours: the same in light and dark themes. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:pathData="M0,0h320v180h-320z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="0"
+                android:endY="180">
+                <item android:offset="0" android:color="#F8ECD6"/>
+                <item android:offset="0.5" android:color="#F0D8AA"/>
+                <item android:offset="1" android:color="#E6C08A"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M24,50a60,60 0 1,0 120,0a60,60 0 1,0 -120,0z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="84"
+                android:centerY="50"
+                android:gradientRadius="60">
+                <item android:offset="0" android:color="#FFFFF4CF"/>
+                <item android:offset="1" android:color="#00000000"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#E2BC32"
+        android:pathData="M69,50a15,15 0 1,0 30,0a15,15 0 1,0 -30,0z"/>
+    <path
+        android:fillColor="#D2AD78"
+        android:pathData="M0,112 L80,100 L160,108 L240,94 L320,106 L320,180 L0,180z"/>
+    <path
+        android:fillColor="#8A5A2E"
+        android:pathData="M50,128V88H270V128H250A40,30 0 0,0 170,128H150A40,30 0 0,0 70,128H50z"/>
+    <path
+        android:fillColor="#6B3F1C"
+        android:pathData="M48,86h224v4h-224z"/>
+    <path
+        android:fillColor="#A8794A"
+        android:pathData="M0,144Q80,124 160,142T320,134V180H0Z"/>
+</vector>

@@ -14,9 +14,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * `ProfileScreen`, records saved drafts and picked images, and updates [uiState] only for the edit
  * form (start, drafts, cancel), so each test sets the rest of the state itself.
  */
-internal class RecordingProfileViewModel(initialState: ProfileUiState = ProfileUiState()) :
-    ProfileViewModelInterface {
+internal class RecordingProfileViewModel(
+    initialState: ProfileUiState = ProfileUiState(),
+    isOnline: Boolean = true,
+) : ProfileViewModelInterface {
   override val uiState = MutableStateFlow(initialState)
+  override val isOnline = MutableStateFlow(isOnline)
   var loadCalls = 0
     private set
 

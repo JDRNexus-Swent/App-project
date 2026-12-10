@@ -52,6 +52,14 @@ object FirebaseEmulatorTestUtils {
   /** Maximum time to wait for asynchronous Firebase operations in tests. */
   const val DEFAULT_TIMEOUT_MS = 5000L
 
+  /**
+   * Maximum time for the first Firestore request of the test run, which also sets up the client
+   * (around 5 s on a cold emulator, more on a busy machine). See [warmUpOnce].
+   */
+  private const val WARM_UP_TIMEOUT_MS = 30_000L
+
+  private var warmedUp = false
+
   private const val EMULATOR_APP_NAME = "EmulatorApp"
   private const val EMULATOR_PROJECT_APP_NAME = "EmulatorProjectApp"
 
@@ -165,7 +173,21 @@ object FirebaseEmulatorTestUtils {
         "Sign-in of '$uid' on the Auth emulator failed: ${signIn.exception}"
       }
     }
-    return emulatorFirestore(app)
+    return emulatorFirestore(app).also { warmUpOnce(it, uid) }
+  }
+
+  /**
+   * Sends the first Firestore request of the test run before any test times its own calls. That
+   * request also sets up the client and takes most of [DEFAULT_TIMEOUT_MS] on its own, so without
+   * this the first test of a class could time out depending on the test order. Reads the user's own
+   * document, which the rules allow.
+   */
+  private fun warmUpOnce(firestore: FirebaseFirestore, uid: String) {
+    if (warmedUp) return
+    val read = firestore.collection("users").document(uid).get()
+    runBlocking { pumpMainLooperUntil(WARM_UP_TIMEOUT_MS) { read.isComplete } }
+    check(read.isSuccessful) { "First Firestore read on the emulator failed: ${read.exception}" }
+    warmedUp = true
   }
 
   /**
@@ -259,7 +281,8 @@ object FirebaseEmulatorTestUtils {
    * Writes the group `campaign_groups/[id]`, bypassing the security rules. For test setup only.
    * [inviteCode] is written when given (CampaignGroup has no such field, so the group is written as
    * a map). With [withRoot], the group's root document ([groupRootOf]) is written too, in
-   * `documents`: the class must then clear that collection in its tear down.
+   * `documents`: the class must then clear that collection in its tear down. [description] is the
+   * group's description.
    */
   suspend fun writeGroupBypassingRules(
       firestore: FirebaseFirestore,
@@ -269,12 +292,13 @@ object FirebaseEmulatorTestUtils {
       name: String = "The Sunken Crown",
       inviteCode: String? = null,
       withRoot: Boolean = false,
+      description: String = "",
   ) {
     val group =
         mapOf(
             "id" to id,
             "name" to name,
-            "description" to "",
+            "description" to description,
             "gameMasterId" to gameMasterId,
             "participantIds" to participantIds,
         ) + listOfNotNull(inviteCode?.let { "inviteCode" to it })

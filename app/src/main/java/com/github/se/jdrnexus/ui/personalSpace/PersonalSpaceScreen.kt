@@ -20,22 +20,27 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -44,68 +49,97 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.isContainer
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.components.ConfirmItemDialog
+import com.github.se.jdrnexus.ui.components.ConfirmItemDialogTags
 import com.github.se.jdrnexus.ui.components.EditItemDialog
+import com.github.se.jdrnexus.ui.components.FileCard
 import com.github.se.jdrnexus.ui.components.FolderCard
-import com.github.se.jdrnexus.ui.components.FolderItem
 import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
+import com.github.se.jdrnexus.ui.components.SortAndSearchActions
+import com.github.se.jdrnexus.ui.image.ImageUploadErrorEffect
+import com.github.se.jdrnexus.ui.image.ImageUploadProgress
+import com.github.se.jdrnexus.ui.image.LeaveWhileUploadingDialog
+import com.github.se.jdrnexus.ui.image.rememberImageFilePicker
 
 @Composable
 fun PersonalSpaceScreen(
     onBackButton: () -> Unit,
-    personalSpaceViewModel: PersonalSpaceViewModel = viewModel(),
+    personalSpaceViewModel: PersonalSpaceViewModel,
     onDocumentClicked: (JDRFile) -> Unit,
     onCreateFile: (JDRFile) -> Unit,
     onTabSelected: (String) -> Unit,
     onSearchClicked: () -> Unit = {},
 ) {
   val uiState by personalSpaceViewModel.uiState.collectAsState()
+  val isOnline by personalSpaceViewModel.isOnline.collectAsState()
   val personalSpaceItems = uiState.items
 
   val themeColors = MaterialTheme.colorScheme
-  val cardColor = themeColors.surface
-  val iconBackground = themeColors.surfaceContainerLowest
   val primaryText = themeColors.onSurface
   val secondaryText = themeColors.onSurfaceVariant
   val borderColor = themeColors.outline
   val accentColor = themeColors.primary
 
+  // Back at the root and every bottom-bar tab pop this screen (`NavigationHelper.navigateToTab`
+  // opens a fresh entry even for "Files"), which clears its ViewModel and so cancels a running
+  // image
+  // upload: those exits ask first. pendingExit is the exit waiting for that answer, BACK_EXIT or a
+  // tab; saveable so the dialog survives rotation.
+  var pendingExit by rememberSaveable { mutableStateOf<String?>(null) }
+  val isUploading = uiState.imageUpload.isUploading
+  LaunchedEffect(isUploading) { if (!isUploading) pendingExit = null }
+  val leave = { exit: String -> if (exit == BACK_EXIT) onBackButton() else onTabSelected(exit) }
+  val requestExit = { exit: String ->
+    if (personalSpaceViewModel.uiState.value.imageUpload.isUploading) pendingExit = exit
+    else leave(exit)
+  }
   val handleBack = {
     if (personalSpaceViewModel.uiState.value.canNavigateUp) {
       personalSpaceViewModel.onNavigateUp()
     } else {
-      onBackButton()
+      requestExit(BACK_EXIT)
     }
   }
   BackHandler(onBack = handleBack)
 
+  val pickImage = rememberImageFilePicker(personalSpaceViewModel::uploadImage)
+  val snackbarHostState = remember { SnackbarHostState() }
+  ImageUploadErrorEffect(
+      error = uiState.imageUpload.error,
+      snackbarHostState = snackbarHostState,
+      enabled = !uiState.isNewFolderDialogOpen && uiState.renamingItemId == null,
+      onShown = personalSpaceViewModel::onImageUploadErrorShown,
+  )
+
   Scaffold(
       containerColor = themeColors.background,
+      snackbarHost = { SnackbarHost(snackbarHostState) },
       topBar = {
         AppTopBar(
             title = uiState.folderPath.lastOrNull() ?: "Personal Space",
             onBack = handleBack,
             trailingContent = {
-              IconButton(
-                  onClick = onSearchClicked,
-                  modifier = Modifier.testTag(C.Tag.search_open),
-              ) {
-                Icon(
-                    imageVector = Icons.Filled.Search,
-                    contentDescription = stringResource(R.string.search_open),
-                )
-              }
+              SortAndSearchActions(
+                  sortOrder = uiState.sortOrder,
+                  onSortOrderSelected = personalSpaceViewModel::onSortOrderSelected,
+                  onSearchClicked = onSearchClicked,
+              )
             },
         )
       },
-      bottomBar = { ScreenBottomBar(selectedTab = "Files", onTabSelected = onTabSelected) },
+      bottomBar = {
+        ScreenBottomBar(
+            selectedTab = "Files",
+            onTabSelected = requestExit,
+        )
+      },
       floatingActionButton = {
         if (uiState.loadState != LoadState.SignedOut) {
           Box {
@@ -144,6 +178,15 @@ fun PersonalSpaceScreen(
                   },
                   enabled = !uiState.isCreatingFile,
                   modifier = Modifier.testTag(C.Tag.personal_space_new_lore),
+              )
+              DropdownMenuItem(
+                  text = { Text(stringResource(R.string.image_new)) },
+                  onClick = {
+                    personalSpaceViewModel.onAddMenuDismissed()
+                    pickImage()
+                  },
+                  enabled = !uiState.imageUpload.isUploading,
+                  modifier = Modifier.testTag(C.Tag.personal_new_image),
               )
             }
           }
@@ -188,6 +231,9 @@ fun PersonalSpaceScreen(
               fontSize = 8.sp,
               modifier = Modifier.padding(start = 8.dp),
           )
+        }
+        uiState.imageUpload.progress?.let {
+          ImageUploadProgress(progress = it, modifier = Modifier.padding(bottom = 12.dp))
         }
       }
 
@@ -241,10 +287,17 @@ fun PersonalSpaceScreen(
               ) {
                 items(personalSpaceItems, key = { it.id }) { item ->
                   val open = { personalSpaceViewModel.onItemClicked(item, onDocumentClicked) }
+                  // The same cards and buttons as the Group Workspace: every folder and file can be
+                  // deleted, a folder is renamed and a sheet opens in its editor. Group roots have
+                  // no actions.
+                  val delete =
+                      if (item.type != DocumentType.GROUP_ROOT) {
+                        { personalSpaceViewModel.onDeleteSelected(item) }
+                      } else {
+                        null
+                      }
+                  val actionsEnabled = !uiState.isRenaming && !uiState.isDeleting
                   if (item.isContainer()) {
-                    // Same folder card as the Group Workspace. Personal Space folders can only be
-                    // renamed: there is no delete or visibility here, and group roots have no
-                    // actions at all.
                     FolderCard(
                         folder = item,
                         onOpen = open,
@@ -254,18 +307,23 @@ fun PersonalSpaceScreen(
                             } else {
                               null
                             },
-                        actionsEnabled = !uiState.isRenaming,
+                        onRemove = delete,
+                        actionsEnabled = actionsEnabled,
+                        removeDescription = R.string.personal_space_delete_description,
                     )
                   } else {
-                    FolderItem(
-                        folder = item,
-                        onFolderClicked = open,
-                        cardColor = cardColor,
-                        iconBackground = iconBackground,
-                        primaryText = primaryText,
-                        secondaryText = secondaryText,
-                        borderColor = borderColor,
-                        accentColor = accentColor,
+                    FileCard(
+                        file = item,
+                        onOpen = open,
+                        onEdit =
+                            open.takeIf {
+                              item.type == DocumentType.CHARACTER || item.type == DocumentType.TEXT
+                            },
+                        onRemove = delete,
+                        removeDescription = R.string.personal_space_delete_description,
+                        onToggleVisibility = null,
+                        isHidden = false,
+                        actionsEnabled = actionsEnabled,
                     )
                   }
                 }
@@ -308,6 +366,16 @@ fun PersonalSpaceScreen(
     )
   }
 
+  pendingExit?.let { exit ->
+    LeaveWhileUploadingDialog(
+        onLeave = {
+          pendingExit = null
+          leave(exit)
+        },
+        onStay = { pendingExit = null },
+    )
+  }
+
   // Same rename dialog as the Group Workspace.
   if (uiState.renamingItemId != null) {
     EditItemDialog(
@@ -320,4 +388,64 @@ fun PersonalSpaceScreen(
         onCancel = personalSpaceViewModel::onRenameDialogDismissed,
     )
   }
+
+  // Same confirmation dialog as removing an item from a Group Workspace. Deleting needs the
+  // server: offline, the dialog only says so, and shows what will be deleted once back online.
+  uiState.deleteRequest?.let { request ->
+    val groupNames = request.groupNames
+    val isFolder = request.item.isContainer()
+    val message =
+        when {
+          !isOnline -> stringResource(R.string.personal_space_delete_offline)
+          groupNames == null -> stringResource(R.string.personal_space_delete_loading_groups)
+          else -> {
+            val unknownGroup = stringResource(R.string.personal_space_unknown_group)
+            val names = groupNames.joinToString(", ") { it ?: unknownGroup }
+            val sharing =
+                when {
+                  groupNames.isEmpty() && isFolder ->
+                      stringResource(R.string.personal_space_delete_folder_not_shared)
+                  groupNames.isEmpty() -> stringResource(R.string.personal_space_delete_not_shared)
+                  isFolder ->
+                      stringResource(
+                          R.string.personal_space_delete_folder_shared,
+                          names,
+                      )
+                  else ->
+                      stringResource(
+                          R.string.personal_space_delete_shared,
+                          names,
+                      )
+                }
+            if (isFolder) {
+              sharing + " " + stringResource(R.string.personal_space_delete_folder_content)
+            } else {
+              sharing
+            }
+          }
+        }
+    ConfirmItemDialog(
+        title = stringResource(R.string.personal_space_delete_title, request.item.name),
+        message = message,
+        confirmLabel = stringResource(R.string.personal_space_delete),
+        errorMessage = uiState.deleteError,
+        isInProgress = uiState.isDeleting,
+        confirmEnabled = isOnline && groupNames != null,
+        isOnline = isOnline,
+        onConfirm = personalSpaceViewModel::confirmDelete,
+        onCancel = personalSpaceViewModel::onDeleteDialogDismissed,
+        tags =
+            ConfirmItemDialogTags(
+                dialog = C.Tag.personal_space_delete_dialog,
+                message = C.Tag.personal_space_delete_message,
+                confirm = C.Tag.personal_space_delete_confirm,
+                progress = C.Tag.personal_space_delete_progress,
+                cancel = C.Tag.personal_space_delete_cancel,
+                needsConnection = C.Tag.personal_space_delete_needs_connection,
+            ),
+    )
+  }
 }
+
+/** [PersonalSpaceScreen]'s pending exit for back at the root folder (top-bar or system back). */
+private const val BACK_EXIT = "back"

@@ -1,20 +1,30 @@
+// Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: OpenAI Codex
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
 import androidx.lifecycle.ViewModelStore
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
-import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.InvitationError
 import com.github.se.jdrnexus.model.group.InvitationException
+import com.github.se.jdrnexus.model.group.RecentGroupsRepository
+import com.github.se.jdrnexus.model.notification.NotificationType
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionError
+import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
+import com.github.se.jdrnexus.model.profile.UserProfile
+import com.github.se.jdrnexus.ui.home.UpcomingSessionsState
+import com.github.se.jdrnexus.ui.home.toUpcomingSessionsState
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
+import com.github.se.jdrnexus.utils.FakeNotificationRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
+import com.github.se.jdrnexus.utils.FakeProfileRepository
+import com.github.se.jdrnexus.utils.FakeRecentGroupsRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.plannedSession
 import java.time.LocalDateTime
@@ -23,17 +33,20 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -46,9 +59,22 @@ class GameManagementViewModelTest {
       groupRepository: GroupRepository,
       authRepository: AuthRepository,
       connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
-      sessions: FakePlannedSessionRepository = FakePlannedSessionRepository(),
-  ) = GameManagementViewModel(groupRepository, authRepository, connectivity, sessions)
+      sessions: PlannedSessionRepository = FakePlannedSessionRepository(),
+      notifications: FakeNotificationRepository = FakeNotificationRepository(),
+      profiles: FakeProfileRepository = FakeProfileRepository(savedProfile = NO_PROFILE),
+      recent: RecentGroupsRepository = FakeRecentGroupsRepository(),
+  ) =
+      GameManagementViewModel(
+          groupRepository,
+          authRepository,
+          connectivity,
+          sessions,
+          notifications,
+          profiles,
+          recent,
+      )
 
+  // ===================================
   // ==========================================
   // NEXT SESSIONS
   // ==========================================
@@ -133,6 +159,98 @@ class GameManagementViewModelTest {
   }
 
   @Test
+  fun nextSessionsAreNotLoadedUntilTheFirstSessionsEmission() = runTest {
+    val sessions = GatedSessions(FakePlannedSessionRepository(now = sessionClock))
+    val viewModel =
+        createViewModel(
+            FakeGroupRepository { flowOf(listOf(GM_GROUP)) },
+            FakeAuthRepository(GM),
+            sessions = sessions,
+        )
+    runCurrent()
+
+    // The groups are listed while the sessions listener has not answered yet.
+    assertEquals(GroupLoadState.Success, viewModel.uiState.value.loadState)
+    assertFalse(viewModel.uiState.value.nextSessionsLoaded)
+
+    sessions.gate.complete(Unit)
+    runCurrent()
+
+    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+  }
+
+  @Test
+  fun nextSessionsAreNotLoadedWhenTheGroupsChange() = runTest {
+    val groups = MutableStateFlow(listOf(GM_GROUP))
+    val sessions = GatedSessions(FakePlannedSessionRepository(now = sessionClock))
+    sessions.gate.complete(Unit)
+    val viewModel =
+        createViewModel(FakeGroupRepository { groups }, FakeAuthRepository(GM), sessions = sessions)
+    advanceUntilIdle()
+    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+
+    sessions.gate = CompletableDeferred()
+    groups.value = listOf(GM_GROUP, CampaignGroup(id = "new", gameMasterId = GM.uid))
+    runCurrent()
+
+    assertFalse(viewModel.uiState.value.nextSessionsLoaded)
+
+    sessions.gate.complete(Unit)
+    runCurrent()
+
+    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+  }
+
+  @Test
+  fun aUserWithoutGroupsHasTheirNextSessionsLoaded() = runTest {
+    val viewModel =
+        createViewModel(FakeGroupRepository { flowOf(emptyList()) }, FakeAuthRepository(GM))
+    advanceUntilIdle()
+
+    assertEquals(GroupLoadState.Empty, viewModel.uiState.value.loadState)
+    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+  }
+
+  @Test
+  fun nextSessionsFailureDoesNotLookLikeAnEmptySchedule() = runTest {
+    val sessions = FakePlannedSessionRepository(now = sessionClock)
+    sessions.observeFailure = PlannedSessionError.UNKNOWN
+    val viewModel =
+        createViewModel(
+            FakeGroupRepository { flowOf(listOf(GM_GROUP)) },
+            FakeAuthRepository(GM),
+            sessions = sessions,
+        )
+    advanceUntilIdle()
+
+    assertEquals(listOf(GM_GROUP.id), viewModel.uiState.value.groups.map { it.group.id })
+    assertEquals(UpcomingSessionsState.Error, viewModel.uiState.value.toUpcomingSessionsState())
+  }
+
+  @Test
+  fun retryAfterAGroupsFailureMakesTheSessionsNotLoadedAgain() = runTest {
+    var requests = 0
+    val groupRepository = FakeGroupRepository {
+      requests += 1
+      if (requests == 1) flow { throw IllegalStateException("offline") }
+      else flowOf(listOf(GM_GROUP))
+    }
+    val sessions = GatedSessions(FakePlannedSessionRepository(now = sessionClock))
+    sessions.gate.complete(Unit)
+    val viewModel = createViewModel(groupRepository, FakeAuthRepository(GM), sessions = sessions)
+    advanceUntilIdle()
+    assertTrue(viewModel.uiState.value.loadState is GroupLoadState.Error)
+    assertTrue(viewModel.uiState.value.nextSessionsLoaded)
+
+    sessions.gate = CompletableDeferred()
+    viewModel.loadGroups()
+    runCurrent()
+
+    assertEquals(GroupLoadState.Success, viewModel.uiState.value.loadState)
+    assertFalse(viewModel.uiState.value.nextSessionsLoaded)
+  }
+
+  @Test
   fun signOutClearsTheSessions() = runTest {
     val auth = FakeAuthRepository(GM)
     val sessions = FakePlannedSessionRepository(now = sessionClock)
@@ -161,7 +279,7 @@ class GameManagementViewModelTest {
   // ==========================================
 
   @Test
-  fun createGroupFailsWithNeedsConnectionWhileOffline() = runTest {
+  fun createGroupFailsWithOfflineErrorWhileOffline() = runTest {
     val repository = FakeGroupRepository { flowOf(emptyList()) }
     val connectivity = FakeConnectivityRepository(isOnline = false)
     val viewModel = createViewModel(repository, FakeAuthRepository(GM), connectivity)
@@ -171,7 +289,7 @@ class GameManagementViewModelTest {
     runCurrent()
 
     assertEquals(
-        GroupActionState.Error(NEEDS_CONNECTION),
+        GroupActionState.Error(CreateGroupError.OFFLINE),
         viewModel.uiState.value.createState,
     )
     assertEquals(0, repository.newGroupIdRequests)
@@ -192,7 +310,7 @@ class GameManagementViewModelTest {
     runCurrent()
 
     assertEquals(
-        GroupActionState.Error(NEEDS_CONNECTION),
+        GroupActionState.Error(CreateGroupError.OFFLINE),
         viewModel.uiState.value.createState,
     )
   }
@@ -340,6 +458,69 @@ class GameManagementViewModelTest {
   }
 
   @Test
+  fun groupDetailsOpenForAGroupAndClose() = runTest {
+    val user = AuthUser("player-1", null, null)
+    val groups = MutableStateFlow(listOf(CampaignGroup(id = "one", gameMasterId = "gm")))
+    val viewModel = createViewModel(FakeGroupRepository { groups }, FakeAuthRepository(user))
+    advanceUntilIdle()
+
+    viewModel.openGroupDetails("one")
+    assertEquals("one", viewModel.uiState.value.detailsGroupId)
+
+    viewModel.closeGroupDetails()
+    assertNull(viewModel.uiState.value.detailsGroupId)
+  }
+
+  @Test
+  fun groupDetailsStayOpenWhenTheGroupsAreSentAgain() = runTest {
+    val user = AuthUser("player-1", null, null)
+    val groups = MutableStateFlow(listOf(CampaignGroup(id = "one", gameMasterId = "gm")))
+    val viewModel = createViewModel(FakeGroupRepository { groups }, FakeAuthRepository(user))
+    advanceUntilIdle()
+    viewModel.openGroupDetails("one")
+
+    groups.value = listOf(CampaignGroup(id = "one", name = "Renamed", gameMasterId = "gm"))
+    advanceUntilIdle()
+
+    assertEquals("one", viewModel.uiState.value.detailsGroupId)
+  }
+
+  @Test
+  fun groupDetailsCloseWhenTheGroupIsGone() = runTest {
+    val user = AuthUser("player-1", null, null)
+    val groups = MutableStateFlow(listOf(CampaignGroup(id = "one", gameMasterId = "gm")))
+    val viewModel = createViewModel(FakeGroupRepository { groups }, FakeAuthRepository(user))
+    advanceUntilIdle()
+
+    viewModel.openGroupDetails("unknown")
+    assertNull(viewModel.uiState.value.detailsGroupId)
+
+    viewModel.openGroupDetails("one")
+    groups.value = emptyList()
+    advanceUntilIdle()
+
+    assertNull(viewModel.uiState.value.detailsGroupId)
+  }
+
+  @Test
+  fun groupDetailsCloseWhenTheGroupsFailToLoad() = runTest {
+    val user = AuthUser("player-1", null, null)
+    val groups = MutableStateFlow(listOf(CampaignGroup(id = "one", gameMasterId = "gm")))
+    var failure: Exception? = null
+    val repository = FakeGroupRepository { groups.map { failure?.let { throw it } ?: it } }
+    val viewModel = createViewModel(repository, FakeAuthRepository(user))
+    advanceUntilIdle()
+
+    viewModel.openGroupDetails("one")
+    failure = Exception("offline")
+    groups.value = listOf(CampaignGroup(id = "one", name = "Renamed", gameMasterId = "gm"))
+    advanceUntilIdle()
+
+    assertTrue(viewModel.uiState.value.loadState is GroupLoadState.Error)
+    assertNull(viewModel.uiState.value.detailsGroupId)
+  }
+
+  @Test
   fun exposesFailureAndRetryStartsANewSubscription() = runTest {
     val requests = mutableListOf<String>()
     val repository = FakeGroupRepository { uid ->
@@ -350,7 +531,7 @@ class GameManagementViewModelTest {
     val viewModel = createViewModel(repository, FakeAuthRepository())
     advanceUntilIdle()
 
-    assertEquals(GroupLoadState.Error("offline"), viewModel.uiState.value.loadState)
+    assertEquals(GroupLoadState.Error, viewModel.uiState.value.loadState)
     viewModel.loadGroups()
     advanceUntilIdle()
 
@@ -370,7 +551,7 @@ class GameManagementViewModelTest {
 
     advanceUntilIdle()
 
-    assertEquals(GroupLoadState.Error("auth offline"), viewModel.uiState.value.loadState)
+    assertEquals(GroupLoadState.Error, viewModel.uiState.value.loadState)
     assertTrue(viewModel.uiState.value.groups.isEmpty())
   }
 
@@ -480,7 +661,7 @@ class GameManagementViewModelTest {
         repository.createdGroups,
     )
     assertEquals(
-        GroupActionState.Success("created-group", "The Adventure was created."),
+        GroupActionState.Success("created-group", "The Adventure"),
         viewModel.uiState.value.createState,
     )
     assertFalse(viewModel.uiState.value.isCreateDialogOpen)
@@ -495,7 +676,7 @@ class GameManagementViewModelTest {
     viewModel.openCreateDialog()
     viewModel.createGroup()
     assertEquals(
-        GroupActionState.Error("A group name is required."),
+        GroupActionState.Error(CreateGroupError.NAME_REQUIRED),
         viewModel.uiState.value.createState,
     )
 
@@ -506,7 +687,7 @@ class GameManagementViewModelTest {
 
     assertEquals("New campaign", repository.createdGroups.single().name)
     assertEquals(
-        GroupActionState.Success("new-group", "New campaign was created."),
+        GroupActionState.Success("new-group", "New campaign"),
         viewModel.uiState.value.createState,
     )
     assertFalse(viewModel.uiState.value.isCreateDialogOpen)
@@ -514,6 +695,51 @@ class GameManagementViewModelTest {
 
     viewModel.dismissSuccessMessage()
     assertEquals(GroupActionState.Idle, viewModel.uiState.value.createState)
+  }
+
+  @Test
+  fun aTypedDescriptionIsCutToTheMaximumLength() = runTest {
+    val viewModel =
+        createViewModel(FakeGroupRepository { flowOf(emptyList()) }, FakeAuthRepository())
+    advanceUntilIdle()
+
+    viewModel.openCreateDialog()
+    viewModel.onGroupDescriptionChanged("a".repeat(CampaignGroup.MAX_DESCRIPTION_LENGTH + 1))
+
+    assertEquals(
+        "a".repeat(CampaignGroup.MAX_DESCRIPTION_LENGTH),
+        viewModel.uiState.value.groupDescription,
+    )
+  }
+
+  @Test
+  fun createGroupStoresTheTrimmedDescription() = runTest {
+    val repository = FakeGroupRepository { flowOf(emptyList()) }
+    val viewModel = createViewModel(repository, FakeAuthRepository())
+    advanceUntilIdle()
+
+    viewModel.openCreateDialog()
+    viewModel.onGroupDescriptionChanged("  A drowned city.  ")
+    viewModel.onGroupNameChanged("Campaign")
+    viewModel.createGroup()
+    advanceUntilIdle()
+
+    assertEquals("A drowned city.", repository.createdGroups.single().description)
+    assertEquals("", viewModel.uiState.value.groupDescription)
+  }
+
+  @Test
+  fun aCancelledDescriptionIsGoneWhenTheDialogReopens() = runTest {
+    val viewModel =
+        createViewModel(FakeGroupRepository { flowOf(emptyList()) }, FakeAuthRepository())
+    advanceUntilIdle()
+
+    viewModel.openCreateDialog()
+    viewModel.onGroupDescriptionChanged("A drowned city.")
+    viewModel.closeCreateDialog()
+    viewModel.openCreateDialog()
+
+    assertEquals("", viewModel.uiState.value.groupDescription)
   }
 
   @Test
@@ -546,7 +772,7 @@ class GameManagementViewModelTest {
     advanceUntilIdle()
 
     assertEquals(
-        GroupActionState.Error("A group name is required."),
+        GroupActionState.Error(CreateGroupError.NAME_REQUIRED),
         viewModel.uiState.value.createState,
     )
     assertTrue(repository.createdGroups.isEmpty())
@@ -562,7 +788,7 @@ class GameManagementViewModelTest {
     viewModel.createGroup("Campaign")
 
     assertEquals(
-        GroupActionState.Error("You must be signed in to create a group."),
+        GroupActionState.Error(CreateGroupError.NOT_SIGNED_IN),
         viewModel.uiState.value.createState,
     )
     assertTrue(repository.createdGroups.isEmpty())
@@ -583,7 +809,7 @@ class GameManagementViewModelTest {
     advanceUntilIdle()
 
     assertEquals(
-        GroupActionState.Error("Permission denied"),
+        GroupActionState.Error(CreateGroupError.CREATE_FAILED),
         viewModel.uiState.value.createState,
     )
     assertEquals(1, repository.createdGroups.size)
@@ -632,7 +858,7 @@ class GameManagementViewModelTest {
     createGate.complete(Unit)
     advanceUntilIdle()
     assertEquals(
-        GroupActionState.Success("new-group", "Campaign was created."),
+        GroupActionState.Success("new-group", "Campaign"),
         viewModel.uiState.value.createState,
     )
   }
@@ -862,6 +1088,115 @@ class GameManagementViewModelTest {
     assertEquals(null, viewModel.uiState.value.inviteCode)
   }
 
+  @Test
+  fun lateCodeOfPreviousGroupDoesNotReplaceTheNewGroupsCode() = runTest {
+    val firstGate = CompletableDeferred<Unit>()
+    val secondGate = CompletableDeferred<Unit>()
+    val repository =
+        InvitationGroupRepository(listOf(GM_GROUP, SECOND_GM_GROUP)).apply {
+          addInvitation(FIRST_CODE, GM_GROUP.id)
+          addInvitation(SECOND_CODE, SECOND_GM_GROUP.id)
+          inviteGate = firstGate
+        }
+    val viewModel = createViewModel(repository, FakeAuthRepository(GM))
+    runCurrent()
+    viewModel.loadInvitation(GM_GROUP.id)
+    runCurrent()
+    repository.inviteGate = secondGate
+
+    viewModel.loadInvitation(SECOND_GM_GROUP.id)
+    runCurrent()
+    // The first group's request is stuck on its gate. Releasing it must not put its code in the
+    // state of the second group.
+    firstGate.complete(Unit)
+    runCurrent()
+
+    assertEquals(null, viewModel.uiState.value.inviteCode)
+    assertEquals(InvitationState.Loading, viewModel.uiState.value.invitationState)
+    secondGate.complete(Unit)
+    runCurrent()
+
+    assertEquals(SECOND_CODE, viewModel.uiState.value.inviteCode)
+    assertEquals(SECOND_GM_GROUP.id, viewModel.uiState.value.inviteCodeGroupId)
+    assertEquals(InvitationState.Idle, viewModel.uiState.value.invitationState)
+    assertEquals(
+        listOf(GM_GROUP.id to GM.uid, SECOND_GM_GROUP.id to GM.uid),
+        repository.createCalls,
+    )
+  }
+
+  @Test
+  fun inviteStateRecordsWhichGroupItBelongsTo() = runTest {
+    val repository = InvitationGroupRepository(listOf(GM_GROUP, GM_PLAYED_GROUP))
+    val viewModel = createViewModel(repository, FakeAuthRepository(GM))
+    runCurrent()
+
+    viewModel.loadInvitation(GM_GROUP.id)
+    runCurrent()
+    assertEquals(GM_GROUP.id, viewModel.uiState.value.inviteCodeGroupId)
+
+    viewModel.loadInvitation(GM_PLAYED_GROUP.id)
+    runCurrent()
+    assertEquals(
+        InvitationState.Error(InvitationError.NOT_GAME_MASTER),
+        viewModel.uiState.value.invitationState,
+    )
+    assertEquals(GM_PLAYED_GROUP.id, viewModel.uiState.value.inviteCodeGroupId)
+
+    viewModel.regenerateInvitation(GM_GROUP.id)
+    runCurrent()
+    assertEquals(SECOND_CODE, viewModel.uiState.value.inviteCode)
+    assertEquals(GM_GROUP.id, viewModel.uiState.value.inviteCodeGroupId)
+  }
+
+  @Test
+  fun regeneratingAnotherGroupDoesNotKeepTheLoadedGroupsCode() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    val repository = InvitationGroupRepository(listOf(GM_GROUP, SECOND_GM_GROUP))
+    val viewModel = createViewModel(repository, FakeAuthRepository(GM))
+    runCurrent()
+    viewModel.loadInvitation(GM_GROUP.id)
+    runCurrent()
+    assertEquals(FIRST_CODE, viewModel.uiState.value.inviteCode)
+    repository.inviteGate = gate
+
+    viewModel.regenerateInvitation(SECOND_GM_GROUP.id)
+    runCurrent()
+
+    // The first group's code must not stay visible, relabelled as the second group's.
+    assertEquals(null, viewModel.uiState.value.inviteCode)
+    assertEquals(SECOND_GM_GROUP.id, viewModel.uiState.value.inviteCodeGroupId)
+    assertEquals(InvitationState.Loading, viewModel.uiState.value.invitationState)
+    gate.complete(Unit)
+    runCurrent()
+
+    assertEquals(SECOND_CODE, viewModel.uiState.value.inviteCode)
+  }
+
+  @Test
+  fun playerGroupRequestWhileAnotherCodeLoadsShowsItsErrorAndDropsTheLateCode() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    val repository =
+        InvitationGroupRepository(listOf(GM_GROUP, GM_PLAYED_GROUP)).apply { inviteGate = gate }
+    val viewModel = createViewModel(repository, FakeAuthRepository(GM))
+    runCurrent()
+    viewModel.loadInvitation(GM_GROUP.id)
+    runCurrent()
+
+    viewModel.loadInvitation(GM_PLAYED_GROUP.id)
+    runCurrent()
+    gate.complete(Unit)
+    runCurrent()
+
+    // The local check rejects the played group, and the first group's late code is dropped.
+    assertEquals(
+        InvitationState.Error(InvitationError.NOT_GAME_MASTER),
+        viewModel.uiState.value.invitationState,
+    )
+    assertEquals(GM_PLAYED_GROUP.id, viewModel.uiState.value.inviteCodeGroupId)
+    assertEquals(null, viewModel.uiState.value.inviteCode)
+  }
+
   // ==========================================
   // JOINING WITH A CODE
   // ==========================================
@@ -994,6 +1329,126 @@ class GameManagementViewModelTest {
     )
   }
 
+  // ==========================================
+  // NOTIFYING THE GAME MASTER OF A JOIN
+  // ==========================================
+
+  /**
+   * Signs [player] in, has them join [JOINABLE_GROUP] with [FIRST_CODE] and lets the join finish.
+   * The join fails with [joinFailure] when it is set.
+   */
+  private fun TestScope.joinAs(
+      player: AuthUser,
+      notifications: FakeNotificationRepository,
+      joinFailure: Throwable? = null,
+      profiles: FakeProfileRepository = FakeProfileRepository(savedProfile = NO_PROFILE),
+  ): GameManagementViewModel {
+    val repository =
+        InvitationGroupRepository(listOf(JOINABLE_GROUP)).apply {
+          addInvitation(FIRST_CODE, JOINABLE_GROUP.id)
+          this.joinFailure = joinFailure
+        }
+    val viewModel =
+        createViewModel(
+            repository,
+            FakeAuthRepository(player),
+            notifications = notifications,
+            profiles = profiles,
+        )
+    runCurrent()
+
+    viewModel.joinGroup(FIRST_CODE)
+    runCurrent()
+    return viewModel
+  }
+
+  @Test
+  fun joinNotifiesOnlyTheGameMaster() = runTest {
+    val notifications = FakeNotificationRepository()
+
+    joinAs(PLAYER, notifications)
+
+    val notification = notifications.created.single()
+    assertEquals(JOINABLE_GROUP.gameMasterId, notification.userId)
+    assertEquals(PLAYER.uid, notification.senderId)
+    assertEquals(NotificationType.MEMBERSHIP_CHANGE, notification.type)
+    assertEquals(GameManagementViewModel.JOIN_NOTIFICATION_TITLE, notification.title)
+    assertEquals(JOINABLE_GROUP.id, notification.groupId)
+  }
+
+  @Test
+  fun joinStaysJoinedWhenTheNotificationFails() = runTest {
+    val notifications =
+        FakeNotificationRepository().apply { createFailure = IllegalStateException("offline") }
+
+    val viewModel = joinAs(PLAYER, notifications)
+
+    assertEquals(JoinState.Joined(JOINABLE_GROUP.id), viewModel.uiState.value.joinState)
+  }
+
+  @Test
+  fun failedJoinCreatesNoNotification() = runTest {
+    val notifications = FakeNotificationRepository()
+
+    joinAs(PLAYER, notifications, joinFailure = InvitationException(InvitationError.NETWORK))
+
+    assertTrue(notifications.created.isEmpty())
+  }
+
+  @Test
+  fun joinNotificationNamesThePlayer() = runTest {
+    val notifications = FakeNotificationRepository()
+
+    joinAs(NAMED_PLAYER, notifications)
+
+    assertEquals(
+        "${NAMED_PLAYER.username} joined ${JOINABLE_GROUP.name}.",
+        notifications.created.single().message,
+    )
+  }
+
+  @Test
+  fun joinNotificationPrefersTheProfileName() = runTest {
+    val notifications = FakeNotificationRepository()
+    val profiles = FakeProfileRepository(savedProfile = RENAMED_PROFILE)
+
+    joinAs(NAMED_PLAYER, notifications, profiles = profiles)
+
+    assertEquals(listOf(NAMED_PLAYER.uid), profiles.profileRequests)
+    assertEquals(
+        "${RENAMED_PROFILE.username} joined ${JOINABLE_GROUP.name}.",
+        notifications.created.single().message,
+    )
+  }
+
+  @Test
+  fun joinNotificationUsesTheAccountNameWhenTheProfileCannotBeRead() = runTest {
+    val notifications = FakeNotificationRepository()
+    val profiles =
+        FakeProfileRepository().apply {
+          profileResult = Result.failure(IllegalStateException("offline"))
+        }
+
+    joinAs(NAMED_PLAYER, notifications, profiles = profiles)
+
+    assertEquals(
+        "${NAMED_PLAYER.username} joined ${JOINABLE_GROUP.name}.",
+        notifications.created.single().message,
+    )
+  }
+
+  @Test
+  fun joinNotificationUsesAPlaceholderForABlankUsername() = runTest {
+    val notifications = FakeNotificationRepository()
+
+    joinAs(BLANK_NAMED_PLAYER, notifications)
+
+    assertEquals(
+        "${GameManagementViewModel.UNKNOWN_PLAYER_NAME} joined ${JOINABLE_GROUP.name}.",
+        notifications.created.single().message,
+    )
+  }
+
   @Test
   fun secondJoinWhileJoiningIsIgnored() = runTest {
     val repository =
@@ -1110,6 +1565,20 @@ class GameManagementViewModelTest {
     override fun getUserGroups(userId: String): Flow<List<CampaignGroup>> = groups(userId)
   }
 
+  /**
+   * A [PlannedSessionRepository] whose [observeNextSessions] emits nothing until [gate] is
+   * completed, so a test can hold the sessions back while the groups arrive.
+   */
+  private class GatedSessions(private val delegate: FakePlannedSessionRepository) :
+      PlannedSessionRepository by delegate {
+    var gate = CompletableDeferred<Unit>()
+
+    override fun observeNextSessions(groupIds: List<String>): Flow<List<PlannedSession>> = flow {
+      gate.await()
+      emitAll(delegate.observeNextSessions(groupIds))
+    }
+  }
+
   private class TrackingGroupRepository : GroupRepository by UnusedGroupRepository {
     val activeUsers = mutableSetOf<String>()
 
@@ -1171,6 +1640,9 @@ class GameManagementViewModelTest {
       }
     }
 
+    override suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit> =
+        error("Not used")
+
     override suspend fun joinGroupWithCode(code: String, userId: String): Result<CampaignGroup> {
       joinCalls += code to userId
       joinGate?.await()
@@ -1220,6 +1692,16 @@ class GameManagementViewModelTest {
     val GM = AuthUser("gm-1", null, null)
     val PLAYER = AuthUser("player-1", null, null)
 
+    /** [PLAYER] with a username, for the text of the join notification. */
+    val NAMED_PLAYER = PLAYER.copy(username = "Bob")
+
+    /** [PLAYER] whose username is only spaces: the notification must not show it. */
+    val BLANK_NAMED_PLAYER = PLAYER.copy(username = "  ")
+    /** A player who never saved a profile: [ProfileRepository.getProfile] returns empty fields. */
+    val NO_PROFILE = UserProfile()
+    /** [NAMED_PLAYER] after renaming themselves on the Profile screen. */
+    val RENAMED_PROFILE = UserProfile(userId = PLAYER.uid, username = "Robert")
+
     /** Managed by [GM]. */
     val GM_GROUP =
         CampaignGroup(
@@ -1246,6 +1728,9 @@ class GameManagementViewModelTest {
             gameMasterId = "gm-2",
             participantIds = listOf("gm-2", PLAYER.uid),
         )
+
+    /** [GM] is a member but not its Game Master. */
+    val GM_PLAYED_GROUP = PLAYER_GROUP.copy(participantIds = PLAYER_GROUP.participantIds + GM.uid)
 
     /** [PLAYER] is not a member yet. */
     val JOINABLE_GROUP =
@@ -1282,6 +1767,9 @@ class GameManagementViewModelTest {
               groupId: String,
               gameMasterId: String,
           ): Result<String> = error("Not used")
+
+          override suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit> =
+              error("Not used")
 
           override suspend fun joinGroupWithCode(
               code: String,

@@ -6,6 +6,9 @@ package com.github.se.jdrnexus.ui.game.gm
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
+import com.github.se.jdrnexus.model.connectivity.failWhenOffline
+import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.game.GameActivityEntry
 import com.github.se.jdrnexus.model.game.GameCombatNPC
 import com.github.se.jdrnexus.model.game.GameCombatant
@@ -52,6 +55,7 @@ class GameViewModelGMViewModelFactory(
     private val workspaceRepository: WorkspaceRepository,
     private val groupRepository: GroupRepository,
     private val groupId: String,
+    private val connectivityRepository: ConnectivityRepository,
 ) : ViewModelProvider.Factory {
 
   @Suppress("UNCHECKED_CAST")
@@ -62,6 +66,7 @@ class GameViewModelGMViewModelFactory(
           workspaceRepository,
           groupRepository,
           groupId,
+          connectivityRepository,
       )
           as T
     }
@@ -83,16 +88,24 @@ class GameViewModelGMViewModelFactory(
  * The group's lore and character sheets, hidden ones included, are also read through
  * [WorkspaceRepository.observeGroupFiles] for the group documents section, and only shown, never
  * written.
+ *
+ * Saving a change needs the server: while [connectivityRepository] reports the device offline, no
+ * change is sent and the error is [com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION]. If
+ * the connection drops during a save, the save stops with the same error, so the next change is
+ * never stuck behind it.
  */
 class GameViewModelGMViewModel(
     private val sessionRepository: GameSessionRepository,
     private val workspaceRepository: WorkspaceRepository,
     private val groupRepository: GroupRepository,
     private val groupId: String,
+    private val connectivityRepository: ConnectivityRepository,
 ) : ViewModel(), GameViewModelGM {
 
   private val _uiState = MutableStateFlow(GameViewModelGMUiState(isLoading = true))
   override val uiState: StateFlow<GameViewModelGMUiState> = _uiState.asStateFlow()
+
+  override val isOnline: StateFlow<Boolean> = connectivityRepository.isOnlineIn(viewModelScope)
 
   private val writeMutex = Mutex()
   private var sessionJob: Job? = null
@@ -210,11 +223,24 @@ class GameViewModelGMViewModel(
   }
 
   override fun startCombat() {
-    mutateSession { session -> session.withCombatStarted() }
+    changeCombat { session -> session.withCombatStarted() }
   }
 
   override fun endCombat() {
-    mutateSession { session -> session.withCombatEnded() }
+    changeCombat { session -> session.withCombatEnded() }
+  }
+
+  /**
+   * Starts or ends the combat with [change], ignoring the call while the previous start or end is
+   * still being saved, so a double tap does not fail with "Combat is already active.".
+   */
+  private fun changeCombat(change: (GameSessionSnapshot) -> GameSessionSnapshot) {
+    if (_uiState.value.isChangingCombat) return
+    _uiState.update { it.copy(isChangingCombat = true) }
+    // As for startGame: clear the flag however the save ends, including before it starts.
+    mutateSession(change).invokeOnCompletion {
+      _uiState.update { it.copy(isChangingCombat = false) }
+    }
   }
 
   override fun loadActivityFeed() {
@@ -393,7 +419,8 @@ class GameViewModelGMViewModel(
   /**
    * Serializes a session change, validates the resulting snapshot, and saves it to the repository.
    *
-   * Changes are rejected until the session is loaded; failures are reported in the UI state.
+   * Changes are rejected until the session is loaded, and not sent while the device is offline;
+   * failures are reported in the UI state.
    *
    * @return The job running the change, which completes once the change is saved or rejected.
    */
@@ -410,8 +437,9 @@ class GameViewModelGMViewModel(
           val updated = change(current)
           updated.validate()
           if (updated == current) return@withLock
-          sessionRepository
-              .saveSession(groupId, updated)
+          // Offline, the save would wait for the server forever and hold the mutex.
+          connectivityRepository.isOnline
+              .failWhenOffline { sessionRepository.saveSession(groupId, updated) }
               .fold(
                   onSuccess = {
                     session = updated

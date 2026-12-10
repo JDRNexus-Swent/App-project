@@ -2,6 +2,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.groupWorkspace
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
@@ -10,21 +11,30 @@ import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.image.ImageError
+import com.github.se.jdrnexus.model.image.ImageRepository
+import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
+import com.github.se.jdrnexus.model.image.toImageError
 import com.github.se.jdrnexus.model.sheet.DEFAULT_CHARACTER_NAME
 import com.github.se.jdrnexus.model.sheet.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileCodecException
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.sheet.renameCharacterSheet
+import com.github.se.jdrnexus.model.workspace.DEFAULT_FILE_SORT_ORDER
 import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.Placement
+import com.github.se.jdrnexus.model.workspace.PlayerVisibility
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.isContainer
+import com.github.se.jdrnexus.model.workspace.sortedFor
 import com.github.se.jdrnexus.model.workspace.toEdit
 import com.github.se.jdrnexus.ui.components.ItemErrors
 import com.github.se.jdrnexus.ui.components.LoadState
+import com.github.se.jdrnexus.ui.image.ImageUploadState
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -61,13 +71,15 @@ data class GroupWorkspaceUiState(
     val isOperationInProgress: Boolean = false,
     val errorMessage: String = "",
     val isGameMaster: Boolean = false,
-    val canEditItems: Boolean = false,
     val currentFolderName: String = "",
     val folderHistory: List<String> = emptyList(),
     val groupId: String = "",
     val groupName: String = "",
     val personalFiles: List<JDRFile> = emptyList(),
     val personalFilesError: String = "",
+    /** The image being added by [GroupWorkspaceViewModel.uploadImage]. */
+    val imageUpload: ImageUploadState = ImageUploadState(),
+    val sortOrder: FileSortOrder = DEFAULT_FILE_SORT_ORDER,
 )
 
 /**
@@ -77,6 +89,9 @@ data class GroupWorkspaceUiState(
  * [com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION] when [connectivityRepository]
  * reports the device offline, or when the connection drops while it runs. Content already loaded
  * stays visible offline.
+ *
+ * @param imageRepository Stores added images; null uses [ImageRepositoryProvider.repository],
+ *   resolved at the first upload so that a ViewModel built without Firebase never touches it.
  */
 class GroupWorkspaceViewModel(
     private val groupId: String,
@@ -84,7 +99,12 @@ class GroupWorkspaceViewModel(
     private val repository: WorkspaceRepository = WorkspaceRepositoryProvider.repository,
     private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
     private val connectivityRepository: ConnectivityRepository,
+    imageRepository: ImageRepository? = null,
 ) : ViewModel() {
+
+  private val images: ImageRepository by lazy {
+    imageRepository ?: ImageRepositoryProvider.repository
+  }
 
   private var role: GroupWorkspaceRole? = null
   private val _uiState = MutableStateFlow(GroupWorkspaceUiState())
@@ -163,78 +183,18 @@ class GroupWorkspaceViewModel(
     }
   }
 
-  private suspend fun hasOwnedDescendant(
-      folderId: String,
-      uid: String,
-      visited: MutableSet<String> = mutableSetOf(),
-  ): Boolean {
-    if (!visited.add(folderId)) return false
-
-    val children = repository.getGroupFolderFiles(folderId, groupId).first()
-
-    for (child in children) {
-      if (groupId !in child.sharedGroupsIds) continue
-      if (child.placements[groupId] == null) continue
-
-      if (child.ownerId == uid) return true
-
-      if (child.isContainer() && hasOwnedDescendant(child.id, uid, visited)) {
-        return true
+  /**
+   * Who may see which item of this group for [uid]: everything for the Game Master, nothing for a
+   * non-member, and the [PlayerVisibility] rule for a player, from one read of the whole group
+   * workspace. Build it once per operation and reuse it for every item of that operation.
+   */
+  private suspend fun visibilityFor(uid: String): (JDRFile) -> Boolean =
+      when (role) {
+        GroupWorkspaceRole.GAME_MASTER -> SEES_EVERYTHING
+        GroupWorkspaceRole.PLAYER ->
+            PlayerVisibility(repository.fetchAllGroupFiles(groupId), groupId, uid)::canSee
+        null -> SEES_NOTHING
       }
-    }
-
-    return false
-  }
-
-  private suspend fun canSeeItem(
-      item: JDRFile,
-      uid: String,
-  ): Boolean {
-    // The GM can see all items in the group workspace.
-    when (role) {
-      GroupWorkspaceRole.GAME_MASTER -> return true
-      GroupWorkspaceRole.PLAYER -> Unit
-      null -> return false
-    }
-
-    // A player can only see items that have a valid placement in this group.
-    if (groupId !in item.sharedGroupsIds) return false
-
-    val placement = item.placements[groupId] ?: return false
-
-    // Players retain access to their own items, even when hidden.
-    if (item.ownerId == uid) return true
-
-    // A player can see a folder if it contains one of their own items,
-    // even when the folder or one of its ancestors is hidden.
-    if (item.isContainer() && hasOwnedDescendant(item.id, uid)) {
-      return true
-    }
-
-    // Other items are invisible if they or any ancestor folder is hidden.
-    if (placement.isHidden) return false
-
-    var parentId = placement.folderId
-    val visited = mutableSetOf<String>()
-
-    while (parentId != groupId) {
-      // Malformed or cyclic folder paths must not grant access.
-      if (parentId.isBlank() || !visited.add(parentId)) return false
-
-      val parent = repository.getFile(parentId).getOrThrow() ?: return false
-
-      if (groupId !in parent.sharedGroupsIds) return false
-
-      val parentPlacement = parent.placements[groupId] ?: return false
-
-      if (!parent.isContainer()) return false
-      if (parentPlacement.isHidden) return false
-
-      parentId = parentPlacement.folderId
-    }
-
-    return true
-  }
 
   /**
    * Retrieves and validates a folder before allowing the user to access it.
@@ -242,12 +202,15 @@ class GroupWorkspaceViewModel(
    * The folder must exist, be a regular folder, belong to the current group, and be visible to the
    * user.
    */
-  private suspend fun requireAccessibleFolder(folderId: String, uid: String): JDRFile {
+  private suspend fun requireAccessibleFolder(
+      folderId: String,
+      canSee: (JDRFile) -> Boolean,
+  ): JDRFile {
     val folder = getItem(folderId, "Folder not found")
     check(folder.isContainer()) { "The requested item is not a folder." }
 
     requireBelongsToGroup(folder)
-    check(canSeeItem(folder, uid)) { "You cannot access this folder." }
+    check(canSee(folder)) { "You cannot access this folder." }
     return folder
   }
 
@@ -262,9 +225,9 @@ class GroupWorkspaceViewModel(
       folderId: String,
   ) {
     requireBelongsToGroup(item)
-    val uid = requireUid()
+    val canSee = visibilityFor(requireUid())
     val effectiveFolderId = folderId.ifEmpty { groupId }
-    if (folderId.isNotEmpty()) requireAccessibleFolder(folderId, uid)
+    if (folderId.isNotEmpty()) requireAccessibleFolder(folderId, canSee)
 
     val placement =
         item.placements[groupId] ?: error("This item does not belong to the current group.")
@@ -272,7 +235,7 @@ class GroupWorkspaceViewModel(
     check(placement.folderId == effectiveFolderId) {
       "This item is not in the current workspace folder."
     }
-    check(canSeeItem(item, uid)) { "You cannot access this item." }
+    check(canSee(item)) { "You cannot access this item." }
   }
 
   init {
@@ -316,26 +279,7 @@ class GroupWorkspaceViewModel(
             }
 
         if (newRole == null) {
-          role = null
-          pendingFolderOpen = null
-          fetchJob?.cancel()
-          fetchGeneration++
-
-          _uiState.update {
-            it.copy(
-                items = emptyList(),
-                currentFolderId = "",
-                currentFolderName = "",
-                folderHistory = emptyList(),
-                isGameMaster = false,
-                canEditItems = false,
-                loadState = LoadState.Error("You are no longer a member of this group."),
-                groupId = "",
-                groupName = "",
-            )
-          }
-          personalFilesJob?.cancel()
-          personalFilesJob = null
+          clearAccess("You are no longer a member of this group.")
           return@collect
         }
 
@@ -345,7 +289,6 @@ class GroupWorkspaceViewModel(
         _uiState.update {
           it.copy(
               isGameMaster = newRole == GroupWorkspaceRole.GAME_MASTER,
-              canEditItems = newRole == GroupWorkspaceRole.GAME_MASTER,
               groupId = groupId,
               groupName = group?.name.orEmpty(),
           )
@@ -366,21 +309,34 @@ class GroupWorkspaceViewModel(
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      role = null
-      fetchJob?.cancel()
-      fetchGeneration++
-      _uiState.update {
-        it.copy(
-            currentUserId = "",
-            items = emptyList(),
-            currentFolderId = "",
-            currentFolderName = "",
-            folderHistory = emptyList(),
-            isGameMaster = false,
-            canEditItems = false,
-            loadState = LoadState.Error(e.message ?: "Unable to verify group membership."),
-        )
-      }
+      clearAccess(e.message ?: "Unable to verify group membership.")
+    }
+  }
+
+  /**
+   * Takes away the user's access to the workspace, when they are no longer a member or their
+   * membership cannot be read: forgets their role, stops the loads, and clears the user, the group
+   * and the open folder. The screen shows [message].
+   */
+  private fun clearAccess(message: String) {
+    role = null
+    pendingFolderOpen = null
+    fetchJob?.cancel()
+    fetchGeneration++
+    personalFilesJob?.cancel()
+    personalFilesJob = null
+    _uiState.update {
+      it.copy(
+          currentUserId = "",
+          items = emptyList(),
+          currentFolderId = "",
+          currentFolderName = "",
+          folderHistory = emptyList(),
+          isGameMaster = false,
+          loadState = LoadState.Error(message),
+          groupId = "",
+          groupName = "",
+      )
     }
   }
 
@@ -449,6 +405,11 @@ class GroupWorkspaceViewModel(
         files
       }
 
+  /** Orders the items by [order] right away; the folders opened next follow it too. */
+  fun onSortOrderSelected(order: FileSortOrder) {
+    _uiState.update { it.copy(sortOrder = order, items = it.items.sortedFor(order)) }
+  }
+
   /** Opens a child folder and records the current folder for back navigation. */
   fun openFolder(folderId: String) {
     val currentFolderId = _uiState.value.currentFolderId
@@ -512,12 +473,11 @@ class GroupWorkspaceViewModel(
         val uid = requireUid()
 
         _uiState.update { it.copy(currentUserId = uid) }
+        // Opening a folder reads the group once to check it; the first contents reuse that read.
+        var pendingFirstVisibility: ((JDRFile) -> Boolean)? =
+            if (folderId.isEmpty()) null else visibilityFor(uid)
         val folderName =
-            if (folderId.isEmpty()) {
-              ""
-            } else {
-              requireAccessibleFolder(folderId, uid).name
-            }
+            pendingFirstVisibility?.let { requireAccessibleFolder(folderId, it).name }.orEmpty()
 
         _uiState.update { it.copy(currentFolderName = folderName) }
         val effectiveFolderId = folderId.ifEmpty { groupId }
@@ -549,24 +509,22 @@ class GroupWorkspaceViewModel(
           }
 
           try {
+            // One read of the group decides the folder and every item it shows; the first
+            // contents reuse the read made above.
+            val canSee = pendingFirstVisibility ?: visibilityFor(uid)
+            pendingFirstVisibility = null
             // Revalidate the selected folder when its contents or metadata change.
             if (folderId.isNotEmpty()) {
-              requireAccessibleFolder(folderId, uid)
+              requireAccessibleFolder(folderId, canSee)
             }
             // Ignore this result if a newer request has started.
             if (requestGeneration != fetchGeneration) return@collect
 
-            val visibleItems = buildList {
-              for (item in items) {
-                if (canSeeItem(item, uid)) {
-                  add(item)
-                }
-              }
-            }
+            val visibleItems = items.filter(canSee)
 
             _uiState.update {
               it.copy(
-                  items = visibleItems,
+                  items = visibleItems.sortedFor(it.sortOrder),
                   currentFolderName = latestFolderName,
                   loadState = LoadState.Success,
               )
@@ -675,41 +633,95 @@ class GroupWorkspaceViewModel(
       type: DocumentType,
       content: String = "",
   ): JDRFile {
-    requireMember()
-    val uid = requireUid()
-    val parent =
-        if (parentId.isNotEmpty()) {
-          requireAccessibleFolder(parentId, uid)
-        } else {
-          null
-        }
-
-    val itemId = repository.getNewUid()
-    val isHidden = parent?.placements?.get(groupId)?.isHidden == true
-    val item =
-        JDRFile(
-                id = itemId,
-                name = name,
-                ownerId = uid,
-                sharedGroupsIds = listOf(groupId),
-                personalParentId = PERSONAL_ROOT_ID,
-                type = type,
-                content = content,
-            )
-            .withPlacement(groupId, Placement(parentId.ifEmpty { groupId }, isHidden))
-
+    val item = newItemInFolder(parentId, name, type, content)
     // The Group Workspace only works online: wait for the server so a refusal is shown.
     repository.createFile(item, waitForServer = true).getOrThrow()
     return item
   }
 
   /**
+   * Builds, without saving it, an item owned by the current user placed directly in this group's
+   * folder [parentId] ("" for the group root). The parent folder must be accessible to the user,
+   * and its hidden state is inherited.
+   */
+  private suspend fun newItemInFolder(
+      parentId: String,
+      name: String,
+      type: DocumentType,
+      content: String = "",
+  ): JDRFile {
+    requireMember()
+    val uid = requireUid()
+    val parent =
+        if (parentId.isNotEmpty()) {
+          requireAccessibleFolder(parentId, visibilityFor(uid))
+        } else {
+          null
+        }
+
+    val isHidden = parent?.placements?.get(groupId)?.isHidden == true
+    return JDRFile(
+            id = repository.getNewUid(),
+            name = name,
+            ownerId = uid,
+            sharedGroupsIds = listOf(groupId),
+            personalParentId = PERSONAL_ROOT_ID,
+            type = type,
+            content = content,
+        )
+        .withPlacement(groupId, Placement(parentId.ifEmpty { groupId }, isHidden))
+  }
+
+  /**
+   * Call when the user picked the picture [image] from the "Image" option. Adds it as an image file
+   * named [name] to the currently displayed folder through [ImageRepository.uploadImage], with the
+   * same placement rules as [createFolder]. Does nothing while another upload runs, so a double tap
+   * uploads once.
+   *
+   * [GroupWorkspaceUiState.imageUpload] holds the progress while it runs; an upload failure is kept
+   * there as an [ImageError] until [clearImageUploadError], while a membership or folder failure is
+   * shown through [GroupWorkspaceUiState.errorMessage] like the other operations. Leaving the Group
+   * Workspace screen for an earlier screen (back at the root or any bottom-bar tab: this clears the
+   * ViewModel; [GroupWorkspaceScreen] asks first) cancels the upload, and the repository then
+   * deletes the partial picture. Opening a file keeps it running.
+   */
+  fun uploadImage(image: Uri, name: String): Job? {
+    if (_uiState.value.imageUpload.isUploading) return null
+    val parentId = _uiState.value.currentFolderId
+    _uiState.update { it.copy(imageUpload = ImageUploadState(progress = 0f)) }
+    return viewModelScope.launch {
+      var error: ImageError? = null
+      try {
+        performOperation {
+          val item = newItemInFolder(parentId, name, DocumentType.IMAGE)
+          error =
+              images
+                  .uploadImage(item, image) { progress ->
+                    _uiState.update { it.copy(imageUpload = ImageUploadState(progress = progress)) }
+                  }
+                  .exceptionOrNull()
+                  ?.toImageError()
+        }
+      } finally {
+        _uiState.update { it.copy(imageUpload = ImageUploadState(error = error)) }
+      }
+    }
+  }
+
+  /** Call once the screen has shown [GroupWorkspaceUiState.imageUpload]'s error. */
+  fun clearImageUploadError() {
+    _uiState.update { it.copy(imageUpload = it.imageUpload.copy(error = null)) }
+  }
+
+  /**
    * Shares an existing, user-owned Personal Space item into the selected group folder. A folder is
    * shared with all its personal content, keeping the same structure.
+   *
+   * @param itemId The id of the personal file or folder to share.
    */
-  fun shareItem(fileId: String): Job? {
-    if (fileId.isBlank()) {
-      showError("File ID cannot be empty.")
+  fun shareItem(itemId: String): Job? {
+    if (itemId.isBlank()) {
+      showError("Item ID cannot be empty.")
       return null
     }
 
@@ -718,24 +730,26 @@ class GroupWorkspaceViewModel(
 
     return viewModelScope.launch {
       performOperation {
+        // At the group root no folder check runs, so this is what stops a removed member.
+        requireMember()
         val uid = requireUid()
 
         if (parentId.isNotEmpty()) {
-          requireAccessibleFolder(parentId, uid)
+          requireAccessibleFolder(parentId, visibilityFor(uid))
         }
 
-        val file = getItem(fileId, "Item not found")
+        val item = getItem(itemId, "Item not found")
 
-        check(file.type != DocumentType.GROUP_ROOT) { "A group root cannot be added here." }
-        check(file.ownerId == uid) { "You can only share items that you own." }
-        check(groupId !in file.sharedGroupsIds) { "This item is already in the group." }
+        check(item.type != DocumentType.GROUP_ROOT) { "A group root cannot be added here." }
+        check(item.ownerId == uid) { "You can only share items that you own." }
+        check(groupId !in item.sharedGroupsIds) { "This item is already in the group." }
         repository
             .addItemToGroup(
-                itemId = file.id,
+                itemId = item.id,
                 groupId = groupId,
                 folderId = existingParent,
                 isHidden = false,
-                includeContent = file.type == DocumentType.FOLDER,
+                includeContent = item.type == DocumentType.FOLDER,
             )
             .getOrThrow()
         refreshPersonalFiles(uid)
@@ -866,6 +880,11 @@ class GroupWorkspaceViewModel(
   }
 
   internal companion object {
+    /** The Game Master's visibility: every item of the group. */
+    private val SEES_EVERYTHING: (JDRFile) -> Boolean = { true }
+    /** A non-member's visibility: no item. */
+    private val SEES_NOTHING: (JDRFile) -> Boolean = { false }
+
     const val CHARACTER_SHEET_UNREADABLE = "Unable to rename: the character sheet cannot be read."
     const val LORE_SHEET_UNREADABLE = "Unable to rename: the lore sheet cannot be read."
     const val NOT_A_SHEET = "Only character and lore sheets can be created here."

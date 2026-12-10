@@ -3,17 +3,20 @@
 package com.github.se.jdrnexus.model.group
 
 import android.os.Looper
+import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
 import com.github.se.jdrnexus.utils.waitFor
 import com.google.android.gms.tasks.Tasks
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.EventListener
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.GeoPoint
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
@@ -60,6 +63,11 @@ class GroupRepositoryFirestoreTest {
 
     // The game master who creates the groups: the repository of most tests is signed in as them.
     private const val GM_ID = "gm1"
+
+    // The group joined from the Map in the joinGroupFromMap tests, and the user who joins it.
+    private const val MAP_GROUP_ID = "map-group"
+    private const val JOINER_ID = "joiner1"
+    private const val ONE_DAY_SECONDS = 86_400L
   }
 
   @Before
@@ -77,6 +85,8 @@ class GroupRepositoryFirestoreTest {
           "documents",
           "users",
           "invitations",
+          "map_sessions",
+          "campaign_groups/$MAP_GROUP_ID/sessions",
       )
     }
   }
@@ -124,14 +134,8 @@ class GroupRepositoryFirestoreTest {
   /** Tests updating an existing group's metadata. */
   @Test
   fun testUpdateGroup() = runBlocking {
-    val groupId = UUID.randomUUID().toString()
-    val group =
-        CampaignGroup(
-            id = groupId,
-            name = "Old Name",
-            gameMasterId = GM_ID,
-            participantIds = listOf(GM_ID),
-        )
+    val group = gmGroup()
+    val groupId = group.id
     repository.createGroup(group)
 
     val updatedGroup = group.copy(name = "New Name", description = "New Desc")
@@ -183,13 +187,7 @@ class GroupRepositoryFirestoreTest {
   /** Renaming a group renames its root folder too. */
   @Test
   fun testUpdateGroup_alsoRenamesItsRootFile() = runBlocking {
-    val group =
-        CampaignGroup(
-            id = UUID.randomUUID().toString(),
-            name = "Old Name",
-            gameMasterId = GM_ID,
-            participantIds = listOf(GM_ID),
-        )
+    val group = gmGroup()
     repository.createGroup(group)
 
     val result = repository.updateGroup(group.copy(name = "New Name"))
@@ -209,13 +207,7 @@ class GroupRepositoryFirestoreTest {
   /** If the root folder is missing, the whole update fails and the group keeps its old name. */
   @Test
   fun testUpdateGroup_withoutRootFile_changesNothing() = runBlocking {
-    val group =
-        CampaignGroup(
-            id = UUID.randomUUID().toString(),
-            name = "Old Name",
-            gameMasterId = GM_ID,
-            participantIds = listOf(GM_ID),
-        )
+    val group = gmGroup()
     // Written directly, without the root folder that createGroup would have added.
     FirebaseEmulatorTestUtils.writeBypassingRules(firestore, "campaign_groups/${group.id}", group)
 
@@ -223,6 +215,95 @@ class GroupRepositoryFirestoreTest {
 
     assertTrue("updateGroup should fail without a root folder", result.isFailure)
     assertEquals("Old Name", repository.getGroup(group.id).getOrNull()?.name)
+  }
+
+  /** A group of [GM_ID] alone, named [name], with a fresh id. */
+  private fun gmGroup(name: String = "Old Name") =
+      CampaignGroup(
+          id = UUID.randomUUID().toString(),
+          name = name,
+          gameMasterId = GM_ID,
+          participantIds = listOf(GM_ID),
+      )
+
+  /** A valid map listing, as the session save writes it, titled [title]. */
+  private fun listingOf(title: String) =
+      mapOf(
+          "coordinates" to GeoPoint(46.52, 6.57),
+          "geohash" to "u0k8",
+          "dateTime" to Timestamp.now(),
+          "title" to title,
+          "gameMasterName" to "Alice",
+          "description" to "",
+          "availableSeats" to 3L,
+          "placeName" to "EPFL",
+      )
+
+  /** The group's listing on the map gets its new name and description in the same update. */
+  @Test
+  fun updateGroupSetsTheListingTitleAndDescription() = runBlocking {
+    val group = gmGroup()
+    repository.createGroup(group)
+    FirebaseEmulatorTestUtils.writeBypassingRules(
+        firestore,
+        "map_sessions/${group.id}",
+        listingOf("Old Name"),
+    )
+
+    val result = repository.updateGroup(group.copy(name = "New Name", description = "New Desc"))
+
+    assertTrue("updateGroup should succeed", result.isSuccess)
+    val listing = firestore.collection("map_sessions").document(group.id).get().await()
+    assertEquals("New Name", listing.getString("title"))
+    assertEquals("New Desc", listing.getString("description"))
+    assertEquals(3L, listing.getLong("availableSeats"))
+  }
+
+  /** The listing's title is cut to the 100 characters the map_sessions rule accepts. */
+  @Test
+  fun updateGroupCutsALongNameInTheListingTitle() = runBlocking {
+    val group = gmGroup()
+    repository.createGroup(group)
+    FirebaseEmulatorTestUtils.writeBypassingRules(
+        firestore,
+        "map_sessions/${group.id}",
+        listingOf("Old Name"),
+    )
+    val longName = "n".repeat(PlannedSession.MAX_TEXT_LENGTH + 1)
+
+    val result = repository.updateGroup(group.copy(name = longName))
+
+    assertTrue("updateGroup should succeed", result.isSuccess)
+    val listing = firestore.collection("map_sessions").document(group.id).get().await()
+    assertEquals(longName.take(PlannedSession.MAX_TEXT_LENGTH), listing.getString("title"))
+  }
+
+  /** A group without a planned session gets no listing from an update. */
+  @Test
+  fun updateGroupCreatesNoListingWhenThereIsNone() = runBlocking {
+    val group = gmGroup()
+    repository.createGroup(group)
+
+    val result = repository.updateGroup(group.copy(description = "New Desc"))
+
+    assertTrue("updateGroup should succeed", result.isSuccess)
+    assertFalse(firestore.collection("map_sessions").document(group.id).get().await().exists())
+  }
+
+  /** The update writes only the name and description: a player added meanwhile stays. */
+  @Test
+  fun updateGroupKeepsParticipantsAddedMeanwhile() = runBlocking {
+    val group = gmGroup()
+    repository.createGroup(group)
+    assertTrue(repository.addUserToGroup(group.id, "player1").isSuccess)
+
+    // [group] still has the member list read before the player was added.
+    val result = repository.updateGroup(group.copy(description = "New Desc"))
+
+    assertTrue("updateGroup should succeed", result.isSuccess)
+    val stored = repository.getGroup(group.id).getOrNull()
+    assertEquals(listOf(GM_ID, "player1"), stored?.participantIds)
+    assertEquals("New Desc", stored?.description)
   }
 
   private class BatchMocks(
@@ -284,22 +365,6 @@ class GroupRepositoryFirestoreTest {
       )
     }
     verify(exactly = 1) { mocks.batch.set(mocks.userDoc, any(), any<SetOptions>()) }
-    verify(exactly = 1) { mocks.batch.commit() }
-    confirmVerified(mocks.batch)
-  }
-
-  /** The group update and the root rename go into one batch with a single commit. */
-  @Test
-  fun testUpdateGroup_updatesGroupAndRootInOneBatch() = runBlocking {
-    val group = CampaignGroup(id = "g1", name = "New Name", gameMasterId = "gm1")
-    val mocks = buildBatchMocks(group.id, group.gameMasterId)
-    every { mocks.batch.update(any(), any()) } returns mocks.batch
-
-    val result = GroupRepositoryFirestore(mocks.firestore).updateGroup(group)
-
-    assertTrue(result.isSuccess)
-    verify(exactly = 1) { mocks.batch.update(mocks.groupDoc, group.toMap()) }
-    verify(exactly = 1) { mocks.batch.update(mocks.rootDoc, mapOf("name" to "New Name")) }
     verify(exactly = 1) { mocks.batch.commit() }
     confirmVerified(mocks.batch)
   }
@@ -1030,5 +1095,164 @@ class GroupRepositoryFirestoreTest {
     assertTrue(result.exceptionOrNull() is TooManyDocumentsException)
     assertEquals(groupId, repository.getGroup(groupId).getOrNull()?.id)
     assertEquals(mapOf(groupId to Placement(groupId)), storedFile("gm-1").placements)
+  }
+
+  // ==========================================
+  // JOINING FROM THE MAP
+  // ==========================================
+
+  // Seeds MAP_GROUP_ID, run by GM_ID (its only member), with its next session and, unless [listed]
+  // is false, its listing, each with [seats] free seats and a session starting at [dateTime].
+  private suspend fun seedMapGroup(
+      seats: Long = 2,
+      dateTime: Timestamp = Timestamp(Timestamp.now().seconds + ONE_DAY_SECONDS, 0),
+      listed: Boolean = true,
+  ) {
+    FirebaseEmulatorTestUtils.writeGroupBypassingRules(
+        firestore,
+        MAP_GROUP_ID,
+        GM_ID,
+        listOf(GM_ID),
+    )
+    FirebaseEmulatorTestUtils.writeUserGroupIdsBypassingRules(firestore, GM_ID, MAP_GROUP_ID)
+    FirebaseEmulatorTestUtils.writeBypassingRules(
+        firestore,
+        "campaign_groups/$MAP_GROUP_ID/sessions/next",
+        mapOf("freeSeats" to seats, "dateTime" to dateTime, "showOnMap" to listed),
+    )
+    if (listed) {
+      FirebaseEmulatorTestUtils.writeBypassingRules(
+          firestore,
+          "map_sessions/$MAP_GROUP_ID",
+          listingOf("The Lantern Below") + mapOf("availableSeats" to seats, "dateTime" to dateTime),
+      )
+    }
+  }
+
+  private suspend fun storedSeats(path: String, field: String): Long? =
+      (FirebaseEmulatorTestUtils.readBypassingRules(firestore, path, Map::class.java)?.get(field)
+              as? Number)
+          ?.toLong()
+
+  private suspend fun storedParticipants(): Any? =
+      FirebaseEmulatorTestUtils.readBypassingRules(
+              firestore,
+              "campaign_groups/$MAP_GROUP_ID",
+              Map::class.java,
+          )
+          ?.get("participantIds")
+
+  private fun joinerRepository() =
+      GroupRepositoryFirestore(FirebaseEmulatorTestUtils.signInAs(JOINER_ID))
+
+  /** Joining adds the user to the group and takes one seat of the listing and of the session. */
+  @Test
+  fun joinGroupFromMapAddsTheUserAndTakesASeat() = runBlocking {
+    seedMapGroup(seats = 2)
+
+    val result = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, JOINER_ID)
+
+    assertTrue("joinGroupFromMap should succeed: $result", result.isSuccess)
+    assertEquals(listOf(GM_ID, JOINER_ID), storedParticipants())
+    assertEquals(listOf(MAP_GROUP_ID), FirebaseEmulatorTestUtils.userGroupIds(JOINER_ID))
+    assertEquals(1L, storedSeats("map_sessions/$MAP_GROUP_ID", "availableSeats"))
+    assertEquals(1L, storedSeats("campaign_groups/$MAP_GROUP_ID/sessions/next", "freeSeats"))
+  }
+
+  /** A user already in other groups joins too, and keeps those groups. */
+  @Test
+  fun joinGroupFromMapKeepsTheUsersOtherGroups() = runBlocking {
+    seedMapGroup(seats = 2)
+    FirebaseEmulatorTestUtils.writeUserGroupIdsBypassingRules(firestore, JOINER_ID, "other-group")
+
+    val result = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, JOINER_ID)
+
+    assertTrue("joinGroupFromMap should succeed: $result", result.isSuccess)
+    assertEquals(
+        listOf("other-group", MAP_GROUP_ID),
+        FirebaseEmulatorTestUtils.userGroupIds(JOINER_ID),
+    )
+  }
+
+  /** A listing without a free seat refuses the join with FULL and nothing changes. */
+  @Test
+  fun joinGroupFromMapFailsWithFullWhenNoSeatIsLeft() = runBlocking {
+    seedMapGroup(seats = 0)
+
+    val result = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, JOINER_ID)
+
+    assertEquals(MapJoinError.FULL, (result.exceptionOrNull() as? MapJoinException)?.error)
+    assertEquals(listOf(GM_ID), storedParticipants())
+    assertEquals(0L, storedSeats("map_sessions/$MAP_GROUP_ID", "availableSeats"))
+  }
+
+  /** A group without a listing refuses the join with UNAVAILABLE and nothing changes. */
+  @Test
+  fun joinGroupFromMapFailsWithUnavailableWithoutAListing() = runBlocking {
+    seedMapGroup(seats = 2, listed = false)
+
+    val result = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, JOINER_ID)
+
+    assertEquals(MapJoinError.UNAVAILABLE, (result.exceptionOrNull() as? MapJoinException)?.error)
+    assertEquals(listOf(GM_ID), storedParticipants())
+    assertEquals(2L, storedSeats("campaign_groups/$MAP_GROUP_ID/sessions/next", "freeSeats"))
+  }
+
+  /** A listing whose session has started refuses the join with UNAVAILABLE and nothing changes. */
+  @Test
+  fun joinGroupFromMapFailsWithUnavailableOnceTheSessionStarted() = runBlocking {
+    seedMapGroup(seats = 2, dateTime = Timestamp(Timestamp.now().seconds - ONE_DAY_SECONDS, 0))
+
+    val result = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, JOINER_ID)
+
+    assertEquals(MapJoinError.UNAVAILABLE, (result.exceptionOrNull() as? MapJoinException)?.error)
+    assertEquals(listOf(GM_ID), storedParticipants())
+    assertEquals(2L, storedSeats("map_sessions/$MAP_GROUP_ID", "availableSeats"))
+    assertEquals(2L, storedSeats("campaign_groups/$MAP_GROUP_ID/sessions/next", "freeSeats"))
+  }
+
+  /** A member who joins again succeeds and takes no seat. */
+  @Test
+  fun joinGroupFromMapIsASuccessForAMemberAndTakesNoSeat() = runBlocking {
+    seedMapGroup(seats = 2)
+
+    val result = repository.joinGroupFromMap(MAP_GROUP_ID, GM_ID)
+
+    assertTrue("joinGroupFromMap should succeed: $result", result.isSuccess)
+    assertEquals(listOf(GM_ID), storedParticipants())
+    assertEquals(2L, storedSeats("map_sessions/$MAP_GROUP_ID", "availableSeats"))
+    assertEquals(2L, storedSeats("campaign_groups/$MAP_GROUP_ID/sessions/next", "freeSeats"))
+  }
+
+  /**
+   * A write Firestore refuses (here the session is missing) fails with NETWORK; nothing changes.
+   */
+  @Test
+  fun joinGroupFromMapFailsWithNetworkWhenTheWriteFails() = runBlocking {
+    seedMapGroup(seats = 2)
+    FirebaseEmulatorTestUtils.deleteBypassingRules(
+        firestore,
+        "campaign_groups/$MAP_GROUP_ID/sessions/next",
+    )
+
+    val result = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, JOINER_ID)
+
+    assertEquals(MapJoinError.NETWORK, (result.exceptionOrNull() as? MapJoinException)?.error)
+    assertEquals(listOf(GM_ID), storedParticipants())
+    assertEquals(2L, storedSeats("map_sessions/$MAP_GROUP_ID", "availableSeats"))
+  }
+
+  /** A blank user id fails with NOT_SIGNED_IN without reaching Firestore. */
+  @Test
+  fun joinGroupFromMapFailsWithNotSignedInForABlankUser() = runBlocking {
+    seedMapGroup(seats = 2)
+
+    val result = joinerRepository().joinGroupFromMap(MAP_GROUP_ID, " ")
+
+    assertEquals(
+        MapJoinError.NOT_SIGNED_IN,
+        (result.exceptionOrNull() as? MapJoinException)?.error,
+    )
+    assertEquals(listOf(GM_ID), storedParticipants())
   }
 }

@@ -15,6 +15,7 @@ import com.github.se.jdrnexus.model.sheet.CharacterFile
 import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
 import com.github.se.jdrnexus.model.sheet.CharacterStat
 import com.github.se.jdrnexus.ui.game.ActivityItem
+import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
 import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
@@ -238,7 +239,14 @@ class GameGMViewModelTest {
   @Test
   // Creates the GM ViewModel and rejects unsupported ViewModel types.
   fun factoryCreatesViewModelAndRejectsUnknownTypes() {
-    val factory = GameViewModelGMViewModelFactory(repository, workspace, groups, groupId)
+    val factory =
+        GameViewModelGMViewModelFactory(
+            repository,
+            workspace,
+            groups,
+            groupId,
+            FakeConnectivityRepository(),
+        )
     Assert.assertNotNull(factory.create(GameViewModelGMViewModel::class.java))
 
     class DummyViewModel : ViewModel()
@@ -305,8 +313,8 @@ class GameGMViewModelTest {
   }
 
   @Test
-  // Rejects invalid combat changes without persisting them.
-  fun invalidCombatOperationsAreRejected() = runTest {
+  // Rejects an enemy whose HP is above its maximum without persisting it.
+  fun anEnemyWithMoreHpThanItsMaximumIsRejected() = runTest {
     val viewModel = createViewModel()
     advanceUntilIdle()
     viewModel.addEnemy(
@@ -325,13 +333,6 @@ class GameGMViewModelTest {
     assertTrue(viewModel.uiState.value.enemies.isEmpty())
     assertTrue(viewModel.uiState.value.error.orEmpty().contains("HP"))
     assertTrue(repository.savedSessions.isEmpty())
-
-    viewModel.startCombat()
-    advanceUntilIdle()
-    viewModel.startCombat()
-    advanceUntilIdle()
-    assertTrue(viewModel.uiState.value.isCombatActive)
-    assertEquals("Combat is already active.", viewModel.uiState.value.error)
   }
 
   @Test
@@ -663,7 +664,14 @@ class GameGMViewModelTest {
             awaitCancellation()
           }
         }
-    val viewModel = GameViewModelGMViewModel(neverEmits, workspace, groups, groupId)
+    val viewModel =
+        GameViewModelGMViewModel(
+            neverEmits,
+            workspace,
+            groups,
+            groupId,
+            FakeConnectivityRepository(),
+        )
     advanceUntilIdle()
 
     Assert.assertNull(viewModel.uiState.value.activityFeed)
@@ -721,7 +729,8 @@ class GameGMViewModelTest {
               CharacterFile("Goblin", emptyList(), emptyList(), CharacterHealthPoints(10, 10)),
       )
 
-  private fun createViewModel() = GameViewModelGMViewModel(repository, workspace, groups, groupId)
+  private fun createViewModel() =
+      GameViewModelGMViewModel(repository, workspace, groups, groupId, FakeConnectivityRepository())
 
   private fun goblinSheet() =
       CharacterFile("Goblin", emptyList(), emptyList(), CharacterHealthPoints(6, 8))

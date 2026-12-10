@@ -5,7 +5,10 @@ package com.github.se.jdrnexus.ui.gameManagement.groups
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -13,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
@@ -187,6 +191,60 @@ class GroupManagementScreenTest {
   }
 
   @Test
+  fun offlineTheGameMasterCannotRemoveOrDeleteAndIsToldWhy() {
+    viewModel.isOnline.value = false
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.groupManagementRemove("p1")).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_delete).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_needs_connection).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Needs a connection").assertIsDisplayed()
+  }
+
+  @Test
+  fun onlineTheConnectionHintIsHidden() {
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_delete).assertIsEnabled()
+    composeTestRule.onAllNodesWithTag(C.Tag.group_management_needs_connection).assertCountEquals(0)
+  }
+
+  @Test
+  fun offlineAPlayerWithNothingToManageSeesNoConnectionHint() {
+    viewModel.uiState.value = managed.copy(canManage = false)
+    viewModel.isOnline.value = false
+    setContent()
+
+    composeTestRule.onAllNodesWithTag(C.Tag.group_management_needs_connection).assertCountEquals(0)
+  }
+
+  @Test
+  fun losingTheConnectionWithTheDialogOpenDisablesItsConfirmButton() {
+    setContent()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_delete).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_confirm).assertIsEnabled()
+
+    viewModel.isOnline.value = false
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_confirm).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_cancel).assertIsEnabled()
+  }
+
+  @Test
+  fun theLostConnectionErrorShowsOnlyOnceBackOnline() {
+    viewModel.uiState.value = managed.copy(error = GroupManagementError.NEEDS_CONNECTION)
+    viewModel.isOnline.value = false
+    setContent()
+    composeTestRule.onAllNodesWithTag(C.Tag.group_management_error).assertCountEquals(0)
+
+    viewModel.isOnline.value = true
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.group_management_error)
+        .assertTextEquals("The connection was lost. Try again.")
+  }
+
+  @Test
   fun showsTheLoadingStateAndEachError() {
     viewModel.uiState.value = GroupManagementUiState()
     setContent()
@@ -200,6 +258,7 @@ class GroupManagementScreenTest {
             GroupManagementError.TOO_MANY_DOCUMENTS to
                 "Too many shared documents to update at once. Remove some of them from the group, " +
                     "then try again. Nothing was changed.",
+            GroupManagementError.NEEDS_CONNECTION to "The connection was lost. Try again.",
         )
         .forEach { (error, text) ->
           viewModel.uiState.value = managed.copy(error = error)
@@ -242,6 +301,103 @@ class GroupManagementScreenTest {
     assertEquals(1, groupDeletedCalls)
   }
 
+  // ========================================== description
+
+  @Test
+  fun onlyTheGameMasterSeesEditDescription() {
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_edit_description).performClick()
+    assertEquals(1, viewModel.editorOpenings)
+
+    viewModel.uiState.value = managed.copy(canManage = false)
+    composeTestRule.onAllNodesWithTag(C.Tag.group_management_edit_description).assertCountEquals(0)
+  }
+
+  @Test
+  fun aPlayerNeverSeesTheEditDialog() {
+    viewModel.uiState.value = managed.copy(canManage = false, descriptionDraft = "Old")
+    setContent()
+
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.group_management_description_dialog)
+        .assertCountEquals(0)
+  }
+
+  @Test
+  fun theEditDialogShowsTheDraftAndItsCounter() {
+    viewModel.uiState.value = managed.copy(descriptionDraft = "Old")
+    setContent()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.group_management_description_field)
+        .assertTextContains("Old")
+    composeTestRule.onNodeWithText("3/500").assertIsDisplayed()
+  }
+
+  @Test
+  fun theEditDialogForwardsTypingSaveAndCancel() {
+    viewModel.uiState.value = managed.copy(descriptionDraft = "Old")
+    setContent()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.group_management_description_field)
+        .performTextReplacement("New")
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_save).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_cancel).performClick()
+
+    assertEquals(listOf("New"), viewModel.descriptionChanges)
+    assertEquals(1, viewModel.saves)
+    assertEquals(1, viewModel.editorClosings)
+  }
+
+  @Test
+  fun whileSavingNothingInTheDialogCanBeUsed() {
+    viewModel.uiState.value = managed.copy(descriptionDraft = "New", isWorking = true)
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_save).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_cancel).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_close).assertIsNotEnabled()
+  }
+
+  @Test
+  fun aFailedSaveIsShownInTheDialogWhichCanBeSavedAgain() {
+    viewModel.uiState.value =
+        managed.copy(descriptionDraft = "New", error = GroupManagementError.EDIT_FAILED)
+    setContent()
+
+    composeTestRule.onNodeWithText("Couldn't save the description. Try again.").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_save).assertIsEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_close).assertIsEnabled()
+  }
+
+  @Test
+  fun offlineTheDescriptionCannotBeEdited() {
+    viewModel.isOnline.value = false
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_edit_description).assertIsNotEnabled()
+  }
+
+  @Test
+  fun losingTheConnectionWithTheEditDialogOpenDisablesSaveAndSaysWhy() {
+    viewModel.uiState.value = managed.copy(descriptionDraft = "New")
+    setContent()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_save).assertIsEnabled()
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.group_management_description_needs_connection)
+        .assertCountEquals(0)
+
+    viewModel.isOnline.value = false
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_save).assertIsNotEnabled()
+    composeTestRule
+        .onNodeWithTag(C.Tag.group_management_description_needs_connection)
+        .assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_description_cancel).assertIsEnabled()
+  }
+
   private fun setContent() = composeTestRule.setContent { Screen() }
 
   @Composable
@@ -252,12 +408,15 @@ class GroupManagementScreenTest {
           onBack = { backs++ },
           onGroupDeleted = { groupDeletedCalls++ },
           onTabSelected = { tabs += it },
+          renderDialogsAsWindow = false,
       )
     }
   }
 
-  private class FakeGroupManagementVM(state: GroupManagementUiState) : GroupManagementInterfaceVM {
+  private class FakeGroupManagementVM(state: GroupManagementUiState, isOnline: Boolean = true) :
+      GroupManagementInterfaceVM {
     override val uiState = MutableStateFlow(state)
+    override val isOnline = MutableStateFlow(isOnline)
     val removed = mutableListOf<String>()
     var deleteCalls = 0
 
@@ -273,6 +432,27 @@ class GroupManagementScreenTest {
 
     override fun retry() {
       retries++
+    }
+
+    var editorOpenings = 0
+    val descriptionChanges = mutableListOf<String>()
+    var editorClosings = 0
+    var saves = 0
+
+    override fun openDescriptionEditor() {
+      editorOpenings++
+    }
+
+    override fun onDescriptionChange(text: String) {
+      descriptionChanges += text
+    }
+
+    override fun closeDescriptionEditor() {
+      editorClosings++
+    }
+
+    override fun saveDescription() {
+      saves++
     }
   }
 }

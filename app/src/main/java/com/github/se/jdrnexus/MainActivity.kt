@@ -1,8 +1,10 @@
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus
 
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -21,7 +23,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -31,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
@@ -57,6 +62,10 @@ import com.github.se.jdrnexus.model.game.GameSessionRepository
 import com.github.se.jdrnexus.model.game.GameSessionRepositoryFirestore
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.GroupRepositoryFirestore
+import com.github.se.jdrnexus.model.group.RecentGroupsRepository
+import com.github.se.jdrnexus.model.group.RecentGroupsRepositorySharedPreferences
+import com.github.se.jdrnexus.model.image.ImageRepository
+import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
 import com.github.se.jdrnexus.model.notification.Notification
 import com.github.se.jdrnexus.model.notification.NotificationRepositoryProvider
@@ -64,6 +73,7 @@ import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepositoryProvider
 import com.github.se.jdrnexus.model.profile.ProfileRepository
 import com.github.se.jdrnexus.model.profile.ProfileRepositoryProvider
+import com.github.se.jdrnexus.model.sessionReminder.SessionReminderNotifications
 import com.github.se.jdrnexus.model.soundboard.Media3SoundboardPlayer
 import com.github.se.jdrnexus.model.soundboard.SoundboardRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.DocumentType
@@ -76,7 +86,6 @@ import com.github.se.jdrnexus.ui.authentication.SessionState
 import com.github.se.jdrnexus.ui.authentication.SignInScreen
 import com.github.se.jdrnexus.ui.authentication.SignUpScreen
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
-import com.github.se.jdrnexus.ui.components.showComingSoon
 import com.github.se.jdrnexus.ui.dice.DiceOfflineScreen
 import com.github.se.jdrnexus.ui.dice.DiceViewModel
 import com.github.se.jdrnexus.ui.dice.DiceViewModelFactory
@@ -97,6 +106,13 @@ import com.github.se.jdrnexus.ui.gameManagement.sessions.PlanSessionViewModel
 import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceScreen
 import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceViewModel
 import com.github.se.jdrnexus.ui.home.HomeScreen
+import com.github.se.jdrnexus.ui.home.NearYouSection
+import com.github.se.jdrnexus.ui.home.NearYouViewModel
+import com.github.se.jdrnexus.ui.home.RecentGroupsSection
+import com.github.se.jdrnexus.ui.home.UpcomingSessionsSection
+import com.github.se.jdrnexus.ui.home.toUpcomingSessionsState
+import com.github.se.jdrnexus.ui.image.ImageViewerScreen
+import com.github.se.jdrnexus.ui.image.ImageViewerViewModel
 import com.github.se.jdrnexus.ui.map.MapScreen
 import com.github.se.jdrnexus.ui.map.MapViewModel
 import com.github.se.jdrnexus.ui.notification.NotificationDestination
@@ -123,11 +139,17 @@ import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModelInterface
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 class MainActivity : ComponentActivity() {
+  /** The group a tapped session reminder asked to open, until the app has opened it. */
+  private var groupToOpen by mutableStateOf<String?>(null)
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    // Not after a rotation: the group was already opened.
+    if (savedInstanceState == null) groupToOpen = intent.groupToOpen()
     enableEdgeToEdge()
     setContent {
       SampleAppTheme {
@@ -135,12 +157,26 @@ class MainActivity : ComponentActivity() {
             modifier = Modifier.fillMaxSize().semantics { testTag = C.Tag.main_screen_container },
             color = MaterialTheme.colorScheme.background,
         ) {
-          JDRNexusApp()
+          JDRNexusApp(groupToOpen = groupToOpen, onGroupOpened = { groupToOpen = null })
         }
       }
     }
   }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    groupToOpen = intent.groupToOpen()
+  }
 }
+
+/**
+ * The group a tapped session reminder asks to open, or null. After a cold start from a reminder,
+ * its intent stays the task's base intent: reopening the app from Recents replays it with
+ * FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY, which must open Home, not the group again.
+ */
+internal fun Intent.groupToOpen(): String? =
+    if (flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) null
+    else getStringExtra(SessionReminderNotifications.EXTRA_GROUP_ID)
 
 enum class AllRoutes {
   SignIn,
@@ -223,6 +259,15 @@ object ManageGroupRoute {
   fun createRoute(groupId: String): String = "manage_group/${Uri.encode(groupId)}"
 }
 
+/** Route of the full-screen viewer of one image file, from the personal or a group space. */
+object ImageViewerRoute {
+  const val route = "image_viewer/{fileId}"
+  const val fileIdArgument = "fileId"
+
+  /** Builds the route opening the image file [fileId] in the viewer. */
+  fun createRoute(fileId: String): String = "image_viewer/${Uri.encode(fileId)}"
+}
+
 /** Route of the screen where a group's Game Master plans, edits or cancels its next session. */
 object PlanSessionRoute {
   const val route = "plan_session/{groupId}"
@@ -244,6 +289,19 @@ private object SoundboardEditRoute {
       else "$baseRoute?$soundboardIdArgument=${Uri.encode(soundboardId)}"
 }
 
+/**
+ * Route of the Campaigns screen ([AllRoutes.GroupManagement]) with an optional group to open it on.
+ * The plain [AllRoutes.GroupManagement] name still reaches it, with no group.
+ */
+private object CampaignsRoute {
+  const val groupIdArgument = "groupId"
+  val route = "${AllRoutes.GroupManagement.name}?$groupIdArgument={$groupIdArgument}"
+
+  /** Opens Campaigns scrolled to the card of [groupId] and marking it. */
+  fun createRoute(groupId: String): String =
+      "${AllRoutes.GroupManagement.name}?$groupIdArgument=${Uri.encode(groupId)}"
+}
+
 /** The first screen for the session found at launch, or null while it is still being checked. */
 internal fun launchRouteFor(session: SessionState): AllRoutes? =
     when (session) {
@@ -257,6 +315,9 @@ internal fun launchRouteFor(session: SessionState): AllRoutes? =
  *
  * Without a [startDestination], the app opens Home for a user still signed in from a previous
  * launch and SignIn otherwise, showing a loading indicator until the session is known.
+ *
+ * @param groupToOpen The group a tapped session reminder asked to open, or null.
+ * @param onGroupOpened Called once [groupToOpen] was handled, opened or dropped.
  */
 @Composable
 fun JDRNexusApp(
@@ -279,6 +340,10 @@ fun JDRNexusApp(
     profileRepository: ProfileRepository? = null,
     soundboardEditViewModelFactory: ViewModelProvider.Factory? = null,
     plannedSessionRepository: PlannedSessionRepository? = null,
+    imageRepository: ImageRepository? = null,
+    recentGroupsRepository: RecentGroupsRepository? = null,
+    groupToOpen: String? = null,
+    onGroupOpened: () -> Unit = {},
 ) {
   val activeAuthViewModel = authViewModel ?: viewModel(factory = AuthViewModel.Factory)
   val activeAuthRepository = authRepository ?: AuthRepositoryFirebase()
@@ -307,6 +372,24 @@ fun JDRNexusApp(
   val activeConnectivityRepository =
       connectivityRepository
           ?: remember(context) { ConnectivityRepositoryProvider.repository(context) }
+  val activeRecentGroupsRepository =
+      recentGroupsRepository
+          ?: remember(context) { RecentGroupsRepositorySharedPreferences(context) }
+  // Factory of the GameManagementViewModel that Home and Campaigns each create when no
+  // gameManagementViewModel is injected.
+  val gameManagementViewModelFactory = viewModelFactory {
+    initializer {
+      GameManagementViewModel(
+          groupRepository = activeGroupRepository,
+          authRepository = activeAuthRepository,
+          connectivityRepository = activeConnectivityRepository,
+          plannedSessionRepository = activePlannedSessionRepository,
+          notificationRepository = NotificationRepositoryProvider.repository,
+          profileRepository = profileRepository ?: ProfileRepositoryProvider.repository,
+          recentGroupsRepository = activeRecentGroupsRepository,
+      )
+    }
+  }
 
   // Create an editFileViewModel to be able to retrieve the file for the edition screens
   val activeEditFileViewModel =
@@ -324,6 +407,10 @@ fun JDRNexusApp(
                   }
           )
   val openProfile = { navigation.navigate(AllRoutes.Profile.name) { launchSingleTop = true } }
+  // Opened by the bell in the top bar of Home and Campaigns.
+  val openNotifications = {
+    navigation.navigate(AllRoutes.Notifications.name) { launchSingleTop = true }
+  }
   val activeNotificationViewModel =
       notificationViewModel
           ?: viewModel<NotificationViewModel>(
@@ -351,13 +438,18 @@ fun JDRNexusApp(
               }
       )
   val openDocument: (JDRFile, String?) -> Unit = { document, groupId ->
-    activeEditFileViewModel.loadFile(document.id, groupId)
     when (document.type) {
-      DocumentType.CHARACTER -> navigation.navigate(AllRoutes.EditChar.name)
-      DocumentType.TEXT -> navigation.navigate(AllRoutes.EditLore.name)
+      DocumentType.CHARACTER -> {
+        activeEditFileViewModel.loadFile(document.id, groupId)
+        navigation.navigate(AllRoutes.EditChar.name)
+      }
+      DocumentType.TEXT -> {
+        activeEditFileViewModel.loadFile(document.id, groupId)
+        navigation.navigate(AllRoutes.EditLore.name)
+      }
+      DocumentType.IMAGE -> navigation.navigate(ImageViewerRoute.createRoute(document.id))
       DocumentType.FOLDER,
-      DocumentType.GROUP_ROOT,
-      DocumentType.IMAGE -> Unit
+      DocumentType.GROUP_ROOT -> Unit
     }
   }
   val openNotification: (Notification) -> Unit = { notification ->
@@ -374,7 +466,16 @@ fun JDRNexusApp(
   // Builds the Files screen's PersonalSpaceViewModel with the app's repositories. viewModel() in
   // the PersoSpace route scopes it to that entry, so a tab reopening Files starts at the root.
   val personalSpaceViewModelFactory = viewModelFactory {
-    initializer { PersonalSpaceViewModel(activeWorkspaceRepository, activeAuthRepository) }
+    initializer {
+      PersonalSpaceViewModel(
+          repository = activeWorkspaceRepository,
+          authRepository = activeAuthRepository,
+          connectivityRepository = activeConnectivityRepository,
+          groupRepository = activeGroupRepository,
+          // Read only here, so that tests passing a personal space ViewModel never build it.
+          imageRepository = imageRepository ?: ImageRepositoryProvider.repository,
+      )
+    }
   }
   // Shared by the group workspace and its search, which reuses the workspace's ViewModel.
   val groupWorkspaceViewModelFactory: (String) -> ViewModelProvider.Factory = { groupId ->
@@ -404,12 +505,28 @@ fun JDRNexusApp(
   // the Log out button included. Keyed on the route too, so the end is
   // handled once the NavHost has a destination, however late this effect starts.
   val sessionEnded by activeAuthViewModel.sessionEnded.collectAsStateWithLifecycle()
-  val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+  val currentEntry = navController.currentBackStackEntryAsState().value
+  val currentRoute = currentEntry?.destination?.route
   LaunchedEffect(sessionEnded, currentRoute) {
     if (sessionEnded && currentRoute != null) {
       navController.showSignInAfterSessionEnded(currentRoute)
       activeAuthViewModel.onSessionEndHandled()
     }
+  }
+
+  // A tapped session reminder opens its group once the NavHost has a screen. Signed out (SignIn or
+  // SignUp shown), the request is dropped: the group is only readable by a signed-in member.
+  // NavigationHelper ignores a navigation until the current screen is RESUMED (done appearing, app
+  // in front), so the request waits for that instead of being cleared unopened.
+  LaunchedEffect(groupToOpen, currentEntry) {
+    val groupId = groupToOpen ?: return@LaunchedEffect
+    val entry = currentEntry ?: return@LaunchedEffect
+    val route = entry.destination.route
+    if (route != AllRoutes.SignIn.name && route != AllRoutes.SignUp.name) {
+      entry.lifecycle.currentStateFlow.first { it == Lifecycle.State.RESUMED }
+      navigation.navigate(GroupWorkspaceRoute.createRoute(groupId)) { launchSingleTop = true }
+    }
+    onGroupOpened()
   }
 
   CompositionLocalProvider(LocalIsOnline provides isOnline) {
@@ -464,8 +581,43 @@ fun JDRNexusApp(
           val onGroupManagementClicked = { navigation.navigate(AllRoutes.GroupManagement.name) }
           val onMapClicked = { navigation.navigate(AllRoutes.Map.name) }
           val notificationState by activeNotificationViewModel.notificationUiState.collectAsState()
+          val homeGameManagementViewModel =
+              gameManagementViewModel ?: viewModel(factory = gameManagementViewModelFactory)
+          val gameManagementState by
+              homeGameManagementViewModel.uiState.collectAsStateWithLifecycle()
+          val nearYouViewModel =
+              viewModel<NearYouViewModel>(
+                  factory = NearYouViewModel.factory(activeConnectivityRepository)
+              )
+          val nearYouState by nearYouViewModel.uiState.collectAsStateWithLifecycle()
           HomeScreen(
               viewModel = activeAuthViewModel,
+              groupLoadState = gameManagementState.loadState,
+              onRetryGroups = homeGameManagementViewModel::loadGroups,
+              upcomingSessions = { landscape ->
+                UpcomingSessionsSection(gameManagementState.toUpcomingSessionsState(), landscape)
+              },
+              nearYou = {
+                NearYouSection(
+                    state = nearYouState,
+                    onLocationPermissionChecked = nearYouViewModel::onLocationPermissionChecked,
+                    onOpenMap = onMapClicked,
+                    onRetry = nearYouViewModel::retry,
+                )
+              },
+              recentGroups = { enabled ->
+                RecentGroupsSection(
+                    groups = gameManagementState.recentGroups,
+                    loadState = gameManagementState.recentGroupsLoadState,
+                    enabled = enabled,
+                    onManage = { groupId ->
+                      navigation.navigate(
+                          route = CampaignsRoute.createRoute(groupId),
+                          onNavigated = { homeGameManagementViewModel.openGroup(groupId) },
+                      )
+                    },
+                )
+              },
               onPersonalSpaceClick = onPersonalSpaceClicked,
               onDiceClick = onDiceClicked,
               onSoundboardClick = { navigation.navigate(AllRoutes.Soundboard.name) },
@@ -474,9 +626,7 @@ fun JDRNexusApp(
               onProfileClick = openProfile,
               unreadNotificationCount = notificationState.unreadCount,
               profilePictureUrl = rememberProfilePictureUrl(activeProfilePictureViewModel),
-              onNotificationsClick = {
-                navigation.navigate(AllRoutes.Notifications.name) { launchSingleTop = true }
-              },
+              onNotificationsClick = openNotifications,
           )
         }
 
@@ -587,29 +737,36 @@ fun JDRNexusApp(
           )
         }
 
-        composable(route = AllRoutes.GroupManagement.name) {
+        composable(
+            route = CampaignsRoute.route,
+            arguments =
+                listOf(
+                    navArgument(CampaignsRoute.groupIdArgument) {
+                      type = NavType.StringType
+                      nullable = true
+                      defaultValue = null
+                    }
+                ),
+        ) { backStackEntry ->
           val activeGameManagementViewModel =
-              gameManagementViewModel
-                  ?: viewModel(
-                      factory =
-                          viewModelFactory {
-                            initializer {
-                              GameManagementViewModel(
-                                  groupRepository = activeGroupRepository,
-                                  authRepository = activeAuthRepository,
-                                  connectivityRepository = activeConnectivityRepository,
-                                  plannedSessionRepository = activePlannedSessionRepository,
-                              )
-                            }
-                          }
-                  )
+              gameManagementViewModel ?: viewModel(factory = gameManagementViewModelFactory)
+          val notificationState by activeNotificationViewModel.notificationUiState.collectAsState()
+          fun openCampaignDestination(groupId: String, route: String) {
+            if (navController.currentBackStackEntry != backStackEntry) return
+            navigation.navigate(
+                route = route,
+                onNavigated = { activeGameManagementViewModel.openGroup(groupId) },
+            ) {
+              launchSingleTop = true
+            }
+          }
+
           GameManagementScreen(
               gameManagementViewModel = activeGameManagementViewModel,
+              focusGroupId = backStackEntry.arguments?.getString(CampaignsRoute.groupIdArgument),
               profilePictureUrl = rememberProfilePictureUrl(activeProfilePictureViewModel),
               onEnterWorkspace = { groupId ->
-                navigation.navigate(GroupWorkspaceRoute.createRoute(groupId)) {
-                  launchSingleTop = true
-                }
+                openCampaignDestination(groupId, GroupWorkspaceRoute.createRoute(groupId))
               },
               onPlay = { groupId, role ->
                 val route =
@@ -617,7 +774,7 @@ fun JDRNexusApp(
                       GroupRole.GAME_MASTER -> GameMasterRoute.createRoute(groupId)
                       GroupRole.PLAYER -> GamePlayerRoute.createRoute(groupId)
                     }
-                navigation.navigate(route) { launchSingleTop = true }
+                openCampaignDestination(groupId, route)
               },
               onManageGroup = { groupId ->
                 navigation.navigate(ManageGroupRoute.createRoute(groupId)) {
@@ -630,6 +787,8 @@ fun JDRNexusApp(
                 }
               },
               onProfileClick = openProfile,
+              unreadNotificationCount = notificationState.unreadCount,
+              onNotificationsClick = openNotifications,
               onTabSelected = navigation::navigateToTab,
           )
         }
@@ -647,6 +806,7 @@ fun JDRNexusApp(
                               activeGroupRepository,
                               activeAuthRepository,
                               profileRepository ?: ProfileRepositoryProvider.repository,
+                              activeConnectivityRepository,
                           )
                         }
                       }
@@ -654,9 +814,7 @@ fun JDRNexusApp(
           GroupManagementScreen(
               viewModel = groupManagementViewModel,
               onBack = { navigation.popBackStack() },
-              onGroupDeleted = {
-                navigation.popBackStack(AllRoutes.GroupManagement.name, inclusive = false)
-              },
+              onGroupDeleted = { navigation.popBackStack(CampaignsRoute.route, inclusive = false) },
               onTabSelected = navigation::navigateToTab,
           )
         }
@@ -701,6 +859,7 @@ fun JDRNexusApp(
                               workspaceRepository = activeWorkspaceRepository,
                               groupRepository = activeGroupRepository,
                               groupId = groupId,
+                              connectivityRepository = activeConnectivityRepository,
                           )
                         }
                       }
@@ -857,11 +1016,10 @@ fun JDRNexusApp(
                               groupRepository = activeGroupRepository,
                               authRepository = activeAuthRepository,
                               plannedSessionRepository = activePlannedSessionRepository,
+                              connectivityRepository = activeConnectivityRepository,
                           )
                   ),
               onTabSelected = navigation::navigateToTab,
-              // No game details screen yet.
-              onViewGameDetails = { showComingSoon(context, "Game details") },
           )
         }
 
@@ -939,6 +1097,30 @@ fun JDRNexusApp(
           )
         }
 
+        composable(route = ImageViewerRoute.route) { backStackEntry ->
+          val fileId =
+              requireNotNull(backStackEntry.arguments?.getString(ImageViewerRoute.fileIdArgument))
+          // Scoped to this entry: the loaded image survives rotation, and back returns to the
+          // folder it was opened from, whose screen keeps its own ViewModel.
+          val imageViewerViewModel: ImageViewerViewModel =
+              viewModel(
+                  factory =
+                      viewModelFactory {
+                        initializer {
+                          ImageViewerViewModel(
+                              fileId = fileId,
+                              imageRepository =
+                                  imageRepository ?: ImageRepositoryProvider.repository,
+                          )
+                        }
+                      }
+              )
+          ImageViewerScreen(
+              viewModel = imageViewerViewModel,
+              onBack = { navigation.popBackStack() },
+          )
+        }
+
         composable(route = AllRoutes.EditChar.name) {
           EditFileCharacter(
               viewModel = activeEditFileViewModel,
@@ -962,7 +1144,12 @@ fun JDRNexusApp(
                   ?: viewModel<ProfileViewModel>(
                       factory =
                           viewModelFactory {
-                            initializer { ProfileViewModel(authRepository = activeAuthRepository) }
+                            initializer {
+                              ProfileViewModel(
+                                  connectivityRepository = activeConnectivityRepository,
+                                  authRepository = activeAuthRepository,
+                              )
+                            }
                           }
                   )
           ProfileScreen(

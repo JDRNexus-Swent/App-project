@@ -8,6 +8,7 @@ import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.TooManyDocumentsException
 import com.github.se.jdrnexus.model.profile.UserProfile
+import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeProfileRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
@@ -16,6 +17,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -42,8 +44,10 @@ class GroupManagementViewModelTest {
   // No member has a saved profile unless a test adds one.
   private val profiles = FakeProfileRepository()
 
-  private fun viewModel(user: AuthUser? = gameMaster) =
-      GroupManagementViewModel(group.id, groups, FakeAuthRepository(user), profiles)
+  private fun viewModel(
+      user: AuthUser? = gameMaster,
+      connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
+  ) = GroupManagementViewModel(group.id, groups, FakeAuthRepository(user), profiles, connectivity)
 
   private fun profile(uid: String, username: String, pictureUrl: String = "") =
       UserProfile(userId = uid, username = username, pictureUrl = pictureUrl)
@@ -233,6 +237,68 @@ class GroupManagementViewModelTest {
   }
 
   @Test
+  fun anOfflineRemovalMakesNoRequestAndReportsTheMissingConnection() = runTest {
+    val viewModel = viewModel(connectivity = FakeConnectivityRepository(isOnline = false))
+    advanceUntilIdle()
+
+    viewModel.removeMember("p1")
+    advanceUntilIdle()
+
+    assertEquals(emptyList<String>(), groups.removed)
+    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
+    assertFalse(viewModel.state.isWorking)
+    assertEquals(listOf("gm", "p1", "p2"), viewModel.state.members.map { it.uid })
+  }
+
+  @Test
+  fun anOfflineDeletionMakesNoRequestAndKeepsTheGroup() = runTest {
+    val viewModel = viewModel(connectivity = FakeConnectivityRepository(isOnline = false))
+    advanceUntilIdle()
+
+    viewModel.deleteGroup()
+    advanceUntilIdle()
+
+    assertEquals(0, groups.deleteCalls)
+    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
+    assertFalse(viewModel.state.isWorking)
+    assertFalse(viewModel.state.isGroupDeleted)
+  }
+
+  @Test
+  fun losingTheConnectionDuringADeletionStopsItInsteadOfWorkingForever() = runTest {
+    val connectivity = FakeConnectivityRepository(isOnline = true)
+    val viewModel = viewModel(connectivity = connectivity)
+    advanceUntilIdle()
+    // Offline, Firestore never answers: the deletion would wait forever.
+    groups.gate = CompletableDeferred()
+    viewModel.deleteGroup()
+    runCurrent()
+    assertTrue(viewModel.state.isWorking)
+
+    connectivity.online.value = false
+    runCurrent()
+
+    assertEquals(1, groups.deleteCalls)
+    assertFalse(viewModel.state.isWorking)
+    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
+    assertFalse(viewModel.state.isGroupDeleted)
+  }
+
+  @Test
+  fun isOnlineFollowsTheConnection() = runTest {
+    val connectivity = FakeConnectivityRepository(isOnline = true)
+    val viewModel = viewModel(connectivity = connectivity)
+    backgroundScope.launch { viewModel.isOnline.collect {} }
+    runCurrent()
+    assertTrue(viewModel.isOnline.value)
+
+    connectivity.online.value = false
+    runCurrent()
+
+    assertFalse(viewModel.isOnline.value)
+  }
+
+  @Test
   fun aGroupDeletedElsewhereIsReportedAsDeleted() = runTest {
     val viewModel = viewModel()
     advanceUntilIdle()
@@ -406,18 +472,147 @@ class GroupManagementViewModelTest {
     assertEquals("Bob the Brave", viewModel.state.members[1].name)
   }
 
+  // ========================================== description
+
+  @Test
+  fun theGameMasterEditsTheDescriptionStartingFromTheCurrentOne() = runTest {
+    groups.group.value = group.copy(description = "Old")
+    val viewModel = viewModel()
+    advanceUntilIdle()
+
+    viewModel.openDescriptionEditor()
+    assertEquals("Old", viewModel.state.descriptionDraft)
+    viewModel.onDescriptionChange("  New  ")
+    viewModel.saveDescription()
+    advanceUntilIdle()
+
+    assertEquals(listOf(group.copy(description = "New")), groups.updated)
+    assertNull(viewModel.state.descriptionDraft)
+    assertFalse(viewModel.state.isWorking)
+    assertNull(viewModel.state.error)
+  }
+
+  @Test
+  fun aFailedSaveKeepsTheDialogAndTheTextThenCancelClearsTheError() = runTest {
+    val viewModel = viewModel()
+    advanceUntilIdle()
+    groups.nextResult = Result.failure(Exception("offline"))
+
+    viewModel.openDescriptionEditor()
+    viewModel.onDescriptionChange("New")
+    viewModel.saveDescription()
+    advanceUntilIdle()
+
+    assertEquals("New", viewModel.state.descriptionDraft)
+    assertEquals(GroupManagementError.EDIT_FAILED, viewModel.state.error)
+    assertFalse(viewModel.state.isWorking)
+
+    viewModel.closeDescriptionEditor()
+
+    assertNull(viewModel.state.descriptionDraft)
+    assertNull(viewModel.state.error)
+  }
+
+  @Test
+  fun whileSavingTheDialogCannotCloseAndASecondSaveIsIgnored() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    groups.gate = gate
+    val viewModel = viewModel()
+    advanceUntilIdle()
+
+    viewModel.openDescriptionEditor()
+    viewModel.onDescriptionChange("New")
+    viewModel.saveDescription()
+    viewModel.saveDescription()
+    runCurrent()
+    viewModel.closeDescriptionEditor()
+
+    assertTrue(viewModel.state.isWorking)
+    assertEquals("New", viewModel.state.descriptionDraft)
+    gate.complete(Unit)
+    advanceUntilIdle()
+
+    assertEquals(1, groups.updated.size)
+    assertNull(viewModel.state.descriptionDraft)
+  }
+
+  @Test
+  fun theDraftStopsAtTheMaximumLength() = runTest {
+    val viewModel = viewModel()
+    advanceUntilIdle()
+
+    viewModel.openDescriptionEditor()
+    viewModel.onDescriptionChange("a".repeat(CampaignGroup.MAX_DESCRIPTION_LENGTH + 1))
+
+    assertEquals("a".repeat(CampaignGroup.MAX_DESCRIPTION_LENGTH), viewModel.state.descriptionDraft)
+  }
+
+  @Test
+  fun theEditorDoesNotOpenWhileARemovalRuns() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    groups.gate = gate
+    val viewModel = viewModel()
+    advanceUntilIdle()
+
+    viewModel.removeMember("p1")
+    runCurrent()
+    viewModel.openDescriptionEditor()
+
+    assertTrue(viewModel.state.isWorking)
+    assertNull(viewModel.state.descriptionDraft)
+    gate.complete(Unit)
+    advanceUntilIdle()
+  }
+
+  @Test
+  fun closingTheEditorKeepsALostConnectionError() = runTest {
+    val connectivity = FakeConnectivityRepository()
+    // Never released: the save hangs, as a Firestore request does offline.
+    groups.gate = CompletableDeferred()
+    val viewModel = viewModel(connectivity = connectivity)
+    advanceUntilIdle()
+    viewModel.openDescriptionEditor()
+    viewModel.saveDescription()
+    runCurrent()
+    connectivity.online.value = false
+    advanceUntilIdle()
+    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
+
+    viewModel.closeDescriptionEditor()
+
+    assertNull(viewModel.state.descriptionDraft)
+    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
+  }
+
+  @Test
+  fun aPlayerCannotEditTheDescription() = runTest {
+    val viewModel = viewModel(AuthUser("p1", null, "Bob"))
+    advanceUntilIdle()
+
+    viewModel.openDescriptionEditor()
+    viewModel.onDescriptionChange("Ours now.")
+    viewModel.saveDescription()
+    advanceUntilIdle()
+
+    assertNull(viewModel.state.descriptionDraft)
+    assertEquals(emptyList<CampaignGroup>(), groups.updated)
+  }
+
   /**
-   * Holds one group in memory and changes it like Firestore does: a removal or a deletion that
-   * succeeds updates [group]. Methods the screen does not use are delegated to the shared fake.
+   * Holds one group in memory and changes it like Firestore does: a removal, a deletion or an
+   * update that succeeds changes [group], and an update, like `GroupRepositoryFirestore`, writes
+   * only the name and description. Methods the screen does not use are delegated to the shared
+   * fake.
    */
   private class FakeGroupRepository(initial: CampaignGroup) :
       GroupRepository by NavigationGroupRepository(initial) {
     val group = MutableStateFlow<CampaignGroup?>(initial)
     val removed = mutableListOf<String>()
+    val updated = mutableListOf<CampaignGroup>()
     var deleteCalls = 0
     var loadError: Exception? = null
     var nextResult: Result<Unit> = Result.success(Unit)
-    /** When set, each removal or deletion waits for it before returning. */
+    /** When set, each removal, deletion or update waits for it before returning. */
     var gate: CompletableDeferred<Unit>? = null
 
     /** How many times the group was subscribed to, each like a new Firestore listener. */
@@ -432,6 +627,14 @@ class GroupManagementViewModelTest {
       removed += userId
       return finish {
         group.value = group.value?.let { it.copy(participantIds = it.participantIds - userId) }
+      }
+    }
+
+    override suspend fun updateGroup(group: CampaignGroup): Result<Unit> {
+      updated += group
+      return finish {
+        this.group.value =
+            this.group.value?.copy(name = group.name, description = group.description)
       }
     }
 

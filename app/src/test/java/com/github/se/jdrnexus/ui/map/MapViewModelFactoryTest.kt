@@ -10,6 +10,7 @@ import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapRepository
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
 import com.github.se.jdrnexus.utils.FakeAuthRepository
+import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
@@ -54,6 +55,7 @@ class MapViewModelFactoryTest {
                 groupRepository = FakeUserGroupsRepository(),
                 authRepository = FakeAuthRepository(),
                 plannedSessionRepository = FakePlannedSessionRepository(),
+                connectivityRepository = FakeConnectivityRepository(),
             )
             .create(MapViewModel::class.java, extras)
 

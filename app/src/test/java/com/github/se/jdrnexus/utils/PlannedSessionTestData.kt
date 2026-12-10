@@ -16,7 +16,6 @@ fun plannedSession(
         placeName = placeName,
         latitude = 46.52,
         longitude = 6.63,
-        gameSystem = "D&D 5e",
         freeSeats = 2,
         showOnMap = false,
     )

@@ -22,7 +22,6 @@ enum class PlanSessionFieldError : PlanSessionError {
   DATE_IN_PAST,
   PLACE_BLANK,
   PLACE_NOT_FOUND,
-  GAME_SYSTEM_BLANK,
   SEATS_MISSING,
 }
 
@@ -45,7 +44,6 @@ enum class PlanSessionRequestError : PlanSessionError {
  * @property date day of the session, picked in the date dialog.
  * @property time start time of the session, picked in the time dialog.
  * @property placeName the place as typed; it is looked up when saving.
- * @property gameSystem the game system as typed.
  * @property freeSeats number of free seats, or null while the field is empty.
  * @property showOnMap whether the session is also listed publicly on the Map.
  * @property openDialog the dialog currently shown, or null.
@@ -60,7 +58,6 @@ data class PlanSessionUiState(
     val date: LocalDate? = null,
     val time: LocalTime? = null,
     val placeName: String = "",
-    val gameSystem: String = "",
     val freeSeats: Int? = null,
     val showOnMap: Boolean = false,
     val openDialog: PlanSessionDialog? = null,
@@ -92,9 +89,6 @@ interface PlanSessionVM {
 
   /** Stores the place as typed. */
   fun onPlaceNameChange(text: String)
-
-  /** Stores the game system as typed. */
-  fun onGameSystemChange(text: String)
 
   /** Keeps the digits of [text] as the number of free seats. */
   fun onFreeSeatsChange(text: String)
