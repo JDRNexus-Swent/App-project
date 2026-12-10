@@ -1,7 +1,10 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.github.se.jdrnexus.model.help
 
 import android.content.Context
+import com.github.se.jdrnexus.model.authentication.AuthRepository
+import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 
 /**
  * Provides the help-seen repository used by the app. [init] gives it the application context at
@@ -21,8 +24,12 @@ object HelpSeenRepositoryProvider {
     instance = null
   }
 
+  /** Builds a help repository scoped to an explicitly injected authentication repository. */
+  internal fun forAuthRepository(authRepository: AuthRepository): HelpSeenRepository =
+      HelpSeenRepositorySharedPreferences(appContext, authRepository)
+
   var repository: HelpSeenRepository
-    get() = instance ?: HelpSeenRepositorySharedPreferences(appContext).also { instance = it }
+    get() = instance ?: forAuthRepository(AuthRepositoryProvider.repository).also { instance = it }
     set(value) {
       instance = value
     }

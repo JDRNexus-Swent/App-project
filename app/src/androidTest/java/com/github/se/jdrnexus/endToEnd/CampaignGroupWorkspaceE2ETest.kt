@@ -52,7 +52,6 @@ class CampaignGroupWorkspaceE2ETest {
   @Before
   fun setUp() {
     FirebaseAuth.getInstance().signOut()
-    markCampaignsHelpSeen()
   }
 
   @After fun cleanUp() = deleteSignedInUserData()
@@ -81,6 +80,8 @@ class CampaignGroupWorkspaceE2ETest {
     composeRule.waitForTag(C.Tag.home_title)
     assertEquals(email, FirebaseAuth.getInstance().currentUser?.email)
     composeRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
+
+    markCampaignsHelpSeen()
 
     // Seed one isolated personal file for the workspace add-file UI to offer.
     val fileId = seedPersonalFile(fileName)

@@ -76,10 +76,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.MapJoinError
-import com.github.se.jdrnexus.model.help.HelpSeenRepositoryProvider
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DialogFrame
 import com.github.se.jdrnexus.ui.components.GameDetailsDialog
@@ -121,23 +119,16 @@ private val LOCATION_PERMISSIONS =
  * needs an Activity result launcher, which a ViewModel cannot hold; its outcome is reported to
  * [MapVM.onLocationPermissionResult].
  *
+ * @param helpViewModel decides when the Map help sheet is shown: by itself on the account's first
+ *   visit, then when the search panel's help button is tapped.
  * @param onTabSelected receives the label of the bottom-bar tab the user pressed.
- * @param helpViewModel decides when the Map help sheet is shown: by itself on the first visit on
- *   this device, then when the search panel's help button is tapped.
  */
 @Composable
 fun MapScreen(
     mapVM: MapVM,
+    helpViewModel: HelpViewModel,
     modifier: Modifier = Modifier,
     onTabSelected: (String) -> Unit = {},
-    helpViewModel: HelpViewModel =
-        viewModel(
-            factory =
-                HelpViewModel.factory(
-                    topic = MAP_HELP_TOPIC,
-                    repository = HelpSeenRepositoryProvider.repository,
-                )
-        ),
 ) {
   val uiState by mapVM.uiState.collectAsState()
   val isOnline by mapVM.isOnline.collectAsState()

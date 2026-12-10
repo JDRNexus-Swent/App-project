@@ -24,6 +24,7 @@ fun Notification.destination(): NotificationDestination? =
     when (type) {
       NotificationType.GROUP_INVITATION -> NotificationDestination.Campaigns
       NotificationType.MEMBERSHIP_CHANGE,
-      NotificationType.CAMPAIGN_UPDATE ->
+      NotificationType.CAMPAIGN_UPDATE,
+      NotificationType.SESSION_REMINDER ->
           groupId?.takeIf(String::isNotBlank)?.let(NotificationDestination::GroupWorkspace)
     }

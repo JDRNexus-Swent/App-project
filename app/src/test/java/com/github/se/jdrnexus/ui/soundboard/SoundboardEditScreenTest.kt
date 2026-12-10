@@ -7,6 +7,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -23,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -74,6 +77,39 @@ class SoundboardEditScreenTest {
           loadState = SoundboardEditLoadState.Ready,
           selectedPlaylistId = "tavern",
           canSave = true,
+      )
+
+  private val rain = AmbienceTrack("Rain", AudioFile("rain", "/a/rain.mp3", 60_000))
+  private val wind = AmbienceTrack("Wind", AudioFile("wind", "/a/wind.mp3", 60_000))
+  private val forest = AmbiencePlaylist("forest", "Forest")
+  private val door =
+      SoundEffect("Door", AudioFile("door", "/a/d.mp3", 1_000), SoundEffectIcon.SPEAKER)
+  private val scream =
+      SoundEffect("Scream", AudioFile("scream", "/a/c.mp3", 1_000), SoundEffectIcon.SKULL)
+
+  /** Three playlists, tracks and effects, so each list has a first, a middle and a last item. */
+  private val threeOfEach =
+      ready.copy(
+          draft =
+              draft.copy(
+                  playlists =
+                      listOf(tavern.copy(tracks = listOf(byTheFire, rain, wind)), dungeon, forest),
+                  effects = listOf(sword, door, scream),
+              )
+      )
+
+  /** The move actions each tab and handle of [threeOfEach] offers while the draft is editable. */
+  private val offeredMoveActions =
+      mapOf(
+          C.Tag.soundboardPlaylist("tavern") to listOf("Move right"),
+          C.Tag.soundboardPlaylist("dungeon") to listOf("Move left", "Move right"),
+          C.Tag.soundboardPlaylist("forest") to listOf("Move left"),
+          C.Tag.soundboardEditTrackDrag("fire") to listOf("Move down"),
+          C.Tag.soundboardEditTrackDrag("rain") to listOf("Move up", "Move down"),
+          C.Tag.soundboardEditTrackDrag("wind") to listOf("Move up"),
+          C.Tag.soundboardEditEffectDrag("sword") to listOf("Move down"),
+          C.Tag.soundboardEditEffectDrag("door") to listOf("Move up", "Move down"),
+          C.Tag.soundboardEditEffectDrag("scream") to listOf("Move up"),
       )
 
   private val picked = Uri.parse("content://picker/audio/1")
@@ -293,6 +329,33 @@ class SoundboardEditScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_playlist_name).performTextReplacement("Inn")
 
     assertEquals(listOf("renamePlaylist(tavern, Inn)"), vm.callsAfterLoad())
+  }
+
+  @Test
+  fun removePlaylistRemovesTheSelectedPlaylist() {
+    val vm = setContent(ready.copy(selectedPlaylistId = "dungeon"))
+
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_remove_playlist).performClick()
+
+    assertEquals(listOf("removePlaylist(dungeon)"), vm.callsAfterLoad())
+  }
+
+  @Test
+  fun removePlaylistNamesTheSelectedPlaylist() {
+    setContent(ready.copy(selectedPlaylistId = "dungeon"))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.soundboard_edit_remove_playlist)
+        .assertContentDescriptionEquals("Remove playlist Dungeon")
+  }
+
+  @Test
+  fun removePlaylistOfABlankPlaylistSaysUnnamedPlaylist() {
+    setContent(ready.copy(draft = draft.copy(playlists = listOf(tavern.copy(name = "")))))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.soundboard_edit_remove_playlist)
+        .assertContentDescriptionEquals("Remove unnamed playlist")
   }
 
   @Test
@@ -544,6 +607,186 @@ class SoundboardEditScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.soundboardEditEffectName("skull")).assertIsNotFocused()
   }
 
+  // ============ Reorder ============
+
+  @Test
+  fun dragHandlesNameTheirRow() {
+    setContent(ready)
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.soundboardEditTrackDrag("fire"))
+        .assertContentDescriptionEquals("Reorder By the Fire")
+    composeTestRule
+        .onNodeWithTag(C.Tag.soundboardEditEffectDrag("sword"))
+        .assertContentDescriptionEquals("Reorder Sword Clash")
+  }
+
+  @Test
+  fun dragHandlesOfBlankRowsSayUnnamedSound() {
+    setContent(
+        ready.copy(
+            draft =
+                draft.copy(
+                    playlists = listOf(tavern.copy(tracks = listOf(byTheFire.copy(name = "")))),
+                    effects = listOf(sword.copy(name = "")),
+                )
+        )
+    )
+
+    listOf(C.Tag.soundboardEditTrackDrag("fire"), C.Tag.soundboardEditEffectDrag("sword")).forEach {
+      composeTestRule.onNodeWithTag(it).assertContentDescriptionEquals("Reorder unnamed sound")
+    }
+  }
+
+  @Test
+  fun onlyItemsWithANeighbourOfferToMoveTowardsIt() {
+    setContent(threeOfEach)
+
+    assertMoveActions(offeredMoveActions)
+  }
+
+  @Test
+  fun moveActionsStayOfferedDuringATrackImport() {
+    composeTestRule.mainClock.autoAdvance = false
+    setContent(threeOfEach.copy(status = SoundboardEditStatus.IMPORTING_TRACK))
+    composeTestRule.mainClock.advanceTimeBy(100)
+
+    assertMoveActions(offeredMoveActions)
+  }
+
+  @Test
+  fun moveActionsStayOfferedDuringAnEffectImport() {
+    composeTestRule.mainClock.autoAdvance = false
+    setContent(threeOfEach.copy(status = SoundboardEditStatus.IMPORTING_EFFECT))
+    composeTestRule.mainClock.advanceTimeBy(100)
+
+    assertMoveActions(offeredMoveActions)
+  }
+
+  @Test
+  fun savingOffersNoMoveAction() {
+    composeTestRule.mainClock.autoAdvance = false
+    setContent(threeOfEach.copy(status = SoundboardEditStatus.SAVING))
+    composeTestRule.mainClock.advanceTimeBy(100)
+
+    assertMoveActions(offeredMoveActions.mapValues { emptyList() })
+  }
+
+  @Test
+  fun discardingOffersNoMoveAction() {
+    setContent(threeOfEach.copy(status = SoundboardEditStatus.DISCARDING))
+
+    assertMoveActions(offeredMoveActions.mapValues { emptyList() })
+  }
+
+  @Test
+  fun playlistMoveActionsMoveTheTabOneStep() {
+    val vm = setContent(threeOfEach)
+
+    performMoveAction(C.Tag.soundboardPlaylist("dungeon"), "Move left")
+    performMoveAction(C.Tag.soundboardPlaylist("dungeon"), "Move right")
+
+    assertEquals(
+        listOf("movePlaylist(dungeon, 0)", "movePlaylist(dungeon, 2)"),
+        vm.callsAfterLoad(),
+    )
+  }
+
+  @Test
+  fun trackMoveActionsMoveTheTrackOneStep() {
+    val vm = setContent(threeOfEach)
+
+    performMoveAction(C.Tag.soundboardEditTrackDrag("rain"), "Move up")
+    performMoveAction(C.Tag.soundboardEditTrackDrag("rain"), "Move down")
+
+    assertEquals(
+        listOf("moveTrack(tavern, rain, 0)", "moveTrack(tavern, rain, 2)"),
+        vm.callsAfterLoad(),
+    )
+  }
+
+  @Test
+  fun effectMoveActionsMoveTheEffectOneStep() {
+    val vm = setContent(threeOfEach)
+
+    performMoveAction(C.Tag.soundboardEditEffectDrag("door"), "Move up")
+    performMoveAction(C.Tag.soundboardEditEffectDrag("door"), "Move down")
+
+    assertEquals(
+        listOf("moveSoundEffect(door, 0)", "moveSoundEffect(door, 2)"),
+        vm.callsAfterLoad(),
+    )
+  }
+
+  @Test
+  fun draggingATrackHandleOneRowDownMovesTheTrack() {
+    val vm = setContent(threeOfEach)
+
+    dragDownOneRow(C.Tag.soundboardEditTrackDrag("fire"), C.Tag.soundboardEditTrackDrag("rain"))
+
+    assertEquals(listOf("moveTrack(tavern, fire, 1)"), vm.callsAfterLoad())
+  }
+
+  @Test
+  fun draggingAnEffectHandleOneRowDownMovesTheEffect() {
+    val vm = setContent(threeOfEach)
+
+    dragDownOneRow(C.Tag.soundboardEditEffectDrag("sword"), C.Tag.soundboardEditEffectDrag("door"))
+
+    assertEquals(listOf("moveSoundEffect(sword, 1)"), vm.callsAfterLoad())
+  }
+
+  @Test
+  fun draggingATrackDuringAnImportMovesTheTrack() {
+    composeTestRule.mainClock.autoAdvance = false
+    val vm = setContent(threeOfEach.copy(status = SoundboardEditStatus.IMPORTING_TRACK))
+    composeTestRule.mainClock.advanceTimeBy(100)
+
+    dragDownOneRow(C.Tag.soundboardEditTrackDrag("fire"), C.Tag.soundboardEditTrackDrag("rain"))
+    composeTestRule.mainClock.advanceTimeBy(1_000)
+
+    assertEquals(listOf("moveTrack(tavern, fire, 1)"), vm.callsAfterLoad())
+  }
+
+  @Test
+  fun longPressDraggingATabOntoTheNextMovesThePlaylist() {
+    val vm = setContent(threeOfEach)
+    val from =
+        composeTestRule.onNodeWithTag(C.Tag.soundboardPlaylist("tavern")).getUnclippedBoundsInRoot()
+    val to =
+        composeTestRule
+            .onNodeWithTag(C.Tag.soundboardPlaylist("dungeon"))
+            .getUnclippedBoundsInRoot()
+
+    composeTestRule.onNodeWithTag(C.Tag.soundboardPlaylist("tavern")).performTouchInput {
+      down(center)
+      advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+      val distance = (to.right - from.right).toPx()
+      repeat(10) { moveBy(Offset(distance / 10, 0f)) }
+      up()
+    }
+    composeTestRule.waitForIdle()
+
+    assertEquals(listOf("movePlaylist(tavern, 1)"), vm.callsAfterLoad())
+  }
+
+  @Test
+  fun draggingWhileDiscardingMovesNothing() {
+    val vm = setContent(threeOfEach.copy(status = SoundboardEditStatus.DISCARDING))
+
+    dragDownOneRow(C.Tag.soundboardEditTrackDrag("fire"), C.Tag.soundboardEditTrackDrag("rain"))
+    dragDownOneRow(C.Tag.soundboardEditEffectDrag("sword"), C.Tag.soundboardEditEffectDrag("door"))
+    composeTestRule.onNodeWithTag(C.Tag.soundboardPlaylist("tavern")).performTouchInput {
+      down(center)
+      advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+      moveBy(Offset(width * 2f, 0f))
+      up()
+    }
+    composeTestRule.waitForIdle()
+
+    assertEquals(emptyList<String>(), vm.callsAfterLoad())
+  }
+
   // ============ Save ============
 
   @Test
@@ -630,6 +873,7 @@ class SoundboardEditScreenTest {
             C.Tag.soundboard_edit_name,
             C.Tag.soundboard_edit_add_playlist,
             C.Tag.soundboard_edit_playlist_name,
+            C.Tag.soundboard_edit_remove_playlist,
             C.Tag.soundboardPlaylist("tavern"),
             C.Tag.soundboardPlaylist("dungeon"),
             C.Tag.soundboardEditTrackName("fire"),
@@ -655,6 +899,41 @@ class SoundboardEditScreenTest {
         )
         .forEach { composeTestRule.onNodeWithTag(it).assertIsNotEnabled() }
     assertDraftControls(enabled = true)
+  }
+
+  /** Checks the labels of the move actions offered by the node of each tag of [expected]. */
+  private fun assertMoveActions(expected: Map<String, List<String>>) {
+    val actual =
+        expected.keys.associateWith { tag ->
+          composeTestRule
+              .onNodeWithTag(tag)
+              .fetchSemanticsNode()
+              .config
+              .getOrElse(SemanticsActions.CustomActions) { emptyList() }
+              .map { it.label }
+        }
+    assertEquals(expected, actual)
+  }
+
+  /** Runs the move action labelled [label] of the node tagged [tag], as TalkBack would. */
+  private fun performMoveAction(tag: String, label: String) {
+    val node = composeTestRule.onNodeWithTag(tag).fetchSemanticsNode()
+    val actions = node.config[SemanticsActions.CustomActions]
+    composeTestRule.runOnIdle { actions.single { it.label == label }.action() }
+  }
+
+  /** Drags the handle tagged [from] down by the distance to the handle tagged [onto], and drops. */
+  private fun dragDownOneRow(from: String, onto: String) {
+    val start = composeTestRule.onNodeWithTag(from).getUnclippedBoundsInRoot()
+    val end = composeTestRule.onNodeWithTag(onto).getUnclippedBoundsInRoot()
+
+    composeTestRule.onNodeWithTag(from).performTouchInput {
+      val distance = (end.top - start.top).toPx()
+      down(center)
+      repeat(10) { moveBy(Offset(0f, distance / 10)) }
+      up()
+    }
+    composeTestRule.waitForIdle()
   }
 
   /** Focuses the selected playlist's name field and puts its cursor at [index]. */
