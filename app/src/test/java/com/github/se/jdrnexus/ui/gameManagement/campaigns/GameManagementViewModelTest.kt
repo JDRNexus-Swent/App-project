@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: OpenAI Codex
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
@@ -11,6 +12,7 @@ import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.InvitationError
 import com.github.se.jdrnexus.model.group.InvitationException
+import com.github.se.jdrnexus.model.group.RecentGroupsRepository
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionError
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
@@ -18,6 +20,7 @@ import com.github.se.jdrnexus.ui.home.UpcomingSessionsState
 import com.github.se.jdrnexus.ui.home.toUpcomingSessionsState
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
+import com.github.se.jdrnexus.utils.FakeRecentGroupsRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.plannedSession
 import java.time.LocalDateTime
@@ -38,6 +41,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -51,8 +55,10 @@ class GameManagementViewModelTest {
       authRepository: AuthRepository,
       connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
       sessions: PlannedSessionRepository = FakePlannedSessionRepository(),
-  ) = GameManagementViewModel(groupRepository, authRepository, connectivity, sessions)
+      recent: RecentGroupsRepository = FakeRecentGroupsRepository(),
+  ) = GameManagementViewModel(groupRepository, authRepository, connectivity, sessions, recent)
 
+  // ===================================
   // ==========================================
   // NEXT SESSIONS
   // ==========================================
@@ -436,6 +442,69 @@ class GameManagementViewModelTest {
   }
 
   @Test
+  fun groupDetailsOpenForAGroupAndClose() = runTest {
+    val user = AuthUser("player-1", null, null)
+    val groups = MutableStateFlow(listOf(CampaignGroup(id = "one", gameMasterId = "gm")))
+    val viewModel = createViewModel(FakeGroupRepository { groups }, FakeAuthRepository(user))
+    advanceUntilIdle()
+
+    viewModel.openGroupDetails("one")
+    assertEquals("one", viewModel.uiState.value.detailsGroupId)
+
+    viewModel.closeGroupDetails()
+    assertNull(viewModel.uiState.value.detailsGroupId)
+  }
+
+  @Test
+  fun groupDetailsStayOpenWhenTheGroupsAreSentAgain() = runTest {
+    val user = AuthUser("player-1", null, null)
+    val groups = MutableStateFlow(listOf(CampaignGroup(id = "one", gameMasterId = "gm")))
+    val viewModel = createViewModel(FakeGroupRepository { groups }, FakeAuthRepository(user))
+    advanceUntilIdle()
+    viewModel.openGroupDetails("one")
+
+    groups.value = listOf(CampaignGroup(id = "one", name = "Renamed", gameMasterId = "gm"))
+    advanceUntilIdle()
+
+    assertEquals("one", viewModel.uiState.value.detailsGroupId)
+  }
+
+  @Test
+  fun groupDetailsCloseWhenTheGroupIsGone() = runTest {
+    val user = AuthUser("player-1", null, null)
+    val groups = MutableStateFlow(listOf(CampaignGroup(id = "one", gameMasterId = "gm")))
+    val viewModel = createViewModel(FakeGroupRepository { groups }, FakeAuthRepository(user))
+    advanceUntilIdle()
+
+    viewModel.openGroupDetails("unknown")
+    assertNull(viewModel.uiState.value.detailsGroupId)
+
+    viewModel.openGroupDetails("one")
+    groups.value = emptyList()
+    advanceUntilIdle()
+
+    assertNull(viewModel.uiState.value.detailsGroupId)
+  }
+
+  @Test
+  fun groupDetailsCloseWhenTheGroupsFailToLoad() = runTest {
+    val user = AuthUser("player-1", null, null)
+    val groups = MutableStateFlow(listOf(CampaignGroup(id = "one", gameMasterId = "gm")))
+    var failure: Exception? = null
+    val repository = FakeGroupRepository { groups.map { failure?.let { throw it } ?: it } }
+    val viewModel = createViewModel(repository, FakeAuthRepository(user))
+    advanceUntilIdle()
+
+    viewModel.openGroupDetails("one")
+    failure = Exception("offline")
+    groups.value = listOf(CampaignGroup(id = "one", name = "Renamed", gameMasterId = "gm"))
+    advanceUntilIdle()
+
+    assertTrue(viewModel.uiState.value.loadState is GroupLoadState.Error)
+    assertNull(viewModel.uiState.value.detailsGroupId)
+  }
+
+  @Test
   fun exposesFailureAndRetryStartsANewSubscription() = runTest {
     val requests = mutableListOf<String>()
     val repository = FakeGroupRepository { uid ->
@@ -610,6 +679,51 @@ class GameManagementViewModelTest {
 
     viewModel.dismissSuccessMessage()
     assertEquals(GroupActionState.Idle, viewModel.uiState.value.createState)
+  }
+
+  @Test
+  fun aTypedDescriptionIsCutToTheMaximumLength() = runTest {
+    val viewModel =
+        createViewModel(FakeGroupRepository { flowOf(emptyList()) }, FakeAuthRepository())
+    advanceUntilIdle()
+
+    viewModel.openCreateDialog()
+    viewModel.onGroupDescriptionChanged("a".repeat(CampaignGroup.MAX_DESCRIPTION_LENGTH + 1))
+
+    assertEquals(
+        "a".repeat(CampaignGroup.MAX_DESCRIPTION_LENGTH),
+        viewModel.uiState.value.groupDescription,
+    )
+  }
+
+  @Test
+  fun createGroupStoresTheTrimmedDescription() = runTest {
+    val repository = FakeGroupRepository { flowOf(emptyList()) }
+    val viewModel = createViewModel(repository, FakeAuthRepository())
+    advanceUntilIdle()
+
+    viewModel.openCreateDialog()
+    viewModel.onGroupDescriptionChanged("  A drowned city.  ")
+    viewModel.onGroupNameChanged("Campaign")
+    viewModel.createGroup()
+    advanceUntilIdle()
+
+    assertEquals("A drowned city.", repository.createdGroups.single().description)
+    assertEquals("", viewModel.uiState.value.groupDescription)
+  }
+
+  @Test
+  fun aCancelledDescriptionIsGoneWhenTheDialogReopens() = runTest {
+    val viewModel =
+        createViewModel(FakeGroupRepository { flowOf(emptyList()) }, FakeAuthRepository())
+    advanceUntilIdle()
+
+    viewModel.openCreateDialog()
+    viewModel.onGroupDescriptionChanged("A drowned city.")
+    viewModel.closeCreateDialog()
+    viewModel.openCreateDialog()
+
+    assertEquals("", viewModel.uiState.value.groupDescription)
   }
 
   @Test

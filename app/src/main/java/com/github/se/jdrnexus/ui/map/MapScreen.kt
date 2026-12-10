@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.GameDetailsDialog
 import com.github.se.jdrnexus.ui.components.OfflineBanner
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
@@ -113,14 +114,12 @@ private val LOCATION_PERMISSIONS =
  * [MapVM.onLocationPermissionResult].
  *
  * @param onTabSelected receives the label of the bottom-bar tab the user pressed.
- * @param onViewGameDetails receives the id of the selected game when the user opens it.
  */
 @Composable
 fun MapScreen(
     mapVM: MapVM,
     modifier: Modifier = Modifier,
     onTabSelected: (String) -> Unit = {},
-    onViewGameDetails: (String) -> Unit = {},
 ) {
   val uiState by mapVM.uiState.collectAsState()
   // Returns at once, without a dialog, when the permission is already granted. A dismissed dialog
@@ -171,7 +170,7 @@ fun MapScreen(
               MapOperation.DEVICE_LOCATION -> requestLocation()
             }
           },
-          onViewGameDetails = onViewGameDetails,
+          onViewGameDetails = { mapVM.onDetailsOpenChange(true) },
           modifier =
               Modifier.align(Alignment.BottomCenter)
                   .fillMaxWidth()
@@ -180,6 +179,26 @@ fun MapScreen(
       )
     }
   }
+
+  uiState.selectedGame
+      ?.takeIf { uiState.isDetailsOpen }
+      ?.let { game ->
+        val distance = game.distanceKm?.let { distanceText(it, uiState.searchedCity) }
+        val placeLine =
+            when {
+              game.placeName.isNotBlank() && distance != null ->
+                  stringResource(R.string.game_details_place_and_distance, game.placeName, distance)
+              game.placeName.isNotBlank() -> game.placeName
+              else -> distance
+            }
+        GameDetailsDialog(
+            title = game.title,
+            description = game.description,
+            placeLine = placeLine,
+            isMember = game.isOwnGroup,
+            onDismiss = { mapVM.onDetailsOpenChange(false) },
+        )
+      }
 }
 
 /** Common look of the panels floating over the map: search bar, status banner and game card. */
@@ -476,7 +495,7 @@ private fun MapBottomOverlay(
     uiState: MapUiState,
     onRequestLocation: () -> Unit,
     onRetry: (MapOperation) -> Unit,
-    onViewGameDetails: (String) -> Unit,
+    onViewGameDetails: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
   val colors = MaterialTheme.colorScheme
@@ -500,11 +519,25 @@ private fun MapBottomOverlay(
       SelectedGameCard(
           game = game,
           searchedCity = uiState.searchedCity,
-          onViewDetails = { onViewGameDetails(game.id) },
+          onViewDetails = onViewGameDetails,
       )
     }
   }
 }
+
+/**
+ * The distance [km] to a game, from the [searchedCity] when there is one, otherwise from the user:
+ * the ViewModel measures distances from the searched city when there is one.
+ */
+@Composable
+private fun distanceText(km: Double, searchedCity: MapCoordinates?): String =
+    if (searchedCity == null) stringResource(R.string.map_distance_from_you, km)
+    else
+        stringResource(
+            R.string.map_distance_from_place,
+            km,
+            searchedCity.label ?: stringResource(R.string.map_searched_city),
+        )
 
 /**
  * Loading indicator and/or status message. Errors and permission denials use the error color, an
@@ -605,18 +638,9 @@ private fun SelectedGameCard(
       )
       GameInfo(Icons.Default.Person, stringResource(R.string.map_game_master, game.gameMasterName))
       game.distanceKm?.let { km ->
-        // The ViewModel measures distances from the searched city when there is one.
-        val distance =
-            if (searchedCity == null) stringResource(R.string.map_distance_from_you, km)
-            else
-                stringResource(
-                    R.string.map_distance_from_place,
-                    km,
-                    searchedCity.label ?: stringResource(R.string.map_searched_city),
-                )
         GameInfo(
             Icons.Default.LocationOn,
-            distance,
+            distanceText(km, searchedCity),
             modifier = Modifier.padding(top = 8.dp).testTag(C.Tag.map_selected_game_distance),
         )
       }

@@ -46,7 +46,6 @@ class PlanSessionViewModelTest {
     onDateChange(SESSION_DAY)
     onTimeChange(SESSION_TIME)
     onPlaceNameChange("Lausanne gare")
-    onGameSystemChange("D&D 5e")
     onFreeSeatsChange("3")
     onShowOnMapChange(true)
   }
@@ -80,7 +79,6 @@ class PlanSessionViewModelTest {
     assertEquals(EXISTING.dateTime.toLocalDate(), state.date)
     assertEquals(EXISTING.dateTime.toLocalTime(), state.time)
     assertEquals(EXISTING.placeName, state.placeName)
-    assertEquals(EXISTING.gameSystem, state.gameSystem)
     assertEquals(EXISTING.freeSeats, state.freeSeats)
     assertEquals(EXISTING.showOnMap, state.showOnMap)
   }
@@ -184,7 +182,6 @@ class PlanSessionViewModelTest {
             placeName = "Lausanne gare",
             latitude = LAUSANNE.latitude,
             longitude = LAUSANNE.longitude,
-            gameSystem = "D&D 5e",
             freeSeats = 3,
             showOnMap = true,
         ),
@@ -230,7 +227,6 @@ class PlanSessionViewModelTest {
             PlanSessionFieldError.DATE_MISSING,
             PlanSessionFieldError.TIME_MISSING,
             PlanSessionFieldError.PLACE_BLANK,
-            PlanSessionFieldError.GAME_SYSTEM_BLANK,
             PlanSessionFieldError.SEATS_MISSING,
         ),
         viewModel.uiState.value.fieldErrors,
@@ -245,7 +241,6 @@ class PlanSessionViewModelTest {
     val viewModel = loadedViewModel()
     viewModel.onDateChange(SESSION_DAY)
     viewModel.onPlaceNameChange("Lausanne gare")
-    viewModel.onGameSystemChange("D&D 5e")
     viewModel.onFreeSeatsChange("3")
 
     viewModel.save()
@@ -511,7 +506,6 @@ class PlanSessionViewModelTest {
             placeName = "Le Barbare, Lausanne",
             latitude = 46.0,
             longitude = 6.0,
-            gameSystem = "Pathfinder 2e",
             freeSeats = 2,
             showOnMap = true,
         )

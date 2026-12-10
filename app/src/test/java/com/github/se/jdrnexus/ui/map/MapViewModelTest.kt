@@ -1,5 +1,6 @@
 // Co-authored-by: OpenAI Codex
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.map
 
 import com.github.se.jdrnexus.model.authentication.AuthRepository
@@ -17,6 +18,7 @@ import com.github.se.jdrnexus.model.plannedSession.PlannedSessionError
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeAuthRepository
 import com.github.se.jdrnexus.utils.FakeMapLocationRepository
+import com.github.se.jdrnexus.utils.FakeMapRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
@@ -95,7 +97,6 @@ class MapViewModelTest {
           placeName = "Le Barbare, Lausanne",
           latitude = 46.0,
           longitude = 6.0,
-          gameSystem = "D&D 5e",
           freeSeats = 0,
           showOnMap = false,
       )
@@ -1309,6 +1310,115 @@ class MapViewModelTest {
     assertFalse(viewModel.uiState.value.isLoading)
   }
 
+  // ==========================================
+  // GAME DETAILS
+  // ==========================================
+
+  /** A ViewModel with the public games "open" (2 seats) and "full" (none) loaded. */
+  private fun TestScope.publicGamesViewModel(): MapViewModel {
+    val repository =
+        FakeMapRepository(games = listOf(game("open", seats = 2), game("full", seats = 0)))
+    val viewModel = createViewModel(repository, FakeMapLocationRepository())
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+    return viewModel
+  }
+
+  @Test
+  fun viewingDetailsOpensThemForTheSelectedGameAndClosingHidesThem() = runTest {
+    val viewModel = publicGamesViewModel()
+
+    viewModel.selectGame("open")
+    viewModel.onDetailsOpenChange(true)
+    assertTrue(viewModel.uiState.value.isDetailsOpen)
+    assertEquals("open", viewModel.uiState.value.selectedGame?.id)
+
+    viewModel.onDetailsOpenChange(false)
+    assertFalse(viewModel.uiState.value.isDetailsOpen)
+    assertEquals("open", viewModel.uiState.value.selectedGame?.id)
+  }
+
+  @Test
+  fun detailsDoNotOpenWithoutASelectedGame() = runTest {
+    val viewModel = publicGamesViewModel()
+
+    viewModel.onDetailsOpenChange(true)
+
+    assertFalse(viewModel.uiState.value.isDetailsOpen)
+  }
+
+  @Test
+  fun detailsCloseWhenTheSelectedGameIsFilteredOut() = runTest {
+    val viewModel = publicGamesViewModel()
+    viewModel.selectGame("full")
+    viewModel.onDetailsOpenChange(true)
+
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
+
+    assertFalse(viewModel.uiState.value.isDetailsOpen)
+  }
+
+  @Test
+  fun detailsStayOpenWhenTheSelectedGameIsStillShown() = runTest {
+    val viewModel = publicGamesViewModel()
+    viewModel.selectGame("open")
+    viewModel.onDetailsOpenChange(true)
+
+    viewModel.onFiltersChange(MapFilters(onlyGamesWithAvailableSeats = true))
+
+    assertTrue(viewModel.uiState.value.isDetailsOpen)
+  }
+
+  @Test
+  fun detailsCloseWhenTheGameIsDeselected() = runTest {
+    val viewModel = publicGamesViewModel()
+    viewModel.selectGame("open")
+    viewModel.onDetailsOpenChange(true)
+
+    viewModel.selectGame(null)
+
+    assertFalse(viewModel.uiState.value.isDetailsOpen)
+  }
+
+  @Test
+  fun aPublicGameCarriesTheListingDescriptionAndPlace() = runTest {
+    val listing = game("public").copy(description = "A drowned city.", placeName = "EPFL")
+    val viewModel = createViewModel(FakeMapRepository(games = listOf(listing)))
+    viewModel.loadNearbyGames()
+    advanceUntilIdle()
+
+    val shown = viewModel.uiState.value.games.single()
+    assertEquals("A drowned city.", shown.description)
+    assertEquals("EPFL", shown.placeName)
+  }
+
+  @Test
+  fun anOwnSessionCarriesItsGroupDescriptionLiveAndItsPlace() = runTest {
+    sessions.saveNextSession(ownSession())
+    val groupsWithDescription =
+        FakeUserGroupsRepository(
+            mapOf(MEMBER.uid to listOf(CampaignGroup(id = OWN_ID, description = "Our tale.")))
+        )
+    val viewModel =
+        createViewModel(
+            sessions = sessions,
+            groups = groupsWithDescription,
+            auth = auth,
+            now = { NOW },
+        )
+    runCurrent()
+    val own = viewModel.uiState.value.games.single()
+    assertEquals("Our tale.", own.description)
+    assertEquals("Le Barbare, Lausanne", own.placeName)
+
+    // Same group ids: only the description changes, so the sessions are not read again.
+    groupsWithDescription.groupsOf.value =
+        mapOf(MEMBER.uid to listOf(CampaignGroup(id = OWN_ID, description = "A new chapter.")))
+    runCurrent()
+
+    assertEquals("A new chapter.", viewModel.uiState.value.games.single().description)
+  }
+
   /**
    * Grants the location permission while the device location request throws [failure], and checks
    * that the screen gets a retryable device location error with [expected].
@@ -1347,20 +1457,6 @@ class MapViewModelTest {
           dateTime = dateTime,
           availableSeats = seats,
       )
-
-  private class FakeMapRepository(
-      private val games: List<MapGame> = emptyList(),
-      var failure: Exception? = null,
-      var response: CompletableDeferred<List<MapGame>>? = null,
-  ) : MapRepository {
-    val requestedLocations = mutableListOf<MapLocation?>()
-
-    override suspend fun loadGamesNear(location: MapLocation?): List<MapGame> {
-      requestedLocations += location
-      failure?.let { throw it }
-      return response?.await() ?: games
-    }
-  }
 
   private fun MapLocation.toUi() = MapCoordinates(latitude, longitude, label)
 

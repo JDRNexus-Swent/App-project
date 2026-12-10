@@ -17,6 +17,7 @@ import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.InvitationCodes
 import com.github.se.jdrnexus.model.group.InvitationError
 import com.github.se.jdrnexus.model.group.InvitationException
+import com.github.se.jdrnexus.model.group.RecentGroupsRepository
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
@@ -35,6 +36,9 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** How many groups [GameManagementUiState.recentGroups] lists. */
+const val RECENT_GROUPS_SHOWN = 3
 
 /** The current user's permission level within one campaign group. */
 enum class GroupRole {
@@ -130,14 +134,14 @@ sealed interface GroupLoadState {
 }
 
 /**
- * Read-only state consumed by the group-management screen.
+ * Read-only state for Campaigns and Home.
  *
- * The screen can collect [GameManagementViewModel.uiState] and render [loadState] alongside the
- * [groups] list. Each row includes its [UserGroup.role]. [inviteCodeGroupId] is the group the last
- * invite request was made for, or null if none was made. [inviteCode] and [invitationState]
- * describe that group's request. [inviteCode] is null until a code has loaded for that group, and a
- * failed load leaves it null; a failed regeneration keeps the old code. The screen shows them only
- * in that group's invite dialog.
+ * Campaigns renders [loadState] and [groups]. Home uses [recentGroupsLoadState] and [recentGroups]
+ * for the Recent groups section. Each group includes the current user's role. [inviteCodeGroupId]
+ * is the group the last invite request was made for, or null if none was made. [inviteCode] and
+ * [invitationState] describe that group's request. [inviteCode] is null until a code has loaded for
+ * that group, and a failed load leaves it null; a failed regeneration keeps the old code. The
+ * screen shows them only in that group's invite dialog.
  */
 data class GameManagementUiState(
     val groups: List<UserGroup> = emptyList(),
@@ -149,8 +153,14 @@ data class GameManagementUiState(
     val joinState: JoinState = JoinState.Idle,
     val isCreateDialogOpen: Boolean = false,
     val groupName: String = "",
+    /** The description typed in the create-group dialog. */
+    val groupDescription: String = "",
+    /** The group whose details popup is open, or null when it is closed. */
+    val detailsGroupId: String? = null,
     /** Each group's next session, by group id; a group without one is absent. */
     val nextSessions: Map<String, PlannedSession> = emptyMap(),
+    /** Ids of the groups the user opened, newest first; null until the repository answered. */
+    val recentGroupIds: List<String>? = null,
     /**
      * Whether [nextSessions] has been filled since the groups were last requested, even by an empty
      * list. False while the groups are loading or their sessions have not answered yet, so a screen
@@ -160,6 +170,25 @@ data class GameManagementUiState(
     /** Whether the session listener ended with an error for the current groups. */
     val nextSessionsFailed: Boolean = false,
 ) {
+  /**
+   * The groups Home lists as recent, at most [RECENT_GROUPS_SHOWN]: the groups of [recentGroupIds]
+   * the user is still in, newest first, then the other groups in [groups] order. Empty until
+   * [recentGroupIds] is known, so the list never shows in one order and then in another.
+   */
+  val recentGroups: List<UserGroup>
+    get() {
+      val opened = recentGroupIds ?: return emptyList()
+      val byId = groups.associateBy { it.group.id }
+      val openedGroups = opened.mapNotNull(byId::get)
+      return (openedGroups + (groups - openedGroups.toSet())).take(RECENT_GROUPS_SHOWN)
+    }
+
+  /** Waits for saved openings before Home can display groups in their final order. */
+  val recentGroupsLoadState: GroupLoadState
+    get() =
+        if (loadState == GroupLoadState.Success && recentGroupIds == null) GroupLoadState.Loading
+        else loadState
+
   /** Compatibility state consumed by the Game Management screen. */
   val isCreatingGroup: Boolean
     get() = createState == GroupActionState.Loading
@@ -192,12 +221,14 @@ data class GameManagementUiState(
  * @param authRepository Provides the current signed-in user and account changes.
  * @param connectivityRepository Tells whether the device is online.
  * @param plannedSessionRepository Provides the next session of each of the user's groups.
+ * @param recentGroupsRepository Remembers which groups the user opened, for the recent groups.
  */
 class GameManagementViewModel(
     private val groupRepository: GroupRepository,
     private val authRepository: AuthRepository,
     private val connectivityRepository: ConnectivityRepository,
     private val plannedSessionRepository: PlannedSessionRepository,
+    private val recentGroupsRepository: RecentGroupsRepository,
 ) : ViewModel(), GroupInvitationVM {
 
   private val _uiState = MutableStateFlow(GameManagementUiState())
@@ -211,6 +242,9 @@ class GameManagementViewModel(
 
   /** The one active group subscription; canceled when the user changes, signs out, or retries. */
   private var groupsJob: Job? = null
+
+  /** Observes the current account's recent IDs. A group-load retry keeps this subscription. */
+  private var recentJob: Job? = null
 
   private var createJob: Job? = null
 
@@ -239,12 +273,16 @@ class GameManagementViewModel(
             cancelActions()
             groupsJob?.cancel()
             groupsJob = null
+            recentJob?.cancel()
+            recentJob = null
             currentUserId = null
             _uiState.value = GameManagementUiState(loadState = GroupLoadState.Error)
           }
           .collect { userId ->
             cancelActions()
             currentUserId = userId
+            recentJob?.cancel()
+            recentJob = null
             _uiState.value = GameManagementUiState()
             if (userId == null) {
               groupsJob?.cancel()
@@ -252,6 +290,7 @@ class GameManagementViewModel(
               _uiState.value = GameManagementUiState(loadState = GroupLoadState.SignedOut)
             } else {
               observeGroups(userId)
+              observeRecentGroups(userId)
             }
           }
     }
@@ -271,12 +310,35 @@ class GameManagementViewModel(
     }
   }
 
+  /**
+   * Records an opening for the current account. Home ranks the group first while the user is still
+   * a member. Calls while signed out are ignored.
+   */
+  fun openGroup(groupId: String) {
+    val userId = currentUserId ?: return
+    viewModelScope.launch { recentGroupsRepository.open(userId, groupId) }
+  }
+
+  /**
+   * Keeps [GameManagementUiState.recentGroupIds] in step with the groups [userId] opened. When the
+   * repository cannot be read the ids are empty, so the groups still show, in list order.
+   */
+  private fun observeRecentGroups(userId: String) {
+    recentJob = viewModelScope.launch {
+      recentGroupsRepository
+          .observe(userId)
+          .catch { emit(emptyList()) }
+          .collect { ids -> _uiState.update { it.copy(recentGroupIds = ids) } }
+    }
+  }
+
   /** Opens a fresh create-group dialog and clears the previous result. */
   fun openCreateDialog() {
     _uiState.update {
       it.copy(
           isCreateDialogOpen = true,
           groupName = "",
+          groupDescription = "",
           createState = GroupActionState.Idle,
       )
     }
@@ -294,10 +356,28 @@ class GameManagementViewModel(
     }
   }
 
+  /** Updates the dialog description, cut to [CampaignGroup.MAX_DESCRIPTION_LENGTH]. */
+  fun onGroupDescriptionChanged(text: String) {
+    _uiState.update { it.copy(groupDescription = text.take(CampaignGroup.MAX_DESCRIPTION_LENGTH)) }
+  }
+
   /** Closes the dialog unless a group creation request is still in progress. */
   fun closeCreateDialog() {
     if (_uiState.value.isCreatingGroup) return
-    _uiState.update { it.copy(isCreateDialogOpen = false, groupName = "") }
+    _uiState.update { it.copy(isCreateDialogOpen = false, groupName = "", groupDescription = "") }
+  }
+
+  /** Opens the details popup of the group [groupId]; ignored when it is not one of the user's. */
+  fun openGroupDetails(groupId: String) {
+    _uiState.update { state ->
+      if (state.groups.any { it.group.id == groupId }) state.copy(detailsGroupId = groupId)
+      else state
+    }
+  }
+
+  /** Closes the group details popup. */
+  fun closeGroupDetails() {
+    _uiState.update { it.copy(detailsGroupId = null) }
   }
 
   /** Hides the created-group banner. */
@@ -329,7 +409,14 @@ class GameManagementViewModel(
         groupRepository.getUserGroups(userId).collect { groups ->
           currentCoroutineContext().ensureActive()
           val groupState = groups.toUiState(userId)
-          _uiState.update { it.copy(groups = groupState.groups, loadState = groupState.loadState) }
+          _uiState.update {
+            it.copy(
+                groups = groupState.groups,
+                loadState = groupState.loadState,
+                // The details popup closes when its group is gone (deleted, or the user left it).
+                detailsGroupId = it.detailsGroupId?.takeIf { id -> groups.any { g -> g.id == id } },
+            )
+          }
           groupIds.value = groups.map { it.id }
         }
       } catch (cancellation: CancellationException) {
@@ -337,7 +424,9 @@ class GameManagementViewModel(
       } catch (e: Exception) {
         currentCoroutineContext().ensureActive()
         Log.e("GameManagementViewModel", "Failed to load groups", e)
-        _uiState.update { it.copy(groups = emptyList(), loadState = GroupLoadState.Error) }
+        _uiState.update {
+          it.copy(groups = emptyList(), loadState = GroupLoadState.Error, detailsGroupId = null)
+        }
         groupIds.value = emptyList()
       }
     }
@@ -397,6 +486,7 @@ class GameManagementViewModel(
     if (_uiState.value.createState == GroupActionState.Loading) return
     val userId = currentUserId
     val cleanName = name.trim()
+    val description = _uiState.value.groupDescription.trim()
     val error =
         when {
           userId == null -> CreateGroupError.NOT_SIGNED_IN
@@ -418,6 +508,7 @@ class GameManagementViewModel(
                   CampaignGroup(
                       id = newGroupId,
                       name = cleanName,
+                      description = description,
                       gameMasterId = requireNotNull(userId),
                       participantIds = listOf(userId),
                   )
@@ -430,6 +521,7 @@ class GameManagementViewModel(
               createState = GroupActionState.Success(group.id, group.name),
               isCreateDialogOpen = false,
               groupName = "",
+              groupDescription = "",
           )
         }
       } catch (cancellation: CancellationException) {

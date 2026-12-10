@@ -4,6 +4,10 @@ package com.github.se.jdrnexus.model.group
 
 import android.util.Log
 import com.github.se.jdrnexus.model.firestore.safeFirestoreRequest
+import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.DESCRIPTION_FIELD
+import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.MAP_SESSIONS_COLLECTION
+import com.github.se.jdrnexus.model.map.MapRepositoryFirestore.Companion.TITLE_FIELD
+import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.MAX_BATCH_WRITES
@@ -72,11 +76,28 @@ class GroupRepositoryFirestore(private val firestore: FirebaseFirestore) : Group
   }
 
   override suspend fun updateGroup(group: CampaignGroup): Result<Unit> = safeFirestoreRequest {
-    // The root folder shows the group's name, so both are updated in the same batch.
-    val batch = firestore.batch()
-    batch.update(groupsCollection.document(group.id), group.toMap())
-    batch.update(documentsCollection.document(group.id), mapOf("name" to group.name))
-    batch.commit().await()
+    val groupRef = groupsCollection.document(group.id)
+    val listingRef = firestore.collection(MAP_SESSIONS_COLLECTION).document(group.id)
+    // The root folder and the map listing show the group's name (and the listing its description),
+    // so all are written together. The listing is read in the transaction: a session saved
+    // meanwhile makes Firestore run it again, so the listing never keeps an old name/description.
+    firestore
+        .runTransaction { transaction ->
+          val listing = transaction.get(listingRef)
+          transaction.update(groupRef, group.toMap())
+          transaction.update(documentsCollection.document(group.id), mapOf("name" to group.name))
+          if (listing.exists()) {
+            transaction.update(
+                listingRef,
+                mapOf(
+                    TITLE_FIELD to group.name.take(PlannedSession.MAX_TEXT_LENGTH),
+                    DESCRIPTION_FIELD to
+                        group.description.take(PlannedSession.MAX_DESCRIPTION_LENGTH),
+                ),
+            )
+          }
+        }
+        .await()
   }
 
   override suspend fun deleteGroup(groupId: String): Result<Unit> = safeFirestoreRequest {

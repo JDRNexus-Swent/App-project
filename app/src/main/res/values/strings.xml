@@ -167,10 +167,6 @@
     <string name="workspace_show_description">Show %1$s</string>
     <string name="workspace_hide_description">Hide %1$s</string>
     <string name="workspace_open_description">Open %1$s</string>
-    <string name="workspace_back_description">Go back</string>
-    <string name="workspace_groups">Groups</string>
-    <string name="workspace_breadcrumb">%1$s%2$s</string>
-    <string name="workspace_breadcrumb_separator">"  ›  "</string>
     <plurals name="workspace_item_count">
         <item quantity="one">%1$d item · Shared group workspace</item>
         <item quantity="other">%1$d items · Shared group workspace</item>
@@ -235,6 +231,11 @@
     <string name="invite_action">Invite</string>
     <string name="join_group_action">Join a group</string>
     <string name="dialog_close">Close</string>
+    <string name="game_details_about">About the adventure</string>
+    <string name="game_details_no_description">The Game Master hasn\'t written a description yet.</string>
+    <string name="game_details_member">You\'re a member of this group.</string>
+    <string name="game_details_place_and_distance">%1$s · %2$s</string>
+    <string name="campaign_group_details">Group details</string>
     <string name="invitation_cancel">Cancel</string>
     <string name="invite_dialog_title">Invite players</string>
     <string name="invite_dialog_subtitle">Share this code with the players of %1$s.</string>
@@ -302,7 +303,6 @@
     <string name="campaign_help_workspace_title">Workspace and play</string>
     <string name="campaign_help_workspace_body">\"Enter workspace\" opens the group\'s shared files: your personal files (Files tab) stay private until you share them, and a hidden file is seen only by its owner and the GameMaster. \"Play\" opens the game: the session screen for the GameMaster, their character for players.</string>
     <string name="campaign_help_example_name">The Sunken Crown</string>
-    <string name="campaign_help_example_system">Fantasy campaign</string>
     <string name="image_type">IMAGE</string>
     <string name="image_default_name">Image</string>
     <string name="image_action">Image</string>
@@ -337,7 +337,6 @@
     <string name="plan_session_date_label">Date</string>
     <string name="plan_session_time_label">Time</string>
     <string name="plan_session_place_label">Place (address or city)</string>
-    <string name="plan_session_game_system_label">Game system</string>
     <string name="plan_session_seats_label">Free seats</string>
     <string name="plan_session_show_on_map">Show on the map</string>
     <string name="plan_session_show_on_map_hint">Every signed-in user can see this session on the Map.</string>
@@ -355,7 +354,6 @@
     <string name="plan_session_error_date_in_past">The session must start in the future.</string>
     <string name="plan_session_error_place_blank">Enter a place.</string>
     <string name="plan_session_error_place_not_found">This place could not be found.</string>
-    <string name="plan_session_error_game_system_blank">Enter a game system.</string>
     <string name="plan_session_error_seats_missing">Enter the number of free seats.</string>
     <string name="plan_session_error_load_failed">Couldn\'t load the session.</string>
     <string name="plan_session_error_place_search_failed">Couldn\'t search for this place. Check your connection.</string>
@@ -384,6 +382,13 @@
     <string name="group_management_delete_failed">Couldn\'t delete the group. Try again.</string>
     <string name="group_management_needs_connection">The connection was lost. Try again.</string>
     <string name="group_management_too_many_documents">Too many shared documents to update at once. Remove some of them from the group, then try again. Nothing was changed.</string>
+    <string name="group_management_edit_description">Edit description</string>
+    <string name="group_management_save">Save</string>
+    <string name="create_group_description_title">Description · Optional</string>
+    <string name="create_group_description_placeholder">What is your campaign about?</string>
+    <string name="group_description_label">Description</string>
+    <string name="group_description_counter">%1$d/%2$d</string>
+    <string name="group_management_edit_failed">Couldn\'t save the description. Try again.</string>
 
     <!-- Soundboard screen -->
     <string name="soundboard_title">Soundboard</string>
@@ -467,6 +472,8 @@
     <string name="home_section_upcoming">Upcoming sessions</string>
     <string name="home_section_near_you">Near you</string>
     <string name="home_section_recent">Recent groups</string>
+    <string name="home_recent_manage">Manage</string>
+    <string name="home_recent_loading">Loading your groups…</string>
     <string name="home_dice">Dice</string>
     <string name="home_soundboard">Soundboard</string>
     <string name="home_no_group_title">You\'re not in any group yet</string>
@@ -478,4 +485,11 @@
     <string name="home_upcoming_loading">Loading your sessions…</string>
     <string name="home_upcoming_empty">No session planned</string>
     <string name="home_upcoming_error">Couldn\'t load upcoming sessions</string>
+    <string name="near_you_location_off">Allow location access to see nearby adventures.</string>
+    <string name="near_you_open_map">Open the Map</string>
+    <string name="near_you_empty">No adventures within 5 km</string>
+    <string name="near_you_offline">Connect to see nearby adventures.</string>
+    <string name="near_you_error_location">Couldn\'t get your location</string>
+    <string name="near_you_error_load">Couldn\'t load adventures near you</string>
+    <string name="near_you_retry">Retry</string>
 </resources>
