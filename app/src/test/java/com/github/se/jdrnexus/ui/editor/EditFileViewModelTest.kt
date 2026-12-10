@@ -258,6 +258,7 @@ class EditFileViewModelTest {
                   it.updateCharacterActionDescription("sword_attack", "A precise cut")
                 },
             "removeCharacterAction" to { it.removeCharacterAction("sword_attack") },
+            "saveJDRfile" to { it.saveJDRfile() },
         )
 
     edits.forEach { (name, edit) -> assertEditIgnoredWhenReadOnly(name, file, edit) }
@@ -287,6 +288,7 @@ class EditFileViewModelTest {
                   it.updateLoreSectionDescription("history", "A distant past.")
                 },
             "removeLoreSection" to { it.removeLoreSection("history") },
+            "saveJDRfile" to { it.saveJDRfile() },
         )
 
     edits.forEach { (name, edit) -> assertEditIgnoredWhenReadOnly(name, file, edit) }
