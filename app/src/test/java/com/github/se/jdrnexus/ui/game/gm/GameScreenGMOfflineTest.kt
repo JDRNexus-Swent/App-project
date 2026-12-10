@@ -18,15 +18,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
-import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.sheet.CharacterFile
 import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
-import com.github.se.jdrnexus.utils.FakeConnectivityRepository
-import com.github.se.jdrnexus.utils.FakeGameSessionRepository
-import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
-import com.github.se.jdrnexus.utils.NavigationGroupRepository
+import com.github.se.jdrnexus.utils.emptyGroupGmViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -177,14 +173,7 @@ class GameScreenGMOfflineTest {
 
   @Test
   fun theScreenTakesTheConnectionFromItsViewModel() {
-    val viewModel =
-        GameViewModelGMViewModel(
-            FakeGameSessionRepository(),
-            GroupFilesWorkspaceRepository(),
-            NavigationGroupRepository(CampaignGroup(id = "group-1", gameMasterId = "gm")),
-            "group-1",
-            FakeConnectivityRepository(isOnline = false),
-        )
+    val viewModel = emptyGroupGmViewModel(isOnline = false)
     composeTestRule.setContent {
       SampleAppTheme(darkTheme = false) { GameScreenGM(viewModel = viewModel) }
     }

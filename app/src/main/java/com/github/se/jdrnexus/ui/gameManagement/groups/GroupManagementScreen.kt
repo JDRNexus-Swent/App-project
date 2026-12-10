@@ -58,6 +58,7 @@ import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.RoleBadge
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementFieldColors
 
 /**
  * Shows the members of a campaign group and, for its Game Master, the buttons that remove a player
