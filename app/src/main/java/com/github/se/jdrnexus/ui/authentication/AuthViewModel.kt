@@ -40,8 +40,10 @@ import kotlinx.coroutines.launch
  * @property password text in the password field.
  * @property username text in the sign-up username field.
  * @property emailError why the email field is invalid, or `null` when there is nothing to show.
- * @property passwordError why the password field is invalid, or `null` when there is nothing to show.
- * @property usernameError why the username field is invalid, or `null` when there is nothing to show.
+ * @property passwordError why the password field is invalid, or `null` when there is nothing to
+ *   show.
+ * @property usernameError why the username field is invalid, or `null` when there is nothing to
+ *   show.
  * @property status state of the last authentication request.
  */
 data class AuthUiState(
@@ -91,9 +93,9 @@ sealed interface SessionState {
 
 /**
  * Validates the sign-in and sign-up forms and runs email, Google and sign-out requests. Errors are
- * exposed as [AuthError] values, in [AuthStatus.Error] and the field errors of
- * [AuthUiState]. It also reports the session found at launch ([launchSession]) and when a signed-in
- * session ends ([sessionEnded]).
+ * exposed as [AuthError] values, in [AuthStatus.Error] and the field errors of [AuthUiState]. It
+ * also reports the session found at launch ([launchSession]) and when a signed-in session ends
+ * ([sessionEnded]).
  *
  * @param repository Authenticates the user.
  * @param workspaceRepository Tells, before signing out, whether changes made offline have not
@@ -309,8 +311,9 @@ class AuthViewModel(
         try {
           when (val result = repository.signOut()) {
             is AuthResult.Success -> AuthStatus.Idle
-            is AuthResult.Failure -> AuthStatus.Error(AuthError.UNKNOWN)
-            is AuthResult.AccountCreatedNeedsRecovery -> AuthStatus.Error(AuthError.UNKNOWN)
+            is AuthResult.Failure -> AuthStatus.Error(result.error)
+            is AuthResult.AccountCreatedNeedsRecovery ->
+                AuthStatus.Error(AuthError.ACCOUNT_NEEDS_RECOVERY)
           }
         } catch (cancellation: CancellationException) {
           setStatus(AuthStatus.Idle)
@@ -371,23 +374,23 @@ class AuthViewModel(
             setStatus(authenticateRequest { repository.signInWithGoogle(googleCredential.idToken) })
           }
         } else {
-          setStatus(AuthStatus.Error(AuthError.UNKNOWN))
+          setStatus(AuthStatus.Error(AuthError.UNSUPPORTED_GOOGLE_CREDENTIAL))
         }
       } catch (e: GetCredentialCancellationException) {
         // Closing the Google picker is not an authentication failure.
         setStatus(AuthStatus.Idle)
         Log.d("AuthViewModel", "Google sign-in cancelled", e)
       } catch (e: NoCredentialException) {
-        setStatus(AuthStatus.Error(AuthError.UNKNOWN))
+        setStatus(AuthStatus.Error(AuthError.NO_GOOGLE_ACCOUNT))
         Log.e("AuthViewModel", "No Google credential available", e)
       } catch (e: GetCredentialException) {
-        setStatus(AuthStatus.Error(AuthError.UNKNOWN))
+        setStatus(AuthStatus.Error(AuthError.GOOGLE_SIGN_IN_UNAVAILABLE))
         Log.e("AuthViewModel", "Credential Manager error", e)
       } catch (e: CancellationException) {
         setStatus(AuthStatus.Idle)
         throw e
       } catch (e: Exception) {
-        setStatus(AuthStatus.Error(AuthError.UNKNOWN))
+        setStatus(AuthStatus.Error(AuthError.GOOGLE_SIGN_IN_FAILED))
         Log.e("AuthViewModel", "Unexpected Google sign-in error", e)
       }
     }
@@ -425,8 +428,9 @@ class AuthViewModel(
       try {
         when (val result = request()) {
           is AuthResult.Success -> AuthStatus.Success(result.value)
-          is AuthResult.Failure -> AuthStatus.Error(AuthError.UNKNOWN)
-          is AuthResult.AccountCreatedNeedsRecovery -> AuthStatus.Error(AuthError.UNKNOWN)
+          is AuthResult.Failure -> AuthStatus.Error(result.error)
+          is AuthResult.AccountCreatedNeedsRecovery ->
+              AuthStatus.Error(AuthError.ACCOUNT_NEEDS_RECOVERY)
         }
       } catch (cancellation: CancellationException) {
         throw cancellation
@@ -442,9 +446,17 @@ class AuthViewModel(
       _uiState.value.status.let { it is AuthStatus.Loading || it is AuthStatus.Success }
 
   private fun validate(form: AuthUiState, isSignUp: Boolean): AuthError? {
-    val emailError: AuthError? = null
-    val passwordError: AuthError? = null
-    val usernameError: AuthError? = null
+    val emailError = if (!isValidEmail(form.email)) AuthError.INVALID_EMAIL else null
+    // The length rule is a sign-up policy. On sign-in, any non-empty password goes to the
+    // repository, which reports a wrong one as AuthError.INVALID_CREDENTIALS.
+    val passwordError =
+        when {
+          isSignUp && form.password.length < MIN_PASSWORD_LENGTH -> AuthError.PASSWORD_TOO_SHORT
+          !isSignUp && form.password.isEmpty() -> AuthError.EMPTY_PASSWORD
+          else -> null
+        }
+    val usernameError =
+        if (isSignUp && form.username.isBlank()) AuthError.INVALID_USERNAME else null
 
     _uiState.update {
       it.copy(
