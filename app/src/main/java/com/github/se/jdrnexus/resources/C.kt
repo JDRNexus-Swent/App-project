@@ -378,6 +378,7 @@ object C {
     const val workspace_edit_item_progress = "edit_item_progress"
     const val workspace_edit_item_cancel = "edit_item_cancel"
     const val workspace_remove_item_dialog = "remove_item_dialog"
+    const val workspace_remove_item_message = "remove_item_message"
     const val workspace_remove_item_confirm = "remove_item_confirm"
     const val workspace_remove_item_progress = "remove_item_progress"
     const val workspace_remove_item_cancel = "remove_item_cancel"
