@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -163,7 +165,9 @@ fun MapScreen(
       topBar = { OfflineBanner(Modifier.statusBarsPadding()) },
       bottomBar = { ScreenBottomBar(selectedTab = MAP_TAB, onTabSelected = onTabSelected) },
   ) { innerPadding ->
-    Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+    // enableEdgeToEdge() keeps the window from resizing for the keyboard. Consuming the bars'
+    // padding lets the bottom overlay's imePadding add only the keyboard part above them.
+    Box(modifier = Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
       MapLayer(
           uiState = uiState,
           onSelectGame = mapVM::selectGame,
@@ -195,6 +199,9 @@ fun MapScreen(
           modifier =
               Modifier.align(Alignment.BottomCenter)
                   .fillMaxWidth()
+                  // Keeps the status and game card above the keyboard. Measured after it, so the
+                  // map's bottom padding (logo and camera centre) ignores the keyboard.
+                  .imePadding()
                   .onSizeChanged { bottomOverlayHeight = with(density) { it.height.toDp() } }
                   .padding(OverlayInset),
       )
