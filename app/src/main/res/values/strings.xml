@@ -323,8 +323,8 @@
     <string name="notifications_just_now">Just now</string>
     <!-- Session reminders: the phone notification shown before a group's next session -->
     <string name="session_reminder_channel_name">Session reminders</string>
-    <string name="session_reminder_channel_description">A reminder one hour before your group\'s next session.</string>
-    <string name="session_reminder_title">Session in one hour</string>
+    <string name="session_reminder_channel_description">A reminder shortly before your group\'s next session.</string>
+    <string name="session_reminder_title">Session reminder</string>
     <string name="session_reminder_text">%1$s starts at %2$s, at %3$s.</string>
     <string name="session_reminder_unnamed_group">Your group</string>
     <!-- Help sheet, shared by every screen with a help -->
