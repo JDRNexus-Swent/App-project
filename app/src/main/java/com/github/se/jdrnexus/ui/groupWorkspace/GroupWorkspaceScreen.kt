@@ -89,7 +89,6 @@ import com.github.se.jdrnexus.ui.image.ImageUploadErrorEffect
 import com.github.se.jdrnexus.ui.image.ImageUploadProgress
 import com.github.se.jdrnexus.ui.image.LeaveWhileUploadingDialog
 import com.github.se.jdrnexus.ui.image.rememberImageFilePicker
-import kotlin.collections.emptyList
 import kotlinx.coroutines.launch
 
 /**
@@ -102,7 +101,6 @@ import kotlinx.coroutines.launch
  * @param onTabSelected Called when a shared bottom-navigation tab is selected.
  * @param onItemClicked Called when the user opens an item; the Boolean indicates whether the user
  *   can edit the clicked item.
- * @param personalItems Personal files available to add to the group.
  * @param onFileCreated Called with a character or lore sheet created in this workspace, to open it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -114,7 +112,6 @@ fun GroupWorkspaceScreen(
     onBack: () -> Unit = {},
     onTabSelected: (String) -> Unit = {},
     onItemClicked: ((JDRFile, Boolean) -> Unit)? = null,
-    personalItems: List<JDRFile> = emptyList(),
     onSearchClicked: () -> Unit = {},
     onFileCreated: (JDRFile) -> Unit = {},
 ) {
@@ -249,10 +246,8 @@ fun GroupWorkspaceScreen(
             if (file.type == DocumentType.FOLDER) {
               gwViewModel.openFolder(file.id)
             } else {
-              val canEdit = file.ownerId == uiState.currentUserId
-
               if (onItemClicked != null) {
-                onItemClicked(file, canEdit)
+                onItemClicked(file, uiState.permissions[file.id]?.canEdit == true)
               } else {
                 itemToViewId = file.id
               }
@@ -273,7 +268,6 @@ fun GroupWorkspaceScreen(
             gwViewModel.clearError()
             itemToRemoveId = it.id
           },
-          currentUserId = uiState.currentUserId,
           viewModel = gwViewModel,
           isOnline = isOnline,
       )
@@ -386,12 +380,7 @@ fun GroupWorkspaceScreen(
   // Add existing personnel files
   if (showAddFilesDialog) {
 
-    val availableItems =
-        availableItemsToShare(
-            personalItems = personalItems,
-            groupId = groupId,
-            ownerId = uiState.currentUserId,
-        )
+    val availableItems = uiState.shareableItems
 
     AlertDialog(
         modifier = Modifier.testTag(C.Tag.workspace_add_files_dialog),
@@ -604,9 +593,8 @@ fun GroupWorkspaceScreen(
  *
  * @param file File or folder to display.
  * @param canEdit Whether the item can be edited.
- * @param canRemove Whether the item can be removed.
+ * @param canRemove Whether the item can be removed from the group or hidden.
  * @param isHidden Whether the item is hidden from the group.
- * @param canChangeVisibility Whether the user can change the item's visibility.
  * @param onOpen Called when the item is opened.
  * @param onEdit Called when the item is edited.
  * @param onRemove Called when the item is removed.
@@ -620,7 +608,6 @@ fun WorkspaceCard(
     canEdit: Boolean,
     canRemove: Boolean,
     isHidden: Boolean,
-    canChangeVisibility: Boolean,
     operationInProgress: Boolean,
     onOpen: () -> Unit,
     onEdit: () -> Unit,
@@ -633,8 +620,8 @@ fun WorkspaceCard(
   // Every action is shown only when the user may take it.
   val edit = onEdit.takeIf { canEdit }
   val remove = onRemove.takeIf { canRemove }
-  // The visibility action sits in the action row, which is only shown to an editor or remover.
-  val toggleVisibility = onToggleVisibility.takeIf { canChangeVisibility && (canEdit || canRemove) }
+  // Hiding an item is allowed to whoever may remove it.
+  val toggleVisibility = onToggleVisibility.takeIf { canRemove }
 
   if (file.type == DocumentType.FOLDER) {
     FolderCard(
@@ -703,7 +690,6 @@ private fun WorkspaceContent(
     onItemClick: (JDRFile) -> Unit,
     onEdit: (JDRFile) -> Unit,
     onRemove: (JDRFile) -> Unit,
-    currentUserId: String,
     viewModel: GroupWorkspaceViewModel,
     isOnline: Boolean,
 ) {
@@ -777,16 +763,13 @@ private fun WorkspaceContent(
                 key = { it.id },
             ) { file ->
               val isHidden = file.placements[groupId]?.isHidden ?: false
-              val canChangeVisibility = uiState.isGameMaster || currentUserId == file.ownerId
-              val canEdit = file.ownerId == currentUserId
-              val canRemove = canEdit || uiState.isGameMaster
+              val permissions = uiState.permissions[file.id] ?: ItemPermissions()
 
               WorkspaceCard(
                   file = file,
-                  canEdit = canEdit,
-                  canRemove = canRemove,
+                  canEdit = permissions.canEdit,
+                  canRemove = permissions.canRemove,
                   isHidden = isHidden,
-                  canChangeVisibility = canChangeVisibility,
                   operationInProgress = uiState.isOperationInProgress,
                   isOnline = isOnline,
                   onOpen = { onItemClick(file) },
@@ -1079,25 +1062,6 @@ fun WorkspaceFab(
 }
 
 private const val DISABLED_CONTENT_ALPHA = 0.38f
-
-/**
- * Returns personal items that can be shared with the specified group.
- *
- * @param personalItems Personal items to filter.
- * @param groupId Group identifier whose existing shares should be excluded.
- * @param ownerId Required owner identifier.
- */
-fun availableItemsToShare(
-    personalItems: List<JDRFile>,
-    groupId: String,
-    ownerId: String,
-): List<JDRFile> {
-  return personalItems.filter { item ->
-    item.ownerId == ownerId &&
-        item.type != DocumentType.GROUP_ROOT &&
-        groupId !in item.sharedGroupsIds
-  }
-}
 
 /** [GroupWorkspaceScreen]'s pending exit for back at the group root (top-bar or system back). */
 private const val BACK_EXIT = "back"
