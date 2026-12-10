@@ -402,19 +402,17 @@ internal fun GameScreenGMContent(
 internal fun GameSessionError.text(): String =
     stringResource(
         when (this) {
-          GameSessionError.SESSION_LOAD_ERROR -> R.string.game_gm_error_session_load_error
-          GameSessionError.SESSION_SAVE_ERROR -> R.string.game_gm_error_session_save_error
-          GameSessionError.ACTIVITY_LOAD_ERROR -> R.string.game_gm_error_activity_load_error
-          GameSessionError.ACTIVITY_SYNC_ERROR -> R.string.game_gm_error_activity_sync_error
-          GameSessionError.SHEETS_LOAD_ERROR -> R.string.game_gm_error_sheets_load_error
-          GameSessionError.GROUP_NOT_FOUND_ERROR -> R.string.invitation_error_group_not_found
-          GameSessionError.PLAYER_SHEET_NOT_FOUND_ERROR ->
-              R.string.game_gm_error_player_sheet_not_found_error
-          GameSessionError.ENEMY_SHEET_NOT_FOUND_ERROR ->
-              R.string.game_gm_error_enemy_sheet_not_found_error
-          GameSessionError.PLAYER_ALREADY_IN_COMBAT_ERROR ->
-              R.string.game_gm_error_player_already_in_combat_error
-          GameSessionError.UNREADABLE_SHEET_ERROR -> R.string.game_gm_error_unreadable_sheet_error
+          GameSessionError.SESSION_LOAD -> R.string.game_gm_error_session_load
+          GameSessionError.SESSION_SAVE -> R.string.game_gm_error_session_save
+          GameSessionError.ACTIVITY_LOAD -> R.string.game_gm_error_activity_load
+          GameSessionError.ACTIVITY_SYNC -> R.string.game_gm_error_activity_sync
+          GameSessionError.SHEETS_LOAD -> R.string.game_gm_error_sheets_load
+          GameSessionError.GROUP_NOT_FOUND -> R.string.invitation_error_group_not_found
+          GameSessionError.PLAYER_SHEET_NOT_FOUND -> R.string.game_gm_error_player_sheet_not_found
+          GameSessionError.ENEMY_SHEET_NOT_FOUND -> R.string.game_gm_error_enemy_sheet_not_found
+          GameSessionError.PLAYER_ALREADY_IN_COMBAT ->
+              R.string.game_gm_error_player_already_in_combat
+          GameSessionError.UNREADABLE_SHEET -> R.string.game_gm_error_unreadable_sheet
           GameSessionError.OFFLINE -> R.string.connection_lost
           GameSessionError.SESSION_NOT_LOADED -> R.string.game_gm_error_session_not_loaded
           GameSessionError.ENEMY_ID_REQUIRED -> R.string.game_gm_error_enemy_id_required

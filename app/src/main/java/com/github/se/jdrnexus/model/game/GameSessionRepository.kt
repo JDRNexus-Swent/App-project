@@ -71,8 +71,8 @@ data class GameSessionSnapshot(
 ) {
   /** Checks the invariants required before this session can be persisted or used by the UI. */
   fun validate() {
-    if (!(currentRound >= 1)) throw GameSessionException(GameSessionError.INVALID_ROUND)
-    if (!(combatants.map { it.id }.toSet().size == combatants.size))
+    if (currentRound < 1) throw GameSessionException(GameSessionError.INVALID_ROUND)
+    if (combatants.map { it.id }.toSet().size != combatants.size)
         throw GameSessionException(GameSessionError.DUPLICATE_COMBATANT_IDS)
     combatants.forEach { combatant ->
       when (combatant) {
@@ -80,39 +80,39 @@ data class GameSessionSnapshot(
         is GameCombatNPC -> validateEnemy(combatant)
       }
     }
-    if (!(currentCombatantId == null || isCombatActive))
+    if (currentCombatantId != null && !isCombatActive)
         throw GameSessionException(GameSessionError.INACTIVE_TURN)
-    if (!(currentCombatantId == null || combatants.any { it.id == currentCombatantId }))
+    if (currentCombatantId != null && combatants.none { it.id == currentCombatantId })
         throw GameSessionException(GameSessionError.CURRENT_COMBATANT_MISSING)
-    if (!(npcs.map { it.id }.toSet().size == npcs.size))
+    if (npcs.map { it.id }.toSet().size != npcs.size)
         throw GameSessionException(GameSessionError.DUPLICATE_NPC_IDS)
     npcs.forEach { npc ->
-      if (!(npc.id.isNotBlank() && npc.name.isNotBlank()))
+      if (npc.id.isBlank() || npc.name.isBlank())
           throw GameSessionException(GameSessionError.INVALID_NPC)
     }
   }
 
   private fun validatePlayer(player: GamePlayerCombatant) {
     if (
-        !(player.id.isNotBlank() &&
-            player.sheetId.isNotBlank() &&
-            player.ownerId.isNotBlank() &&
-            player.name.isNotBlank())
+        player.id.isBlank() ||
+            player.sheetId.isBlank() ||
+            player.ownerId.isBlank() ||
+            player.name.isBlank()
     )
         throw GameSessionException(GameSessionError.INVALID_PLAYER)
   }
 
   private fun validateEnemy(enemy: GameCombatNPC) {
-    if (!(enemy.id.isNotBlank() && enemy.character.name.isNotBlank()))
+    if (enemy.id.isBlank() || enemy.character.name.isBlank())
         throw GameSessionException(GameSessionError.INVALID_ENEMY)
-    if (!(enemy.sourceSheetId == null || enemy.sourceSheetId.isNotBlank()))
+    if (enemy.sourceSheetId != null && enemy.sourceSheetId.isBlank())
         throw GameSessionException(GameSessionError.INVALID_ENEMY_SHEET)
-    if (!(enemy.character.hp.max > 0 && enemy.character.hp.current in 0..enemy.character.hp.max))
+    if (enemy.character.hp.max <= 0 || enemy.character.hp.current !in 0..enemy.character.hp.max)
         throw GameSessionException(GameSessionError.INVALID_ENEMY_HP)
     if (
-        !(enemy.character.stats
+        enemy.character.stats
             .filter { it.statID == "armorClass" }
-            .all { it.value.isFinite() && it.value >= 0.0 })
+            .any { !it.value.isFinite() || it.value < 0.0 }
     )
         throw GameSessionException(GameSessionError.INVALID_ENEMY_AC)
   }

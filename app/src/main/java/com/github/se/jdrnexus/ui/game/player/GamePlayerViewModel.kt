@@ -106,7 +106,7 @@ class GamePlayerViewModel(
         _uiState.update {
           it.copy(
               isLoading = false,
-              error = e.toPlayerError(GamePlayerError.LOAD_ERROR),
+              error = e.toPlayerError(GamePlayerError.LOAD),
               yourTurnRound = null,
           )
         }
@@ -116,12 +116,12 @@ class GamePlayerViewModel(
 
   override fun updateCharacterHp(current: Int) {
     val state = _uiState.value
-    val sheet = state.character ?: return reportError(GamePlayerError.CHARACTER_REQUIRED_ERROR)
+    val sheet = state.character ?: return reportError(GamePlayerError.CHARACTER_REQUIRED)
     val hp = sheet.character.hp
     val hpError =
         when {
-          current < 0 -> GamePlayerError.CURRENT_HP_ERROR
-          current > hp.max -> GamePlayerError.CURRENT_HP_EXCEEDS_MAX_ERROR
+          current < 0 -> GamePlayerError.CURRENT_HP
+          current > hp.max -> GamePlayerError.CURRENT_HP_EXCEEDS_MAX
           else -> null
         }
     if (hpError != null) return _uiState.update { it.copy(hpError = hpError) }
@@ -141,13 +141,13 @@ class GamePlayerViewModel(
   override fun saveCharacter() {
     val state = _uiState.value
     if (state.isSaving) return
-    val sheet = state.character ?: return reportError(GamePlayerError.CHARACTER_REQUIRED_ERROR)
+    val sheet = state.character ?: return reportError(GamePlayerError.CHARACTER_REQUIRED)
 
     val content =
         try {
           JDRFileJsonCodec.serializeCharacter(sheet.character)
         } catch (e: Exception) {
-          return reportError(e.toPlayerError(GamePlayerError.SAVE_ERROR))
+          return reportError(e.toPlayerError(GamePlayerError.SAVE))
         }
     val updatedFile = sheet.file.copy(content = content)
 
@@ -170,9 +170,7 @@ class GamePlayerViewModel(
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        _uiState.update {
-          it.copy(isSaving = false, error = e.toPlayerError(GamePlayerError.SAVE_ERROR))
-        }
+        _uiState.update { it.copy(isSaving = false, error = e.toPlayerError(GamePlayerError.SAVE)) }
       } finally {
         _uiState.update { current ->
           if (current.isSaving) current.copy(isSaving = false) else current
@@ -193,7 +191,7 @@ class GamePlayerViewModel(
                   onFailure = { failure ->
                     GamePlayerNavigation.SaveFailed(
                         destination,
-                        failure.toPlayerError(GamePlayerError.SAVE_ERROR),
+                        failure.toPlayerError(GamePlayerError.SAVE),
                     )
                   },
               )
@@ -217,7 +215,7 @@ class GamePlayerViewModel(
         return Result.failure(GamePlayerSaveException(it))
       }
       if (state.character == attempted) {
-        return Result.failure(GamePlayerSaveException(GamePlayerError.SAVE_ERROR))
+        return Result.failure(GamePlayerSaveException(GamePlayerError.SAVE))
       }
     }
     return Result.success(Unit)
@@ -308,8 +306,8 @@ class GamePlayerViewModel(
   /** Maps one combined repository emission into screen state, keeping unsaved local edits. */
   private fun applySnapshot(snapshot: Snapshot) {
     val (userId, group, files, turn) = snapshot
-    if (userId == null) return failSession(GamePlayerError.SIGNED_OUT_ERROR)
-    if (group == null) return failSession(GamePlayerError.GROUP_NOT_FOUND_ERROR)
+    if (userId == null) return failSession(GamePlayerError.SIGNED_OUT)
+    if (group == null) return failSession(GamePlayerError.GROUP_NOT_FOUND)
 
     _uiState.update { current ->
       val localEdit = current.character?.takeIf { it.hasUnsavedChanges }
@@ -332,8 +330,7 @@ class GamePlayerViewModel(
           isLoading = false,
           error =
               current.error?.takeUnless {
-                it == GamePlayerError.SIGNED_OUT_ERROR ||
-                    it == GamePlayerError.GROUP_NOT_FOUND_ERROR
+                it == GamePlayerError.SIGNED_OUT || it == GamePlayerError.GROUP_NOT_FOUND
               },
           yourTurnRound =
               turn?.takeIf { it.ownerId == userId && it.sheetId == character?.file?.id }?.round,

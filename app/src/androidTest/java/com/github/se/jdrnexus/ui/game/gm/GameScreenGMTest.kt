@@ -121,7 +121,7 @@ class GameScreenGMTest {
     var retries = 0
     setContent {
       GameScreenGMContent(
-          GameViewModelGMUiState(error = GameSessionError.SESSION_LOAD_ERROR),
+          GameViewModelGMUiState(error = GameSessionError.SESSION_LOAD),
           onRetry = { retries++ },
       )
     }
@@ -272,7 +272,7 @@ class GameScreenGMTest {
         FakeGameViewModelGM(
             GameViewModelGMUiState(
                 combatants = listOf(testEnemy()),
-                error = GameSessionError.SESSION_LOAD_ERROR,
+                error = GameSessionError.SESSION_LOAD,
             )
         )
     var selectedTab = ""

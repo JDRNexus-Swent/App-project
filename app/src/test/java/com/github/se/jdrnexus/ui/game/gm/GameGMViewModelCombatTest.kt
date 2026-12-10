@@ -187,7 +187,7 @@ class GameGMViewModelCombatTest {
     advanceUntilIdle()
 
     assertEquals("aria" to 1, currentTurn(viewModel))
-    assertEquals(GameSessionError.SESSION_SAVE_ERROR, viewModel.uiState.value.error)
+    assertEquals(GameSessionError.SESSION_SAVE, viewModel.uiState.value.error)
     assertFalse(viewModel.uiState.value.isAdvancingTurn)
 
     sessions.sessionWriteFailure = null
@@ -253,7 +253,7 @@ class GameGMViewModelCombatTest {
     advanceUntilIdle()
 
     assertFalse(viewModel.uiState.value.isCombatActive)
-    assertEquals(GameSessionError.SESSION_SAVE_ERROR, viewModel.uiState.value.error)
+    assertEquals(GameSessionError.SESSION_SAVE, viewModel.uiState.value.error)
     assertFalse(viewModel.uiState.value.isChangingCombat)
 
     sessions.sessionWriteFailure = null

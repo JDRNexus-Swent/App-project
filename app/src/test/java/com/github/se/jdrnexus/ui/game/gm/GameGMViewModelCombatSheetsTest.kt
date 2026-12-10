@@ -128,7 +128,7 @@ class GameGMViewModelCombatSheetsTest {
 
     val state = createViewModel().also { advanceUntilIdle() }.uiState.value
 
-    assertEquals(GameSessionError.SHEETS_LOAD_ERROR, state.error)
+    assertEquals(GameSessionError.SHEETS_LOAD, state.error)
     assertFalse(state.isLoading)
   }
 
@@ -184,7 +184,7 @@ class GameGMViewModelCombatSheetsTest {
     advanceUntilIdle()
 
     val state = viewModel.uiState.value
-    assertEquals(GameSessionError.GROUP_NOT_FOUND_ERROR, state.error)
+    assertEquals(GameSessionError.GROUP_NOT_FOUND, state.error)
     assertEquals(emptyList<CombatSheet>(), state.playerSheets + state.enemySheets)
   }
 
@@ -234,7 +234,7 @@ class GameGMViewModelCombatSheetsTest {
     viewModel.addPlayerCombatant("aria-sheet", 5)
     advanceUntilIdle()
 
-    assertEquals(GameSessionError.PLAYER_ALREADY_IN_COMBAT_ERROR, viewModel.uiState.value.error)
+    assertEquals(GameSessionError.PLAYER_ALREADY_IN_COMBAT, viewModel.uiState.value.error)
     assertEquals(listOf(17), viewModel.uiState.value.combatants.map { it.initiative })
     assertEquals(1, sessions.savedSessions.size)
   }
@@ -254,8 +254,8 @@ class GameGMViewModelCombatSheetsTest {
 
     assertEquals(
         listOf(
-            GameSessionError.PLAYER_SHEET_NOT_FOUND_ERROR,
-            GameSessionError.ENEMY_SHEET_NOT_FOUND_ERROR,
+            GameSessionError.PLAYER_SHEET_NOT_FOUND,
+            GameSessionError.ENEMY_SHEET_NOT_FOUND,
         ),
         listOf(asPlayer, asEnemy),
     )
@@ -280,7 +280,7 @@ class GameGMViewModelCombatSheetsTest {
     viewModel.addEnemyFromSheet("broken", 10)
     advanceUntilIdle()
 
-    assertEquals(GameSessionError.UNREADABLE_SHEET_ERROR, viewModel.uiState.value.error)
+    assertEquals(GameSessionError.UNREADABLE_SHEET, viewModel.uiState.value.error)
     assertEquals(emptyList<Combatant>(), viewModel.uiState.value.combatants)
   }
 

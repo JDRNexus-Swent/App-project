@@ -15,7 +15,7 @@ fun List<GameCombatant>.inTurnOrder(): List<GameCombatant> =
 
 /** Starts a combat at round one, with the turn on the first combatant of the order. */
 fun GameSessionSnapshot.withCombatStarted(): GameSessionSnapshot {
-  if (!(!isCombatActive)) throw GameSessionException(GameSessionError.COMBAT_ACTIVE)
+  if (isCombatActive) throw GameSessionException(GameSessionError.COMBAT_ACTIVE)
   return copy(
       isCombatActive = true,
       currentRound = 1,
@@ -41,7 +41,7 @@ fun GameSessionSnapshot.withNextTurn(): GameSessionSnapshot {
     index == -1 -> copy(currentCombatantId = order.first().id)
     index < order.lastIndex -> copy(currentCombatantId = order[index + 1].id)
     else -> {
-      if (!(currentRound < Int.MAX_VALUE)) throw GameSessionException(GameSessionError.ROUND_LIMIT)
+      if (currentRound == Int.MAX_VALUE) throw GameSessionException(GameSessionError.ROUND_LIMIT)
       copy(currentCombatantId = order.first().id, currentRound = currentRound + 1)
     }
   }
@@ -52,7 +52,7 @@ fun GameSessionSnapshot.withNextTurn(): GameSessionSnapshot {
  * turn, the turn goes to the first combatant of the new order.
  */
 fun GameSessionSnapshot.withCombatant(combatant: GameCombatant): GameSessionSnapshot {
-  if (!(combatants.none { it.id == combatant.id }))
+  if (combatants.any { it.id == combatant.id })
       throw GameSessionException(GameSessionError.COMBATANT_EXISTS)
   val added = copy(combatants = combatants + combatant)
   return if (isCombatActive && currentCombatantId == null) {
@@ -62,7 +62,7 @@ fun GameSessionSnapshot.withCombatant(combatant: GameCombatant): GameSessionSnap
 
 /** Changes the initiative of a combatant; the order is sorted again, the turn does not move. */
 fun GameSessionSnapshot.withInitiative(combatantId: String, initiative: Int): GameSessionSnapshot {
-  if (!(combatants.any { it.id == combatantId }))
+  if (combatants.none { it.id == combatantId })
       throw GameSessionException(GameSessionError.COMBATANT_NOT_FOUND)
   return copy(
       combatants =

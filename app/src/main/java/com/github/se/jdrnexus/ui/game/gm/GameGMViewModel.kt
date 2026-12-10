@@ -146,9 +146,9 @@ class GameViewModelGMViewModel(
     mutateSession { session ->
       val sheet =
           _uiState.value.playerSheets.find { it.sheetId == sheetId }
-              ?: throw GameSessionException(GameSessionError.PLAYER_SHEET_NOT_FOUND_ERROR)
-      if (!(session.combatants.none { it is GamePlayerCombatant && it.sheetId == sheetId }))
-          throw GameSessionException(GameSessionError.PLAYER_ALREADY_IN_COMBAT_ERROR)
+              ?: throw GameSessionException(GameSessionError.PLAYER_SHEET_NOT_FOUND)
+      if (session.combatants.any { it is GamePlayerCombatant && it.sheetId == sheetId })
+          throw GameSessionException(GameSessionError.PLAYER_ALREADY_IN_COMBAT)
       session.withCombatant(
           GamePlayerCombatant(
               id = UUID.randomUUID().toString(),
@@ -165,9 +165,9 @@ class GameViewModelGMViewModel(
     mutateSession { session ->
       val sheet =
           _uiState.value.enemySheets.find { it.sheetId == sheetId }
-              ?: throw GameSessionException(GameSessionError.ENEMY_SHEET_NOT_FOUND_ERROR)
+              ?: throw GameSessionException(GameSessionError.ENEMY_SHEET_NOT_FOUND)
       val character =
-          sheet.character ?: throw GameSessionException(GameSessionError.UNREADABLE_SHEET_ERROR)
+          sheet.character ?: throw GameSessionException(GameSessionError.UNREADABLE_SHEET)
       session.withCombatant(
           GameCombatNPC(
               id = UUID.randomUUID().toString(),
@@ -181,9 +181,8 @@ class GameViewModelGMViewModel(
 
   override fun addEnemy(enemy: CombatNPC) {
     mutateSession { session ->
-      if (!(enemy.id.isNotBlank())) throw GameSessionException(GameSessionError.ENEMY_ID_REQUIRED)
-      if (!(enemy.name.isNotBlank()))
-          throw GameSessionException(GameSessionError.ENEMY_NAME_REQUIRED)
+      if (enemy.id.isBlank()) throw GameSessionException(GameSessionError.ENEMY_ID_REQUIRED)
+      if (enemy.name.isBlank()) throw GameSessionException(GameSessionError.ENEMY_NAME_REQUIRED)
       session.withCombatant(enemy.toRepositoryCombatant())
     }
   }
@@ -258,13 +257,13 @@ class GameViewModelGMViewModel(
             .fold(
                 onSuccess = { rolls -> setActivityFeed(rolls) },
                 onFailure = { failure ->
-                  reportActivityFeedError(failure, GameSessionError.ACTIVITY_LOAD_ERROR)
+                  reportActivityFeedError(failure, GameSessionError.ACTIVITY_LOAD)
                 },
             )
       } catch (cancellation: CancellationException) {
         throw cancellation
       } catch (failure: Exception) {
-        reportActivityFeedError(failure, GameSessionError.ACTIVITY_LOAD_ERROR)
+        reportActivityFeedError(failure, GameSessionError.ACTIVITY_LOAD)
       } finally {
         markActivityLoaded()
       }
@@ -279,7 +278,7 @@ class GameViewModelGMViewModel(
       sessionRepository
           .observeActivities(groupId)
           .catch { failure ->
-            reportActivityFeedError(failure, GameSessionError.ACTIVITY_SYNC_ERROR)
+            reportActivityFeedError(failure, GameSessionError.ACTIVITY_SYNC)
             markActivityLoaded()
           }
           .collect { rolls ->
@@ -295,9 +294,9 @@ class GameViewModelGMViewModel(
 
   override fun addNPC(npc: Npc) {
     mutateSession { session ->
-      if (!(npc.id.isNotBlank())) throw GameSessionException(GameSessionError.NPC_ID_REQUIRED)
-      if (!(npc.name.isNotBlank())) throw GameSessionException(GameSessionError.NPC_NAME_REQUIRED)
-      if (!(session.npcs.none { it.id == npc.id }))
+      if (npc.id.isBlank()) throw GameSessionException(GameSessionError.NPC_ID_REQUIRED)
+      if (npc.name.isBlank()) throw GameSessionException(GameSessionError.NPC_NAME_REQUIRED)
+      if (session.npcs.any { it.id == npc.id })
           throw GameSessionException(GameSessionError.NPC_EXISTS)
       session.copy(npcs = session.npcs + npc.toRepositoryNpc())
     }
@@ -305,10 +304,9 @@ class GameViewModelGMViewModel(
 
   override fun updateNPC(npcId: String, updatedNPC: Npc) {
     mutateSession { session ->
-      if (!(updatedNPC.id == npcId)) throw GameSessionException(GameSessionError.NPC_ID_CHANGED)
-      if (!(updatedNPC.name.isNotBlank()))
-          throw GameSessionException(GameSessionError.NPC_NAME_REQUIRED)
-      if (!(session.npcs.any { it.id == npcId }))
+      if (updatedNPC.id != npcId) throw GameSessionException(GameSessionError.NPC_ID_CHANGED)
+      if (updatedNPC.name.isBlank()) throw GameSessionException(GameSessionError.NPC_NAME_REQUIRED)
+      if (session.npcs.none { it.id == npcId })
           throw GameSessionException(GameSessionError.NPC_NOT_FOUND)
       session.copy(
           npcs = session.npcs.map { if (it.id == npcId) updatedNPC.toRepositoryNpc() else it }
@@ -353,7 +351,7 @@ class GameViewModelGMViewModel(
       sessionRepository
           .observeSession(groupId)
           .catch { failure ->
-            reportError(failure, GameSessionError.SESSION_LOAD_ERROR)
+            reportError(failure, GameSessionError.SESSION_LOAD)
             markSessionLoadCompleted()
           }
           .collect { session ->
@@ -388,7 +386,7 @@ class GameViewModelGMViewModel(
             group to files
           }
           .catch { failure ->
-            reportError(failure, GameSessionError.SHEETS_LOAD_ERROR)
+            reportError(failure, GameSessionError.SHEETS_LOAD)
             markSheetsLoaded()
           }
           .collect { (group, files) ->
@@ -404,7 +402,7 @@ class GameViewModelGMViewModel(
         it.copy(
             playerSheets = emptyList(),
             enemySheets = emptyList(),
-            error = GameSessionError.GROUP_NOT_FOUND_ERROR,
+            error = GameSessionError.GROUP_NOT_FOUND,
         )
       }
       return
@@ -455,13 +453,13 @@ class GameViewModelGMViewModel(
                     _uiState.update { it.withSession(updated).copy(error = null) }
                   },
                   onFailure = { failure ->
-                    reportError(failure, GameSessionError.SESSION_SAVE_ERROR)
+                    reportError(failure, GameSessionError.SESSION_SAVE, keepValidation = true)
                   },
               )
         } catch (cancellation: CancellationException) {
           throw cancellation
         } catch (failure: Exception) {
-          reportError(failure, GameSessionError.SESSION_SAVE_ERROR)
+          reportError(failure, GameSessionError.SESSION_SAVE, keepValidation = true)
         }
       }
     }
@@ -544,16 +542,23 @@ class GameViewModelGMViewModel(
     }
   }
 
-  /** Exposes a failure message in the UI state, using [fallback] when none is available. */
-  private fun reportError(failure: Throwable, fallback: GameSessionError) {
-    val message =
+  /**
+   * Exposes [failure] in the UI state. Offline failures show [GameSessionError.OFFLINE]; a
+   * [GameSessionException] keeps its own error when [keepValidation] is true (changes made by the
+   * Game Master); anything else shows [fallback].
+   */
+  private fun reportError(
+      failure: Throwable,
+      fallback: GameSessionError,
+      keepValidation: Boolean = false,
+  ) {
+    val error =
         when {
           failure is OfflineException -> GameSessionError.OFFLINE
-          failure is GameSessionException && fallback == GameSessionError.SESSION_SAVE_ERROR ->
-              failure.error
+          keepValidation && failure is GameSessionException -> failure.error
           else -> fallback
         }
-    _uiState.update { it.copy(error = message) }
+    _uiState.update { it.copy(error = error) }
   }
 
   /** Copies session data into this UI state while preserving unrelated screen state. */
@@ -603,6 +608,4 @@ class GameViewModelGMViewModel(
 
   /** Converts this repository NPC to its UI model. */
   private fun GameNpc.toUiNpc() = Npc(id, name, portraitUrl, information)
-
-  internal companion object {}
 }

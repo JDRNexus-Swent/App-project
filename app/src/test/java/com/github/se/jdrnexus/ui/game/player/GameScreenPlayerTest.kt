@@ -262,7 +262,7 @@ class GameScreenPlayerTest {
 
   @Test
   fun hpMinimumDisablesDamageAndDisplaysValidationErrorOnce() {
-    val state = stateWithHp(current = 0, max = 24).copy(hpError = GamePlayerError.CURRENT_HP_ERROR)
+    val state = stateWithHp(current = 0, max = 24).copy(hpError = GamePlayerError.CURRENT_HP)
     setContent(FakeGamePlayerViewModel(state))
 
     composeTestRule.onNodeWithTag(C.Tag.game_player_hp_decrease).assertIsNotEnabled()
@@ -367,9 +367,7 @@ class GameScreenPlayerTest {
     composeTestRule.onNodeWithText("Saving changes…").assertIsDisplayed()
     composeTestRule.onAllNodesWithTag(C.Tag.game_player_save).assertCountEquals(0)
 
-    viewModel.setState(
-        viewModel.uiState.value.copy(isSaving = false, error = GamePlayerError.SAVE_ERROR)
-    )
+    viewModel.setState(viewModel.uiState.value.copy(isSaving = false, error = GamePlayerError.SAVE))
     scrollToPlayerItem(C.Tag.game_player_error)
         .assertIsDisplayed()
         .assertTextEquals("Unable to save this character.")
@@ -442,10 +440,11 @@ class GameScreenPlayerTest {
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).assertIsSelected()
-    pendingSave.complete(Result.failure(IllegalStateException("Unable to save this character.")))
+    pendingSave.complete(Result.failure(IllegalStateException("raw repository failure")))
     composeTestRule
         .onNodeWithTag(C.Tag.game_player_leave_error)
         .assertTextEquals("Unable to save this character.")
+    composeTestRule.onAllNodesWithText("raw repository failure").assertCountEquals(0)
     composeTestRule.onNodeWithTag(C.Tag.game_player_stay).performClick()
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).assertIsSelected()
@@ -468,10 +467,11 @@ class GameScreenPlayerTest {
     composeTestRule.onNodeWithTag(C.Tag.game_player_workspace).performClick()
     assertEquals(null, workspaceGroup)
     composeTestRule.onNodeWithTag(C.Tag.game_player_leave_error).assertDoesNotExist()
-    pendingSave.complete(Result.failure(IllegalStateException("Unable to save this character.")))
+    pendingSave.complete(Result.failure(IllegalStateException("raw repository failure")))
     composeTestRule
         .onNodeWithTag(C.Tag.game_player_leave_error)
         .assertTextEquals("Unable to save this character.")
+    composeTestRule.onAllNodesWithText("raw repository failure").assertCountEquals(0)
     assertEquals(null, workspaceGroup)
     composeTestRule.runOnIdle { screenInstance.value++ }
     composeTestRule
@@ -574,7 +574,7 @@ class GameScreenPlayerTest {
 
   @Test
   fun errorWithoutCharacterDisablesWorkspaceAndBackDoesNotSave() {
-    val viewModel = FakeGamePlayerViewModel(GamePlayerUiState(error = GamePlayerError.LOAD_ERROR))
+    val viewModel = FakeGamePlayerViewModel(GamePlayerUiState(error = GamePlayerError.LOAD))
     var backs = 0
     setContent(viewModel, onBack = { backs++ })
 
@@ -638,11 +638,12 @@ class GameScreenPlayerTest {
 
   private fun failSaveOnBack(pendingSave: CompletableDeferred<Result<Unit>>) {
     composeTestRule.onNodeWithTag(C.Tag.game_player_back).performClick()
-    pendingSave.complete(Result.failure(IllegalStateException("Unable to save this character.")))
+    pendingSave.complete(Result.failure(IllegalStateException("raw repository failure")))
     composeTestRule
         .onNodeWithTag(C.Tag.game_player_leave_error)
         .assertIsDisplayed()
         .assertTextEquals("Unable to save this character.")
+    composeTestRule.onAllNodesWithText("raw repository failure").assertCountEquals(0)
   }
 
   /** Scrolls the player sheet to a tagged node, including items outside the composed viewport. */
@@ -714,7 +715,7 @@ class GameScreenPlayerTest {
       hpUpdates += current
       val selected = selectedCharacter()
       if (current < 0 || current > selected.character.hp.max) {
-        uiState.value = uiState.value.copy(hpError = GamePlayerError.CURRENT_HP_ERROR)
+        uiState.value = uiState.value.copy(hpError = GamePlayerError.CURRENT_HP)
       } else {
         val updatedCharacter =
             selected.copy(
@@ -744,7 +745,7 @@ class GameScreenPlayerTest {
         val failure = pendingSave?.await()?.exceptionOrNull()
         val navigation =
             if (failure == null) GamePlayerNavigation.Ready(destination)
-            else GamePlayerNavigation.SaveFailed(destination, GamePlayerError.SAVE_ERROR)
+            else GamePlayerNavigation.SaveFailed(destination, GamePlayerError.SAVE)
         uiState.value = uiState.value.copy(navigation = navigation)
       }
     }

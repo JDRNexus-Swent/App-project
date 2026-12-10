@@ -147,7 +147,7 @@ class GameGMViewModelTest {
 
     assertFalse(viewModel.uiState.value.isGameStarted)
     assertFalse(viewModel.uiState.value.isStartingGame)
-    assertEquals(GameSessionError.SESSION_SAVE_ERROR, viewModel.uiState.value.error)
+    assertEquals(GameSessionError.SESSION_SAVE, viewModel.uiState.value.error)
 
     repository.sessionWriteFailure = null
     viewModel.startGame()
@@ -420,7 +420,7 @@ class GameGMViewModelTest {
     advanceUntilIdle()
 
     assertFalse(viewModel.uiState.value.isCombatActive)
-    assertEquals(GameSessionError.SESSION_SAVE_ERROR, viewModel.uiState.value.error)
+    assertEquals(GameSessionError.SESSION_SAVE, viewModel.uiState.value.error)
   }
 
   @Test
@@ -432,7 +432,7 @@ class GameGMViewModelTest {
     advanceUntilIdle()
 
     assertFalse(viewModel.uiState.value.isLoading)
-    assertEquals(GameSessionError.SESSION_LOAD_ERROR, viewModel.uiState.value.error)
+    assertEquals(GameSessionError.SESSION_LOAD, viewModel.uiState.value.error)
 
     viewModel.startCombat()
     advanceUntilIdle()
@@ -448,7 +448,7 @@ class GameGMViewModelTest {
     repository.sessionObservationFailure = IllegalStateException("Session unavailable")
     val viewModel = createViewModel()
     advanceUntilIdle()
-    assertEquals(GameSessionError.SESSION_LOAD_ERROR, viewModel.uiState.value.error)
+    assertEquals(GameSessionError.SESSION_LOAD, viewModel.uiState.value.error)
 
     repository.sessionObservationFailure = null
     repository.session.value =
@@ -578,7 +578,7 @@ class GameGMViewModelTest {
     viewModel.loadActivityFeed()
     advanceUntilIdle()
 
-    assertEquals(GameSessionError.ACTIVITY_LOAD_ERROR, viewModel.uiState.value.error)
+    assertEquals(GameSessionError.ACTIVITY_LOAD, viewModel.uiState.value.error)
     assertTrue(viewModel.uiState.value.activityFeedFailed)
   }
 
@@ -653,7 +653,7 @@ class GameGMViewModelTest {
     val viewModel = createViewModel()
     advanceUntilIdle()
 
-    assertEquals(GameSessionError.ACTIVITY_SYNC_ERROR, viewModel.uiState.value.error)
+    assertEquals(GameSessionError.ACTIVITY_SYNC, viewModel.uiState.value.error)
     assertTrue(viewModel.uiState.value.activityFeedFailed)
     assertFalse(viewModel.uiState.value.isLoading)
   }
@@ -703,7 +703,7 @@ class GameGMViewModelTest {
     assertTrue(viewModel.uiState.value.isLoading)
     advanceUntilIdle()
 
-    assertEquals(GameSessionError.ACTIVITY_LOAD_ERROR, viewModel.uiState.value.error)
+    assertEquals(GameSessionError.ACTIVITY_LOAD, viewModel.uiState.value.error)
     assertTrue(viewModel.uiState.value.activityFeedFailed)
     assertFalse(viewModel.uiState.value.isLoading)
   }
@@ -721,7 +721,7 @@ class GameGMViewModelTest {
           viewModel.uiState.value.error
         }
 
-    assertEquals(List(3) { GameSessionError.SESSION_SAVE_ERROR }, errors)
+    assertEquals(List(3) { GameSessionError.SESSION_SAVE }, errors)
   }
 
   private val goblin =

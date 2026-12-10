@@ -368,15 +368,14 @@ private fun GameScreenPlayerPreview() {
 internal fun GamePlayerError.text(): String =
     stringResource(
         when (this) {
-          GamePlayerError.CHARACTER_REQUIRED_ERROR ->
-              R.string.game_player_error_character_required_error
-          GamePlayerError.CURRENT_HP_ERROR -> R.string.game_player_error_current_hp_error
-          GamePlayerError.CURRENT_HP_EXCEEDS_MAX_ERROR ->
-              R.string.game_player_error_current_hp_exceeds_max_error
-          GamePlayerError.GROUP_NOT_FOUND_ERROR -> R.string.invitation_error_group_not_found
-          GamePlayerError.LOAD_ERROR -> R.string.game_player_error_load_error
-          GamePlayerError.SAVE_ERROR -> R.string.game_player_error_save_error
-          GamePlayerError.SIGNED_OUT_ERROR -> R.string.game_player_error_signed_out_error
+          GamePlayerError.CHARACTER_REQUIRED -> R.string.game_player_error_character_required
+          GamePlayerError.CURRENT_HP -> R.string.game_player_error_current_hp
+          GamePlayerError.CURRENT_HP_EXCEEDS_MAX ->
+              R.string.game_player_error_current_hp_exceeds_max
+          GamePlayerError.GROUP_NOT_FOUND -> R.string.invitation_error_group_not_found
+          GamePlayerError.LOAD -> R.string.game_player_error_load
+          GamePlayerError.SAVE -> R.string.game_player_error_save
+          GamePlayerError.SIGNED_OUT -> R.string.game_player_error_signed_out
           GamePlayerError.OFFLINE -> R.string.connection_lost
         }
     )

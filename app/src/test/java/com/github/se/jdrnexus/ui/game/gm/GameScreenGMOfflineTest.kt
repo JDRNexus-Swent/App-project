@@ -167,7 +167,7 @@ class GameScreenGMOfflineTest {
 
   @Test
   fun otherErrorsStayShownOffline() {
-    setContent(ACTIVE_COMBAT.copy(error = GameSessionError.ACTIVITY_LOAD_ERROR), isOnline = false)
+    setContent(ACTIVE_COMBAT.copy(error = GameSessionError.ACTIVITY_LOAD), isOnline = false)
 
     composeTestRule.onNodeWithTag(C.Tag.game_gm_error).assertIsDisplayed()
     composeTestRule.onNodeWithText("Failed to load the activity feed.").assertIsDisplayed()
