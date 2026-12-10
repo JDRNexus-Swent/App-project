@@ -482,6 +482,12 @@
     <string name="soundboard_edit_name_required">Name required</string>
     <string name="soundboard_edit_remove_cd">Remove %1$s</string>
     <string name="soundboard_edit_remove_unnamed_cd">Remove unnamed sound</string>
+    <string name="soundboard_edit_remove_playlist_cd">Remove playlist %1$s</string>
+    <string name="soundboard_edit_reorder_cd">Reorder %1$s</string>
+    <string name="soundboard_edit_move_up">Move up</string>
+    <string name="soundboard_edit_move_down">Move down</string>
+    <string name="soundboard_edit_move_left">Move left</string>
+    <string name="soundboard_edit_move_right">Move right</string>
     <string name="soundboard_edit_add_track">Add track</string>
     <string name="soundboard_edit_add_sound">Add sound</string>
     <string name="soundboard_edit_save">Save soundboard</string>

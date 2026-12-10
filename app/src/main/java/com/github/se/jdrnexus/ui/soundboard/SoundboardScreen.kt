@@ -459,7 +459,8 @@ private fun AmbienceSection(
 /**
  * One playlist tab: outlined when [isSelected], with a check mark when it is [isPlaying]. Shared
  * with the soundboard editor, which never marks a tab as playing and disables the tabs while the
- * draft is being saved or discarded ([enabled]).
+ * draft is being saved or discarded ([enabled]). The editor passes a [modifier] that drags the tab
+ * and offers its move actions.
  */
 @Composable
 internal fun PlaylistTab(
@@ -468,13 +469,14 @@ internal fun PlaylistTab(
     isPlaying: Boolean,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
   val colors = MaterialTheme.colorScheme
   Surface(
       onClick = onClick,
       enabled = enabled,
       modifier =
-          Modifier.testTag(C.Tag.soundboardPlaylist(playlist.id)).semantics {
+          modifier.testTag(C.Tag.soundboardPlaylist(playlist.id)).semantics {
             selected = isSelected
           },
       shape = RoundedCornerShape(10.dp),
