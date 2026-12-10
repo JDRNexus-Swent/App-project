@@ -15,51 +15,63 @@ import kotlinx.coroutines.flow.Flow
 data class AuthUser(val uid: String, val email: String?, val username: String?)
 
 /**
- * Why an authentication step failed, with the message the sign-in and sign-up screens show for it.
+ * Why an authentication step failed; the sign-in and sign-up screens pick the text shown for it.
  *
  * The repository returns the values for the failures its backend reports; `AuthViewModel` also uses
  * some of them for the checks it runs before calling the repository, such as [INVALID_EMAIL] and
- * [EMPTY_PASSWORD].
- *
- * @property message the sentence shown to the user.
+ * [EMPTY_PASSWORD], and adds the ones about the password length, the Google picker and an account
+ * that needs recovery ([ACCOUNT_NEEDS_RECOVERY]).
  */
-enum class AuthError(val message: String) {
+enum class AuthError {
   /** The email is empty or not shaped like an address. */
-  INVALID_EMAIL("Enter a valid email address."),
+  INVALID_EMAIL,
   /** The password does not match the account. */
-  WRONG_PASSWORD("The password is incorrect."),
+  WRONG_PASSWORD,
   /**
    * The server rejected the credentials (email and password, or a Google credential) without saying
    * which part is wrong.
    */
-  INVALID_CREDENTIALS("The email or password is incorrect."),
+  INVALID_CREDENTIALS,
   /** No account exists for this email. */
-  USER_NOT_FOUND("No account exists for this email address."),
+  USER_NOT_FOUND,
   /** Sign-up used an email that already has an account. */
-  EMAIL_ALREADY_IN_USE("An account with this email address already exists."),
+  EMAIL_ALREADY_IN_USE,
   /** The email already has an account created through another provider (email or Google). */
-  ACCOUNT_EXISTS_WITH_DIFFERENT_PROVIDER(
-      "An account already exists for this email using a different sign-in method."
-  ),
+  ACCOUNT_EXISTS_WITH_DIFFERENT_PROVIDER,
   /** The server refused the password as too weak, or no password was given. */
-  WEAK_PASSWORD("Choose a stronger password."),
+  WEAK_PASSWORD,
   /** The sign-up username is blank. */
-  INVALID_USERNAME("Enter a username."),
+  INVALID_USERNAME,
   /** Sign-in was attempted with an empty password. */
-  EMPTY_PASSWORD("Enter your password."),
+  EMPTY_PASSWORD,
   /**
    * No signed-in account matches the request: it was deleted or disabled, its session was revoked,
    * or nobody is signed in.
    */
-  SESSION_NOT_FOUND("The signed-in account is no longer available."),
+  SESSION_NOT_FOUND,
   /** The Google ID token is blank, so it cannot be verified. */
-  INVALID_GOOGLE_CREDENTIAL("Google sign-in could not be verified. Try again."),
+  INVALID_GOOGLE_CREDENTIAL,
   /** The device could not reach the server. */
-  NETWORK_ERROR("Couldn't connect. Check your internet connection and try again."),
+  NETWORK_ERROR,
   /** The server blocked the request after too many attempts. */
-  TOO_MANY_REQUESTS("Too many attempts. Wait a little and try again."),
+  TOO_MANY_REQUESTS,
   /** Any failure the other values do not describe. */
-  UNKNOWN("Something went wrong. Please try again."),
+  UNKNOWN,
+  /** The sign-up password is shorter than `AuthViewModel.MIN_PASSWORD_LENGTH`. */
+  PASSWORD_TOO_SHORT,
+  /** The Google picker returned a credential that is not a Google ID token. */
+  UNSUPPORTED_GOOGLE_CREDENTIAL,
+  /** The device has no Google account to sign in with. */
+  NO_GOOGLE_ACCOUNT,
+  /** The Google picker could not be started. */
+  GOOGLE_SIGN_IN_UNAVAILABLE,
+  /** Google sign-in failed in a way the other Google values do not describe. */
+  GOOGLE_SIGN_IN_FAILED,
+  /**
+   * Sign-up created the account but could not finish or clean up. Never returned by a repository:
+   * `AuthViewModel` produces it from [AuthResult.AccountCreatedNeedsRecovery].
+   */
+  ACCOUNT_NEEDS_RECOVERY,
 }
 
 /** Outcome of an [AuthRepository] call. */
@@ -84,12 +96,7 @@ sealed interface AuthResult<out T> {
       val usernameError: AuthError,
       val accountDeletionError: AuthError?,
       val signOutError: AuthError?,
-  ) : AuthResult<Nothing> {
-    /** What the screen tells the user: sign in with this email instead of retrying sign-up. */
-    val message: String =
-        "Your account was created, but setup and cleanup did not finish. Do not retry sign-up; " +
-            "try signing in with this email or contact support."
-  }
+  ) : AuthResult<Nothing>
 }
 
 /**

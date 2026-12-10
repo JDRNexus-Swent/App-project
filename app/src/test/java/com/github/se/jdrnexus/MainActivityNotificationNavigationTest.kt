@@ -238,7 +238,10 @@ class MainActivityNotificationNavigationTest {
    * where it covers the screen and catches Back.
    */
   private fun markCampaignsHelpSeen() = runBlocking {
-    HelpSeenRepositorySharedPreferences(ApplicationProvider.getApplicationContext())
+    HelpSeenRepositorySharedPreferences(
+            ApplicationProvider.getApplicationContext(),
+            SignedInAuthRepository(),
+        )
         .markSeen(CAMPAIGNS_HELP_TOPIC)
   }
 

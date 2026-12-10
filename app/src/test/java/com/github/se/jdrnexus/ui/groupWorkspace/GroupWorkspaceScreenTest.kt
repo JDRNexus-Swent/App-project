@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
@@ -36,6 +37,7 @@ import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.FolderCard
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
@@ -56,7 +58,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Tests of the item-sharing picker filter, of the [WorkspaceFab] actions menu, of the
- * [WorkspaceCard] and of the top bar and summary row of [GroupWorkspaceScreen].
+ * [WorkspaceCard] and of the top bar, summary row, dialogs and error snackbar of
+ * [GroupWorkspaceScreen].
  */
 @RunWith(AndroidJUnit4::class)
 class GroupWorkspaceScreenTest {
@@ -68,6 +71,9 @@ class GroupWorkspaceScreenTest {
     const val OTHER_USER_ID = "user-2"
     const val CARD_ID = "card"
     const val GROUP_NAME = "Crown"
+
+    /** Longer than a short snackbar (4 s) and its exit animation. */
+    const val SNACKBAR_GONE_MS = 6_000L
   }
 
   /** Always signed in as [USER_ID]; the workspace never signs anyone in or out. */
@@ -86,47 +92,6 @@ class GroupWorkspaceScreenTest {
     override suspend fun signInWithGoogle(idToken: String): AuthResult<AuthUser> = error("Not used")
 
     override suspend fun signOut(): AuthResult<Unit> = error("Not used")
-  }
-
-  @Test
-  fun availableItemsToShareKeepsOwnedFilesAndFoldersInOrder() {
-    val file = JDRFile(id = "file", ownerId = USER_ID)
-    val folder = JDRFile(id = "folder", ownerId = USER_ID, type = DocumentType.FOLDER)
-    val emptyFolder = JDRFile(id = "empty", ownerId = USER_ID, type = DocumentType.FOLDER)
-    val character = JDRFile(id = "hero", ownerId = USER_ID, type = DocumentType.CHARACTER)
-
-    val available =
-        availableItemsToShare(listOf(file, folder, emptyFolder, character), GROUP_ID, USER_ID)
-
-    assertEquals(listOf(file, folder, emptyFolder, character), available)
-  }
-
-  @Test
-  fun availableItemsToShareExcludesForeignAlreadySharedAndGroupRootItems() {
-    val eligible = JDRFile(id = "eligible", ownerId = USER_ID)
-    val foreign = JDRFile(id = "foreign", ownerId = OTHER_USER_ID, type = DocumentType.FOLDER)
-    val sharedFolder =
-        JDRFile(
-            id = "shared",
-            ownerId = USER_ID,
-            type = DocumentType.FOLDER,
-            sharedGroupsIds = listOf(GROUP_ID),
-        )
-    val groupRoot = JDRFile(id = "root", ownerId = USER_ID, type = DocumentType.GROUP_ROOT)
-
-    val available =
-        availableItemsToShare(listOf(eligible, foreign, sharedFolder, groupRoot), GROUP_ID, USER_ID)
-
-    assertEquals(listOf(eligible), available)
-  }
-
-  @Test
-  fun availableItemsToShareKeepsItemsSharedOnlyWithAnotherGroup() {
-    val elsewhere = JDRFile(id = "elsewhere", ownerId = USER_ID, sharedGroupsIds = listOf("other"))
-
-    val available = availableItemsToShare(listOf(elsewhere), GROUP_ID, USER_ID)
-
-    assertEquals(listOf(elsewhere), available)
   }
 
   @Test
@@ -227,13 +192,10 @@ class GroupWorkspaceScreenTest {
   @Test
   fun createDialogLoreOptionCreatesALoreAndPassesItOn() {
     val created = mutableListOf<JDRFile>()
-    val repository = showWorkspace(onFileCreated = { created += it })
-    composeTestRule.waitUntil(5_000) {
-      composeTestRule.onAllNodesWithTag(C.Tag.workspace_actions_fab).fetchSemanticsNodes().size == 1
-    }
+    val repository = NavigationWorkspaceRepository()
+    showWorkspace(repository = repository, onFileCreated = { created += it })
 
-    composeTestRule.onNodeWithTag(C.Tag.workspace_actions_fab).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item).performClick()
+    chooseAction(C.Tag.workspace_create_item)
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_text).assertIsEnabled().performClick()
     composeTestRule.waitUntil(5_000) { created.isNotEmpty() }
 
@@ -246,27 +208,9 @@ class GroupWorkspaceScreenTest {
   // so, then gives the tip on its own line.
   @Test
   fun createDialogSaysTheItemIsAlsoAddedToThePersonalRootAndGivesTheTip() {
-    val group =
-        CampaignGroup(id = GROUP_ID, gameMasterId = USER_ID, participantIds = listOf(USER_ID))
-    val viewModel =
-        GroupWorkspaceViewModel(
-            GROUP_ID,
-            NavigationGroupRepository(group),
-            NavigationWorkspaceRepository(),
-            SignedInAuthRepository,
-            FakeConnectivityRepository(),
-        )
-    composeTestRule.setContent {
-      SampleAppTheme {
-        GroupWorkspaceScreen(gwViewModel = viewModel, groupId = GROUP_ID, groupName = "Crown")
-      }
-    }
-    composeTestRule.waitUntil(5_000) {
-      composeTestRule.onAllNodesWithTag(C.Tag.workspace_actions_fab).fetchSemanticsNodes().size == 1
-    }
+    showWorkspace()
 
-    composeTestRule.onNodeWithTag(C.Tag.workspace_actions_fab).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item).performClick()
+    chooseAction(C.Tag.workspace_create_item)
 
     composeTestRule
         .onNodeWithTag(C.Tag.workspace_create_item_personal_root_hint, useUnmergedTree = true)
@@ -299,7 +243,6 @@ class GroupWorkspaceScreenTest {
             canEdit = true,
             canRemove = true,
             isHidden = false,
-            canChangeVisibility = true,
             operationInProgress = false,
             onOpen = { opened++ },
             onEdit = {},
@@ -520,7 +463,6 @@ class GroupWorkspaceScreenTest {
               canEdit = true,
               canRemove = true,
               isHidden = false,
-              canChangeVisibility = true,
               operationInProgress = false,
               onOpen = {},
               onEdit = {},
@@ -534,7 +476,7 @@ class GroupWorkspaceScreenTest {
     assertEquals(cardStructure("maps"), cardStructure("workspace-folder"))
   }
 
-  // Permissions decide the actions; the card stays the same.
+  // Permissions decide the actions; the card stays the same. Hiding goes with removing.
   @Test
   fun workspaceCardHidesTheFolderActionsTheUserMayNotTake() {
     val folder = JDRFile(id = "maps", name = "Maps", type = DocumentType.FOLDER)
@@ -545,7 +487,6 @@ class GroupWorkspaceScreenTest {
             canEdit = false,
             canRemove = true,
             isHidden = false,
-            canChangeVisibility = false,
             operationInProgress = false,
             onOpen = {},
             onEdit = {},
@@ -563,10 +504,107 @@ class GroupWorkspaceScreenTest {
         .assertCountEquals(1)
     composeTestRule
         .onAllNodesWithTag(C.Tag.workspaceVisibility("maps"), useUnmergedTree = true)
-        .assertCountEquals(0)
+        .assertCountEquals(1)
     composeTestRule
         .onNodeWithContentDescription("Open Maps", useUnmergedTree = true)
         .assertIsDisplayed()
+  }
+
+  // The item was deleted from Files after the list was loaded, so sharing it fails.
+  @Test
+  fun systemBackClosesTheShareDialogAndDropsItsError() {
+    showWorkspace(personalItems = listOf(JDRFile(id = "gone", name = "Gone", ownerId = USER_ID)))
+    chooseAction(C.Tag.workspace_add_file)
+    composeTestRule.onNodeWithText("Gone").performClick()
+    composeTestRule.onNodeWithText("Item not found").assertIsDisplayed()
+
+    Espresso.pressBack()
+
+    composeTestRule.onNodeWithTag(C.Tag.workspace_add_files_dialog).assertDoesNotExist()
+    // Nor does the error follow the user to the screen's snackbar.
+    composeTestRule.onNodeWithText("Item not found").assertDoesNotExist()
+  }
+
+  @Test
+  fun shareDialogCannotShareWhileTheConnectionIsLost() {
+    val connectivity = FakeConnectivityRepository()
+    showWorkspace(
+        connectivity = connectivity,
+        personalItems = listOf(JDRFile(id = "notes", name = "Notes", ownerId = USER_ID)),
+    )
+    chooseAction(C.Tag.workspace_add_file)
+
+    val hint = composeTestRule.onNodeWithTag(C.Tag.workspace_dialog_needs_connection)
+    composeTestRule.onNodeWithText("Notes").assertIsEnabled()
+    hint.assertDoesNotExist()
+
+    connectivity.online.value = false
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithText("Notes").assertIsNotEnabled()
+    hint.assertIsDisplayed()
+  }
+
+  @Test
+  fun shareDialogSaysWhenNoPersonalItemIsLeftToShare() {
+    showWorkspace(personalItems = listOf(groupFile("shared", GROUP_ID, USER_ID, name = "Shared")))
+
+    chooseAction(C.Tag.workspace_add_file)
+
+    composeTestRule.onNodeWithText("No personal items available to share.").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.workspace_add_files_list).assertDoesNotExist()
+  }
+
+  @Test
+  fun shareDialogListsPersonalItemsOfEveryTypeButGroupRoots() {
+    showWorkspace(
+        personalItems =
+            DocumentType.entries.map { type ->
+              JDRFile(id = type.name, name = "My ${type.name}", ownerId = USER_ID, type = type)
+            }
+    )
+
+    chooseAction(C.Tag.workspace_add_file)
+
+    listOf("My FOLDER", "My TEXT", "My CHARACTER", "My IMAGE").forEach { name ->
+      composeTestRule.onNodeWithText(name).assertIsDisplayed()
+    }
+    composeTestRule.onNodeWithText("My GROUP_ROOT").assertDoesNotExist()
+  }
+
+  // An error kept after its snackbar would hide the next identical one.
+  @Test
+  fun sameErrorIsShownAgainOnceItsSnackbarIsGone() {
+    val refusal = "Visibility denied"
+    val repository =
+        object :
+            WorkspaceRepository by NavigationWorkspaceRepository(
+                listOf(groupFile(CARD_ID, GROUP_ID, USER_ID))
+            ) {
+          override suspend fun setItemHidden(itemId: String, groupId: String, isHidden: Boolean) =
+              Result.failure<Unit>(IllegalStateException(refusal))
+        }
+    showWorkspace(repository = repository)
+    waitForCard(CARD_ID)
+
+    repeat(2) {
+      click(C.Tag.workspaceVisibility(CARD_ID))
+      composeTestRule.onNodeWithText(refusal).assertIsDisplayed()
+
+      composeTestRule.mainClock.advanceTimeBy(SNACKBAR_GONE_MS)
+      composeTestRule.onNodeWithText(refusal).assertDoesNotExist()
+    }
+  }
+
+  private fun click(tag: String) {
+    composeTestRule.onNodeWithTag(tag).performClick()
+  }
+
+  /** Opens the actions menu once the workspace is loaded, and picks the action tagged [tag]. */
+  private fun chooseAction(tag: String) {
+    waitForTag(C.Tag.workspace_actions_fab)
+    click(C.Tag.workspace_actions_fab)
+    click(tag)
   }
 
   /** Tag, text and content description of every node inside card [id], with the id masked. */
@@ -601,19 +639,20 @@ class GroupWorkspaceScreenTest {
 
   /**
    * Shows the whole [GroupWorkspaceScreen] of the group [GROUP_NAME], whose Game Master is the
-   * signed-in [USER_ID], holding [items]. [connectivity] drives both the ViewModel and
-   * [LocalIsOnline], as `JDRNexusApp` does. Returns the workspace repository, to check what the
-   * screen created.
+   * signed-in [USER_ID], holding [items]. When a [repository] is passed, its content is shown
+   * instead and [items] are ignored. [connectivity] drives both the ViewModel and [LocalIsOnline],
+   * as `JDRNexusApp` does. [personalItems] are the user's Files.
    */
   private fun showWorkspace(
       vararg items: JDRFile,
+      repository: WorkspaceRepository = NavigationWorkspaceRepository(items.toList()),
       connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
+      personalItems: List<JDRFile> = emptyList(),
       onBack: () -> Unit = {},
       onFileCreated: (JDRFile) -> Unit = {},
-  ): NavigationWorkspaceRepository {
+  ) {
     val group =
         CampaignGroup(id = GROUP_ID, gameMasterId = USER_ID, participantIds = listOf(USER_ID))
-    val repository = NavigationWorkspaceRepository(items.toList())
     val viewModel =
         GroupWorkspaceViewModel(
             GROUP_ID,
@@ -631,17 +670,19 @@ class GroupWorkspaceScreenTest {
               groupId = GROUP_ID,
               groupName = GROUP_NAME,
               onBack = onBack,
+              personalItems = personalItems,
               onFileCreated = onFileCreated,
           )
         }
       }
     }
-    return repository
   }
 
-  private fun waitForCard(id: String) =
+  private fun waitForCard(id: String) = waitForTag(C.Tag.workspaceItem(id))
+
+  private fun waitForTag(tag: String) =
       composeTestRule.waitUntil(5_000) {
-        composeTestRule.onAllNodesWithTag(C.Tag.workspaceItem(id)).fetchSemanticsNodes().size == 1
+        composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().size == 1
       }
 
   private fun setCard(file: JDRFile) = setCards(file)
@@ -656,7 +697,6 @@ class GroupWorkspaceScreenTest {
                 canEdit = false,
                 canRemove = false,
                 isHidden = false,
-                canChangeVisibility = false,
                 operationInProgress = false,
                 onOpen = {},
                 onEdit = {},

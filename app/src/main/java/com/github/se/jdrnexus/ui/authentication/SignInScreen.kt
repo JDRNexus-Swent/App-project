@@ -67,7 +67,7 @@ import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DivideWithDiamonds
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
-import com.github.se.jdrnexus.ui.components.darkFieldColors
+import com.github.se.jdrnexus.ui.components.appFieldColors
 
 @Composable
 fun SignInScreen(
@@ -89,7 +89,7 @@ fun SignInScreen(
   val isLoading = uiState.status is AuthStatus.Loading
   val isAuthenticationLocked = isLoading || uiState.status is AuthStatus.Success
   val errorMessage =
-      (uiState.status as? AuthStatus.Error)?.message?.takeUnless {
+      (uiState.status as? AuthStatus.Error)?.error?.takeUnless {
         it == uiState.emailError || it == uiState.passwordError
       }
 
@@ -187,15 +187,9 @@ fun SignInScreen(
           placeholder = { Text(text = "You@example.com", color = colors.tertiary) },
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.sign_in_email),
-          colors =
-              darkFieldColors(
-                  container = colors.surfaceContainerHighest,
-                  border = colors.outline,
-                  textPrimary = colors.onSecondary,
-                  primary = colors.primary,
-              ),
+          colors = appFieldColors(),
           isError = uiState.emailError != null,
-          supportingText = { uiState.emailError?.let { error -> Text(text = error) } },
+          supportingText = { uiState.emailError?.let { error -> Text(text = error.text()) } },
       )
       Spacer(modifier = Modifier.height(20.dp))
 
@@ -245,18 +239,12 @@ fun SignInScreen(
           placeholder = { Text(text = "Enter your password", color = colors.tertiary) },
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.sign_in_password),
-          colors =
-              darkFieldColors(
-                  container = colors.surfaceContainerHighest,
-                  border = colors.outline,
-                  textPrimary = colors.onSecondary,
-                  primary = colors.primary,
-              ),
+          colors = appFieldColors(),
           isError = uiState.passwordError != null,
-          supportingText = { uiState.passwordError?.let { error -> Text(text = error) } },
+          supportingText = { uiState.passwordError?.let { error -> Text(text = error.text()) } },
       )
       errorMessage?.let { error ->
-        Text(text = error, modifier = Modifier.fillMaxWidth(), color = colors.error)
+        Text(text = error.text(), modifier = Modifier.fillMaxWidth(), color = colors.error)
       }
 
       Spacer(Modifier.height(4.dp))

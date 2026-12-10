@@ -51,6 +51,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -64,7 +65,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -75,10 +75,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.CampaignGroup
-import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
@@ -86,11 +84,11 @@ import com.github.se.jdrnexus.ui.components.GameDetailsDialog
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
+import com.github.se.jdrnexus.ui.components.appFieldColors
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupManagementScreen
 import com.github.se.jdrnexus.ui.gameManagement.groups.InviteDialog
 import com.github.se.jdrnexus.ui.gameManagement.groups.JoinGroupDialog
-import com.github.se.jdrnexus.ui.gameManagement.groups.gameManagementFieldColors
 import com.github.se.jdrnexus.ui.help.HelpSheet
 import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.notification.NotificationBell
@@ -119,6 +117,18 @@ internal data class GameManagementColors(
     val bannerColors: List<Color>,
 )
 
+/** Shared outlined field colours for Campaigns dialogs. */
+@Composable
+internal fun gameManagementFieldColors(colors: GameManagementColors): TextFieldColors =
+    appFieldColors(
+        container = colors.raised,
+        disabledContainer = colors.raised,
+        border = colors.outline,
+        focusedBorder = colors.accent,
+        text = colors.text,
+        cursor = colors.accent,
+    )
+
 /** Reads [GameManagementColors] from the current app theme. */
 @Composable
 internal fun gameManagementColors(): GameManagementColors {
@@ -145,8 +155,8 @@ internal fun gameManagementColors(): GameManagementColors {
  * can load its shared files. Selecting "Play" invokes [onPlay] with that group's ID and the user's
  * role in it, so the destination can open the matching game screen. [gameManagementViewModel]
  * provides the loading and creation state. [helpViewModel] decides when the help sheet is shown: by
- * itself on the first visit on this device, then when the top bar's help button is tapped. The top
- * bar's profile button, shown only when [onProfileClick] is given, invokes it and shows
+ * itself on the account's first visit, then when the top bar's help button is tapped. The top bar's
+ * profile button, shown only when [onProfileClick] is given, invokes it and shows
  * [profilePictureUrl], the signed-in user's picture (empty for none). Its notification bell, shown
  * only when [onNotificationsClick] is given, invokes it and shows [unreadNotificationCount] on its
  * badge. A [focusGroupId] opens the list on that group's card. A border fades out after the
@@ -160,14 +170,7 @@ fun GameManagementScreen(
     onPlanSession: (String) -> Unit,
     onTabSelected: (String) -> Unit,
     gameManagementViewModel: GameManagementViewModel,
-    helpViewModel: HelpViewModel =
-        viewModel(
-            factory =
-                HelpViewModel.factory(
-                    topic = CAMPAIGNS_HELP_TOPIC,
-                    repository = HelpSeenRepositorySharedPreferences(LocalContext.current),
-                )
-        ),
+    helpViewModel: HelpViewModel,
     onProfileClick: (() -> Unit)? = null,
     profilePictureUrl: String = "",
     unreadNotificationCount: Int = 0,
@@ -178,6 +181,7 @@ fun GameManagementScreen(
   val isOnline by gameManagementViewModel.isOnline.collectAsState()
   val helpState by helpViewModel.uiState.collectAsState()
   LaunchedEffect(gameManagementViewModel) { gameManagementViewModel.loadGroups() }
+  RequestNotificationPermissionForReminders(hasPlannedSession = uiState.nextSessions.isNotEmpty())
 
   GameManagementScreenContent(
       uiState = uiState,

@@ -40,6 +40,7 @@ import com.github.se.jdrnexus.utils.LOADED_PROFILE
 import com.github.se.jdrnexus.utils.LOADED_PROFILE_STATE
 import com.github.se.jdrnexus.utils.RecordingPickerOwner
 import com.github.se.jdrnexus.utils.RecordingProfileViewModel
+import com.github.se.jdrnexus.utils.fieldsWithoutSentenceCapitals
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -193,6 +194,17 @@ class ProfileScreenTest {
         .onNodeWithTag(C.Tag.profile_username)
         .performScrollTo()
         .assertTextContains("Username is too long")
+  }
+
+  @Test
+  fun onlyTheDescriptionAsksTheKeyboardToCapitalizeSentences() {
+    setContent(RecordingProfileViewModel(loadedState.copy(isEditing = true)))
+
+    // A username is an identifier, typed as the user wants it.
+    assertEquals(
+        listOf(C.Tag.profile_username),
+        composeTestRule.fieldsWithoutSentenceCapitals(C.Tag.profile_username, C.Tag.profile_bio),
+    )
   }
 
   @Test

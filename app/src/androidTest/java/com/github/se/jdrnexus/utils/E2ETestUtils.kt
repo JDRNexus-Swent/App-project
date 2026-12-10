@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
+import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 import com.github.se.jdrnexus.model.group.GroupRepositoryFirestore
 import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
 import com.github.se.jdrnexus.resources.C
@@ -168,10 +169,17 @@ private fun ledGroups(userId: String) =
         .whereEqualTo("gameMasterId", userId)
 
 /**
- * Marks the Campaigns help as seen: it opens by itself on the first visit and would cover the
- * screen.
+ * Marks the Campaigns help as seen by the signed-in user: it opens by itself on each account's
+ * first visit and would cover the screen. Call it once signed in, before opening Campaigns; it
+ * fails when nobody is signed in.
  */
-fun markCampaignsHelpSeen() = runBlocking {
-  HelpSeenRepositorySharedPreferences(ApplicationProvider.getApplicationContext())
-      .markSeen(CAMPAIGNS_HELP_TOPIC)
+fun markCampaignsHelpSeen() {
+  signedInUser()
+  runBlocking {
+    HelpSeenRepositorySharedPreferences(
+            ApplicationProvider.getApplicationContext(),
+            AuthRepositoryProvider.repository,
+        )
+        .markSeen(CAMPAIGNS_HELP_TOPIC)
+  }
 }

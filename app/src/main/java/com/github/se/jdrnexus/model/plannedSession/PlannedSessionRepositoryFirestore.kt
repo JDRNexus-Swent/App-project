@@ -25,12 +25,14 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.tasks.await
 
 /**
@@ -72,11 +74,18 @@ class PlannedSessionRepositoryFirestore(
       else
           combine(
               groupIds.map { id ->
-                // A group the user can no longer read counts as having no session.
-                observeNextSession(id).catch { e ->
-                  val error = (e as? PlannedSessionException)?.error
-                  if (error != PlannedSessionError.PERMISSION_DENIED) throw e
-                  emit(null)
+                // A refused group counts as having no session, and is watched again later: a group
+                // the phone has just created can be refused until the server lists it in the
+                // user's groupIds.
+                observeNextSession(id).retryWhen { e, attempt ->
+                  val refused =
+                      (e as? PlannedSessionException)?.error ==
+                          PlannedSessionError.PERMISSION_DENIED
+                  if (refused) {
+                    emit(null)
+                    delay(refusedGroupRetryDelayMs(attempt))
+                  }
+                  refused
                 }
               }
           ) { sessions ->
@@ -213,5 +222,13 @@ class PlannedSessionRepositoryFirestore(
     private const val GROUP_DESCRIPTION_FIELD = "description"
     private const val SHOW_ON_MAP_FIELD = "showOnMap"
     private const val GROUP_NAME_FIELD = "groupName"
+
+    // A refused group is watched again after 1 s, then 2 s, 4 s… never more than 32 s apart.
+    private const val FIRST_REFUSED_RETRY_DELAY_MS = 1_000L
+    private const val MAX_REFUSED_RETRY_DOUBLINGS = 5
+
+    private fun refusedGroupRetryDelayMs(attempt: Long) =
+        FIRST_REFUSED_RETRY_DELAY_MS shl
+            attempt.coerceAtMost(MAX_REFUSED_RETRY_DOUBLINGS.toLong()).toInt()
   }
 }
