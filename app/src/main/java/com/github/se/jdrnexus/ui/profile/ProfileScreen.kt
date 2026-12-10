@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
@@ -58,6 +59,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -285,6 +287,7 @@ private fun ProfileEditor(
       enabled = !state.isSaving,
       error = state.bioError?.text(),
       minLines = 3,
+      capitalization = KeyboardCapitalization.Sentences,
   )
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
     TextButton(
@@ -315,6 +318,7 @@ private fun ProfileTextField(
     enabled: Boolean,
     error: String?,
     minLines: Int = 1,
+    capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
 ) {
   OutlinedTextField(
       value = value,
@@ -325,6 +329,7 @@ private fun ProfileTextField(
       placeholder = { Text(hint) },
       isError = error != null,
       supportingText = error?.let { message -> { Text(message) } },
+      keyboardOptions = KeyboardOptions(capitalization = capitalization),
       singleLine = minLines == 1,
       minLines = minLines,
   )

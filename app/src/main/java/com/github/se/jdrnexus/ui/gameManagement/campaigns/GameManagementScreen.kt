@@ -51,6 +51,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -83,11 +84,11 @@ import com.github.se.jdrnexus.ui.components.GameDetailsDialog
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
+import com.github.se.jdrnexus.ui.components.appFieldColors
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupManagementScreen
 import com.github.se.jdrnexus.ui.gameManagement.groups.InviteDialog
 import com.github.se.jdrnexus.ui.gameManagement.groups.JoinGroupDialog
-import com.github.se.jdrnexus.ui.gameManagement.groups.gameManagementFieldColors
 import com.github.se.jdrnexus.ui.help.HelpSheet
 import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.notification.NotificationBell
@@ -115,6 +116,18 @@ internal data class GameManagementColors(
     val bannerText: Color,
     val bannerColors: List<Color>,
 )
+
+/** Shared outlined field colours for Campaigns dialogs. */
+@Composable
+internal fun gameManagementFieldColors(colors: GameManagementColors): TextFieldColors =
+    appFieldColors(
+        container = colors.raised,
+        disabledContainer = colors.raised,
+        border = colors.outline,
+        focusedBorder = colors.accent,
+        text = colors.text,
+        cursor = colors.accent,
+    )
 
 /** Reads [GameManagementColors] from the current app theme. */
 @Composable
