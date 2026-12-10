@@ -83,25 +83,26 @@ class ImageRepositoryFirebase(
     ImageLink(file.name, downloadLink(file))
   }
 
-  override suspend fun deleteItemAndPictures(fileId: String): Result<Unit> = catching {
-    val deleted = workspaceRepository.deleteFile(fileId).getOrThrow()
-    // The item is gone: its pictures are only clean-up, so their failures are logged, not returned.
-    coroutineScope {
-      deleted
-          .filter { it.type == DocumentType.IMAGE && it.content.isNotBlank() }
-          .map { image ->
-            async {
-              if (deletePictureWithinLimit(storage.reference.child(image.content)) != true) {
-                Log.w(
-                    TAG,
-                    "The picture ${image.content} stays in Storage after its file was deleted",
-                )
+  override suspend fun deleteItemAndPictures(fileId: String): Result<Unit> =
+      runCatchingCancellable {
+        val deleted = workspaceRepository.deleteFile(fileId).getOrThrow()
+        // The item is gone: its pictures are only clean-up, so failures are logged, not returned.
+        coroutineScope {
+          deleted
+              .filter { it.type == DocumentType.IMAGE && it.content.isNotBlank() }
+              .map { image ->
+                async {
+                  if (deletePictureWithinLimit(storage.reference.child(image.content)) != true) {
+                    Log.w(
+                        TAG,
+                        "The picture ${image.content} stays in Storage after its file was deleted",
+                    )
+                  }
+                }
               }
-            }
-          }
-          .awaitAll()
-    }
-  }
+              .awaitAll()
+        }
+      }
 
   /**
    * Deletes [picture], giving up after [CLEANUP_LIMIT_MS] (offline, the SDK would retry for 2
@@ -111,7 +112,7 @@ class ImageRepositoryFirebase(
   private suspend fun deletePictureWithinLimit(picture: StorageReference): Boolean? =
       withContext(NonCancellable) {
         withTimeoutOrNull(CLEANUP_LIMIT_MS) {
-          catching { picture.delete().await() }
+          runCatchingCancellable { picture.delete().await() }
               .fold(
                   { true },
                   {
@@ -189,11 +190,14 @@ class ImageRepositoryFirebase(
 
   // Runs [action]; a failure becomes an ImageException chosen from its error code, never its text.
   private suspend fun <T> imageRequest(action: suspend () -> T): Result<T> =
-      catching(action).fold({ Result.success(it) }, { Result.failure(it.toImageException()) })
+      runCatchingCancellable(action)
+          .fold(
+              { Result.success(it) },
+              { Result.failure(it.toImageException()) },
+          )
 
-  // Runs a Storage [action] and returns its outcome as a Result; a cancellation is rethrown. The
-  // shared helper does exactly this, but its name says Firestore.
-  private suspend fun <T> catching(action: suspend () -> T): Result<T> =
+  // Runs a Storage [action] and returns its outcome as a Result; a cancellation is rethrown.
+  private suspend fun <T> runCatchingCancellable(action: suspend () -> T): Result<T> =
       safeFirestoreRequest(action)
 
   private fun Throwable.toImageException(): ImageException =
