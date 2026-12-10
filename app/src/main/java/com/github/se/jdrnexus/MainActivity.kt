@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
@@ -138,6 +139,7 @@ import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModelInterface
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 class MainActivity : ComponentActivity() {
@@ -167,7 +169,14 @@ class MainActivity : ComponentActivity() {
   }
 }
 
-private fun Intent.groupToOpen() = getStringExtra(SessionReminderNotifications.EXTRA_GROUP_ID)
+/**
+ * The group a tapped session reminder asks to open, or null. After a cold start from a reminder,
+ * its intent stays the task's base intent: reopening the app from Recents replays it with
+ * FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY, which must open Home, not the group again.
+ */
+internal fun Intent.groupToOpen(): String? =
+    if (flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) null
+    else getStringExtra(SessionReminderNotifications.EXTRA_GROUP_ID)
 
 enum class AllRoutes {
   SignIn,
@@ -496,7 +505,8 @@ fun JDRNexusApp(
   // the Log out button included. Keyed on the route too, so the end is
   // handled once the NavHost has a destination, however late this effect starts.
   val sessionEnded by activeAuthViewModel.sessionEnded.collectAsStateWithLifecycle()
-  val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+  val currentEntry = navController.currentBackStackEntryAsState().value
+  val currentRoute = currentEntry?.destination?.route
   LaunchedEffect(sessionEnded, currentRoute) {
     if (sessionEnded && currentRoute != null) {
       navController.showSignInAfterSessionEnded(currentRoute)
@@ -506,10 +516,14 @@ fun JDRNexusApp(
 
   // A tapped session reminder opens its group once the NavHost has a screen. Signed out (SignIn or
   // SignUp shown), the request is dropped: the group is only readable by a signed-in member.
-  LaunchedEffect(groupToOpen, currentRoute) {
+  // NavigationHelper ignores a navigation until the current screen is RESUMED (done appearing, app
+  // in front), so the request waits for that instead of being cleared unopened.
+  LaunchedEffect(groupToOpen, currentEntry) {
     val groupId = groupToOpen ?: return@LaunchedEffect
-    if (currentRoute == null) return@LaunchedEffect
-    if (currentRoute != AllRoutes.SignIn.name && currentRoute != AllRoutes.SignUp.name) {
+    val entry = currentEntry ?: return@LaunchedEffect
+    val route = entry.destination.route
+    if (route != AllRoutes.SignIn.name && route != AllRoutes.SignUp.name) {
+      entry.lifecycle.currentStateFlow.first { it == Lifecycle.State.RESUMED }
       navigation.navigate(GroupWorkspaceRoute.createRoute(groupId)) { launchSingleTop = true }
     }
     onGroupOpened()
