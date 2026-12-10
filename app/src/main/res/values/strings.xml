@@ -180,6 +180,8 @@
     <string name="workspace_lore_action">Lore</string>
     <string name="workspace_create_item_title">Create an item in the current workspace</string>
     <string name="workspace_create_item_description">Choose what you want to create.</string>
+    <string name="workspace_create_item_personal_root_hint">Also added to the root of your Files.</string>
+    <string name="workspace_create_item_share_tip">Tip: create it in a Files folder, then add it here with Share.</string>
     <string name="map_you">You</string>
     <string name="map_search_city_label">Search a city</string>
     <string name="map_search_city_description">Search city</string>

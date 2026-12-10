@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -836,7 +837,8 @@ fun EmptyWorkspace() {
 }
 
 /**
- * Lets the user choose the type of item to create in the current workspace.
+ * Lets the user choose the type of item to create in the current workspace, and warns that the item
+ * is also added to the root of their personal Files.
  *
  * @param isOnline Whether the device is online; offline a "Needs a connection" line explains why
  *   the options are disabled.
@@ -874,6 +876,7 @@ private fun CreateItemDialog(
               stringResource(R.string.workspace_create_item_description),
               color = color().onSecondary,
           )
+          PersonalRootHint()
           NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.workspace_dialog_needs_connection)
           CreateItemOption(
               label = stringResource(R.string.workspace_folder_action),
@@ -914,6 +917,41 @@ private fun CreateItemDialog(
         }
       },
   )
+}
+
+/**
+ * Tells the user that an item created in the group workspace is also placed at the root of their
+ * personal Files (`GroupWorkspaceViewModel` creates it there), then, on its own line, suggests
+ * creating it in a folder of their Files and adding it to the group with Share instead.
+ */
+@Composable
+private fun PersonalRootHint() {
+  val colors = color()
+  Row(
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+      verticalAlignment = Alignment.Top,
+  ) {
+    Icon(
+        Icons.Outlined.Info,
+        contentDescription = null,
+        tint = colors.onSurfaceVariant,
+        modifier = Modifier.size(16.dp),
+    )
+    Column {
+      Text(
+          stringResource(R.string.workspace_create_item_personal_root_hint),
+          color = colors.onSurfaceVariant,
+          style = MaterialTheme.typography.labelMedium,
+          modifier = Modifier.testTag(C.Tag.workspace_create_item_personal_root_hint),
+      )
+      Text(
+          stringResource(R.string.workspace_create_item_share_tip),
+          color = colors.onSurfaceVariant,
+          style = MaterialTheme.typography.labelMedium,
+          modifier = Modifier.testTag(C.Tag.workspace_create_item_share_tip),
+      )
+    }
+  }
 }
 
 @Composable
