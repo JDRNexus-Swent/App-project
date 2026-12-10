@@ -81,7 +81,7 @@ class DiceViewModelTest {
     assertEquals(0, state.modifier)
     assertNull(state.currentResult)
     assertFalse(state.isRolling)
-    assertNull(state.errorMessage)
+    assertNull(state.syncError)
   }
 
   @Test
@@ -218,7 +218,7 @@ class DiceViewModelTest {
     advanceUntilIdle() // Process coroutines
 
     assertEquals(listOf("group_1" to result), diceRepository.savedRolls)
-    assertNull(viewModel.uiState.value.errorMessage)
+    assertNull(viewModel.uiState.value.syncError)
   }
 
   @Test
@@ -233,7 +233,7 @@ class DiceViewModelTest {
     viewModel.rollDice()
     advanceUntilIdle()
 
-    assertEquals(DiceSyncError.SYNC_FAILED, viewModel.uiState.value.errorMessage)
+    assertEquals(DiceSyncError.SYNC_FAILED, viewModel.uiState.value.syncError)
   }
 
   @Test
@@ -245,7 +245,7 @@ class DiceViewModelTest {
     viewModel.rollDice()
     runCurrent()
 
-    assertEquals(DiceSyncError.OFFLINE, viewModel.uiState.value.errorMessage)
+    assertEquals(DiceSyncError.OFFLINE, viewModel.uiState.value.syncError)
     assertEquals(emptyList<Pair<String, DiceRollResult>>(), diceRepository.savedRolls)
   }
 
@@ -257,12 +257,12 @@ class DiceViewModelTest {
     diceRepository.saveGate = CompletableDeferred()
     viewModel.rollDice()
     runCurrent()
-    assertNull(viewModel.uiState.value.errorMessage)
+    assertNull(viewModel.uiState.value.syncError)
 
     connectivity.online.value = false
     runCurrent()
 
-    assertEquals(DiceSyncError.OFFLINE, viewModel.uiState.value.errorMessage)
+    assertEquals(DiceSyncError.OFFLINE, viewModel.uiState.value.syncError)
   }
 
   @Test
@@ -276,7 +276,7 @@ class DiceViewModelTest {
     runCurrent()
 
     assertEquals(listOf("group_1" to result), diceRepository.savedRolls)
-    assertNull(viewModel.uiState.value.errorMessage)
+    assertNull(viewModel.uiState.value.syncError)
   }
 
   @Test
@@ -305,7 +305,7 @@ class DiceViewModelTest {
   }
 
   @Test
-  fun `dismissError clears errorMessage`() = runTest {
+  fun `dismissError clears syncError`() = runTest {
     val viewModel = DiceViewModel(diceLogic, diceRepository, groupId = "group_1")
     every { diceLogic.roll(any(), any()) } returns DiceRollResult(DiceType.D20, 10, 0, 10)
     diceRepository.saveResult = Result.failure(Exception("Error"))
@@ -314,7 +314,7 @@ class DiceViewModelTest {
     advanceUntilIdle() // Ensure error state is reached
 
     viewModel.dismissError()
-    assertNull(viewModel.uiState.value.errorMessage)
+    assertNull(viewModel.uiState.value.syncError)
   }
 
   @Test
@@ -330,7 +330,7 @@ class DiceViewModelTest {
 
     assertEquals(
         DiceSyncError.SIGNED_OUT,
-        viewModel.uiState.value.errorMessage,
+        viewModel.uiState.value.syncError,
     )
   }
 }

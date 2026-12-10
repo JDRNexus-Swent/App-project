@@ -132,7 +132,7 @@ class DiceViewModel(
         if (saveResult.isFailure) {
           _uiState.update {
             it.copy(
-                errorMessage =
+                syncError =
                     when (saveResult.exceptionOrNull()) {
                       is OfflineException -> DiceSyncError.OFFLINE
                       is DiceSignInRequiredException -> DiceSyncError.SIGNED_OUT
@@ -150,6 +150,6 @@ class DiceViewModel(
   }
 
   override fun dismissError() {
-    _uiState.update { currentState -> currentState.copy(errorMessage = null) }
+    _uiState.update { currentState -> currentState.copy(syncError = null) }
   }
 }

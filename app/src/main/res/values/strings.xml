@@ -564,6 +564,6 @@
     <string name="auth_error_google_sign_in_failed">Google sign-in failed. Please try again.</string>
     <string name="auth_error_account_needs_recovery">Your account was created, but setup and cleanup did not finish. Do not retry sign-up; try signing in with this email or contact support.</string>
     <string name="dice_error_sync_failed">Failed to sync roll.</string>
-    <string name="dice_error_offline">Failed to sync roll: Needs a connection.</string>
-    <string name="dice_error_signed_out">Failed to sync roll: User is not authenticated</string>
+    <string name="dice_error_offline">Your roll was not shared: the connection was lost.</string>
+    <string name="dice_error_signed_out">Sign in again to share your roll with the group.</string>
 </resources>

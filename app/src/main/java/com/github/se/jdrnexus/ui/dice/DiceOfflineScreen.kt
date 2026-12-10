@@ -514,7 +514,7 @@ private fun DiceControls(
       onSelect = diceViewModel::selectDice,
   )
 
-  uiState.errorMessage?.let { message ->
+  uiState.syncError?.let { message ->
     Spacer(Modifier.height(dimens.scaled(16.dp)))
     ErrorBanner(message = message.text(), colors = colors, onDismiss = diceViewModel::dismissError)
   }
@@ -1306,7 +1306,7 @@ internal fun formatModifier(modifier: Int): String =
 //     DiceOfflineContent(
 //         uiState =
 //             previewState(DiceType.D12, rawValue = 9)
-//                 .copy(isRolling = true, errorMessage = "Couldn't roll, please retry."),
+//                 .copy(isRolling = true, syncError = "Couldn't roll, please retry."),
 //         diceViewModel = PreviewDiceViewModel,
 //         onClose = {},
 //     )

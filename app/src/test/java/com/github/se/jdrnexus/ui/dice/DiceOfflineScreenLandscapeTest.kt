@@ -259,7 +259,7 @@ class DiceOfflineScreenLandscapeTest {
       SampleAppTheme(darkTheme = true) {
         Box(Modifier.size(screenSize)) {
           DiceOfflineContent(
-              uiState = DiceUiState(errorMessage = DiceSyncError.SYNC_FAILED),
+              uiState = DiceUiState(syncError = DiceSyncError.SYNC_FAILED),
               diceViewModel = DismissCountingDiceVM(onDismissError = { dismissCount++ }),
               onClose = {},
               dieView = FlatDieView,
@@ -309,7 +309,7 @@ class DiceOfflineScreenLandscapeTest {
   @Test
   fun errorArrivingInLandscapeIsShownThenDismissed() {
     var uiState by mutableStateOf(DiceUiState())
-    val vm = DismissCountingDiceVM(onDismissError = { uiState = uiState.copy(errorMessage = null) })
+    val vm = DismissCountingDiceVM(onDismissError = { uiState = uiState.copy(syncError = null) })
     composeTestRule.setContent {
       SampleAppTheme(darkTheme = true) {
         Box(Modifier.size(screenSize)) {
@@ -327,11 +327,11 @@ class DiceOfflineScreenLandscapeTest {
     val messages =
         listOf(
             DiceSyncError.SYNC_FAILED to "Failed to sync roll.",
-            DiceSyncError.OFFLINE to "Failed to sync roll: Needs a connection.",
-            DiceSyncError.SIGNED_OUT to "Failed to sync roll: User is not authenticated",
+            DiceSyncError.OFFLINE to "Your roll was not shared: the connection was lost.",
+            DiceSyncError.SIGNED_OUT to "Sign in again to share your roll with the group.",
         )
     for ((error, message) in messages) {
-      uiState = uiState.copy(errorMessage = error)
+      uiState = uiState.copy(syncError = error)
       node(C.Tag.dice_offline_error).assertIsDisplayed()
       composeTestRule.onNodeWithText(message).assertIsDisplayed()
       node(C.Tag.dice_offline_error_dismiss).performScrollTo().performClick()
