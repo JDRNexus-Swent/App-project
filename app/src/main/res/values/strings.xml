@@ -63,14 +63,14 @@
     <string name="game_player_leave_title">Changes could not be saved</string>
     <string name="game_player_leave_anyway">Leave anyway</string>
     <string name="game_player_stay">Stay</string>
-    <string name="game_player_workspace">Group Workspace</string>
+    <string name="game_player_workspace">Workspace</string>
     <string name="game_player_loading">Loading game session…</string>
     <string name="game_player_empty">No character is available.</string>
-    <string name="game_player_take_damage">Take damage (−)</string>
-    <string name="game_player_heal">Heal (+)</string>
-    <string name="game_player_max_hp">Max HP: %1$s</string>
-    <string name="game_player_stats">Stats</string>
-    <string name="game_player_stat_value">Value: %1$s</string>
+    <string name="game_player_vitality">Vitality</string>
+    <string name="game_player_take_damage">− Take damage</string>
+    <string name="game_player_heal">+ Heal</string>
+    <string name="game_player_max_hp">/ %1$s HP</string>
+    <string name="game_player_stats">Statistics</string>
     <string name="game_player_roll">Roll %1$s</string>
     <string name="game_player_actions">Actions</string>
     <string name="game_player_saving">Saving changes…</string>
@@ -322,6 +322,12 @@
     <string name="notifications_state_unread">Unread</string>
     <string name="notifications_state_read">Read</string>
     <string name="notifications_just_now">Just now</string>
+    <!-- Session reminders: the phone notification shown before a group's next session -->
+    <string name="session_reminder_channel_name">Session reminders</string>
+    <string name="session_reminder_channel_description">A reminder shortly before your group\'s next session.</string>
+    <string name="session_reminder_title">Session reminder</string>
+    <string name="session_reminder_text">%1$s starts at %2$s, at %3$s.</string>
+    <string name="session_reminder_unnamed_group">Your group</string>
     <!-- Help sheet, shared by every screen with a help -->
     <string name="help_button_description">Help</string>
     <string name="help_next">Next</string>
@@ -413,6 +419,10 @@
     <string name="group_management_load_failed">Couldn\'t load the group.</string>
     <string name="group_management_remove_failed">Couldn\'t remove the player. Try again.</string>
     <string name="group_management_delete_failed">Couldn\'t delete the group. Try again.</string>
+    <string name="group_management_leave">Leave group</string>
+    <string name="group_management_leave_title">Leave \"%1$s\"?</string>
+    <string name="group_management_leave_message">You will lose access to the group and its workspace. Your documents shared with the group leave it and stay in your personal files.</string>
+    <string name="group_management_leave_failed">Couldn\'t leave the group. Try again.</string>
     <string name="group_management_needs_connection">The connection was lost. Try again.</string>
     <string name="group_management_too_many_documents">Too many shared documents to update at once. Remove some of them from the group, then try again. Nothing was changed.</string>
     <string name="group_management_edit_description">Edit description</string>
@@ -610,7 +620,6 @@
     <string name="tab_campaigns">Campaigns</string>
     <string name="tab_files">Files</string>
     <string name="tab_map">Map</string>
-    <string name="coming_soon">%1$s is coming soon.</string>
     <string name="profile_no_username">No username</string>
     <string name="profile_no_description">No description</string>
     <string name="dice_range">Range: %1$d – %2$d</string>
@@ -632,4 +641,24 @@
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
+    <string name="auth_error_invalid_email">Enter a valid email address.</string>
+    <string name="auth_error_wrong_password">The password is incorrect.</string>
+    <string name="auth_error_invalid_credentials">The email or password is incorrect.</string>
+    <string name="auth_error_user_not_found">No account exists for this email address.</string>
+    <string name="auth_error_email_already_in_use">An account with this email address already exists.</string>
+    <string name="auth_error_account_exists_with_different_provider">An account already exists for this email using a different sign-in method.</string>
+    <string name="auth_error_weak_password">Choose a stronger password.</string>
+    <string name="auth_error_invalid_username">Enter a username.</string>
+    <string name="auth_error_empty_password">Enter your password.</string>
+    <string name="auth_error_session_not_found">The signed-in account is no longer available.</string>
+    <string name="auth_error_invalid_google_credential">Google sign-in could not be verified. Try again.</string>
+    <string name="auth_error_network_error">Couldn\'t connect. Check your internet connection and try again.</string>
+    <string name="auth_error_too_many_requests">Too many attempts. Wait a little and try again.</string>
+    <string name="auth_error_unknown">Something went wrong. Please try again.</string>
+    <string name="auth_error_password_too_short">Password must be at least %1$d characters.</string>
+    <string name="auth_error_unsupported_google_credential">Unsupported Google credential. Please try again.</string>
+    <string name="auth_error_no_google_account">No available Google account was found.</string>
+    <string name="auth_error_google_sign_in_unavailable">Unable to start Google sign-in. Please try again.</string>
+    <string name="auth_error_google_sign_in_failed">Google sign-in failed. Please try again.</string>
+    <string name="auth_error_account_needs_recovery">Your account was created, but setup and cleanup did not finish. Do not retry sign-up; try signing in with this email or contact support.</string>
 </resources>

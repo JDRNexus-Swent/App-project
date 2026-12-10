@@ -525,7 +525,8 @@ class GroupWorkspaceScreenInstrumentedTest {
     assertCreateItemDialogClosedWithoutEffect(repository, createdIds)
   }
 
-  // Verifies the add-file dialog filters folders, foreign files, and already-shared files.
+  // Verifies the share dialog lists the player's own files and folders, and hides items of others,
+  // items already in the group and the group root.
   @Test
   fun shareItemDialogShowsEligiblePersonalFilesAndFolders() {
     val eligibleFile = JDRFile("eligible", "Notes", ownerId = USER)
@@ -571,6 +572,8 @@ class GroupWorkspaceScreenInstrumentedTest {
     composeTestRule.onNodeWithTag(C.Tag.workspace_add_file, true).performClick()
 
     composeTestRule.onNodeWithTag(C.Tag.workspace_add_files_dialog, true).assertIsDisplayed()
+    composeTestRule.onAllNodesWithTag(C.Tag.workspace_add_file, true).assertCountEquals(0)
+    composeTestRule.onNodeWithTag(C.Tag.workspace_add_files_list, true).assertIsDisplayed()
 
     composeTestRule.onNodeWithText("Notes").assertIsDisplayed()
     composeTestRule.onNodeWithText("Folder").assertIsDisplayed()

@@ -3,8 +3,11 @@ package com.github.se.jdrnexus.model.map
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.github.se.jdrnexus.utils.FakeMapLocationRepository
 import com.google.firebase.FirebaseApp
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,6 +20,27 @@ class MapRepositoryProviderTest {
   @Before
   fun setUp() {
     if (FirebaseApp.getApps(context).isEmpty()) FirebaseApp.initializeApp(context)
+  }
+
+  @After
+  fun resetLocationRepository() {
+    MapRepositoryProvider.locationRepositoryOverride = null
+  }
+
+  @Test
+  fun locationRepositoryOverrideReplacesThePlatformServicesUntilReset() {
+    val fake = FakeMapLocationRepository()
+
+    MapRepositoryProvider.locationRepositoryOverride = fake
+
+    assertSame(fake, MapRepositoryProvider.locationRepository(context))
+
+    MapRepositoryProvider.locationRepositoryOverride = null
+
+    assertEquals(
+        MapLocationRepositoryAndroid::class,
+        MapRepositoryProvider.locationRepository(context)::class,
+    )
   }
 
   @Test

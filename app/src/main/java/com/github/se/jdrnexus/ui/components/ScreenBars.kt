@@ -3,8 +3,6 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.components
 
-import android.content.Context
-import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
@@ -136,9 +134,4 @@ fun ScreenBottomBar(
       )
     }
   }
-}
-
-fun showComingSoon(context: Context, feature: String) {
-  Toast.makeText(context, context.getString(R.string.coming_soon, feature), Toast.LENGTH_SHORT)
-      .show()
 }
