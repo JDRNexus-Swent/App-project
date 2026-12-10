@@ -62,9 +62,8 @@ class AuthRepositoryFirebase internal constructor(private val client: FirebaseAu
     // That cleanup runs in NonCancellable so it still finishes when the caller is cancelled mid
     // sign-up (the app being closed, for example); a cancelled coroutine would otherwise skip the
     // deletion. If the cleanup itself fails, its error is attached to the cancellation when the
-    // call
-    // was cancelled, and otherwise returned as AccountCreatedNeedsRecovery so the screen tells the
-    // user to sign in instead of retrying.
+    // call was cancelled, and otherwise returned as AccountCreatedNeedsRecovery so the screen
+    // tells the user to sign in instead of retrying.
     return try {
       AuthResult.Success(client.updateUsername(createdUser.uid, cleanUsername))
     } catch (cancellation: CancellationException) {
