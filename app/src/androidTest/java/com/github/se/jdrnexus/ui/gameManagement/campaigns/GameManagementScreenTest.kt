@@ -4,6 +4,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.campaigns
 
+import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertCountEquals
@@ -31,8 +32,11 @@ import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.RecentGroupsRepository
 import com.github.se.jdrnexus.model.help.HelpSeenRepository
+import com.github.se.jdrnexus.model.notification.Notification
+import com.github.se.jdrnexus.model.notification.NotificationRepository
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
+import com.github.se.jdrnexus.model.profile.ProfileRepository
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
@@ -385,6 +389,37 @@ class GameManagementScreenTest {
               override suspend fun saveNextSession(session: PlannedSession) = Result.success(Unit)
 
               override suspend fun cancelNextSession(groupId: String) = Result.success(Unit)
+            },
+            // Nobody joins a group in this test, so no notification is ever created.
+            object : NotificationRepository {
+              override fun getNewNotificationId() = error("Not used")
+
+              override suspend fun createNotification(notification: Notification) =
+                  error("Not used")
+
+              override fun getUserNotifications(userId: String) = error("Not used")
+
+              override suspend fun markAsRead(notificationId: String, userId: String) =
+                  error("Not used")
+
+              override suspend fun markAllAsRead(userId: String) = error("Not used")
+
+              override suspend fun deleteNotification(notificationId: String, userId: String) =
+                  error("Not used")
+            },
+            // Read only to name a player who joined, and nobody joins a group in this test.
+            object : ProfileRepository {
+              override suspend fun getProfile(userId: String) = error("Not used")
+
+              override suspend fun getProfiles(userIds: List<String>) = error("Not used")
+
+              override suspend fun updateProfile(userId: String, username: String, bio: String) =
+                  error("Not used")
+
+              override suspend fun uploadProfilePicture(userId: String, image: Uri) =
+                  error("Not used")
+
+              override suspend fun getProfileStats(userId: String) = error("Not used")
             },
             // Nothing was opened recently.
             object : RecentGroupsRepository {

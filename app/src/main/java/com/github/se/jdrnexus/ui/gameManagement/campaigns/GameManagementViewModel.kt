@@ -18,8 +18,12 @@ import com.github.se.jdrnexus.model.group.InvitationCodes
 import com.github.se.jdrnexus.model.group.InvitationError
 import com.github.se.jdrnexus.model.group.InvitationException
 import com.github.se.jdrnexus.model.group.RecentGroupsRepository
+import com.github.se.jdrnexus.model.notification.Notification
+import com.github.se.jdrnexus.model.notification.NotificationRepository
+import com.github.se.jdrnexus.model.notification.NotificationType
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
+import com.github.se.jdrnexus.model.profile.ProfileRepository
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -33,6 +37,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -221,6 +226,9 @@ data class GameManagementUiState(
  * @param authRepository Provides the current signed-in user and account changes.
  * @param connectivityRepository Tells whether the device is online.
  * @param plannedSessionRepository Provides the next session of each of the user's groups.
+ * @param notificationRepository Tells a group's Game Master when the user joins it.
+ * @param profileRepository Only names the user in that join notification, with their profile name
+ *   as the members screen shows it.
  * @param recentGroupsRepository Remembers which groups the user opened, for the recent groups.
  */
 class GameManagementViewModel(
@@ -228,6 +236,8 @@ class GameManagementViewModel(
     private val authRepository: AuthRepository,
     private val connectivityRepository: ConnectivityRepository,
     private val plannedSessionRepository: PlannedSessionRepository,
+    private val notificationRepository: NotificationRepository,
+    private val profileRepository: ProfileRepository,
     private val recentGroupsRepository: RecentGroupsRepository,
 ) : ViewModel(), GroupInvitationVM {
 
@@ -603,6 +613,33 @@ class GameManagementViewModel(
               onFailure = { failure -> JoinState.Error(failure.toInvitationError()) },
           )
       _uiState.update { it.copy(joinState = joinState) }
+      result.onSuccess { group -> notifyGameMasterOfJoin(group, requireNotNull(userId)) }
+    }
+  }
+
+  /**
+   * Tells [group]'s Game Master that [playerId] joined it. Best effort: the join already succeeded,
+   * so a failed write is only logged and never changes [JoinState].
+   *
+   * The player is named as the members screen names them: their profile name, else their account
+   * name, else [UNKNOWN_PLAYER_NAME].
+   */
+  private suspend fun notifyGameMasterOfJoin(group: CampaignGroup, playerId: String) {
+    val playerName =
+        profileRepository.getProfile(playerId).getOrNull()?.username?.takeIf(String::isNotBlank)
+            ?: authRepository.authState.first()?.username?.takeIf(String::isNotBlank)
+    val notification =
+        Notification(
+            id = notificationRepository.getNewNotificationId(),
+            userId = group.gameMasterId,
+            senderId = playerId,
+            type = NotificationType.MEMBERSHIP_CHANGE,
+            title = JOIN_NOTIFICATION_TITLE,
+            message = "${playerName ?: UNKNOWN_PLAYER_NAME} joined ${group.name}.",
+            groupId = group.id,
+        )
+    notificationRepository.createNotification(notification).onFailure { failure ->
+      Log.w(TAG, "Unable to notify the Game Master of the join", failure)
     }
   }
 
@@ -705,4 +742,14 @@ class GameManagementViewModel(
         is OfflineException -> InvitationError.OFFLINE
         else -> InvitationError.NETWORK
       }
+
+  companion object {
+    private const val TAG = "GameManagementViewModel"
+
+    /** Title of the notification the Game Master receives when a player joins their group. */
+    internal const val JOIN_NOTIFICATION_TITLE = "New player"
+
+    /** Name used in that notification when the player has no username. */
+    internal const val UNKNOWN_PLAYER_NAME = "A new player"
+  }
 }
