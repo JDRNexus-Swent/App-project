@@ -313,14 +313,10 @@ class GroupWorkspaceScreenInstrumentedTest {
     val repository = WorkspaceFakeRepository()
     showScreen(repository, Role.GAME_MASTER)
 
-    openActions()
-    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item, true).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_folder, true).performClick()
+    openNewFolderDialog()
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_folder_dialog, true).assertIsDisplayed()
     composeTestRule.onAllNodesWithTag(C.Tag.workspace_create_item_dialog, true).assertCountEquals(0)
-    composeTestRule
-        .onNodeWithTag(C.Tag.workspace_create_folder_name_input, true)
-        .performTextInput("Treasure")
+    typeFolderName("Treasure")
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_folder_confirm, true).performClick()
 
     composeTestRule.waitUntil(5_000) { repository.files.values.any { it.name == "Treasure" } }
@@ -354,12 +350,8 @@ class GroupWorkspaceScreenInstrumentedTest {
   fun playerCreatesFolderThroughDialogs() {
     val repository = WorkspaceFakeRepository()
     showScreen(repository, Role.PLAYER)
-    openCreateItemDialog()
-
-    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_folder, true).performClick()
-    composeTestRule
-        .onNodeWithTag(C.Tag.workspace_create_folder_name_input, true)
-        .performTextInput("Maps")
+    openNewFolderDialog()
+    typeFolderName("Maps")
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_folder_confirm, true).performClick()
 
     composeTestRule.waitUntil(5_000) { "created-1" in repository.files }
@@ -372,19 +364,63 @@ class GroupWorkspaceScreenInstrumentedTest {
   fun failedFolderCreationKeepsDialogOpenWithError() {
     val repository = WorkspaceFakeRepository(operationFailure = "Create denied")
     showScreen(repository, Role.PLAYER)
-    openCreateItemDialog()
-    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_folder, true).performClick()
-    composeTestRule
-        .onNodeWithTag(C.Tag.workspace_create_folder_name_input, true)
-        .performTextInput("Maps")
+    openNewFolderDialog()
+    typeFolderName("Maps")
 
-    composeTestRule.onNodeWithTag(C.Tag.workspace_create_folder_confirm, true).performClick()
+    confirmNewFolderAndWaitForError("Create denied")
 
-    composeTestRule.waitUntil(5_000) {
-      composeTestRule.onAllNodesWithText("Create denied").fetchSemanticsNodes().isNotEmpty()
-    }
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_folder_dialog, true).assertIsDisplayed()
     assertEquals(emptyMap<String, JDRFile>(), repository.files)
+  }
+
+  // Verifies a cancelled folder leaves neither its error nor its name in the next one.
+  @Test
+  fun cancellingAFailedFolderCreationForgetsItsNameAndError() {
+    showScreen(WorkspaceFakeRepository(operationFailure = "Create denied"), Role.PLAYER)
+    openNewFolderDialog()
+    typeFolderName("Maps")
+    confirmNewFolderAndWaitForError("Create denied")
+
+    composeTestRule.onNodeWithTag(C.Tag.workspace_create_folder_cancel, true).performClick()
+
+    assertNewFolderDialogClosedWithoutError("Create denied")
+    openNewFolderDialog()
+    composeTestRule.onNodeWithText("Maps").assertDoesNotExist()
+  }
+
+  // Verifies system back closes the dialog like Cancel. Nothing is typed, so no keyboard is open to
+  // take the back press.
+  @Test
+  fun systemBackOnTheNewFolderDialogDropsItsError() {
+    showScreen(WorkspaceFakeRepository(), Role.PLAYER)
+    openNewFolderDialog()
+    confirmNewFolderAndWaitForError("Folder name cannot be empty.")
+
+    Espresso.pressBack()
+
+    assertNewFolderDialogClosedWithoutError("Folder name cannot be empty.")
+  }
+
+  // Verifies losing the connection with the dialog open blocks the creation and says why.
+  @Test
+  fun newFolderCannotBeCreatedWhileTheConnectionIsLost() {
+    val isOnline = mutableStateOf(true)
+    showScreen(WorkspaceFakeRepository(), Role.PLAYER, isOnline = isOnline)
+    openNewFolderDialog()
+    val create = composeTestRule.onNodeWithTag(C.Tag.workspace_create_folder_confirm, true)
+    val hint = composeTestRule.onNodeWithTag(C.Tag.workspace_dialog_needs_connection, true)
+    create.assertIsEnabled()
+    hint.assertDoesNotExist()
+
+    composeTestRule.runOnIdle { isOnline.value = false }
+
+    create.assertIsNotEnabled()
+    hint.assertIsDisplayed()
+
+    composeTestRule.runOnIdle { isOnline.value = true }
+
+    create.assertIsEnabled()
+    hint.assertDoesNotExist()
   }
 
   // Verifies the + button shows and hides the Create and File actions.
@@ -902,6 +938,20 @@ class GroupWorkspaceScreenInstrumentedTest {
         .assertTextEquals("Aria")
   }
 
+  // Verifies a character whose sheet cannot be read is edited from its file name.
+  @Test
+  fun editDialogOfAnUnreadableCharacterIsPrefilledWithTheFileName() {
+    val character =
+        file("hero", "Grog", DocumentType.CHARACTER, ownerId = USER).copy(content = "{broken")
+    showScreen(WorkspaceFakeRepository(listOf(character)), Role.PLAYER)
+
+    composeTestRule.onNodeWithTag(C.Tag.workspaceEdit("hero"), true).performClick()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspace_edit_item_name_input, true)
+        .assertTextEquals("Grog")
+  }
+
   // Verifies the edit dialog and entered text survive saved-state restoration.
   @Test
   fun editDialogRestoresVisibilityAndText() {
@@ -1080,6 +1130,30 @@ class GroupWorkspaceScreenInstrumentedTest {
   private fun openCreateItemDialog() {
     openActions()
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_item, true).performClick()
+  }
+
+  private fun openNewFolderDialog() {
+    openCreateItemDialog()
+    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_folder, true).performClick()
+  }
+
+  private fun typeFolderName(name: String) {
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspace_create_folder_name_input, true)
+        .performTextInput(name)
+  }
+
+  private fun confirmNewFolderAndWaitForError(error: String) {
+    composeTestRule.onNodeWithTag(C.Tag.workspace_create_folder_confirm, true).performClick()
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithText(error).fetchSemanticsNodes().isNotEmpty()
+    }
+  }
+
+  /** The dialog is closed and its [error] is not shown again in the screen's snackbar. */
+  private fun assertNewFolderDialogClosedWithoutError(error: String) {
+    composeTestRule.onNodeWithTag(C.Tag.workspace_create_folder_dialog, true).assertDoesNotExist()
+    composeTestRule.onNodeWithText(error).assertDoesNotExist()
   }
 
   private fun assertCreationOptionsAvailable() {

@@ -7,7 +7,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
-import com.github.se.jdrnexus.model.authentication.AuthRepositoryFirebase
+import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.connectivity.isOnlineIn
@@ -107,7 +107,7 @@ data class DeleteRequest(val item: JDRFile, val groupNames: List<String?>?)
  */
 class PersonalSpaceViewModel(
     private val repository: WorkspaceRepository = WorkspaceRepositoryProvider.repository,
-    private val authRepository: AuthRepository = AuthRepositoryFirebase(),
+    private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
     private val connectivityRepository: ConnectivityRepository,
     private val groupRepository: GroupRepository = GroupRepositoryProvider.repository,
     imageRepository: ImageRepository? = null,

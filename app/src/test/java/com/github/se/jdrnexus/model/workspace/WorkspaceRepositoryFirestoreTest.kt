@@ -711,8 +711,8 @@ class WorkspaceRepositoryFirestoreTest {
   fun addItemToGroup_rejectsBlankIds() = runBlocking {
     assertFailureWith(
         repository.addItemToGroup(" ", "group", "group"),
-        IllegalArgumentException::class.java,
-        "Item ID cannot be empty.",
+        WorkspaceException::class.java,
+        WorkspaceError.ITEM_ID_REQUIRED.name,
     )
     assertFailureWith(
         repository.addItemToGroup("file", " ", "group"),
@@ -1312,8 +1312,8 @@ class WorkspaceRepositoryFirestoreTest {
   fun setItemHidden_rejectsBlankIds() = runBlocking {
     assertFailureWith(
         repository.setItemHidden(" ", "group", true),
-        IllegalArgumentException::class.java,
-        "Item ID cannot be empty.",
+        WorkspaceException::class.java,
+        WorkspaceError.ITEM_ID_REQUIRED.name,
     )
     assertFailureWith(
         repository.setItemHidden("file", " ", true),

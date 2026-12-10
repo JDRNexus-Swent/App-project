@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
@@ -47,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -345,6 +347,8 @@ fun PersonalSpaceScreen(
                 value = uiState.newFolderName,
                 onValueChange = personalSpaceViewModel::onNewFolderNameChanged,
                 label = { Text("Folder name") },
+                keyboardOptions =
+                    KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 singleLine = true,
             )
             if (uiState.newFolderError != null) {
