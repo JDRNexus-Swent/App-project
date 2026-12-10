@@ -40,6 +40,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -51,6 +53,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.work.WorkManager
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthRepositoryFirebase
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
@@ -74,6 +77,8 @@ import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepositoryProvi
 import com.github.se.jdrnexus.model.profile.ProfileRepository
 import com.github.se.jdrnexus.model.profile.ProfileRepositoryProvider
 import com.github.se.jdrnexus.model.sessionReminder.SessionReminderNotifications
+import com.github.se.jdrnexus.model.sessionReminder.SessionReminderSyncProvider
+import com.github.se.jdrnexus.model.sessionReminder.SessionReminderSyncWorker
 import com.github.se.jdrnexus.model.soundboard.Media3SoundboardPlayer
 import com.github.se.jdrnexus.model.soundboard.SoundboardRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.DocumentType
@@ -141,6 +146,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
   /** The group a tapped session reminder asked to open, until the app has opened it. */
@@ -150,6 +156,7 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     // Not after a rotation: the group was already opened.
     if (savedInstanceState == null) groupToOpen = intent.groupToOpen()
+    keepSessionRemindersInSync()
     enableEdgeToEdge()
     setContent {
       SampleAppTheme {
@@ -161,6 +168,16 @@ class MainActivity : ComponentActivity() {
         }
       }
     }
+  }
+
+  /**
+   * Keeps the session reminders in sync: live while the app is in the foreground, and every 6 hours
+   * in the background, so a change made while the app was closed isn't missed.
+   */
+  private fun keepSessionRemindersInSync() {
+    SessionReminderSyncWorker.schedule(WorkManager.getInstance(this))
+    val sync = SessionReminderSyncProvider.create(applicationContext)
+    lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { sync.run() } }
   }
 
   override fun onNewIntent(intent: Intent) {
