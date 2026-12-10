@@ -67,6 +67,7 @@ import com.github.se.jdrnexus.ui.game.gm.sections.InitiativeDialog
  * Connects the GM view model to the stateless game-master session UI.
  *
  * @param viewModel Supplies session state and handles game actions.
+ * @param modifier Applied to the root of the screen.
  * @param onTabSelected Receives selections from the shared bottom navigation.
  * @param onDiceClick Opens the dice roller.
  * @param groupName Name shown for the active campaign.
@@ -75,6 +76,7 @@ import com.github.se.jdrnexus.ui.game.gm.sections.InitiativeDialog
 @Composable
 fun GameScreenGM(
     viewModel: GameViewModelGM,
+    modifier: Modifier = Modifier,
     onTabSelected: (String) -> Unit = {},
     onDiceClick: () -> Unit = {},
     groupName: String = "",
@@ -84,6 +86,7 @@ fun GameScreenGM(
   val isOnline by viewModel.isOnline.collectAsState()
   GameScreenGMContent(
       uiState = uiState,
+      modifier = modifier,
       groupName = groupName,
       isOnline = isOnline,
       onAddPlayerCombatant = viewModel::addPlayerCombatant,
@@ -166,6 +169,7 @@ private fun GameStartControl(
  * document is saved across rotation and closing the reader returns to the same list position.
  *
  * @param uiState Current combat, activity, NPC, and group document state.
+ * @param modifier Applied to the root of the screen: the session, or the open document's reader.
  * @param groupName Name shown for the active campaign.
  * @param isOnline Whether the device is online. Offline, every action that changes the session is
  *   disabled and a "Needs a connection" line explains why; reading the session stays possible.
@@ -189,6 +193,7 @@ private fun GameStartControl(
 @Composable
 internal fun GameScreenGMContent(
     uiState: GameViewModelGMUiState,
+    modifier: Modifier = Modifier,
     groupName: String = "",
     isOnline: Boolean = true,
     onAddPlayerCombatant: (String, Int) -> Unit = { _, _ -> },
@@ -227,9 +232,11 @@ internal fun GameScreenGMContent(
         loadFailed = uiState.groupDocumentsLoadFailed,
         onRetry = onRetryGroupDocuments,
         onClose = { openDocumentId = null },
+        modifier = modifier,
     )
   } else {
     Scaffold(
+        modifier = modifier,
         topBar = { AppTopBar(title = stringResource(R.string.game_gm_header), onBack = onBack) },
         bottomBar = { ScreenBottomBar(selectedTab = "Campaigns", onTabSelected = onTabSelected) },
         contentColor = MaterialTheme.colorScheme.onSurface,

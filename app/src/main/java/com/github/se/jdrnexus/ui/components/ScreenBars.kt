@@ -2,8 +2,6 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.components
 
-import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -128,8 +126,4 @@ fun ScreenBottomBar(
       )
     }
   }
-}
-
-fun showComingSoon(context: Context, feature: String) {
-  Toast.makeText(context, "$feature is coming soon.", Toast.LENGTH_SHORT).show()
 }
