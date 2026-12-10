@@ -35,6 +35,10 @@ class SessionReminderSyncWorkerTest {
 
   private val context: Context = ApplicationProvider.getApplicationContext()
 
+  /** The periodic sync job, as WorkManager stores it at the time of the call. */
+  private suspend fun WorkManager.syncJob() =
+      getWorkInfosForUniqueWorkFlow(SessionReminderSyncWorker.WORK_NAME).first().single()
+
   @Test
   fun aPeriodicRunSyncsThenSucceeds() = runTest {
     val scheduler = RecordingSessionReminderScheduler()
@@ -72,24 +76,16 @@ class SessionReminderSyncWorkerTest {
     )
     val workManager = WorkManager.getInstance(context)
     SessionReminderSyncWorker.schedule(workManager)
-    val first =
-        workManager
-            .getWorkInfosForUniqueWorkFlow(SessionReminderSyncWorker.WORK_NAME)
-            .first()
-            .single()
+    val afterFirst = workManager.syncJob()
 
     SessionReminderSyncWorker.schedule(workManager)
 
-    val job =
-        workManager
-            .getWorkInfosForUniqueWorkFlow(SessionReminderSyncWorker.WORK_NAME)
-            .first()
-            .single()
-    assertEquals(first.id, job.id)
+    val afterSecond = workManager.syncJob()
+    assertEquals(afterFirst.id, afterSecond.id)
     assertEquals(
         SessionReminderSyncWorker.SYNC_INTERVAL.toMillis(),
-        job.periodicityInfo?.repeatIntervalMillis,
+        afterSecond.periodicityInfo?.repeatIntervalMillis,
     )
-    assertEquals(NetworkType.CONNECTED, job.constraints.requiredNetworkType)
+    assertEquals(NetworkType.CONNECTED, afterSecond.constraints.requiredNetworkType)
   }
 }
