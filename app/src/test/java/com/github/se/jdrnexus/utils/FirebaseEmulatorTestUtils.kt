@@ -52,6 +52,14 @@ object FirebaseEmulatorTestUtils {
   /** Maximum time to wait for asynchronous Firebase operations in tests. */
   const val DEFAULT_TIMEOUT_MS = 5000L
 
+  /**
+   * Maximum time for the first Firestore request of the test run, which also sets up the client
+   * (around 5 s on a cold emulator, more on a busy machine). See [warmUpOnce].
+   */
+  private const val WARM_UP_TIMEOUT_MS = 30_000L
+
+  private var warmedUp = false
+
   private const val EMULATOR_APP_NAME = "EmulatorApp"
   private const val EMULATOR_PROJECT_APP_NAME = "EmulatorProjectApp"
 
@@ -165,7 +173,21 @@ object FirebaseEmulatorTestUtils {
         "Sign-in of '$uid' on the Auth emulator failed: ${signIn.exception}"
       }
     }
-    return emulatorFirestore(app)
+    return emulatorFirestore(app).also { warmUpOnce(it, uid) }
+  }
+
+  /**
+   * Sends the first Firestore request of the test run before any test times its own calls. That
+   * request also sets up the client and takes most of [DEFAULT_TIMEOUT_MS] on its own, so without
+   * this the first test of a class could time out depending on the test order. Reads the user's own
+   * document, which the rules allow.
+   */
+  private fun warmUpOnce(firestore: FirebaseFirestore, uid: String) {
+    if (warmedUp) return
+    val read = firestore.collection("users").document(uid).get()
+    runBlocking { pumpMainLooperUntil(WARM_UP_TIMEOUT_MS) { read.isComplete } }
+    check(read.isSuccessful) { "First Firestore read on the emulator failed: ${read.exception}" }
+    warmedUp = true
   }
 
   /**
