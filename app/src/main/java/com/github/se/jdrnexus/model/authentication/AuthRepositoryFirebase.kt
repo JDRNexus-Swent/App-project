@@ -57,13 +57,14 @@ class AuthRepositoryFirebase internal constructor(private val client: FirebaseAu
         }
 
     // Firebase creates the account and saves the username in two separate calls. If the second one
-    // fails or is cancelled, the account exists without a username and the email is now taken, so
-    // a retry would fail with EMAIL_ALREADY_IN_USE. The account is therefore deleted and signed out
-    // again. That cleanup runs in NonCancellable so it still finishes when the caller is cancelled
-    // mid sign-up (leaving the screen, for example); a cancelled coroutine would otherwise skip the
-    // deletion. If the cleanup fails, its error is attached to the cancellation as a suppressed
-    // exception, or returned as AccountCreatedNeedsRecovery so the screen tells the user to sign in
-    // instead of retrying.
+    // fails or is cancelled, the account exists without a username and its email is taken, so a
+    // retry would fail with EMAIL_ALREADY_IN_USE. The account is therefore deleted and signed out.
+    // That cleanup runs in NonCancellable so it still finishes when the caller is cancelled mid
+    // sign-up (the app being closed, for example); a cancelled coroutine would otherwise skip the
+    // deletion. If the cleanup itself fails, its error is attached to the cancellation when the
+    // call
+    // was cancelled, and otherwise returned as AccountCreatedNeedsRecovery so the screen tells the
+    // user to sign in instead of retrying.
     return try {
       AuthResult.Success(client.updateUsername(createdUser.uid, cleanUsername))
     } catch (cancellation: CancellationException) {

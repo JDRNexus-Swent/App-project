@@ -39,9 +39,9 @@ import kotlinx.coroutines.launch
  * @property email text in the email field.
  * @property password text in the password field.
  * @property username text in the sign-up username field.
- * @property emailError message under the email field, or `null` when it is valid.
- * @property passwordError message under the password field, or `null` when it is valid.
- * @property usernameError message under the username field, or `null` when it is valid.
+ * @property emailError message under the email field, or `null` when there is none to show.
+ * @property passwordError message under the password field, or `null` when there is none to show.
+ * @property usernameError message under the username field, or `null` when there is none to show.
  * @property status state of the last authentication request.
  */
 data class AuthUiState(
@@ -92,7 +92,8 @@ sealed interface SessionState {
 /**
  * Validates the sign-in and sign-up forms and runs email, Google and sign-out requests. Errors are
  * exposed as the text the screens show, in [AuthStatus.Error] and the field errors of
- * [AuthUiState].
+ * [AuthUiState]. It also reports the session found at launch ([launchSession]) and when a signed-in
+ * session ends ([sessionEnded]).
  *
  * @param repository Authenticates the user.
  * @param workspaceRepository Tells, before signing out, whether changes made offline have not
@@ -331,7 +332,8 @@ class AuthViewModel(
 
   /**
    * Opens the Google account picker through [credentialManager] and signs in with the chosen
-   * account. Closing the picker returns to [AuthStatus.Idle] without an error.
+   * account. Closing the picker returns to [AuthStatus.Idle] without an error. Ignored while a
+   * request is running or after a sign-in or sign-up has succeeded.
    */
   fun googleSignIn(
       context: Context,

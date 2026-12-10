@@ -17,8 +17,8 @@ data class AuthUser(val uid: String, val email: String?, val username: String?)
 /**
  * Why an authentication step failed, with the message the sign-in and sign-up screens show for it.
  *
- * The repository returns the values mapped from Firebase errors; `AuthViewModel` also uses some of
- * them for the checks it runs before calling the repository, such as [INVALID_EMAIL] and
+ * The repository returns the values for the failures its backend reports; `AuthViewModel` also uses
+ * some of them for the checks it runs before calling the repository, such as [INVALID_EMAIL] and
  * [EMPTY_PASSWORD].
  *
  * @property message the sentence shown to the user.
@@ -28,7 +28,10 @@ enum class AuthError(val message: String) {
   INVALID_EMAIL("Enter a valid email address."),
   /** The password does not match the account. */
   WRONG_PASSWORD("The password is incorrect."),
-  /** Firebase rejected the email and password pair without saying which one is wrong. */
+  /**
+   * The server rejected the credentials (email and password, or a Google credential) without saying
+   * which part is wrong.
+   */
   INVALID_CREDENTIALS("The email or password is incorrect."),
   /** No account exists for this email. */
   USER_NOT_FOUND("No account exists for this email address."),
@@ -38,7 +41,7 @@ enum class AuthError(val message: String) {
   ACCOUNT_EXISTS_WITH_DIFFERENT_PROVIDER(
       "An account already exists for this email using a different sign-in method."
   ),
-  /** Firebase refused the password as too weak, or no password was given. */
+  /** The server refused the password as too weak, or no password was given. */
   WEAK_PASSWORD("Choose a stronger password."),
   /** The sign-up username is blank. */
   INVALID_USERNAME("Enter a username."),
@@ -51,9 +54,9 @@ enum class AuthError(val message: String) {
   SESSION_NOT_FOUND("The signed-in account is no longer available."),
   /** The Google ID token is blank, so it cannot be verified. */
   INVALID_GOOGLE_CREDENTIAL("Google sign-in could not be verified. Try again."),
-  /** The device could not reach Firebase. */
+  /** The device could not reach the server. */
   NETWORK_ERROR("Couldn't connect. Check your internet connection and try again."),
-  /** Firebase blocked the request after too many attempts. */
+  /** The server blocked the request after too many attempts. */
   TOO_MANY_REQUESTS("Too many attempts. Wait a little and try again."),
   /** Any failure the other values do not describe. */
   UNKNOWN("Something went wrong. Please try again."),
@@ -68,9 +71,9 @@ sealed interface AuthResult<out T> {
   data class Failure(val error: AuthError) : AuthResult<Nothing>
 
   /**
-   * Sign-up created the Firebase account, then saving the username failed, and the cleanup
-   * (deleting the account, then signing out) did not fully succeed. If the deletion failed, the
-   * account still exists, so retrying sign-up with the same email would fail with
+   * Sign-up created the account, then saving the username failed, and the cleanup (deleting the
+   * account, then signing out) did not fully succeed. If the deletion failed, the account still
+   * exists, so retrying sign-up with the same email would fail with
    * [AuthError.EMAIL_ALREADY_IN_USE]; the screen tells the user to sign in instead.
    *
    * @property usernameError why saving the username failed.
