@@ -185,6 +185,7 @@ class PlannedSessionRepositoryFirestoreTest {
             dateTime = LocalDateTime.of(2026, 11, 5, 18, 30),
             availableSeats = 2,
             distanceKm = 0.0,
+            placeName = "Lausanne",
         )
     assertEquals(listOf(expectedGame), map.loadGamesNear(MapLocation(46.52, 6.63)))
   }

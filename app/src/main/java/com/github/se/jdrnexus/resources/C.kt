@@ -112,6 +112,7 @@ object C {
     const val game_management_group_name = "game_management_group_name"
     const val game_management_create_group_confirm = "game_management_create_group_confirm"
     const val create_group_needs_connection = "create_group_needs_connection"
+    const val create_group_description = "create_group_description"
     const val join_needs_connection = "join_needs_connection"
     const val invite_needs_connection = "invite_needs_connection"
     const val workspace_dialog_needs_connection = "workspace_dialog_needs_connection"
@@ -222,13 +223,13 @@ object C {
     /** Placeholder of Home's Near you section while it loads. */
     const val near_you_loading = "near_you_loading"
 
-    /** Text of Near you when no open adventure is within 5 km. */
+    /** Text of Near you when no open adventure is within 10 km. */
     const val near_you_empty = "near_you_empty"
 
     /** Text of Near you when the location permission is not granted. */
     const val near_you_location_off = "near_you_location_off"
 
-    /** Button of Near you that opens the Map. */
+    /** "See more" chip under Near you, shown in every state, that opens the Map. */
     const val near_you_open_map = "near_you_open_map"
 
     /** Text of Near you when there is no connection. */
@@ -276,6 +277,19 @@ object C {
     const val map_selected_game_own = "map_selected_game_own"
     const val map_selected_game_distance = "map_selected_game_distance"
     const val map_view_game_details = "map_view_game_details"
+    const val game_details_dialog = "game_details_dialog"
+    const val game_details_close = "game_details_close"
+    const val game_details_place = "game_details_place"
+    const val game_details_description = "game_details_description"
+    const val game_details_member = "game_details_member"
+    const val map_join_button = "map_join_button"
+    const val map_join_progress = "map_join_progress"
+    const val map_join_error = "map_join_error"
+    const val map_join_needs_connection = "map_join_needs_connection"
+    const val group_joined_dialog = "group_joined_dialog"
+    const val group_joined_message = "group_joined_message"
+    const val group_joined_back = "group_joined_back"
+    const val group_joined_close = "group_joined_close"
 
     const val dice_offline_screen = "dice_offline_screen"
     const val dice_offline_close = "dice_offline_close"
@@ -460,7 +474,15 @@ object C {
     const val group_management_confirm = "group_management_confirm"
     const val group_management_cancel = "group_management_cancel"
     const val group_management_retry = "group_management_retry"
+    const val group_management_edit_description = "group_management_edit_description"
+    const val group_management_description_dialog = "group_management_description_dialog"
+    const val group_management_description_close = "group_management_description_close"
+    const val group_management_description_field = "group_management_description_field"
+    const val group_management_description_save = "group_management_description_save"
+    const val group_management_description_cancel = "group_management_description_cancel"
     const val group_management_needs_connection = "group_management_needs_connection"
+    const val group_management_description_needs_connection =
+        "group_management_description_needs_connection"
 
     /** Tag of the row of the group member [uid] on the group management screen. */
     fun groupManagementMember(uid: String) = "group_management_member_$uid"
@@ -475,6 +497,9 @@ object C {
 
     /** Tag of the button removing the player [uid] on the group management screen. */
     fun groupManagementRemove(uid: String) = "group_management_remove_$uid"
+
+    /** The info button of the group [groupId]'s card on the Campaigns screen. */
+    fun campaignGroupDetails(groupId: String) = "campaign_group_details_$groupId"
 
     const val soundboard_loading = "soundboard_loading"
     const val soundboard_error = "soundboard_error"

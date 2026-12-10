@@ -23,8 +23,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Login
@@ -39,6 +41,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -80,6 +83,7 @@ import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.components.GameDetailsDialog
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
@@ -88,6 +92,7 @@ import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupManagementScreen
 import com.github.se.jdrnexus.ui.gameManagement.groups.InviteDialog
 import com.github.se.jdrnexus.ui.gameManagement.groups.JoinGroupDialog
+import com.github.se.jdrnexus.ui.gameManagement.groups.gameManagementFieldColors
 import com.github.se.jdrnexus.ui.help.HelpSheet
 import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.profile.PROFILE_BUTTON_EDGE_INSET
@@ -176,6 +181,9 @@ fun GameManagementScreen(
       uiState = uiState,
       onCreateGroupClick = gameManagementViewModel::openCreateDialog,
       onGroupNameChanged = gameManagementViewModel::onGroupNameChanged,
+      onGroupDescriptionChanged = gameManagementViewModel::onGroupDescriptionChanged,
+      onShowGroupDetails = gameManagementViewModel::openGroupDetails,
+      onDismissGroupDetails = gameManagementViewModel::closeGroupDetails,
       onCreateGroup = { gameManagementViewModel.createGroup(uiState.groupName) },
       onDismissCreateDialog = gameManagementViewModel::closeCreateDialog,
       onRetryLoad = gameManagementViewModel::loadGroups,
@@ -214,6 +222,9 @@ fun GameManagementScreen(
  * @param profilePictureUrl the signed-in user's picture shown by the profile button; empty for
  *   none.
  * @param renderDialogsAsWindow whether dialogs open in their own window; tests render them inline.
+ * @param onGroupDescriptionChanged called when the description is edited in the create dialog.
+ * @param onShowGroupDetails called with a group's id by the info button of its card.
+ * @param onDismissGroupDetails called when the group details popup is closed.
  * @param focusGroupId the group whose card the list jumps to once the groups load. Its border
  *   starts when [allowFocusHighlight] is true. Null opens the list at the top.
  */
@@ -240,6 +251,9 @@ internal fun GameManagementScreenContent(
     onProfileClick: (() -> Unit)? = null,
     profilePictureUrl: String = "",
     renderDialogsAsWindow: Boolean = true,
+    onGroupDescriptionChanged: (String) -> Unit = {},
+    onShowGroupDetails: (String) -> Unit = {},
+    onDismissGroupDetails: () -> Unit = {},
     focusGroupId: String? = null,
 ) {
   val colors = gameManagementColors()
@@ -306,16 +320,16 @@ internal fun GameManagementScreenContent(
             )
             if (!isOnline) NeedsConnectionHint(isOnline = false)
           }
-          if (uiState.successMessage.isNotEmpty()) {
+          uiState.createdGroupName?.let { groupName ->
             SuccessBanner(
-                message = uiState.successMessage,
+                message = stringResource(R.string.groups_created, groupName),
                 colors = colors,
                 onDismiss = onDismissSuccess,
             )
           }
         }
       }
-      when (val loadState = uiState.loadState) {
+      when (uiState.loadState) {
         GroupLoadState.Loading -> item { GroupLoadingCard(colors) }
         GroupLoadState.SignedOut ->
             item {
@@ -325,10 +339,9 @@ internal fun GameManagementScreenContent(
                   modifier = Modifier.padding(vertical = 16.dp),
               )
             }
-        is GroupLoadState.Error ->
+        GroupLoadState.Error ->
             item {
               GroupLoadError(
-                  message = loadState.message,
                   colors = colors,
                   onRetry = onRetryLoad,
               )
@@ -369,6 +382,7 @@ internal fun GameManagementScreenContent(
                     // buttons stay disabled while a code loads. Codes live on the server, so
                     // inviting also needs a connection.
                     inviteEnabled = isOnline && uiState.invitationState != InvitationState.Loading,
+                    onShowDetails = { onShowGroupDetails(userGroup.group.id) },
                     focusBorderAlpha =
                         if (userGroup.group.id == focusGroupId) focusBorderAlpha.value else 0f,
                 )
@@ -419,6 +433,19 @@ internal fun GameManagementScreenContent(
     )
   }
 
+  uiState.groups
+      .firstOrNull { it.group.id == uiState.detailsGroupId }
+      ?.let { userGroup ->
+        GameDetailsDialog(
+            title = userGroup.group.name,
+            description = userGroup.group.description,
+            placeLine = null,
+            isMember = false,
+            onDismiss = onDismissGroupDetails,
+            renderAsWindow = renderDialogsAsWindow,
+        )
+      }
+
   if (uiState.isCreateDialogOpen) {
     CreateGroupDialog(
         uiState = uiState,
@@ -426,6 +453,7 @@ internal fun GameManagementScreenContent(
         isOnline = isOnline,
         renderAsWindow = renderDialogsAsWindow,
         onNameChanged = onGroupNameChanged,
+        onDescriptionChanged = onGroupDescriptionChanged,
         onCreate = onCreateGroup,
         onDismiss = onDismissCreateDialog,
     )
@@ -592,7 +620,6 @@ private fun GroupLoadingCard(colors: GameManagementColors) {
 /** Displays a group-loading error and lets the user retry. */
 @Composable
 private fun GroupLoadError(
-    message: String,
     colors: GameManagementColors,
     onRetry: () -> Unit,
 ) {
@@ -606,14 +633,13 @@ private fun GroupLoadError(
       verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Text(
-        "Couldn't load groups",
+        stringResource(R.string.groups_error_load),
         color = colors.text,
         fontFamily = FontFamily.Serif,
         fontSize = 21.sp,
     )
-    Text(message, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
     Text(
-        "Check your connection, then try again. Your memberships haven't changed.",
+        stringResource(R.string.groups_error_load_hint),
         color = colors.secondaryText,
         fontSize = 12.sp,
     )
@@ -729,6 +755,8 @@ internal fun JoinGroupButton(
  *   button, "Plan session", or "Edit session" while [nextSession] is set.
  * @param highlighted the parts the Campaigns help points at: they are outlined and the rest of the
  *   card is faded. Empty on the Campaigns screen, where the card is drawn as is.
+ * @param onShowDetails opens the group's details popup, from the info button next to the member
+ *   count.
  * @param focusBorderAlpha opacity of the accent border around the whole card that marks the group
  *   Home opened; 0 draws no border.
  */
@@ -744,6 +772,7 @@ internal fun CampaignGroupCard(
     onPlanSession: () -> Unit,
     onInvite: () -> Unit,
     inviteEnabled: Boolean,
+    onShowDetails: () -> Unit,
     highlighted: Set<CampaignCardElement> = emptySet(),
     focusBorderAlpha: Float = 0f,
 ) {
@@ -786,16 +815,31 @@ internal fun CampaignGroupCard(
       )
       val memberCount = group.participantIds.size
       val members = if (memberCount == 1) "1 member" else "$memberCount members"
-      Text(
-          text = members,
-          color = colors.secondaryText,
-          fontSize = 10.sp,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
+      Row(
+          verticalAlignment = Alignment.CenterVertically,
           modifier =
-              Modifier.padding(top = 4.dp, bottom = if (nextSession == null) 10.dp else 4.dp)
+              Modifier.padding(bottom = if (nextSession == null) 6.dp else 0.dp)
                   .campaignCardHighlight(null, highlighted, colors),
-      )
+      ) {
+        Text(
+            text = members,
+            color = colors.secondaryText,
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        IconButton(
+            onClick = onShowDetails,
+            modifier = Modifier.testTag(C.Tag.campaignGroupDetails(group.id)),
+        ) {
+          Icon(
+              Icons.Outlined.Info,
+              contentDescription = stringResource(R.string.campaign_group_details),
+              tint = colors.secondaryText,
+              modifier = Modifier.size(16.dp),
+          )
+        }
+      }
       if (nextSession != null) {
         val startText = formatSessionStart(nextSession.dateTime)
         Text(
@@ -1083,8 +1127,9 @@ private fun OutlinedActionButton(
 }
 
 /**
- * Collects the required group name and reports validation, progress, and creation errors. While
- * [isOnline] is false, "Create group" is disabled and a "Needs a connection" line explains why.
+ * Collects the required group name and the optional description, and reports validation, progress,
+ * and creation errors. While [isOnline] is false, "Create group" is disabled and a "Needs a
+ * connection" line explains why.
  */
 @Composable
 private fun CreateGroupDialog(
@@ -1093,13 +1138,15 @@ private fun CreateGroupDialog(
     isOnline: Boolean,
     renderAsWindow: Boolean,
     onNameChanged: (String) -> Unit,
+    onDescriptionChanged: (String) -> Unit,
     onCreate: () -> Unit,
     onDismiss: () -> Unit,
 ) {
   var nameTouched by rememberSaveable { mutableStateOf(false) }
   val nameIsEmpty = uiState.groupName.isBlank()
   val showRequiredError = nameTouched && nameIsEmpty
-  val isFailure = uiState.createError.isNotEmpty() && !nameIsEmpty
+  val isFailure = uiState.createError != null && !nameIsEmpty
+  val fieldColors = gameManagementFieldColors(colors)
   val dialogContent: @Composable () -> Unit = {
     Column(
         modifier =
@@ -1107,6 +1154,8 @@ private fun CreateGroupDialog(
                 .clip(RoundedCornerShape(18.dp))
                 .background(colors.card)
                 .border(1.dp, colors.outline, RoundedCornerShape(18.dp))
+                // Scrolls when the screen is too short for both fields, e.g. in landscape.
+                .verticalScroll(rememberScrollState())
                 .padding(18.dp)
                 .testTag(C.Tag.game_management_create_group_dialog),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1132,7 +1181,7 @@ private fun CreateGroupDialog(
       Text("Group name · Required", color = colors.text, fontSize = 11.sp)
       if (showRequiredError) {
         Text(
-            "A group name is required.",
+            stringResource(R.string.groups_create_name_required),
             color = MaterialTheme.colorScheme.error,
             fontSize = 11.sp,
         )
@@ -1154,30 +1203,54 @@ private fun CreateGroupDialog(
               Text("Choose a name your party will recognize.", color = colors.secondaryText)
             }
           },
-          colors =
-              androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                  focusedContainerColor = colors.raised,
-                  unfocusedContainerColor = colors.raised,
-                  disabledContainerColor = colors.raised,
-                  focusedBorderColor = colors.accent,
-                  unfocusedBorderColor = colors.outline,
-                  focusedTextColor = colors.text,
-                  unfocusedTextColor = colors.text,
-                  cursorColor = colors.accent,
-              ),
+          colors = fieldColors,
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.game_management_group_name),
+      )
+      Text(
+          stringResource(R.string.create_group_description_title),
+          color = colors.text,
+          fontSize = 11.sp,
+      )
+      OutlinedTextField(
+          value = uiState.groupDescription,
+          onValueChange = onDescriptionChanged,
+          enabled = !uiState.isCreatingGroup,
+          placeholder = { Text(stringResource(R.string.create_group_description_placeholder)) },
+          minLines = 2,
+          maxLines = 4,
+          shape = RoundedCornerShape(10.dp),
+          keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+          supportingText = {
+            Text(
+                stringResource(
+                    R.string.group_description_counter,
+                    uiState.groupDescription.length,
+                    CampaignGroup.MAX_DESCRIPTION_LENGTH,
+                ),
+                color = colors.secondaryText,
+            )
+          },
+          colors = fieldColors,
+          modifier = Modifier.fillMaxWidth().testTag(C.Tag.create_group_description),
       )
       if (uiState.isCreatingGroup) {
         Text("Creating your group. Please wait...", color = colors.secondaryText, fontSize = 11.sp)
       }
-      if (isFailure) {
+      if (isFailure && uiState.createError == CreateGroupError.NOT_SIGNED_IN) {
+        // Retrying can't fix a signed-out user, so don't suggest checking the connection.
         Text(
-            "Couldn't create your group.",
+            stringResource(R.string.groups_create_not_signed_in),
+            color = MaterialTheme.colorScheme.error,
+            fontSize = 12.sp,
+        )
+      } else if (isFailure) {
+        Text(
+            stringResource(R.string.groups_create_failed),
             color = MaterialTheme.colorScheme.error,
             fontSize = 12.sp,
         )
         Text(
-            "Check your connection and try again. Your group name is still here.",
+            stringResource(R.string.groups_create_failed_hint),
             color = colors.secondaryText,
             fontSize = 11.sp,
         )

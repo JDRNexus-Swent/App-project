@@ -9,7 +9,13 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.github.se.jdrnexus.model.authentication.AuthRepository
+import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
+import com.github.se.jdrnexus.model.connectivity.OfflineException
+import com.github.se.jdrnexus.model.connectivity.failWhenOffline
+import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.group.GroupRepository
+import com.github.se.jdrnexus.model.group.MapJoinError
+import com.github.se.jdrnexus.model.group.MapJoinException
 import com.github.se.jdrnexus.model.map.DeviceLocationError
 import com.github.se.jdrnexus.model.map.DeviceLocationException
 import com.github.se.jdrnexus.model.map.MapGame
@@ -31,9 +37,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -51,15 +59,20 @@ class MapViewModel(
     private val plannedSessionRepository: PlannedSessionRepository,
     private val groupRepository: GroupRepository,
     private val authRepository: AuthRepository,
+    private val connectivityRepository: ConnectivityRepository,
     private val now: () -> LocalDateTime = LocalDateTime::now,
 ) : ViewModel(), MapVM {
 
   private val _uiState = MutableStateFlow(MapUiState())
   override val uiState: StateFlow<MapUiState> = _uiState.asStateFlow()
 
+  override val isOnline: StateFlow<Boolean> = connectivityRepository.isOnlineIn(viewModelScope)
+
   private var allGames: List<MapGameUiModel> = emptyList()
   /** The next sessions of the signed-in user's groups, as last emitted. */
   private var ownSessions: List<PlannedSession> = emptyList()
+  /** The descriptions of the signed-in user's groups, by group id, as last emitted. */
+  private var ownDescriptions: Map<String, String> = emptyMap()
   private var hasLoadedGames = false
   /** True once the own sessions have been emitted at least once. */
   private var hasReceivedOwnSessions = false
@@ -142,8 +155,61 @@ class MapViewModel(
       state.copy(
           selectedGameId = selected?.id,
           camera = selected?.let { MapCamera(it.coordinates, GAME_ZOOM) } ?: state.camera,
+          isDetailsOpen = state.isDetailsOpen && selected != null,
+          join = state.join.copy(error = null),
       )
     }
+  }
+
+  override fun onDetailsOpenChange(open: Boolean) {
+    _uiState.update {
+      // The popup stays open while a join runs, so its result is never missed.
+      if (!open && it.join.isJoining) it
+      else if (open) it.copy(isDetailsOpen = it.selectedGame != null)
+      // Filtered again: a game that filled up while its popup was open now follows the filters.
+      else it.copy(isDetailsOpen = false, join = it.join.copy(error = null)).withAllGames()
+    }
+  }
+
+  override fun joinSelectedGame() {
+    val state = _uiState.value
+    val game = state.selectedGame ?: return
+    if (!state.canJoinSelectedGame) return
+    _uiState.update { it.copy(join = it.join.copy(isJoining = true, error = null)) }
+    viewModelScope.launch {
+      val error =
+          try {
+            connectivityRepository.isOnline.failWhenOffline {
+              val userId = authRepository.authState.first()?.uid
+              if (userId == null) MapJoinError.NOT_SIGNED_IN
+              else
+                  groupRepository.joinGroupFromMap(game.id, userId).exceptionOrNull()?.let {
+                    (it as? MapJoinException)?.error ?: MapJoinError.NETWORK
+                  }
+            }
+          } catch (offline: OfflineException) {
+            MapJoinError.NETWORK
+          }
+      // The listing has no seat left: the game now shows "No seats left".
+      if (error == MapJoinError.FULL) allGames = allGames.withoutSeatsFor(game.id)
+      _uiState.update { current ->
+        val join = current.join.copy(isJoining = false, error = error)
+        when (error) {
+          null -> current.copy(isDetailsOpen = false, join = join.copy(joinedGame = game))
+          MapJoinError.UNAVAILABLE ->
+              current.copy(join = join.copy(unavailableGameIds = join.unavailableGameIds + game.id))
+          // Not filtered again yet: with "open seats" on, the game would vanish with its popup
+          // and the message. The list is filtered again when the popup closes.
+          MapJoinError.FULL ->
+              current.copy(join = join, games = current.games.withoutSeatsFor(game.id))
+          else -> current.copy(join = join)
+        }
+      }
+    }
+  }
+
+  override fun dismissJoined() {
+    _uiState.update { it.copy(join = it.join.copy(joinedGame = null)) }
   }
 
   override fun onLocationPermissionResult(granted: Boolean) {
@@ -225,9 +291,10 @@ class MapViewModel(
    * The next sessions of the signed-in user's groups: [AuthRepository.authState] gives the user,
    * [GroupRepository.getUserGroups] their groups, and
    * [PlannedSessionRepository.observeNextSessions] the groups' sessions, each step following the
-   * changes of the one before. A failure gives no own sessions and never ends the Map's public
-   * listings; a failed session read is tried again when the user's group ids change (for example,
-   * the group the user was removed from leaving the list).
+   * changes of the one before. The groups' descriptions are kept in [ownDescriptions] on the way. A
+   * failure gives no own sessions and never ends the Map's public listings; a failed session read
+   * is tried again when the user's group ids change (for example, the group the user was removed
+   * from leaving the list).
    */
   @OptIn(ExperimentalCoroutinesApi::class)
   private fun observeOwnSessions(): Flow<List<PlannedSession>> =
@@ -239,6 +306,12 @@ class MapViewModel(
             else
                 groupRepository
                     .getUserGroups(uid)
+                    .onEach { groups ->
+                      // A description edited while the Map is open shows at once, even though
+                      // the group ids, and so the sessions, do not change.
+                      ownDescriptions = groups.associate { it.id to it.description }
+                      _uiState.update { it.withAllGames() }
+                    }
                     .map { groups -> groups.map { it.id } }
                     .distinctUntilChanged()
                     .flatMapLatest { ids ->
@@ -327,6 +400,11 @@ class MapViewModel(
   private fun MapUiState.finishLoading(operation: MapOperation) =
       copy(loadingOperations = loadingOperations - operation)
 
+  /** These games, with the game [id] showing no seat left. */
+  private fun List<MapGameUiModel>.withoutSeatsFor(id: String) = map {
+    if (it.id == id) it.copy(availableSeats = 0) else it
+  }
+
   /**
    * Shows the user's own group sessions and the loaded public listings. Own sessions come first,
    * once each (a public listing of an own group is shown as the own session, with the listing's
@@ -351,9 +429,12 @@ class MapViewModel(
             source.filter { game ->
               !filters.onlyGamesWithAvailableSeats || game.availableSeats > 0
             }
+    val selectedId = selectedGameId?.takeIf { id -> visibleGames.any { it.id == id } }
+    // The details popup shows the selected game: it closes when that game is no longer shown.
     return copy(
         games = visibleGames,
-        selectedGameId = selectedGameId?.takeIf { id -> visibleGames.any { it.id == id } },
+        selectedGameId = selectedId,
+        isDetailsOpen = isDetailsOpen && selectedId != null,
     )
   }
 
@@ -389,6 +470,8 @@ class MapViewModel(
           dateTime = dateTime,
           availableSeats = availableSeats,
           distanceKm = distanceKm,
+          description = description,
+          placeName = placeName,
       )
 
   private fun PlannedSession.toUi(distanceKm: Double?) =
@@ -401,6 +484,9 @@ class MapViewModel(
           availableSeats = freeSeats,
           distanceKm = distanceKm,
           isOwnGroup = true,
+          // The session does not copy the description: members read it from their group.
+          description = ownDescriptions[groupId].orEmpty(),
+          placeName = placeName,
       )
 
   private fun MapLocation.toUi() = MapCoordinates(latitude, longitude, label)
@@ -410,13 +496,14 @@ class MapViewModel(
   internal companion object {
     /**
      * Builds a [MapViewModel] on the app's map repositories, with the user's groups from
-     * [groupRepository], the signed-in user from [authRepository] and the groups' sessions from
-     * [plannedSessionRepository].
+     * [groupRepository], the signed-in user from [authRepository], the groups' sessions from
+     * [plannedSessionRepository] and the connection from [connectivityRepository].
      */
     fun factory(
         groupRepository: GroupRepository,
         authRepository: AuthRepository,
         plannedSessionRepository: PlannedSessionRepository,
+        connectivityRepository: ConnectivityRepository,
     ): ViewModelProvider.Factory = viewModelFactory {
       initializer {
         val application = checkNotNull(this[APPLICATION_KEY])
@@ -426,6 +513,7 @@ class MapViewModel(
             plannedSessionRepository,
             groupRepository,
             authRepository,
+            connectivityRepository,
         )
       }
     }
