@@ -18,7 +18,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.authentication.AuthError
 import com.github.se.jdrnexus.model.authentication.AuthRepository
-import com.github.se.jdrnexus.model.authentication.AuthRepositoryFirebase
+import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
@@ -499,10 +499,10 @@ class AuthViewModel(
   }
 
   companion object {
-    /** Creates the ViewModel with the Firebase repository. */
+    /** Creates the ViewModel with the app's [AuthRepositoryProvider] repository. */
     val Factory: ViewModelProvider.Factory = viewModelFactory {
       initializer {
-        AuthViewModel(AuthRepositoryFirebase(), WorkspaceRepositoryProvider.repository)
+        AuthViewModel(AuthRepositoryProvider.repository, WorkspaceRepositoryProvider.repository)
       }
     }
 
