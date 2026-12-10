@@ -935,7 +935,6 @@ fun JDRNexusApp(
               gwViewModel = groupWorkspaceViewModel,
               groupId = groupId,
               groupName = uiState.groupName,
-              personalItems = uiState.personalFiles,
               onBack = { navController.popBackStack() },
               onItemClicked = { file, _ -> openDocument(file, groupId) },
               onFileCreated = { file -> openDocument(file, groupId) },
