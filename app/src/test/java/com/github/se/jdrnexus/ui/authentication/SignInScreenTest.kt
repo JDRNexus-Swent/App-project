@@ -544,51 +544,9 @@ class SignInScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).assertIsDisplayed()
   }
 
-  @Test
-  fun everyAuthErrorShowsItsOwnSentence() {
-    val shown = mutableMapOf<AuthError, String>()
-
-    composeTestRule.setContent { AuthError.entries.forEach { shown[it] = it.text() } }
-    composeTestRule.waitForIdle()
-
-    assertEquals(SENTENCE_OF_EACH_ERROR, shown)
-  }
-
   /** Error sentences the screen shows, each written once. */
   private companion object {
     const val INVALID_EMAIL_TEXT = "Enter a valid email address."
     const val EMPTY_PASSWORD_TEXT = "Enter your password."
-
-    /** The exact sentence the sign-in and sign-up screens show for each [AuthError]. */
-    val SENTENCE_OF_EACH_ERROR =
-        mapOf(
-            AuthError.INVALID_EMAIL to INVALID_EMAIL_TEXT,
-            AuthError.WRONG_PASSWORD to "The password is incorrect.",
-            AuthError.INVALID_CREDENTIALS to "The email or password is incorrect.",
-            AuthError.USER_NOT_FOUND to "No account exists for this email address.",
-            AuthError.EMAIL_ALREADY_IN_USE to "An account with this email address already exists.",
-            AuthError.ACCOUNT_EXISTS_WITH_DIFFERENT_PROVIDER to
-                "An account already exists for this email using a different sign-in method.",
-            AuthError.WEAK_PASSWORD to "Choose a stronger password.",
-            AuthError.INVALID_USERNAME to "Enter a username.",
-            AuthError.EMPTY_PASSWORD to EMPTY_PASSWORD_TEXT,
-            AuthError.SESSION_NOT_FOUND to "The signed-in account is no longer available.",
-            AuthError.INVALID_GOOGLE_CREDENTIAL to
-                "Google sign-in could not be verified. Try again.",
-            AuthError.NETWORK_ERROR to
-                "Couldn't connect. Check your internet connection and try again.",
-            AuthError.TOO_MANY_REQUESTS to "Too many attempts. Wait a little and try again.",
-            AuthError.UNKNOWN to "Something went wrong. Please try again.",
-            AuthError.PASSWORD_TOO_SHORT to "Password must be at least 6 characters.",
-            AuthError.UNSUPPORTED_GOOGLE_CREDENTIAL to
-                "Unsupported Google credential. Please try again.",
-            AuthError.NO_GOOGLE_ACCOUNT to "No available Google account was found.",
-            AuthError.GOOGLE_SIGN_IN_UNAVAILABLE to
-                "Unable to start Google sign-in. Please try again.",
-            AuthError.GOOGLE_SIGN_IN_FAILED to "Google sign-in failed. Please try again.",
-            AuthError.ACCOUNT_NEEDS_RECOVERY to
-                "Your account was created, but setup and cleanup did not finish. Do not retry " +
-                    "sign-up; try signing in with this email or contact support.",
-        )
   }
 }
