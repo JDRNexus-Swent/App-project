@@ -170,18 +170,12 @@ class SignUpScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
-    composeTestRule
-        .onNodeWithText(
-            "Password must be at least 6 characters."
-        )
-        .assertIsDisplayed()
+    composeTestRule.onNodeWithText("Password must be at least 6 characters.").assertIsDisplayed()
     assertEquals(0, repository.signUpCalls)
 
     passwordInput().performTextInput("6")
     composeTestRule
-        .onAllNodesWithText(
-            "Password must be at least 6 characters."
-        )
+        .onAllNodesWithText("Password must be at least 6 characters.")
         .assertCountEquals(0)
   }
 
@@ -202,17 +196,13 @@ class SignUpScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
-    composeTestRule
-        .onNodeWithTag(C.Tag.sign_up_username)
-        .assert(hasText("Enter a username."))
+    composeTestRule.onNodeWithTag(C.Tag.sign_up_username).assert(hasText("Enter a username."))
     composeTestRule
         .onNodeWithTag(C.Tag.sign_up_email)
         .assert(hasText("Enter a valid email address."))
     composeTestRule
         .onNodeWithTag(C.Tag.sign_up_password)
-        .assert(
-            hasText("Password must be at least 6 characters.")
-        )
+        .assert(hasText("Password must be at least 6 characters."))
   }
 
   @Test
@@ -284,7 +274,9 @@ class SignUpScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithText("An account with this email address already exists.").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText("An account with this email address already exists.")
+        .assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).assertIsDisplayed().assertIsEnabled()
     composeTestRule.onNodeWithText("Register").assertIsDisplayed()
     assertEquals(1, repository.signUpCalls)

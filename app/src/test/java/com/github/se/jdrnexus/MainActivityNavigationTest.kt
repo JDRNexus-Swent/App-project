@@ -368,7 +368,9 @@ class MainActivityNavigationTest {
     waitForTag(C.Tag.sign_in_submit)
 
     composeTestRule.onAllNodesWithTag(C.Tag.sign_up_submit).assertCountEquals(0)
-    composeTestRule.onAllNodesWithText("An account with this email address already exists.").assertCountEquals(0)
+    composeTestRule
+        .onAllNodesWithText("An account with this email address already exists.")
+        .assertCountEquals(0)
   }
 
   @Test

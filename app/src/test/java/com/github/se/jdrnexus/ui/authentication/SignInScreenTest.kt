@@ -315,9 +315,7 @@ class SignInScreenTest {
     composeTestRule
         .onNodeWithTag(C.Tag.sign_in_email)
         .assert(hasText("Enter a valid email address."))
-    composeTestRule
-        .onNodeWithTag(C.Tag.sign_in_password)
-        .assert(hasText("Enter your password."))
+    composeTestRule.onNodeWithTag(C.Tag.sign_in_password).assert(hasText("Enter your password."))
   }
 
   @Test
@@ -360,9 +358,7 @@ class SignInScreenTest {
     assertEquals(1, repository.signInCalls)
     assertEquals("hero@example.com" to "12345", repository.lastSignInArguments)
     composeTestRule
-        .onAllNodesWithText(
-            "Password must be at least 6 characters."
-        )
+        .onAllNodesWithText("Password must be at least 6 characters.")
         .assertCountEquals(0)
   }
 

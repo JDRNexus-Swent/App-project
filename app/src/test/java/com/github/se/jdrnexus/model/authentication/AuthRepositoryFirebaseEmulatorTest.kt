@@ -61,7 +61,8 @@ class AuthRepositoryFirebaseEmulatorTest {
       when (this) {
         is AuthResult.Success -> value
         is AuthResult.Failure -> throw AssertionError("Expected $operation to succeed, got $error")
-        is AuthResult.AccountCreatedNeedsRecovery -> throw AssertionError("Expected $operation to succeed, got $this")
+        is AuthResult.AccountCreatedNeedsRecovery ->
+            throw AssertionError("Expected $operation to succeed, got $this")
       }
 
   @Test
