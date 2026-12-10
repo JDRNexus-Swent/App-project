@@ -298,11 +298,11 @@ class SignInScreenTest {
     passwordInput(C.Tag.sign_in_password).performTextInput("secret1")
 
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
-    composeTestRule.onNodeWithText("Enter a valid email address.").assertIsDisplayed()
+    composeTestRule.onNodeWithText(INVALID_EMAIL_TEXT).assertIsDisplayed()
     assertEquals(0, repository.signInCalls)
 
     emailInput(C.Tag.sign_in_email).performTextInput("@example.com")
-    composeTestRule.onAllNodesWithText("Enter a valid email address.").assertCountEquals(0)
+    composeTestRule.onAllNodesWithText(INVALID_EMAIL_TEXT).assertCountEquals(0)
   }
 
   @Test
@@ -312,10 +312,8 @@ class SignInScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
 
-    composeTestRule
-        .onNodeWithTag(C.Tag.sign_in_email)
-        .assert(hasText("Enter a valid email address."))
-    composeTestRule.onNodeWithTag(C.Tag.sign_in_password).assert(hasText("Enter your password."))
+    composeTestRule.onNodeWithTag(C.Tag.sign_in_email).assert(hasText(INVALID_EMAIL_TEXT))
+    composeTestRule.onNodeWithTag(C.Tag.sign_in_password).assert(hasText(EMPTY_PASSWORD_TEXT))
   }
 
   @Test
@@ -325,8 +323,8 @@ class SignInScreenTest {
     emailInput(C.Tag.sign_in_email).performTextInput("invalid")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
 
-    val emailError = "Enter a valid email address."
-    val passwordError = "Enter your password."
+    val emailError = INVALID_EMAIL_TEXT
+    val passwordError = EMPTY_PASSWORD_TEXT
     composeTestRule.onNodeWithTag(C.Tag.sign_in_email).assert(hasText(emailError))
     composeTestRule.onNodeWithTag(C.Tag.sign_in_password).assert(hasText(passwordError))
 
@@ -369,7 +367,7 @@ class SignInScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
 
-    composeTestRule.onNodeWithText("Enter a valid email address.").assertIsDisplayed()
+    composeTestRule.onNodeWithText(INVALID_EMAIL_TEXT).assertIsDisplayed()
     assertEquals(0, repository.signInCalls)
   }
 
@@ -479,12 +477,12 @@ class SignInScreenTest {
     var signUpRequested = false
     showSignIn(onSignUp = { signUpRequested = true })
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
-    composeTestRule.onNodeWithText("Enter a valid email address.").assertIsDisplayed()
+    composeTestRule.onNodeWithText(INVALID_EMAIL_TEXT).assertIsDisplayed()
 
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).performClick()
 
-    composeTestRule.onAllNodesWithText("Enter a valid email address.").assertCountEquals(0)
-    composeTestRule.onAllNodesWithText("Enter your password.").assertCountEquals(0)
+    composeTestRule.onAllNodesWithText(INVALID_EMAIL_TEXT).assertCountEquals(0)
+    composeTestRule.onAllNodesWithText(EMPTY_PASSWORD_TEXT).assertCountEquals(0)
     assertEquals(true, signUpRequested)
   }
 
@@ -544,5 +542,11 @@ class SignInScreenTest {
         .performScrollToNode(hasTestTag(C.Tag.sign_in_sign_up))
 
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).assertIsDisplayed()
+  }
+
+  /** Error sentences the screen shows, each written once. */
+  private companion object {
+    const val INVALID_EMAIL_TEXT = "Enter a valid email address."
+    const val EMPTY_PASSWORD_TEXT = "Enter your password."
   }
 }

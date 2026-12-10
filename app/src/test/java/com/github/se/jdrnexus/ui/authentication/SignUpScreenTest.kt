@@ -142,7 +142,7 @@ class SignUpScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
-    composeTestRule.onNodeWithText("Enter a username.").assertIsDisplayed()
+    composeTestRule.onNodeWithText(INVALID_USERNAME_TEXT).assertIsDisplayed()
     assertEquals(0, repository.signUpCalls)
   }
 
@@ -156,7 +156,7 @@ class SignUpScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
-    composeTestRule.onNodeWithText("Enter a valid email address.").assertIsDisplayed()
+    composeTestRule.onNodeWithText(INVALID_EMAIL_TEXT).assertIsDisplayed()
     assertEquals(0, repository.signUpCalls)
   }
 
@@ -170,13 +170,11 @@ class SignUpScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
-    composeTestRule.onNodeWithText("Password must be at least 6 characters.").assertIsDisplayed()
+    composeTestRule.onNodeWithText(PASSWORD_TOO_SHORT_TEXT).assertIsDisplayed()
     assertEquals(0, repository.signUpCalls)
 
     passwordInput().performTextInput("6")
-    composeTestRule
-        .onAllNodesWithText("Password must be at least 6 characters.")
-        .assertCountEquals(0)
+    composeTestRule.onAllNodesWithText(PASSWORD_TOO_SHORT_TEXT).assertCountEquals(0)
   }
 
   @Test
@@ -186,7 +184,7 @@ class SignUpScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
-    composeTestRule.onNodeWithText("Enter a valid email address.").assertIsDisplayed()
+    composeTestRule.onNodeWithText(INVALID_EMAIL_TEXT).assertIsDisplayed()
     assertEquals(0, repository.signUpCalls)
   }
 
@@ -196,13 +194,9 @@ class SignUpScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
-    composeTestRule.onNodeWithTag(C.Tag.sign_up_username).assert(hasText("Enter a username."))
-    composeTestRule
-        .onNodeWithTag(C.Tag.sign_up_email)
-        .assert(hasText("Enter a valid email address."))
-    composeTestRule
-        .onNodeWithTag(C.Tag.sign_up_password)
-        .assert(hasText("Password must be at least 6 characters."))
+    composeTestRule.onNodeWithTag(C.Tag.sign_up_username).assert(hasText(INVALID_USERNAME_TEXT))
+    composeTestRule.onNodeWithTag(C.Tag.sign_up_email).assert(hasText(INVALID_EMAIL_TEXT))
+    composeTestRule.onNodeWithTag(C.Tag.sign_up_password).assert(hasText(PASSWORD_TOO_SHORT_TEXT))
   }
 
   @Test
@@ -211,9 +205,9 @@ class SignUpScreenTest {
     showSignUp(repository)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
-    val usernameError = "Enter a username."
-    val emailError = "Enter a valid email address."
-    val passwordError = "Password must be at least 6 characters."
+    val usernameError = INVALID_USERNAME_TEXT
+    val emailError = INVALID_EMAIL_TEXT
+    val passwordError = PASSWORD_TOO_SHORT_TEXT
     composeTestRule.onNodeWithTag(C.Tag.sign_up_username).assert(hasText(usernameError))
     composeTestRule.onNodeWithTag(C.Tag.sign_up_email).assert(hasText(emailError))
     composeTestRule.onNodeWithTag(C.Tag.sign_up_password).assert(hasText(passwordError))
@@ -346,12 +340,12 @@ class SignUpScreenTest {
     var signInRequested = false
     showSignUp(onSignInScreen = { signInRequested = true })
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
-    composeTestRule.onNodeWithText("Enter a username.").assertIsDisplayed()
+    composeTestRule.onNodeWithText(INVALID_USERNAME_TEXT).assertIsDisplayed()
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).performClick()
 
-    composeTestRule.onAllNodesWithText("Enter a username.").assertCountEquals(0)
-    composeTestRule.onAllNodesWithText("Enter a valid email address.").assertCountEquals(0)
+    composeTestRule.onAllNodesWithText(INVALID_USERNAME_TEXT).assertCountEquals(0)
+    composeTestRule.onAllNodesWithText(INVALID_EMAIL_TEXT).assertCountEquals(0)
     assertEquals(true, signInRequested)
   }
 
@@ -521,5 +515,12 @@ class SignUpScreenTest {
 
     override fun createSettingsPendingIntent(): PendingIntent =
         throw UnsupportedOperationException("Not used in authentication screen tests")
+  }
+
+  /** Error sentences the screen shows, each written once. */
+  private companion object {
+    const val INVALID_USERNAME_TEXT = "Enter a username."
+    const val INVALID_EMAIL_TEXT = "Enter a valid email address."
+    const val PASSWORD_TOO_SHORT_TEXT = "Password must be at least 6 characters."
   }
 }
