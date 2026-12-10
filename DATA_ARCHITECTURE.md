@@ -1,5 +1,3 @@
-<!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
-
 # JDRNexus - Data Architecture & Conventions (Firestore)
 
 This document defines the architectural decisions and invariants of the NoSQL data model used in JDRNexus. All pull requests and new features must adhere to these rules. When a rule must change, change this document in the same PR.
