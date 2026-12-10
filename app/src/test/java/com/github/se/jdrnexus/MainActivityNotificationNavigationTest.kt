@@ -71,9 +71,7 @@ class MainActivityNotificationNavigationTest {
     assertBadge("1")
 
     // The repository pushes a new unread notification while the user stays on Home.
-    viewModel.notificationUiState.update { state ->
-      state.copy(notifications = state.notifications + testNotification(OTHER_ID))
-    }
+    pushUnread(viewModel, OTHER_ID)
 
     composeTestRule.waitForIdle()
     assertBadge("2")
@@ -134,9 +132,7 @@ class MainActivityNotificationNavigationTest {
     assertBadge("1")
 
     // The repository pushes a new unread notification while the user stays on Campaigns.
-    viewModel.notificationUiState.update { state ->
-      state.copy(notifications = state.notifications + testNotification(OTHER_ID))
-    }
+    pushUnread(viewModel, OTHER_ID)
 
     composeTestRule.waitForIdle()
     assertBadge("2")
@@ -266,6 +262,12 @@ class MainActivityNotificationNavigationTest {
         .onChild()
         .assertTextEquals(text)
   }
+
+  /** Adds the unread notification [id] to [viewModel], as the repository would push it. */
+  private fun pushUnread(viewModel: FakeNotificationViewModel, id: String) =
+      viewModel.notificationUiState.update { state ->
+        state.copy(notifications = state.notifications + testNotification(id))
+      }
 
   private fun waitForTag(tag: String) {
     composeTestRule.waitUntil(TIMEOUT_MS) {
