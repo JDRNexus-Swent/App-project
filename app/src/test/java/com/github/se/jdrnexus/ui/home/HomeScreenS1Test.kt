@@ -571,7 +571,9 @@ class HomeScreenS1Test {
     setHomeInWindow(LandscapeTestSizes.PORTRAIT_PHONE)
 
     composeTestRule.onNodeWithTag(C.Tag.home_section_upcoming).assertTextEquals("Upcoming sessions")
-    composeTestRule.onNodeWithTag(C.Tag.home_section_near_you).assertTextEquals("Near you")
+    composeTestRule
+        .onNodeWithTag(C.Tag.home_section_near_you)
+        .assertTextEquals("Adventures near you")
     composeTestRule.onNodeWithTag(C.Tag.home_section_recent).assertTextEquals("Recent groups")
     val toolBar = bounds(C.Tag.home_tool_bar)
     val upcoming = bounds(UPCOMING_SLOT)
@@ -715,7 +717,7 @@ class HomeScreenS1Test {
     var retries = 0
     setHomeInWindow(
         LandscapeTestSizes.PORTRAIT_PHONE,
-        groupLoadState = GroupLoadState.Error("offline"),
+        groupLoadState = GroupLoadState.Error,
         onRetryGroups = { retries++ },
     )
 

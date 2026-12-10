@@ -81,7 +81,6 @@ import com.github.se.jdrnexus.ui.authentication.SessionState
 import com.github.se.jdrnexus.ui.authentication.SignInScreen
 import com.github.se.jdrnexus.ui.authentication.SignUpScreen
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
-import com.github.se.jdrnexus.ui.components.showComingSoon
 import com.github.se.jdrnexus.ui.dice.DiceOfflineScreen
 import com.github.se.jdrnexus.ui.dice.DiceViewModel
 import com.github.se.jdrnexus.ui.dice.DiceViewModelFactory
@@ -355,6 +354,8 @@ fun JDRNexusApp(
           authRepository = activeAuthRepository,
           connectivityRepository = activeConnectivityRepository,
           plannedSessionRepository = activePlannedSessionRepository,
+          notificationRepository = NotificationRepositoryProvider.repository,
+          profileRepository = profileRepository ?: ProfileRepositoryProvider.repository,
           recentGroupsRepository = activeRecentGroupsRepository,
       )
     }
@@ -964,11 +965,10 @@ fun JDRNexusApp(
                               groupRepository = activeGroupRepository,
                               authRepository = activeAuthRepository,
                               plannedSessionRepository = activePlannedSessionRepository,
+                              connectivityRepository = activeConnectivityRepository,
                           )
                   ),
               onTabSelected = navigation::navigateToTab,
-              // No game details screen yet.
-              onViewGameDetails = { showComingSoon(context, "Game details") },
           )
         }
 

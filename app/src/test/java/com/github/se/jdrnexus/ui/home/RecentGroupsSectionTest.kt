@@ -160,12 +160,11 @@ class RecentGroupsSectionTest {
     // The same groups show their rows in Success, so a missing row comes from the state.
     row("a").assertExists()
 
-    listOf(GroupLoadState.Empty, GroupLoadState.SignedOut, GroupLoadState.Error("offline"))
-        .forEach { state ->
-          loadState = state
-          composeTestRule.waitForIdle()
-          assertAbsent(C.Tag.recentGroupRow("a"))
-          assertAbsent(C.Tag.recent_groups_loading)
-        }
+    listOf(GroupLoadState.Empty, GroupLoadState.SignedOut, GroupLoadState.Error).forEach { state ->
+      loadState = state
+      composeTestRule.waitForIdle()
+      assertAbsent(C.Tag.recentGroupRow("a"))
+      assertAbsent(C.Tag.recent_groups_loading)
+    }
   }
 }

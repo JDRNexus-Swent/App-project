@@ -48,6 +48,13 @@
     <!-- Game management screen -->
     <string name="play_action">Play</string>
     <string name="enter_workspace_action">Enter workspace</string>
+    <string name="groups_error_load">Couldn\'t load groups</string>
+    <string name="groups_error_load_hint">Check your connection, then try again. Your memberships haven\'t changed.</string>
+    <string name="groups_created">%1$s was created.</string>
+    <string name="groups_create_name_required">A group name is required.</string>
+    <string name="groups_create_not_signed_in">You must be signed in to create a group.</string>
+    <string name="groups_create_failed">Couldn\'t create your group.</string>
+    <string name="groups_create_failed_hint">Check your connection and try again. Your group name is still here.</string>
     <!-- Player game screen -->
     <string name="game_player_title">Game session</string>
     <string name="game_player_your_turn">It\'s your turn</string>
@@ -201,6 +208,17 @@
     <string name="map_distance_from_place">%1$.1f km from %2$s</string>
     <string name="map_searched_city">searched city</string>
     <string name="map_view_game_details">View game details</string>
+    <string name="map_help_pins_title">The Map</string>
+    <string name="map_help_pins_body">Each pin is an upcoming game session. Your own groups\' pins have their own color, and \"You\" marks where you are.</string>
+    <string name="map_help_search_title">Search and filter</string>
+    <string name="map_help_search_body">Search a city to find games there. The filter button opens the filters, where \"Only games with open seats\" hides the full games. The ? button opens this help again.</string>
+    <string name="map_help_card_title">Game card</string>
+    <string name="map_help_card_body">Tap a pin to see its game: the seats left, the Game Master, the distance and the date. \"View game details\" tells you what the adventure is about.</string>
+    <string name="map_help_join_title">Join a group</string>
+    <string name="map_help_join_body">In the details, \"Join group\" adds you to the group while seats are open and the session hasn\'t started. You\'ll then find the group in Campaigns.</string>
+    <string name="map_help_example_city">Lausanne</string>
+    <string name="map_help_example_game_master">Alex</string>
+    <string name="map_help_example_description">A drowned kingdom, a stolen crown and a crew of unlikely heroes.</string>
     <string name="search_title">Search</string>
     <string name="personal_space_new_character">New character sheet</string>
     <string name="personal_space_new_lore">New lore sheet</string>
@@ -234,6 +252,20 @@
     <string name="invite_action">Invite</string>
     <string name="join_group_action">Join a group</string>
     <string name="dialog_close">Close</string>
+    <string name="game_details_about">About the adventure</string>
+    <string name="game_details_no_description">The Game Master hasn\'t written a description yet.</string>
+    <string name="game_details_member">You\'re a member of this group.</string>
+    <string name="game_details_place_and_distance">%1$s · %2$s</string>
+    <string name="game_details_join_question">Is this your kind of adventure?</string>
+    <string name="map_join_group">Join group</string>
+    <string name="map_join_no_seats">No seats left</string>
+    <string name="map_join_error_full">This game just filled up.</string>
+    <string name="map_join_error_unavailable">This session is no longer available.</string>
+    <string name="map_join_error_retry">Couldn\'t join. Try again.</string>
+    <string name="group_joined_title">Your next chapter awaits.</string>
+    <string name="group_joined_message">You\'ve joined %1$s. Find the group in Campaigns and get ready for your session with GM %2$s.</string>
+    <string name="group_joined_back">Back to map</string>
+    <string name="campaign_group_details">Group details</string>
     <string name="invitation_cancel">Cancel</string>
     <string name="invite_dialog_title">Invite players</string>
     <string name="invite_dialog_subtitle">Share this code with the players of %1$s.</string>
@@ -380,6 +412,13 @@
     <string name="group_management_delete_failed">Couldn\'t delete the group. Try again.</string>
     <string name="group_management_needs_connection">The connection was lost. Try again.</string>
     <string name="group_management_too_many_documents">Too many shared documents to update at once. Remove some of them from the group, then try again. Nothing was changed.</string>
+    <string name="group_management_edit_description">Edit description</string>
+    <string name="group_management_save">Save</string>
+    <string name="create_group_description_title">Description · Optional</string>
+    <string name="create_group_description_placeholder">What is your campaign about?</string>
+    <string name="group_description_label">Description</string>
+    <string name="group_description_counter">%1$d/%2$d</string>
+    <string name="group_management_edit_failed">Couldn\'t save the description. Try again.</string>
 
     <!-- Soundboard screen -->
     <string name="soundboard_title">Soundboard</string>
@@ -461,7 +500,7 @@
     <string name="soundboard_edit_discard_confirm">Discard</string>
     <string name="soundboard_edit_discard_cancel">Keep editing</string>
     <string name="home_section_upcoming">Upcoming sessions</string>
-    <string name="home_section_near_you">Near you</string>
+    <string name="home_section_near_you">Adventures near you</string>
     <string name="home_section_recent">Recent groups</string>
     <string name="home_recent_manage">Manage</string>
     <string name="home_recent_loading">Loading your groups…</string>
@@ -477,8 +516,8 @@
     <string name="home_upcoming_empty">No session planned</string>
     <string name="home_upcoming_error">Couldn\'t load upcoming sessions</string>
     <string name="near_you_location_off">Allow location access to see nearby adventures.</string>
-    <string name="near_you_open_map">Open the Map</string>
-    <string name="near_you_empty">No adventures within 5 km</string>
+    <string name="near_you_see_more">See more</string>
+    <string name="near_you_empty">No adventures within 10 km</string>
     <string name="near_you_offline">Connect to see nearby adventures.</string>
     <string name="near_you_error_location">Couldn\'t get your location</string>
     <string name="near_you_error_load">Couldn\'t load adventures near you</string>

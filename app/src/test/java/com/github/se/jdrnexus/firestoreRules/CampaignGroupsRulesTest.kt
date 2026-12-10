@@ -290,6 +290,31 @@ class CampaignGroupsRulesTest {
     assertEquals(NAME, gm.doc(groupId).get().await().getString("name"))
   }
 
+  @Test
+  fun aDescriptionOfUpTo500CharactersIsAcceptedAtCreation() = runBlocking {
+    val longest = "a".repeat(500)
+    FirebaseEmulatorTestUtils.assertPermissionDenied("created with 501 characters") {
+      create(newGroup() + ("description" to longest + "a"))
+    }
+
+    create(newGroup() + ("description" to longest))
+
+    assertEquals(longest, outsider.group(newGroupId).get().await().getString("description"))
+  }
+
+  @Test
+  fun aDescriptionOfUpTo500CharactersIsAcceptedWhenEdited() = runBlocking {
+    val longest = "a".repeat(500)
+    // The name does not change, so the root needs no update.
+    FirebaseEmulatorTestUtils.assertPermissionDenied("edited to 501 characters") {
+      gm.group().update("description", longest + "a").await()
+    }
+
+    gm.group().update("description", longest).await()
+
+    assertEquals(longest, stored("description"))
+  }
+
   // ========================================== invite code
 
   // GroupRepositoryFirestore.regenerateInvitation: the old invitation goes, the new one comes, and
