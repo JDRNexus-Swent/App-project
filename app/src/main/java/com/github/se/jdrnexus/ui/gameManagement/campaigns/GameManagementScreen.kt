@@ -64,7 +64,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -78,7 +77,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.CampaignGroup
-import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
+import com.github.se.jdrnexus.model.help.HelpSeenRepositoryProvider
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
@@ -165,7 +164,7 @@ fun GameManagementScreen(
             factory =
                 HelpViewModel.factory(
                     topic = CAMPAIGNS_HELP_TOPIC,
-                    repository = HelpSeenRepositorySharedPreferences(LocalContext.current),
+                    repository = HelpSeenRepositoryProvider.repository,
                 )
         ),
     onProfileClick: (() -> Unit)? = null,

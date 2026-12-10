@@ -79,7 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.MapJoinError
-import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
+import com.github.se.jdrnexus.model.help.HelpSeenRepositoryProvider
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DialogFrame
 import com.github.se.jdrnexus.ui.components.GameDetailsDialog
@@ -135,7 +135,7 @@ fun MapScreen(
             factory =
                 HelpViewModel.factory(
                     topic = MAP_HELP_TOPIC,
-                    repository = HelpSeenRepositorySharedPreferences(LocalContext.current),
+                    repository = HelpSeenRepositoryProvider.repository,
                 )
         ),
 ) {
