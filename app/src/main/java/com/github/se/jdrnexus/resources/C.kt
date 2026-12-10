@@ -22,7 +22,10 @@ package com.github.se.jdrnexus.resources
 object C {
   object Tag {
     const val game_player_back = "game_player_back"
+    const val game_player_list = "game_player_list"
+    const val game_player_title = "game_player_title"
     const val game_player_current_hp = "game_player_current_hp"
+    const val game_player_hp_progress = "game_player_hp_progress"
     const val game_player_hp_decrease = "game_player_hp_decrease"
     const val game_player_hp_increase = "game_player_hp_increase"
     const val game_player_save = "game_player_save"
@@ -477,8 +480,10 @@ object C {
     fun gameGmRestore(key: String) = "game_gm_restore_$key"
 
     const val group_management_loading = "group_management_loading"
+    const val group_management_working = "group_management_working"
     const val group_management_error = "group_management_error"
     const val group_management_delete = "group_management_delete"
+    const val group_management_leave = "group_management_leave"
     const val group_management_confirm = "group_management_confirm"
     const val group_management_cancel = "group_management_cancel"
     const val group_management_retry = "group_management_retry"

@@ -8,6 +8,10 @@ import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -36,8 +40,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.AnnotatedString
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.core.app.ApplicationProvider
@@ -110,6 +116,7 @@ import com.github.se.jdrnexus.utils.NavigationGameSessionRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.RecordingProfileViewModel
+import com.github.se.jdrnexus.utils.TestScreenLifecycleOwner
 import com.github.se.jdrnexus.utils.bounds
 import com.github.se.jdrnexus.utils.downloadUrlOf
 import com.github.se.jdrnexus.utils.effect
@@ -178,6 +185,72 @@ class MainActivityNavigationTest {
 
     composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
     composeTestRule.onAllNodesWithTag(C.Tag.sign_in_submit).assertCountEquals(0)
+  }
+
+  @Test
+  fun aTappedReminderOpensItsGroupOnceSignedIn() {
+    var openedCalls = 0
+    showApp(
+        FakeAuthRepository(initialUser = FakeAuthRepository.TEST_USER),
+        groupRepository = groupRepository(),
+        groupToOpen = GAME_GROUP_ID,
+        onGroupOpened = { openedCalls++ },
+    )
+
+    waitForText("The Sunken Crown")
+    composeTestRule.runOnIdle { assertEquals(1, openedCalls) }
+  }
+
+  @Test
+  fun aTappedReminderWaitsUntilTheAppIsResumed() {
+    var openedCalls = 0
+    // As an app that received the reminder but is not in front yet.
+    val host = TestScreenLifecycleOwner().apply { moveTo(Lifecycle.State.STARTED) }
+    showApp(
+        FakeAuthRepository(initialUser = FakeAuthRepository.TEST_USER),
+        groupRepository = groupRepository(),
+        groupToOpen = GAME_GROUP_ID,
+        onGroupOpened = { openedCalls++ },
+        lifecycleOwner = host,
+    )
+    composeTestRule.onNodeWithTag(C.Tag.home_title).assertIsDisplayed()
+    composeTestRule.runOnIdle { assertEquals(0, openedCalls) }
+
+    composeTestRule.runOnIdle { host.moveTo(Lifecycle.State.RESUMED) }
+
+    waitForText("The Sunken Crown")
+    composeTestRule.runOnIdle { assertEquals(1, openedCalls) }
+  }
+
+  @Test
+  fun aTappedReminderIsDroppedOnSignUp() {
+    var openedCalls = 0
+    showApp(
+        FakeAuthRepository(initialUser = null),
+        groupRepository = groupRepository(),
+        groupToOpen = GAME_GROUP_ID,
+        onGroupOpened = { openedCalls++ },
+        startDestination = AllRoutes.SignUp,
+    )
+
+    waitForTag(C.Tag.sign_up_sign_in)
+    composeTestRule.onAllNodesWithText("The Sunken Crown").assertCountEquals(0)
+    composeTestRule.runOnIdle { assertEquals(1, openedCalls) }
+  }
+
+  @Test
+  fun aTappedReminderIsDroppedWhenSignedOut() {
+    var openedCalls = 0
+    showApp(
+        FakeAuthRepository(initialUser = null),
+        groupRepository = groupRepository(),
+        groupToOpen = GAME_GROUP_ID,
+        onGroupOpened = { openedCalls++ },
+    )
+
+    composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("The Sunken Crown").assertCountEquals(0)
+    composeTestRule.runOnIdle { assertEquals(1, openedCalls) }
   }
 
   @Test
@@ -363,12 +436,14 @@ class MainActivityNavigationTest {
     Espresso.pressBack()
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).assertExists()
     repository.signUpResult?.complete(AuthResult.Failure(AuthError.EMAIL_ALREADY_IN_USE))
-    waitForText(AuthError.EMAIL_ALREADY_IN_USE.message)
+    waitForText("An account with this email address already exists.")
     Espresso.pressBack()
     waitForTag(C.Tag.sign_in_submit)
 
     composeTestRule.onAllNodesWithTag(C.Tag.sign_up_submit).assertCountEquals(0)
-    composeTestRule.onAllNodesWithText(AuthError.EMAIL_ALREADY_IN_USE.message).assertCountEquals(0)
+    composeTestRule
+        .onAllNodesWithText("An account with this email address already exists.")
+        .assertCountEquals(0)
   }
 
   @Test
@@ -2449,6 +2524,10 @@ class MainActivityNavigationTest {
       plannedSessionRepository: FakePlannedSessionRepository = FakePlannedSessionRepository(),
       imageRepository: FakeImageRepository? = null,
       recentGroupsRepository: RecentGroupsRepository = FakeRecentGroupsRepository(),
+      groupToOpen: String? = null,
+      onGroupOpened: () -> Unit = {},
+      lifecycleOwner: TestScreenLifecycleOwner? = null,
+      startDestination: AllRoutes? = null,
   ) {
     val context = ApplicationProvider.getApplicationContext<Context>()
     if (FirebaseApp.getApps(context).isEmpty()) {
@@ -2461,8 +2540,13 @@ class MainActivityNavigationTest {
             authRepository = repository,
         )
     composeTestRule.setContent {
+      // Cleared once handled, as MainActivity does.
+      var pendingGroup by remember { mutableStateOf(groupToOpen) }
       // The 3D die cannot render under Robolectric: the dice screen draws the flat one instead.
-      CompositionLocalProvider(LocalDieView provides FlatDieView) {
+      CompositionLocalProvider(
+          LocalDieView provides FlatDieView,
+          LocalLifecycleOwner provides (lifecycleOwner ?: LocalLifecycleOwner.current),
+      ) {
         JDRNexusApp(
             authViewModel = authViewModel,
             authRepository = repository,
@@ -2482,6 +2566,12 @@ class MainActivityNavigationTest {
             plannedSessionRepository = plannedSessionRepository,
             imageRepository = imageRepository,
             recentGroupsRepository = recentGroupsRepository,
+            startDestination = startDestination,
+            groupToOpen = pendingGroup,
+            onGroupOpened = {
+              pendingGroup = null
+              onGroupOpened()
+            },
         )
       }
     }

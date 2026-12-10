@@ -168,6 +168,7 @@ fun GameManagementScreen(
   val isOnline by gameManagementViewModel.isOnline.collectAsState()
   val helpState by helpViewModel.uiState.collectAsState()
   LaunchedEffect(gameManagementViewModel) { gameManagementViewModel.loadGroups() }
+  RequestNotificationPermissionForReminders(hasPlannedSession = uiState.nextSessions.isNotEmpty())
 
   GameManagementScreenContent(
       uiState = uiState,
