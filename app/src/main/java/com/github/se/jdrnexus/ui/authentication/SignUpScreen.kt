@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.sp
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DivideWithDiamonds
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
-import com.github.se.jdrnexus.ui.components.darkFieldColors
+import com.github.se.jdrnexus.ui.components.workspaceFieldColors
 
 @Composable
 fun SignUpScreen(
@@ -73,7 +73,7 @@ fun SignUpScreen(
   val isLoading = uiState.status is AuthStatus.Loading
   val isAuthenticationLocked = isLoading || uiState.status is AuthStatus.Success
   val errorMessage =
-      (uiState.status as? AuthStatus.Error)?.message?.takeUnless {
+      (uiState.status as? AuthStatus.Error)?.error?.takeUnless {
         it == uiState.usernameError || it == uiState.emailError || it == uiState.passwordError
       }
 
@@ -169,15 +169,9 @@ fun SignUpScreen(
           placeholder = { Text(text = "Username", color = colors.tertiary) },
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.sign_up_username),
-          colors =
-              darkFieldColors(
-                  container = colors.surfaceContainerHighest,
-                  border = colors.outline,
-                  textPrimary = colors.onSecondary,
-                  primary = colors.primary,
-              ),
+          colors = workspaceFieldColors(),
           isError = uiState.usernameError != null,
-          supportingText = { uiState.usernameError?.let { error -> Text(text = error) } },
+          supportingText = { uiState.usernameError?.let { error -> Text(text = error.text()) } },
       )
       Spacer(Modifier.height(20.dp))
 
@@ -205,15 +199,9 @@ fun SignUpScreen(
           placeholder = { Text(text = "You@example.com", color = colors.tertiary) },
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.sign_up_email),
-          colors =
-              darkFieldColors(
-                  container = colors.surfaceContainerHighest,
-                  border = colors.outline,
-                  textPrimary = colors.onSecondary,
-                  primary = colors.primary,
-              ),
+          colors = workspaceFieldColors(),
           isError = uiState.emailError != null,
-          supportingText = { uiState.emailError?.let { error -> Text(text = error) } },
+          supportingText = { uiState.emailError?.let { error -> Text(text = error.text()) } },
       )
       Spacer(modifier = Modifier.height(20.dp))
 
@@ -262,18 +250,12 @@ fun SignUpScreen(
           placeholder = { Text(text = "Enter your password", color = colors.tertiary) },
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.sign_up_password),
-          colors =
-              darkFieldColors(
-                  container = colors.surfaceContainerHighest,
-                  border = colors.outline,
-                  textPrimary = colors.onSecondary,
-                  primary = colors.primary,
-              ),
+          colors = workspaceFieldColors(),
           isError = uiState.passwordError != null,
-          supportingText = { uiState.passwordError?.let { error -> Text(text = error) } },
+          supportingText = { uiState.passwordError?.let { error -> Text(text = error.text()) } },
       )
       errorMessage?.let { error ->
-        Text(text = error, modifier = Modifier.fillMaxWidth(), color = colors.error)
+        Text(text = error.text(), modifier = Modifier.fillMaxWidth(), color = colors.error)
       }
       Spacer(modifier = Modifier.height(8.dp))
       DivideWithDiamonds(colors.primary)

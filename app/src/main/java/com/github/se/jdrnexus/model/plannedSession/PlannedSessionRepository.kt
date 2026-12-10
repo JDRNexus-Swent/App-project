@@ -98,9 +98,11 @@ interface PlannedSessionRepository {
    * empty list.
    *
    * A group whose read is refused ([PlannedSessionError.PERMISSION_DENIED], for example after the
-   * user left it) counts as having no session; that group is not watched again until the flow is
-   * collected again. Any other error ends the flow with the [PlannedSessionException]. Signed out,
-   * every group is refused, so the flow emits an empty list and ends.
+   * user left it, or for a group the phone has just created that the server does not list in the
+   * user's groups yet) counts as having no session, and is watched again after a delay that doubles
+   * up to 32 s, until its read succeeds or the collection stops. Any other error ends the flow with
+   * the [PlannedSessionException]. Signed out, every group is refused, so the flow emits an empty
+   * list and keeps retrying until the caller stops collecting.
    */
   fun observeNextSessions(groupIds: List<String>): Flow<List<PlannedSession>>
 

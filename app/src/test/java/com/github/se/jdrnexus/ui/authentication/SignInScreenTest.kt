@@ -299,11 +299,11 @@ class SignInScreenTest {
     passwordInput(C.Tag.sign_in_password).performTextInput("secret1")
 
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
-    composeTestRule.onNodeWithText(AuthError.INVALID_EMAIL.message).assertIsDisplayed()
+    composeTestRule.onNodeWithText(INVALID_EMAIL_TEXT).assertIsDisplayed()
     assertEquals(0, repository.signInCalls)
 
     emailInput(C.Tag.sign_in_email).performTextInput("@example.com")
-    composeTestRule.onAllNodesWithText(AuthError.INVALID_EMAIL.message).assertCountEquals(0)
+    composeTestRule.onAllNodesWithText(INVALID_EMAIL_TEXT).assertCountEquals(0)
   }
 
   @Test
@@ -313,12 +313,8 @@ class SignInScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
 
-    composeTestRule
-        .onNodeWithTag(C.Tag.sign_in_email)
-        .assert(hasText(AuthError.INVALID_EMAIL.message))
-    composeTestRule
-        .onNodeWithTag(C.Tag.sign_in_password)
-        .assert(hasText(AuthError.EMPTY_PASSWORD.message))
+    composeTestRule.onNodeWithTag(C.Tag.sign_in_email).assert(hasText(INVALID_EMAIL_TEXT))
+    composeTestRule.onNodeWithTag(C.Tag.sign_in_password).assert(hasText(EMPTY_PASSWORD_TEXT))
   }
 
   @Test
@@ -328,8 +324,8 @@ class SignInScreenTest {
     emailInput(C.Tag.sign_in_email).performTextInput("invalid")
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
 
-    val emailError = AuthError.INVALID_EMAIL.message
-    val passwordError = AuthError.EMPTY_PASSWORD.message
+    val emailError = INVALID_EMAIL_TEXT
+    val passwordError = EMPTY_PASSWORD_TEXT
     composeTestRule.onNodeWithTag(C.Tag.sign_in_email).assert(hasText(emailError))
     composeTestRule.onNodeWithTag(C.Tag.sign_in_password).assert(hasText(passwordError))
 
@@ -361,9 +357,7 @@ class SignInScreenTest {
     assertEquals(1, repository.signInCalls)
     assertEquals("hero@example.com" to "12345", repository.lastSignInArguments)
     composeTestRule
-        .onAllNodesWithText(
-            "Password must be at least ${AuthViewModel.MIN_PASSWORD_LENGTH} characters."
-        )
+        .onAllNodesWithText("Password must be at least 6 characters.")
         .assertCountEquals(0)
   }
 
@@ -374,7 +368,7 @@ class SignInScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
 
-    composeTestRule.onNodeWithText(AuthError.INVALID_EMAIL.message).assertIsDisplayed()
+    composeTestRule.onNodeWithText(INVALID_EMAIL_TEXT).assertIsDisplayed()
     assertEquals(0, repository.signInCalls)
   }
 
@@ -415,7 +409,7 @@ class SignInScreenTest {
     composeTestRule.waitForIdle()
 
     assertEquals(1, repository.signInCalls)
-    composeTestRule.onNodeWithText(AuthError.WRONG_PASSWORD.message).assertIsDisplayed()
+    composeTestRule.onNodeWithText("The password is incorrect.").assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).assertIsDisplayed().assertIsEnabled()
     composeTestRule.onNodeWithText("Sign In").assertIsDisplayed()
     composeTestRule
@@ -484,12 +478,12 @@ class SignInScreenTest {
     var signUpRequested = false
     showSignIn(onSignUp = { signUpRequested = true })
     composeTestRule.onNodeWithTag(C.Tag.sign_in_submit).performClick()
-    composeTestRule.onNodeWithText(AuthError.INVALID_EMAIL.message).assertIsDisplayed()
+    composeTestRule.onNodeWithText(INVALID_EMAIL_TEXT).assertIsDisplayed()
 
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).performClick()
 
-    composeTestRule.onAllNodesWithText(AuthError.INVALID_EMAIL.message).assertCountEquals(0)
-    composeTestRule.onAllNodesWithText(AuthError.EMPTY_PASSWORD.message).assertCountEquals(0)
+    composeTestRule.onAllNodesWithText(INVALID_EMAIL_TEXT).assertCountEquals(0)
+    composeTestRule.onAllNodesWithText(EMPTY_PASSWORD_TEXT).assertCountEquals(0)
     assertEquals(true, signUpRequested)
   }
 
@@ -549,5 +543,11 @@ class SignInScreenTest {
         .performScrollToNode(hasTestTag(C.Tag.sign_in_sign_up))
 
     composeTestRule.onNodeWithTag(C.Tag.sign_in_sign_up).assertIsDisplayed()
+  }
+
+  /** Error sentences the screen shows, each written once. */
+  private companion object {
+    const val INVALID_EMAIL_TEXT = "Enter a valid email address."
+    const val EMPTY_PASSWORD_TEXT = "Enter your password."
   }
 }

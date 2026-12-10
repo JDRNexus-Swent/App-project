@@ -56,7 +56,7 @@ class AuthViewModelTest {
 
     viewModel.signUp()
 
-    assertEquals(AuthStatus.Error(AuthError.INVALID_EMAIL.message), viewModel.uiState.value.status)
+    assertEquals(AuthStatus.Error(AuthError.INVALID_EMAIL), viewModel.uiState.value.status)
     assertEquals(0, repository.signUpCalls)
   }
 
@@ -69,9 +69,7 @@ class AuthViewModelTest {
     viewModel.signUp()
 
     assertEquals(
-        AuthStatus.Error(
-            "Password must be at least ${AuthViewModel.MIN_PASSWORD_LENGTH} characters."
-        ),
+        AuthStatus.Error(AuthError.PASSWORD_TOO_SHORT),
         viewModel.uiState.value.status,
     )
     assertEquals(0, repository.signUpCalls)
@@ -86,7 +84,7 @@ class AuthViewModelTest {
     viewModel.signUp()
 
     assertEquals(
-        AuthStatus.Error(AuthError.INVALID_USERNAME.message),
+        AuthStatus.Error(AuthError.INVALID_USERNAME),
         viewModel.uiState.value.status,
     )
     assertEquals(0, repository.signUpCalls)
@@ -98,24 +96,24 @@ class AuthViewModelTest {
 
     viewModel.signUp()
 
-    assertEquals(AuthError.INVALID_EMAIL.message, viewModel.uiState.value.emailError)
+    assertEquals(AuthError.INVALID_EMAIL, viewModel.uiState.value.emailError)
     assertEquals(
-        "Password must be at least ${AuthViewModel.MIN_PASSWORD_LENGTH} characters.",
+        AuthError.PASSWORD_TOO_SHORT,
         viewModel.uiState.value.passwordError,
     )
-    assertEquals(AuthError.INVALID_USERNAME.message, viewModel.uiState.value.usernameError)
+    assertEquals(AuthError.INVALID_USERNAME, viewModel.uiState.value.usernameError)
 
     viewModel.onEmailChange("player@example.com")
     assertEquals(null, viewModel.uiState.value.emailError)
     assertEquals(
-        "Password must be at least ${AuthViewModel.MIN_PASSWORD_LENGTH} characters.",
+        AuthError.PASSWORD_TOO_SHORT,
         viewModel.uiState.value.passwordError,
     )
-    assertEquals(AuthError.INVALID_USERNAME.message, viewModel.uiState.value.usernameError)
+    assertEquals(AuthError.INVALID_USERNAME, viewModel.uiState.value.usernameError)
 
     viewModel.onPasswordChange("password")
     assertEquals(null, viewModel.uiState.value.passwordError)
-    assertEquals(AuthError.INVALID_USERNAME.message, viewModel.uiState.value.usernameError)
+    assertEquals(AuthError.INVALID_USERNAME, viewModel.uiState.value.usernameError)
 
     viewModel.onUsernameChange("Player")
     assertEquals(null, viewModel.uiState.value.usernameError)
@@ -130,12 +128,12 @@ class AuthViewModelTest {
     viewModel.onPasswordChange("short")
     viewModel.onUsernameChange("  ")
 
-    assertEquals(AuthError.INVALID_EMAIL.message, viewModel.uiState.value.emailError)
+    assertEquals(AuthError.INVALID_EMAIL, viewModel.uiState.value.emailError)
     assertEquals(
-        "Password must be at least ${AuthViewModel.MIN_PASSWORD_LENGTH} characters.",
+        AuthError.PASSWORD_TOO_SHORT,
         viewModel.uiState.value.passwordError,
     )
-    assertEquals(AuthError.INVALID_USERNAME.message, viewModel.uiState.value.usernameError)
+    assertEquals(AuthError.INVALID_USERNAME, viewModel.uiState.value.usernameError)
   }
 
   @Test
@@ -232,13 +230,13 @@ class AuthViewModelTest {
     runCurrent()
 
     assertEquals(
-        AuthStatus.Error(AuthError.EMAIL_ALREADY_IN_USE.message),
+        AuthStatus.Error(AuthError.EMAIL_ALREADY_IN_USE),
         viewModel.uiState.value.status,
     )
   }
 
   @Test
-  fun signUpRecoveryFailureUsesItsUserFriendlyMessage() = runTest {
+  fun signUpRecoveryResultShowsAccountNeedsRecoveryError() = runTest {
     val repository =
         FakeAuthRepository().apply {
           signUpResponse =
@@ -257,10 +255,7 @@ class AuthViewModelTest {
     runCurrent()
 
     assertEquals(
-        AuthStatus.Error(
-            "Your account was created, but setup and cleanup did not finish. Do not retry sign-up; " +
-                "try signing in with this email or contact support."
-        ),
+        AuthStatus.Error(AuthError.ACCOUNT_NEEDS_RECOVERY),
         viewModel.uiState.value.status,
     )
   }
@@ -273,7 +268,7 @@ class AuthViewModelTest {
 
     viewModel.signIn()
 
-    assertEquals(AuthStatus.Error(AuthError.INVALID_EMAIL.message), viewModel.uiState.value.status)
+    assertEquals(AuthStatus.Error(AuthError.INVALID_EMAIL), viewModel.uiState.value.status)
     assertEquals(0, repository.signInCalls)
   }
 
@@ -291,7 +286,7 @@ class AuthViewModelTest {
 
     assertEquals("player@example.com" to "12345", repository.lastSignInArguments)
     assertEquals(
-        AuthStatus.Error(AuthError.INVALID_CREDENTIALS.message),
+        AuthStatus.Error(AuthError.INVALID_CREDENTIALS),
         viewModel.uiState.value.status,
     )
     assertEquals(null, viewModel.uiState.value.passwordError)
@@ -306,10 +301,10 @@ class AuthViewModelTest {
     viewModel.signIn()
 
     assertEquals(
-        AuthStatus.Error(AuthError.EMPTY_PASSWORD.message),
+        AuthStatus.Error(AuthError.EMPTY_PASSWORD),
         viewModel.uiState.value.status,
     )
-    assertEquals(AuthError.EMPTY_PASSWORD.message, viewModel.uiState.value.passwordError)
+    assertEquals(AuthError.EMPTY_PASSWORD, viewModel.uiState.value.passwordError)
     assertEquals(0, repository.signInCalls)
   }
 
@@ -320,7 +315,7 @@ class AuthViewModelTest {
     viewModel.signIn()
 
     viewModel.onEmailChange("other@example.com")
-    assertEquals(AuthError.EMPTY_PASSWORD.message, viewModel.uiState.value.passwordError)
+    assertEquals(AuthError.EMPTY_PASSWORD, viewModel.uiState.value.passwordError)
 
     viewModel.onPasswordChange("a")
     assertEquals(null, viewModel.uiState.value.passwordError)
@@ -402,7 +397,7 @@ class AuthViewModelTest {
     viewModel.signInWithGoogle("")
 
     assertEquals(
-        AuthStatus.Error(AuthError.INVALID_GOOGLE_CREDENTIAL.message),
+        AuthStatus.Error(AuthError.INVALID_GOOGLE_CREDENTIAL),
         viewModel.uiState.value.status,
     )
     assertEquals(0, repository.googleSignInCalls)
@@ -610,7 +605,7 @@ class AuthViewModelTest {
     runCurrent()
 
     assertEquals(1, repository.signOutCalls)
-    assertEquals(AuthStatus.Error(AuthError.UNKNOWN.message), viewModel.uiState.value.status)
+    assertEquals(AuthStatus.Error(AuthError.UNKNOWN), viewModel.uiState.value.status)
   }
 
   @Test
@@ -623,7 +618,7 @@ class AuthViewModelTest {
     runCurrent()
 
     assertEquals(1, repository.signOutCalls)
-    assertEquals(AuthStatus.Error(AuthError.UNKNOWN.message), viewModel.uiState.value.status)
+    assertEquals(AuthStatus.Error(AuthError.UNKNOWN), viewModel.uiState.value.status)
   }
 
   @Test
@@ -638,7 +633,7 @@ class AuthViewModelTest {
     viewModel.signIn()
     runCurrent()
 
-    assertEquals(AuthStatus.Error(AuthError.UNKNOWN.message), viewModel.uiState.value.status)
+    assertEquals(AuthStatus.Error(AuthError.UNKNOWN), viewModel.uiState.value.status)
   }
 
   @Test
@@ -833,7 +828,7 @@ class AuthViewModelTest {
     runCurrent()
 
     assertEquals("player@example.com", viewModel.uiState.value.email)
-    assertEquals(AuthStatus.Error(AuthError.UNKNOWN.message), viewModel.uiState.value.status)
+    assertEquals(AuthStatus.Error(AuthError.UNKNOWN), viewModel.uiState.value.status)
   }
 
   private fun fillForm(

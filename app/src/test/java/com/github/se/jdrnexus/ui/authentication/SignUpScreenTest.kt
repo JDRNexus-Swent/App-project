@@ -143,7 +143,7 @@ class SignUpScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
-    composeTestRule.onNodeWithText(AuthError.INVALID_USERNAME.message).assertIsDisplayed()
+    composeTestRule.onNodeWithText(INVALID_USERNAME_TEXT).assertIsDisplayed()
     assertEquals(0, repository.signUpCalls)
   }
 
@@ -157,7 +157,7 @@ class SignUpScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
-    composeTestRule.onNodeWithText(AuthError.INVALID_EMAIL.message).assertIsDisplayed()
+    composeTestRule.onNodeWithText(INVALID_EMAIL_TEXT).assertIsDisplayed()
     assertEquals(0, repository.signUpCalls)
   }
 
@@ -171,19 +171,11 @@ class SignUpScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
-    composeTestRule
-        .onNodeWithText(
-            "Password must be at least ${AuthViewModel.MIN_PASSWORD_LENGTH} characters."
-        )
-        .assertIsDisplayed()
+    composeTestRule.onNodeWithText(PASSWORD_TOO_SHORT_TEXT).assertIsDisplayed()
     assertEquals(0, repository.signUpCalls)
 
     passwordInput().performTextInput("6")
-    composeTestRule
-        .onAllNodesWithText(
-            "Password must be at least ${AuthViewModel.MIN_PASSWORD_LENGTH} characters."
-        )
-        .assertCountEquals(0)
+    composeTestRule.onAllNodesWithText(PASSWORD_TOO_SHORT_TEXT).assertCountEquals(0)
   }
 
   @Test
@@ -193,7 +185,7 @@ class SignUpScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
-    composeTestRule.onNodeWithText(AuthError.INVALID_EMAIL.message).assertIsDisplayed()
+    composeTestRule.onNodeWithText(INVALID_EMAIL_TEXT).assertIsDisplayed()
     assertEquals(0, repository.signUpCalls)
   }
 
@@ -203,17 +195,9 @@ class SignUpScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
-    composeTestRule
-        .onNodeWithTag(C.Tag.sign_up_username)
-        .assert(hasText(AuthError.INVALID_USERNAME.message))
-    composeTestRule
-        .onNodeWithTag(C.Tag.sign_up_email)
-        .assert(hasText(AuthError.INVALID_EMAIL.message))
-    composeTestRule
-        .onNodeWithTag(C.Tag.sign_up_password)
-        .assert(
-            hasText("Password must be at least ${AuthViewModel.MIN_PASSWORD_LENGTH} characters.")
-        )
+    composeTestRule.onNodeWithTag(C.Tag.sign_up_username).assert(hasText(INVALID_USERNAME_TEXT))
+    composeTestRule.onNodeWithTag(C.Tag.sign_up_email).assert(hasText(INVALID_EMAIL_TEXT))
+    composeTestRule.onNodeWithTag(C.Tag.sign_up_password).assert(hasText(PASSWORD_TOO_SHORT_TEXT))
   }
 
   @Test
@@ -222,9 +206,9 @@ class SignUpScreenTest {
     showSignUp(repository)
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
 
-    val usernameError = AuthError.INVALID_USERNAME.message
-    val emailError = AuthError.INVALID_EMAIL.message
-    val passwordError = "Password must be at least ${AuthViewModel.MIN_PASSWORD_LENGTH} characters."
+    val usernameError = INVALID_USERNAME_TEXT
+    val emailError = INVALID_EMAIL_TEXT
+    val passwordError = PASSWORD_TOO_SHORT_TEXT
     composeTestRule.onNodeWithTag(C.Tag.sign_up_username).assert(hasText(usernameError))
     composeTestRule.onNodeWithTag(C.Tag.sign_up_email).assert(hasText(emailError))
     composeTestRule.onNodeWithTag(C.Tag.sign_up_password).assert(hasText(passwordError))
@@ -285,7 +269,9 @@ class SignUpScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithText(AuthError.EMAIL_ALREADY_IN_USE.message).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText("An account with this email address already exists.")
+        .assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).assertIsDisplayed().assertIsEnabled()
     composeTestRule.onNodeWithText("Register").assertIsDisplayed()
     assertEquals(1, repository.signUpCalls)
@@ -355,12 +341,12 @@ class SignUpScreenTest {
     var signInRequested = false
     showSignUp(onSignInScreen = { signInRequested = true })
     composeTestRule.onNodeWithTag(C.Tag.sign_up_submit).performClick()
-    composeTestRule.onNodeWithText(AuthError.INVALID_USERNAME.message).assertIsDisplayed()
+    composeTestRule.onNodeWithText(INVALID_USERNAME_TEXT).assertIsDisplayed()
 
     composeTestRule.onNodeWithTag(C.Tag.sign_up_sign_in).performClick()
 
-    composeTestRule.onAllNodesWithText(AuthError.INVALID_USERNAME.message).assertCountEquals(0)
-    composeTestRule.onAllNodesWithText(AuthError.INVALID_EMAIL.message).assertCountEquals(0)
+    composeTestRule.onAllNodesWithText(INVALID_USERNAME_TEXT).assertCountEquals(0)
+    composeTestRule.onAllNodesWithText(INVALID_EMAIL_TEXT).assertCountEquals(0)
     assertEquals(true, signInRequested)
   }
 
@@ -530,5 +516,12 @@ class SignUpScreenTest {
 
     override fun createSettingsPendingIntent(): PendingIntent =
         throw UnsupportedOperationException("Not used in authentication screen tests")
+  }
+
+  /** Error sentences the screen shows, each written once. */
+  private companion object {
+    const val INVALID_USERNAME_TEXT = "Enter a username."
+    const val INVALID_EMAIL_TEXT = "Enter a valid email address."
+    const val PASSWORD_TOO_SHORT_TEXT = "Password must be at least 6 characters."
   }
 }

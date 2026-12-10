@@ -34,18 +34,20 @@ import kotlinx.coroutines.launch
  * @property email text in the email field.
  * @property password text in the password field.
  * @property username text in the sign-up username field.
- * @property emailError message under the email field, or `null` when there is none to show.
- * @property passwordError message under the password field, or `null` when there is none to show.
- * @property usernameError message under the username field, or `null` when there is none to show.
+ * @property emailError why the email field is invalid, or `null` when there is nothing to show.
+ * @property passwordError why the password field is invalid, or `null` when there is nothing to
+ *   show.
+ * @property usernameError why the username field is invalid, or `null` when there is nothing to
+ *   show.
  * @property status state of the last authentication request.
  */
 data class AuthUiState(
     val email: String = "",
     val password: String = "",
     val username: String = "",
-    val emailError: String? = null,
-    val passwordError: String? = null,
-    val usernameError: String? = null,
+    val emailError: AuthError? = null,
+    val passwordError: AuthError? = null,
+    val usernameError: AuthError? = null,
     val status: AuthStatus = AuthStatus.Idle,
     /** The user asked to sign out while some changes have not reached the server yet. */
     val isSignOutWarningShown: Boolean = false,
@@ -68,8 +70,8 @@ sealed interface AuthStatus {
   /** [user] is signed in. */
   data class Success(val user: AuthUser) : AuthStatus
 
-  /** The last request or form check failed; [message] is the text the screen shows. */
-  data class Error(val message: String) : AuthStatus
+  /** The last request or form check failed for [error]; the screens pick the text shown. */
+  data class Error(val error: AuthError) : AuthStatus
 }
 
 /** Whether a user is signed in, as reported by [AuthRepository.authState]. */
@@ -86,9 +88,9 @@ sealed interface SessionState {
 
 /**
  * Validates the sign-in and sign-up forms and runs email, Google and sign-out requests. Errors are
- * exposed as the text the screens show, in [AuthStatus.Error] and the field errors of
- * [AuthUiState]. It also reports the session found at launch ([launchSession]) and when a signed-in
- * session ends ([sessionEnded]).
+ * exposed as [AuthError] values, in [AuthStatus.Error] and the field errors of [AuthUiState]. It
+ * also reports the session found at launch ([launchSession]) and when a signed-in session ends
+ * ([sessionEnded]).
  *
  * @param repository Authenticates the user.
  * @param workspaceRepository Tells, before signing out, whether changes made offline have not
@@ -303,14 +305,15 @@ class AuthViewModel(
         try {
           when (val result = repository.signOut()) {
             is AuthResult.Success -> AuthStatus.Idle
-            is AuthResult.Failure -> AuthStatus.Error(result.error.message)
-            is AuthResult.AccountCreatedNeedsRecovery -> AuthStatus.Error(result.message)
+            is AuthResult.Failure -> AuthStatus.Error(result.error)
+            is AuthResult.AccountCreatedNeedsRecovery ->
+                AuthStatus.Error(AuthError.ACCOUNT_NEEDS_RECOVERY)
           }
         } catch (cancellation: CancellationException) {
           setStatus(AuthStatus.Idle)
           throw cancellation
         } catch (_: Exception) {
-          AuthStatus.Error(AuthError.UNKNOWN.message)
+          AuthStatus.Error(AuthError.UNKNOWN)
         }
 
     // Idle here only after a successful sign-out; a cancellation never reaches this line.
@@ -360,28 +363,28 @@ class AuthViewModel(
         ) {
           val googleCredential = GoogleIdTokenCredential.createFrom(credential.data)
           if (googleCredential.idToken.isBlank()) {
-            setStatus(AuthStatus.Error(AuthError.INVALID_GOOGLE_CREDENTIAL.message))
+            setStatus(AuthStatus.Error(AuthError.INVALID_GOOGLE_CREDENTIAL))
           } else {
             setStatus(authenticateRequest { repository.signInWithGoogle(googleCredential.idToken) })
           }
         } else {
-          setStatus(AuthStatus.Error("Unsupported Google credential. Please try again."))
+          setStatus(AuthStatus.Error(AuthError.UNSUPPORTED_GOOGLE_CREDENTIAL))
         }
       } catch (e: GetCredentialCancellationException) {
         // Closing the Google picker is not an authentication failure.
         setStatus(AuthStatus.Idle)
         Log.d("AuthViewModel", "Google sign-in cancelled", e)
       } catch (e: NoCredentialException) {
-        setStatus(AuthStatus.Error("No available Google account was found."))
+        setStatus(AuthStatus.Error(AuthError.NO_GOOGLE_ACCOUNT))
         Log.e("AuthViewModel", "No Google credential available", e)
       } catch (e: GetCredentialException) {
-        setStatus(AuthStatus.Error("Unable to start Google sign-in. Please try again."))
+        setStatus(AuthStatus.Error(AuthError.GOOGLE_SIGN_IN_UNAVAILABLE))
         Log.e("AuthViewModel", "Credential Manager error", e)
       } catch (e: CancellationException) {
         setStatus(AuthStatus.Idle)
         throw e
       } catch (e: Exception) {
-        setStatus(AuthStatus.Error("Google sign-in failed. Please try again."))
+        setStatus(AuthStatus.Error(AuthError.GOOGLE_SIGN_IN_FAILED))
         Log.e("AuthViewModel", "Unexpected Google sign-in error", e)
       }
     }
@@ -394,7 +397,7 @@ class AuthViewModel(
   fun signInWithGoogle(token: String) {
     if (isAuthenticationLocked()) return
     if (token.isBlank()) {
-      setStatus(AuthStatus.Error(AuthError.INVALID_GOOGLE_CREDENTIAL.message))
+      setStatus(AuthStatus.Error(AuthError.INVALID_GOOGLE_CREDENTIAL))
       return
     }
 
@@ -419,13 +422,14 @@ class AuthViewModel(
       try {
         when (val result = request()) {
           is AuthResult.Success -> AuthStatus.Success(result.value)
-          is AuthResult.Failure -> AuthStatus.Error(result.error.message)
-          is AuthResult.AccountCreatedNeedsRecovery -> AuthStatus.Error(result.message)
+          is AuthResult.Failure -> AuthStatus.Error(result.error)
+          is AuthResult.AccountCreatedNeedsRecovery ->
+              AuthStatus.Error(AuthError.ACCOUNT_NEEDS_RECOVERY)
         }
       } catch (cancellation: CancellationException) {
         throw cancellation
       } catch (_: Exception) {
-        AuthStatus.Error(AuthError.UNKNOWN.message)
+        AuthStatus.Error(AuthError.UNKNOWN)
       }
 
   /**
@@ -435,19 +439,18 @@ class AuthViewModel(
   fun isAuthenticationLocked(): Boolean =
       _uiState.value.status.let { it is AuthStatus.Loading || it is AuthStatus.Success }
 
-  private fun validate(form: AuthUiState, isSignUp: Boolean): String? {
-    val emailError = if (!isValidEmail(form.email)) AuthError.INVALID_EMAIL.message else null
+  private fun validate(form: AuthUiState, isSignUp: Boolean): AuthError? {
+    val emailError = if (!isValidEmail(form.email)) AuthError.INVALID_EMAIL else null
     // The length rule is a sign-up policy. On sign-in, any non-empty password goes to the
     // repository, which reports a wrong one as AuthError.INVALID_CREDENTIALS.
     val passwordError =
         when {
-          isSignUp && form.password.length < MIN_PASSWORD_LENGTH ->
-              "Password must be at least $MIN_PASSWORD_LENGTH characters."
-          !isSignUp && form.password.isEmpty() -> AuthError.EMPTY_PASSWORD.message
+          isSignUp && form.password.length < MIN_PASSWORD_LENGTH -> AuthError.PASSWORD_TOO_SHORT
+          !isSignUp && form.password.isEmpty() -> AuthError.EMPTY_PASSWORD
           else -> null
         }
     val usernameError =
-        if (isSignUp && form.username.isBlank()) AuthError.INVALID_USERNAME.message else null
+        if (isSignUp && form.username.isBlank()) AuthError.INVALID_USERNAME else null
 
     _uiState.update {
       it.copy(
@@ -468,7 +471,7 @@ class AuthViewModel(
             // character for the sign-in "empty" error, the full length for the sign-up one.
             passwordError =
                 updated.passwordError?.takeUnless { error ->
-                  if (error == AuthError.EMPTY_PASSWORD.message) {
+                  if (error == AuthError.EMPTY_PASSWORD) {
                     updated.password.isNotEmpty()
                   } else {
                     updated.password.length >= MIN_PASSWORD_LENGTH
