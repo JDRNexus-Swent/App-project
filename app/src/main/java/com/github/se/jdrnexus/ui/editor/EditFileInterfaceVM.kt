@@ -52,7 +52,30 @@ data class EditFileUiState(
     val newActionDescription: String = "",
     val newSectionTitle: String = "",
     val newSectionDescription: String = "",
-)
+    /** The character as last loaded or saved, which [hasUnsavedChanges] compares [character] to. */
+    val savedCharacter: CharacterFile? = null,
+    /** The lore as last loaded or saved, which [hasUnsavedChanges] compares [lore] to. */
+    val savedLore: LoreFile? = null,
+) {
+  /**
+   * Whether leaving now would lose something: the sheet differs from its last loaded or saved
+   * version, or the inputs for a new entry hold text that was not confirmed yet. Editing a value
+   * and then typing it back clears it.
+   */
+  val hasUnsavedChanges: Boolean
+    get() =
+        character != savedCharacter ||
+            lore != savedLore ||
+            listOf(
+                    newStatName,
+                    newStatValue,
+                    newActionName,
+                    newActionDescription,
+                    newSectionTitle,
+                    newSectionDescription,
+                )
+                .any { it.isNotBlank() }
+}
 
 /** UI-facing contract for editing and saving a character or lore file. */
 interface EditFileInterfaceVM {

@@ -45,6 +45,10 @@
     <string name="edit_character_description_label">Description</string>
     <string name="edit_character_add_action">Confirm new action</string>
     <string name="edit_character_action_label">Action</string>
+    <string name="edit_file_discard_title">Discard changes?</string>
+    <string name="edit_file_discard_body">Your unsaved changes to this sheet will be lost.</string>
+    <string name="edit_file_discard_confirm">Discard</string>
+    <string name="edit_file_discard_cancel">Keep editing</string>
     <!-- Game management screen -->
     <string name="play_action">Play</string>
     <string name="enter_workspace_action">Enter workspace</string>

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -23,11 +24,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.github.se.jdrnexus.R
+import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
 
 /**
@@ -193,6 +198,38 @@ internal fun EditFileErrorMessage(error: String, testTag: String) {
       color = MaterialTheme.colorScheme.error,
       style = MaterialTheme.typography.bodySmall,
       modifier = Modifier.testTag(testTag),
+  )
+}
+
+/**
+ * Asks to confirm leaving an editor whose changes are not saved.
+ *
+ * @param onConfirm called when the user discards the changes and leaves.
+ * @param onDismiss called when the user keeps editing, with the button or by tapping outside.
+ */
+@Composable
+internal fun EditFileDiscardDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+  AlertDialog(
+      onDismissRequest = onDismiss,
+      modifier = Modifier.testTag(C.Tag.edit_file_discard_dialog),
+      title = { Text(stringResource(R.string.edit_file_discard_title)) },
+      text = { Text(stringResource(R.string.edit_file_discard_body)) },
+      confirmButton = {
+        TextButton(
+            onClick = onConfirm,
+            modifier = Modifier.testTag(C.Tag.edit_file_discard_confirm),
+        ) {
+          Text(stringResource(R.string.edit_file_discard_confirm))
+        }
+      },
+      dismissButton = {
+        TextButton(
+            onClick = onDismiss,
+            modifier = Modifier.testTag(C.Tag.edit_file_discard_cancel),
+        ) {
+          Text(stringResource(R.string.edit_file_discard_cancel))
+        }
+      },
   )
 }
 

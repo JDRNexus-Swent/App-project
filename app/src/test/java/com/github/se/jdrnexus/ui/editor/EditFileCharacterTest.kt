@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
@@ -21,6 +22,8 @@ import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -139,19 +142,101 @@ class EditFileCharacterTest {
     }
   }
 
-  /** Loads [longCharacter] into a real [EditFileViewModel] and shows its editor. */
-  private fun showLoadedEditor(): EditFileViewModel {
-    val viewModel = EditFileViewModel(NavigationWorkspaceRepository(listOf(longCharacter)))
+  @Test
+  fun backWithoutChangesLeavesAtOnce() {
+    var leaves = 0
+    showLoadedEditor(onBack = { leaves++ })
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_back).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals(1, leaves) }
+  }
+
+  @Test
+  fun backWithChangesAsksFirstAndKeepEditingStaysOnTheSheet() {
+    var leaves = 0
+    showLoadedEditor(onBack = { leaves++ })
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_name).performTextReplacement(EDITED_NAME)
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_back).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_cancel).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_name).assert(hasText(EDITED_NAME))
+    composeTestRule.runOnIdle { assertEquals(0, leaves) }
+  }
+
+  @Test
+  fun systemBackWithChangesAsksFirstAndDiscardLeavesWithoutSaving() {
+    var leaves = 0
+    val repository = NavigationWorkspaceRepository(listOf(longCharacter))
+    val viewModel = showLoadedEditor(repository, onBack = { leaves++ })
+    // Edited through the view model: a focused text field would take the first Back to drop focus.
+    composeTestRule.runOnIdle { viewModel.updateCharacterName(EDITED_NAME) }
+
+    Espresso.pressBack()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_confirm).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals(1, leaves) }
+    assertEquals(longCharacter, runBlocking { repository.getFile(CHARACTER_ID) }.getOrNull())
+  }
+
+  @Test
+  fun leavingDuringASaveWaitsForTheSaveInsteadOfAskingToDiscard() {
+    var leaves = 0
+    var saves = 0
+    val saveGate = CompletableDeferred<Unit>()
+    val viewModel =
+        showLoadedEditor(
+            NavigationWorkspaceRepository(listOf(longCharacter), updateFileGate = saveGate),
+            onBack = { leaves++ },
+            onSaved = { saves++ },
+        )
+    composeTestRule.runOnIdle { viewModel.updateCharacterName(EDITED_NAME) }
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_save).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_back).performClick()
+    Espresso.pressBack()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertDoesNotExist()
+    composeTestRule.runOnIdle {
+      assertEquals(0, leaves)
+      saveGate.complete(Unit)
+    }
+    composeTestRule.waitUntil(TIMEOUT_MILLIS) { saves == 1 }
+    composeTestRule.runOnIdle { assertEquals(0, leaves) }
+  }
+
+  /**
+   * Loads [longCharacter] from [repository] into a real [EditFileViewModel] and shows its editor.
+   */
+  private fun showLoadedEditor(
+      repository: NavigationWorkspaceRepository =
+          NavigationWorkspaceRepository(listOf(longCharacter)),
+      onBack: () -> Unit = {},
+      onSaved: () -> Unit = {},
+  ): EditFileViewModel {
+    val viewModel = EditFileViewModel(repository)
     viewModel.loadFile(CHARACTER_ID)
     composeTestRule.waitUntil(TIMEOUT_MILLIS) { viewModel.uiState.value.character != null }
     composeTestRule.setContent {
-      SampleAppTheme { EditFileCharacter(viewModel = viewModel, onBack = {}, onSaved = {}) }
+      SampleAppTheme {
+        EditFileCharacter(viewModel = viewModel, onBack = onBack, onSaved = onSaved)
+      }
     }
     return viewModel
   }
 
   private companion object {
     const val CHARACTER_ID = "character-1"
+    const val EDITED_NAME = "Ilyra the Bold"
     const val STAT_COUNT = 12
     const val TIMEOUT_MILLIS = 2_000L
   }

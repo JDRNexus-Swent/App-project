@@ -1342,6 +1342,111 @@ class EditFileViewModelTest {
   }
 
   @Test
+  fun editingTheSheetMakesItUnsavedUntilTheLoadedValueIsTypedBack() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val viewModel = loadedViewModel(file)
+    assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+
+    viewModel.updateCharacterName("Updated")
+    assertTrue(viewModel.uiState.value.hasUnsavedChanges)
+
+    viewModel.updateCharacterName("Jean-claude")
+    assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+  }
+
+  @Test
+  fun editingTheLoreMakesItUnsaved() = runTest {
+    val viewModel = loadedViewModel(loreFile)
+    assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+
+    viewModel.updateLoreTitle("The Empire")
+
+    assertTrue(viewModel.uiState.value.hasUnsavedChanges)
+  }
+
+  @Test
+  fun textInANewEntryInputIsUnsavedButBlankTextIsNot() = runTest {
+    val character =
+        JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val drafts =
+        mapOf<String, Pair<JDRFile, (EditFileViewModel, String) -> Unit>>(
+            "stat name" to (character to EditFileViewModel::onAddStatNameChange),
+            "stat value" to (character to EditFileViewModel::onAddStatValueChange),
+            "action name" to (character to EditFileViewModel::onAddActionNameChange),
+            "action description" to (character to EditFileViewModel::onAddActionDescriptionChange),
+            "section title" to (loreFile to EditFileViewModel::onAddLoreSectionTitleChange),
+            "section description" to
+                (loreFile to EditFileViewModel::onAddLoreSectionDescriptionChange),
+        )
+
+    drafts.forEach { (input, draft) ->
+      val (file, type) = draft
+      val viewModel = loadedViewModel(file)
+
+      type(viewModel, "  ")
+      assertFalse("Blank new $input", viewModel.uiState.value.hasUnsavedChanges)
+      type(viewModel, "7")
+      assertTrue("New $input", viewModel.uiState.value.hasUnsavedChanges)
+    }
+  }
+
+  @Test
+  fun aSuccessfulSaveLeavesNothingUnsaved() = runTest {
+    val character =
+        JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val edits =
+        mapOf<JDRFile, (EditFileViewModel) -> Unit>(
+            character to { it.updateCharacterName("Saved Hero") },
+            loreFile to { it.updateLoreTitle("The Empire") },
+        )
+
+    edits.forEach { (file, edit) ->
+      val viewModel = loadedViewModel(file)
+      edit(viewModel)
+
+      viewModel.saveJDRfile()
+      runCurrent()
+
+      assertTrue(viewModel.uiState.value.isSaved)
+      assertFalse("Saved ${file.type}", viewModel.uiState.value.hasUnsavedChanges)
+    }
+  }
+
+  @Test
+  fun anEditDuringASaveStaysUnsavedAgainstTheWrittenVersion() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val saveGate = CompletableDeferred<Unit>()
+    val viewModel = loadedViewModel(file, FakeRepository(file, updateFileGate = saveGate))
+    viewModel.updateCharacterName("Saved Hero")
+    viewModel.saveJDRfile()
+    runCurrent()
+    viewModel.updateCharacterName("Edited Hero")
+
+    saveGate.complete(Unit)
+    runCurrent()
+
+    assertTrue(viewModel.uiState.value.hasUnsavedChanges)
+    // The written name is the new reference, not the edited one nor the loaded one.
+    viewModel.updateCharacterName("Saved Hero")
+    assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+  }
+
+  @Test
+  fun aFailedSaveKeepsTheChangesUnsaved() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val repository = FakeRepository(file, updateFailure = IllegalStateException("Network down"))
+    val viewModel = loadedViewModel(file, repository)
+    viewModel.updateCharacterName("Updated")
+
+    viewModel.saveJDRfile()
+    runCurrent()
+
+    assertFalse(viewModel.uiState.value.isSaving)
+    assertFalse(viewModel.uiState.value.isSaved)
+    assertTrue(viewModel.uiState.value.hasUnsavedChanges)
+  }
+
+  @Test
   fun changingEitherLoreDraftFieldDuringSaveKeepsTheEditorUnsaved() = runTest {
     val edits = listOf("New title" to "Draft content", "Draft title" to "New content")
 
