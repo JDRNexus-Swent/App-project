@@ -6,10 +6,12 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.hardware.SensorManager.SENSOR_DELAY_UI
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
+/** Sensor event timestamps are in nanoseconds; [ShakeDetectionLogic] works in milliseconds. */
 private const val NANOS_PER_MILLI = 1_000_000L
 
 /**
@@ -26,7 +28,7 @@ class AccelerometerShakeDetector(context: Context) : ShakeDetector {
   override val isAvailable: Boolean = accelerometer != null
 
   override val shakes: Flow<Unit> = callbackFlow {
-    if (sensorManager == null || accelerometer == null) {
+    if (!isAvailable) {
       close()
       return@callbackFlow
     }
@@ -40,7 +42,7 @@ class AccelerometerShakeDetector(context: Context) : ShakeDetector {
 
           override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
-    if (!sensorManager.registerListener(listener, accelerometer, SensorManager.SENSOR_DELAY_UI)) {
+    if (sensorManager?.registerListener(listener, accelerometer, SENSOR_DELAY_UI) != true) {
       close()
       return@callbackFlow
     }

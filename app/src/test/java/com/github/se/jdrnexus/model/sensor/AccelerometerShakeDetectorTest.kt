@@ -29,8 +29,11 @@ private const val AXIS_COUNT = 3
 /** Position of the z axis in an accelerometer event's values (x = 0, y = 1, z = 2). */
 private const val Z_AXIS_INDEX = 2
 
-/** Sensor event timestamps are in nanoseconds; the tests think in milliseconds. */
-private const val NANOS_PER_MILLI = 1_000_000L
+/**
+ * Sensor event timestamps are in nanoseconds; the tests think in milliseconds. Written here rather
+ * than taken from the detector, so a wrong factor in the detector makes these tests fail.
+ */
+private const val EXPECTED_NANOS_PER_MILLI = 1_000_000L
 
 /** Movement of a hard shake, in g: well above the 2.5 g threshold. */
 private const val SHAKE_MOVEMENT_G = 3f
@@ -82,7 +85,7 @@ class AccelerometerShakeDetectorTest {
   private fun sendReading(z: Float, timestampMillis: Long) {
     val event = ShadowSensorManager.createSensorEvent(AXIS_COUNT, Sensor.TYPE_ACCELEROMETER)
     event.values[Z_AXIS_INDEX] = z
-    event.timestamp = timestampMillis * NANOS_PER_MILLI
+    event.timestamp = timestampMillis * EXPECTED_NANOS_PER_MILLI
     shadowSensorManager.sendSensorEventToListeners(event)
   }
 
