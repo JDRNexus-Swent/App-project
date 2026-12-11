@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
 /** Sensor event timestamps are in nanoseconds; [ShakeDetectionLogic] works in milliseconds. */
-internal const val NANOS_PER_MILLI = 1_000_000L
+private const val NANOS_PER_MILLI = 1_000_000L
 
 /**
  * [ShakeDetector] backed by the device accelerometer through [SensorManager]. The listener is
