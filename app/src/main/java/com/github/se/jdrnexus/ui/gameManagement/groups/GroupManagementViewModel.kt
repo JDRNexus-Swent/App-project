@@ -44,7 +44,11 @@ import kotlinx.coroutines.launch
  *
  * Removing a player, leaving and deleting the group need the server: while [connectivityRepository]
  * reports the device offline they make no request and fail with
- * [GroupManagementError.NEEDS_CONNECTION], as they do when the connection drops during the request.
+ * [GroupManagementError.NEEDS_CONNECTION]. If the connection drops while a removal or a departure
+ * waits for the server, the error says whether the change was already saved on the device, where
+ * Firestore keeps it until it can send it ([GroupManagementError.FINISHES_ONLINE]), or not
+ * ([GroupManagementError.NEEDS_CONNECTION]). A deletion saved on the device makes the group stop
+ * existing there, which closes the screen at once.
  */
 class GroupManagementViewModel(
     private val groupId: String,
@@ -112,7 +116,10 @@ class GroupManagementViewModel(
 
   override fun removeMember(uid: String) {
     if (_uiState.value.members.none { !it.isGameMaster && it.uid == uid }) return
-    runAction(GroupManagementError.REMOVE_FAILED) {
+    runAction(
+        GroupManagementError.REMOVE_FAILED,
+        savedOnDevice = { currentGroup?.participantIds?.contains(uid) == false },
+    ) {
       groupRepository.removeUserFromGroup(groupId, uid)
     }
   }
@@ -120,7 +127,11 @@ class GroupManagementViewModel(
   override fun leaveGroup() {
     // Read now: the action runs later, and must remove the user who tapped.
     val uid = signedInUid
-    runAction(GroupManagementError.LEAVE_FAILED, isAllowed = { it.canLeave }) {
+    runAction(
+        GroupManagementError.LEAVE_FAILED,
+        isAllowed = { it.canLeave },
+        savedOnDevice = { _uiState.value.members.none { it.uid == uid } },
+    ) {
       groupRepository.removeUserFromGroup(groupId, uid).onSuccess {
         _uiState.update { it.copy(hasLeft = true) }
       }
@@ -227,13 +238,22 @@ class GroupManagementViewModel(
    * Runs [action] when [isAllowed] accepts the current state (by default: the user manages the
    * group) and no other action runs, and reports [failure] if it fails,
    * [GroupManagementError.TOO_MANY_DOCUMENTS] if the repository refused it with a
-   * [TooManyDocumentsException], or [GroupManagementError.NEEDS_CONNECTION] if the device is, or
-   * goes, offline. The check and the flag are set on the main thread before launching, so two taps
-   * in the same frame start one action only.
+   * [TooManyDocumentsException], or [GroupManagementError.NEEDS_CONNECTION] if the device is
+   * offline, or goes offline before the change is saved on it (see `savedOnDevice`). The check and
+   * the flag are set on the main thread before launching, so two taps in the same frame start one
+   * action only.
+   *
+   * @param savedOnDevice Whether the group, as Firestore shows it on this device, already has the
+   *   change. A batch is applied there as soon as it is committed, before the server answers: if
+   *   the connection then drops, Firestore still sends it later, so the error is
+   *   [GroupManagementError.FINISHES_ONLINE]. A transaction is never kept for later, so an action
+   *   that uses one keeps the default. Deleting the group keeps it too: once the deletion is saved
+   *   on the device, the group stops existing there and the screen closes, before any message.
    */
   private fun runAction(
       failure: GroupManagementError,
       isAllowed: (GroupManagementUiState) -> Boolean = { it.canManage },
+      savedOnDevice: () -> Boolean = { false },
       action: suspend () -> Result<Unit>,
   ) {
     val state = _uiState.value
@@ -248,21 +268,25 @@ class GroupManagementViewModel(
           } catch (offline: OfflineException) {
             offline
           }
+      // A change cut off by the connection may already be in Firestore's local cache, which sends
+      // it once back online.
+      val finishesOnline = outcome is OfflineException && savedOnDevice()
       val error =
           when (outcome) {
             null -> null
-            is OfflineException -> GroupManagementError.NEEDS_CONNECTION
+            is OfflineException ->
+                if (finishesOnline) GroupManagementError.FINISHES_ONLINE
+                else GroupManagementError.NEEDS_CONNECTION
             is TooManyDocumentsException -> GroupManagementError.TOO_MANY_DOCUMENTS
             else -> failure
           }
-      // A departure cut off by the connection may already be in Firestore's local cache, which
-      // sends it once back online: the player has left if the group shown no longer lists them.
-      val leaveCutOff = failure == GroupManagementError.LEAVE_FAILED && outcome is OfflineException
       _uiState.update {
         it.copy(
             isWorking = false,
             error = error ?: it.error,
-            hasLeft = it.hasLeft || (leaveCutOff && it.members.none { m -> m.uid == signedInUid }),
+            // A departure saved on the device has happened: the screen closes.
+            hasLeft =
+                it.hasLeft || (failure == GroupManagementError.LEAVE_FAILED && finishesOnline),
         )
       }
     }

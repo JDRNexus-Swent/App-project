@@ -546,7 +546,7 @@
     <string name="group_management_leave_title">Leave \"%1$s\"?</string>
     <string name="group_management_leave_message">You will lose access to the group and its workspace. Your documents shared with the group leave it and stay in your personal files.</string>
     <string name="group_management_leave_failed">Couldn\'t leave the group. Try again.</string>
-    <string name="group_management_needs_connection">The connection was lost. Try again.</string>
+    <string name="group_management_finishes_online">The connection was lost. The change is saved on this device and will finish once you are back online.</string>
     <string name="group_management_too_many_documents">Too many shared documents to update at once. Remove some of them from the group, then try again. Nothing was changed.</string>
     <string name="group_management_edit_description">Edit description</string>
     <string name="group_management_save">Save</string>
