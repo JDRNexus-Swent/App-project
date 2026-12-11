@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.profile
 
@@ -6,9 +7,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
+import com.github.se.jdrnexus.model.connectivity.OfflineException
 import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.profile.ProfileRepository
+import com.github.se.jdrnexus.model.profile.ProfileRequiredException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,23 +24,20 @@ import kotlinx.coroutines.launch
 
 // ============ Validation rules ============
 
-private const val USERNAME_MIN_LENGTH = 3
-private const val USERNAME_MAX_LENGTH = 30
-private const val BIO_MAX_LENGTH = 300
+internal const val USERNAME_MIN_LENGTH = 3
+internal const val USERNAME_MAX_LENGTH = 30
+internal const val BIO_MAX_LENGTH = 300
 
-private fun usernameError(username: String): String? =
+private fun usernameError(username: String): ProfileError? =
     when {
-      username.isBlank() -> "Enter a username."
-      username.trim().length < USERNAME_MIN_LENGTH ->
-          "The username needs at least $USERNAME_MIN_LENGTH characters."
-      username.trim().length > USERNAME_MAX_LENGTH ->
-          "The username holds at most $USERNAME_MAX_LENGTH characters."
+      username.isBlank() -> ProfileError.USERNAME_REQUIRED
+      username.trim().length < USERNAME_MIN_LENGTH -> ProfileError.USERNAME_TOO_SHORT
+      username.trim().length > USERNAME_MAX_LENGTH -> ProfileError.USERNAME_TOO_LONG
       else -> null
     }
 
-private fun bioError(bio: String): String? =
-    if (bio.trim().length > BIO_MAX_LENGTH) "The bio holds at most $BIO_MAX_LENGTH characters."
-    else null
+private fun bioError(bio: String): ProfileError? =
+    if (bio.trim().length > BIO_MAX_LENGTH) ProfileError.BIO_TOO_LONG else null
 
 // ============ Definition of the ViewModel ============
 
@@ -47,8 +47,7 @@ private fun bioError(bio: String): String? =
  *
  * Saving the profile and uploading a picture wait for the server, so they run only while
  * [connectivityRepository] reports the device online: offline, or when the connection drops during
- * the request, they stop with [com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION] as the
- * error, instead of saving forever.
+ * the request, they stop with [ProfileError.OFFLINE] as the error, instead of saving forever.
  */
 class ProfileViewModel(
     private val connectivityRepository: ConnectivityRepository,
@@ -72,7 +71,7 @@ class ProfileViewModel(
 
   /** UID of the signed-in user, read from the auth repository. */
   private suspend fun requireUid(): String =
-      authRepository.authState.first()?.uid ?: throw IllegalStateException("You must be signed in.")
+      authRepository.authState.first()?.uid ?: throw ProfileFailure(ProfileError.SIGNED_OUT)
 
   /** True once a profile is loaded: the repository always returns it with its user ID. */
   private val ProfileUiState.profileLoaded: Boolean
@@ -87,7 +86,7 @@ class ProfileViewModel(
     if (uid != _uiState.value.profile.userId) {
       // Drop the other account's profile: the screen then offers Retry, which loads this one's.
       _uiState.update { ProfileUiState(isLoading = false) }
-      throw IllegalStateException("The signed-in account changed. Reload the profile.")
+      throw ProfileFailure(ProfileError.ACCOUNT_CHANGED)
     }
     return uid
   }
@@ -109,9 +108,14 @@ class ProfileViewModel(
     return copy(canSave = isEditing && profileLoaded && changed && valid && !isSaving)
   }
 
-  /** Message of [e], or [fallback] when it has none. */
-  private fun messageOf(e: Throwable, fallback: String): String =
-      e.message?.takeIf(String::isNotBlank) ?: fallback
+  /** Maps known profile failures and gives unexpected failures an operation-specific error. */
+  private fun errorOf(e: Throwable, fallback: ProfileError): ProfileError =
+      when (e) {
+        is ProfileFailure -> e.error
+        is ProfileRequiredException -> ProfileError.PROFILE_REQUIRED
+        is OfflineException -> ProfileError.OFFLINE
+        else -> fallback
+      }
 
   // ============ Loading ============
 
@@ -137,7 +141,7 @@ class ProfileViewModel(
         throw e
       } catch (e: Exception) {
         _uiState.update {
-          it.copy(isLoading = false, errorMessage = messageOf(e, "Unable to load the profile."))
+          it.copy(isLoading = false, errorMessage = errorOf(e, ProfileError.LOAD_FAILED))
         }
       }
     }
@@ -212,7 +216,7 @@ class ProfileViewModel(
         throw e
       } catch (e: Exception) {
         _uiState.update {
-          it.copy(isSaving = false, errorMessage = messageOf(e, "Unable to save the profile."))
+          it.copy(isSaving = false, errorMessage = errorOf(e, ProfileError.SAVE_FAILED))
               .withCanSave()
         }
       }
@@ -241,7 +245,7 @@ class ProfileViewModel(
         _uiState.update {
           it.copy(
                   isSaving = false,
-                  errorMessage = messageOf(e, "Unable to update the profile picture."),
+                  errorMessage = errorOf(e, ProfileError.PICTURE_FAILED),
               )
               .withCanSave()
         }
@@ -249,3 +253,5 @@ class ProfileViewModel(
     }
   }
 }
+
+private class ProfileFailure(val error: ProfileError) : IllegalStateException(error.name)

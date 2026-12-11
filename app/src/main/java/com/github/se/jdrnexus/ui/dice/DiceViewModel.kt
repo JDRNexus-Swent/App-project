@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.dice
 
@@ -8,6 +9,7 @@ import com.github.se.jdrnexus.model.connectivity.OfflineException
 import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.dice.DiceLogic
 import com.github.se.jdrnexus.model.dice.DiceRepository
+import com.github.se.jdrnexus.model.dice.DiceSignInRequiredException
 import com.github.se.jdrnexus.model.dice.DiceType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -96,8 +98,12 @@ class DiceViewModel(
         if (saveResult.isFailure) {
           _uiState.update {
             it.copy(
-                errorMessage =
-                    "Failed to sync roll: ${saveResult.exceptionOrNull()?.localizedMessage}"
+                syncError =
+                    when (saveResult.exceptionOrNull()) {
+                      is OfflineException -> DiceSyncError.OFFLINE
+                      is DiceSignInRequiredException -> DiceSyncError.SIGNED_OUT
+                      else -> DiceSyncError.SYNC_FAILED
+                    }
             )
           }
         }
@@ -110,6 +116,6 @@ class DiceViewModel(
   }
 
   override fun dismissError() {
-    _uiState.update { currentState -> currentState.copy(errorMessage = null) }
+    _uiState.update { currentState -> currentState.copy(syncError = null) }
   }
 }

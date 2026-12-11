@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.profile
 
@@ -38,3 +39,6 @@ interface ProfileRepository {
   /** Computes the activity counters of [userId]. */
   suspend fun getProfileStats(userId: String): Result<ProfileStats>
 }
+
+/** A profile document must exist before updating its picture. */
+class ProfileRequiredException : IllegalArgumentException()
