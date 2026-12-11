@@ -1,3 +1,4 @@
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.github.se.jdrnexus.ui.profile
 
@@ -177,7 +178,7 @@ private fun ProfileContent(
   Scaffold(
       containerColor = colors.background,
       contentColor = colors.onBackground,
-      topBar = { AppTopBar(title = "Profile", onBack = onBack) },
+      topBar = { AppTopBar(title = stringResource(R.string.profile_title), onBack = onBack) },
       bottomBar = { ScreenBottomBar(selectedTab, onTabSelected) },
   ) { padding ->
     Column(
@@ -212,7 +213,7 @@ private fun ProfileContent(
                     onClick = onRetry,
                     modifier = Modifier.testTag(C.Tag.profile_retry),
                 ) {
-                  Text("Retry")
+                  Text(stringResource(R.string.common_retry))
                 }
               }
             }
@@ -229,13 +230,13 @@ private fun ProfileContent(
           ProfileEditor(state, isOnline, onUsernameChange, onBioChange, onCancel, onSave)
         } else {
           Text(
-              profile.username.ifBlank { NO_USERNAME },
+              profile.username.ifBlank { stringResource(R.string.profile_no_username) },
               Modifier.testTag(C.Tag.profile_username),
               style = MaterialTheme.typography.headlineMedium,
               textAlign = TextAlign.Center,
           )
           Text(
-              profile.bio.ifBlank { NO_DESCRIPTION },
+              profile.bio.ifBlank { stringResource(R.string.profile_no_description) },
               Modifier.testTag(C.Tag.profile_bio),
               color = colors.onSurfaceVariant,
               textAlign = TextAlign.Center,
@@ -251,7 +252,7 @@ private fun ProfileContent(
           ) {
             Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Edit profile")
+            Text(stringResource(R.string.profile_edit))
           }
           NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.profile_needs_connection)
         }
@@ -270,8 +271,8 @@ private fun ProfileEditor(
     onSave: () -> Unit,
 ) {
   ProfileTextField(
-      label = "Username",
-      hint = "Choose a username",
+      label = stringResource(R.string.auth_username_label),
+      hint = stringResource(R.string.profile_username_hint),
       tag = C.Tag.profile_username,
       value = state.usernameDraft,
       onValueChange = onUsernameChange,
@@ -279,8 +280,8 @@ private fun ProfileEditor(
       error = state.usernameError?.text(),
   )
   ProfileTextField(
-      label = "Description",
-      hint = "Tell other players about yourself",
+      label = stringResource(R.string.profile_description_label),
+      hint = stringResource(R.string.profile_description_hint),
       tag = C.Tag.profile_bio,
       value = state.bioDraft,
       onValueChange = onBioChange,
@@ -295,14 +296,14 @@ private fun ProfileEditor(
         modifier = Modifier.testTag(C.Tag.profile_cancel),
         enabled = !state.isSaving,
     ) {
-      Text("Cancel")
+      Text(stringResource(R.string.common_cancel))
     }
     Button(
         onClick = onSave,
         modifier = Modifier.testTag(C.Tag.profile_save),
         enabled = isOnline && state.canSave && !state.isSaving,
     ) {
-      Text("Save")
+      Text(stringResource(R.string.common_save))
     }
   }
   NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.profile_needs_connection)
@@ -340,9 +341,9 @@ private fun ProfileStatistics(stats: ProfileStats) {
   val colors = MaterialTheme.colorScheme
   val counters =
       listOf(
-          "Campaigns created" to stats.campaignsCreated,
-          "Groups joined" to stats.groupsJoined,
-          "Files created" to stats.filesCreated,
+          stringResource(R.string.profile_stat_campaigns) to stats.campaignsCreated,
+          stringResource(R.string.profile_stat_groups) to stats.groupsJoined,
+          stringResource(R.string.profile_stat_files) to stats.filesCreated,
       )
   Row(
       Modifier.fillMaxWidth().height(IntrinsicSize.Min).testTag(C.Tag.profile_stats),
@@ -390,7 +391,7 @@ private fun ProfilePicture(
             .clickable(
                 enabled = enabled,
                 role = Role.Button,
-                onClickLabel = "Change profile picture",
+                onClickLabel = stringResource(R.string.profile_change_picture),
                 onClick = onPickPicture,
             )
       }
@@ -408,14 +409,14 @@ private fun ProfilePicture(
           else R.drawable.app_logo_light
       Image(
           painterResource(logo),
-          "Default profile picture",
+          stringResource(R.string.profile_default_picture),
           imageModifier,
           contentScale = ContentScale.Crop,
       )
     } else {
       AsyncImage(
           model = pictureUrl,
-          contentDescription = "Profile picture",
+          contentDescription = stringResource(R.string.profile_picture),
           modifier = imageModifier,
           placeholder = painterResource(R.drawable.profile_picture_loading),
           error = painterResource(R.drawable.profile_picture_error),
@@ -437,9 +438,6 @@ private fun ProfilePicture(
     }
   }
 }
-
-private const val NO_USERNAME = "No username"
-private const val NO_DESCRIPTION = "No description"
 
 // @Preview(name = "Light", showBackground = true)
 // @Preview(

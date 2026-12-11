@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.authentication
 
 import androidx.activity.compose.BackHandler
@@ -44,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DivideWithDiamonds
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
@@ -130,7 +133,7 @@ fun SignUpScreen(
           color = colors.onSecondary,
       )
       Text(
-          text = "Your next chapter awaits",
+          text = stringResource(R.string.auth_tagline),
           fontSize = 13.sp,
           color = colors.tertiary,
       )
@@ -140,7 +143,7 @@ fun SignUpScreen(
 
       // Sign-up introduction.
       Text(
-          text = "Welcome new adventurer.",
+          text = stringResource(R.string.sign_up_welcome),
           fontSize = 22.sp,
           fontFamily = FontFamily.Serif,
           modifier = Modifier.fillMaxWidth(),
@@ -148,7 +151,7 @@ fun SignUpScreen(
       )
       Spacer(modifier = Modifier.height(5.dp))
       Text(
-          text = "Sign up to start your adventure",
+          text = stringResource(R.string.sign_up_subtitle),
           color = colors.tertiary,
           fontSize = 12.sp,
           modifier = Modifier.fillMaxWidth(),
@@ -156,7 +159,7 @@ fun SignUpScreen(
       Spacer(Modifier.height(16.dp))
       // Username field.
       Text(
-          text = "Username",
+          text = stringResource(R.string.auth_username_label),
           fontWeight = FontWeight.Medium,
           modifier = Modifier.fillMaxWidth(),
           color = colors.onSecondary,
@@ -167,7 +170,9 @@ fun SignUpScreen(
           onValueChange = { signUpViewModel.onUsernameChange(it) },
           enabled = !isAuthenticationLocked,
           shape = RoundedCornerShape(45.dp),
-          placeholder = { Text(text = "Username", color = colors.tertiary) },
+          placeholder = {
+            Text(text = stringResource(R.string.auth_username_label), color = colors.tertiary)
+          },
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.sign_up_username),
           colors = appFieldColors(),
@@ -178,7 +183,7 @@ fun SignUpScreen(
 
       // Email field.
       Text(
-          text = "Email address",
+          text = stringResource(R.string.auth_email_label),
           fontWeight = FontWeight.Medium,
           modifier = Modifier.fillMaxWidth(),
           color = colors.onSecondary,
@@ -197,7 +202,9 @@ fun SignUpScreen(
                 tint = colors.primary,
             )
           },
-          placeholder = { Text(text = "You@example.com", color = colors.tertiary) },
+          placeholder = {
+            Text(text = stringResource(R.string.auth_email_placeholder), color = colors.tertiary)
+          },
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.sign_up_email),
           colors = appFieldColors(),
@@ -208,7 +215,7 @@ fun SignUpScreen(
 
       // Password field.
       Text(
-          text = "Password",
+          text = stringResource(R.string.auth_password_label),
           fontWeight = FontWeight.Medium,
           modifier = Modifier.fillMaxWidth(),
           color = colors.onSecondary,
@@ -241,14 +248,16 @@ fun SignUpScreen(
             ) {
               Icon(
                   imageVector = Icons.Outlined.Visibility,
-                  contentDescription = "Toggle password visibility",
+                  contentDescription = stringResource(R.string.auth_toggle_password_visibility),
                   tint = colors.primary,
               )
             }
           },
           visualTransformation =
               if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-          placeholder = { Text(text = "Enter your password", color = colors.tertiary) },
+          placeholder = {
+            Text(text = stringResource(R.string.auth_password_placeholder), color = colors.tertiary)
+          },
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.sign_up_password),
           colors = appFieldColors(),
@@ -279,7 +288,7 @@ fun SignUpScreen(
         } else {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Register",
+                text = stringResource(R.string.sign_up_register),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -295,7 +304,7 @@ fun SignUpScreen(
       // Link to the Sign In screen if the user already have an account
       Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "Already have an account? ",
+            stringResource(R.string.sign_up_already_account),
             color = colors.tertiary,
         )
 
@@ -306,7 +315,7 @@ fun SignUpScreen(
             contentPadding = PaddingValues(2.dp),
         ) {
           Text(
-              "Log in",
+              stringResource(R.string.sign_up_log_in),
               color = colors.primary,
               fontWeight = FontWeight.Bold,
           )

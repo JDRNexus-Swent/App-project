@@ -1,6 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.editor
 
 import androidx.compose.foundation.layout.Arrangement
@@ -198,7 +199,11 @@ private fun LoreSectionCard(
                     .size(48.dp)
                     .testTag(C.Tag.editLoreRemoveSection(section.sectionID)),
         ) {
-          Icon(Icons.Default.Close, contentDescription = "Remove ${section.title}")
+          Icon(
+              Icons.Default.Close,
+              contentDescription =
+                  stringResource(R.string.workspace_remove_description, section.title),
+          )
         }
       }
       OutlinedTextField(

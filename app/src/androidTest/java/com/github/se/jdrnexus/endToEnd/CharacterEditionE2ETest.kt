@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
@@ -100,7 +101,7 @@ class CharacterEditionE2ETest {
 
     composeRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
     composeRule.waitForText("CHARACTER") // collect file from firestore
-    composeRule.onNodeWithText("1 items").assertIsDisplayed()
+    composeRule.onNodeWithText("1 item").assertIsDisplayed()
 
     // Tap the name itself, as a user does: the card's centre may be on its edit and delete
     // buttons.
@@ -121,7 +122,7 @@ class CharacterEditionE2ETest {
     waitForContentDescription("Add item")
     composeRule.onNodeWithTag(C.Tag.edit_character_list).assertDoesNotExist()
     composeRule.onNodeWithText("CHARACTER").assertIsDisplayed()
-    composeRule.onNodeWithText("1 items").assertIsDisplayed()
+    composeRule.onNodeWithText("1 item").assertIsDisplayed()
 
     // The file name mirrors the sheet name (the source of truth); every other field is kept.
     val updatedFile = runBlocking {
