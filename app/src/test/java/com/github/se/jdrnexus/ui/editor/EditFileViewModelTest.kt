@@ -1447,6 +1447,84 @@ class EditFileViewModelTest {
   }
 
   @Test
+  fun leavingWithoutChangesLeavesAtOnce() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val viewModel = loadedViewModel(file)
+
+    viewModel.requestLeave()
+
+    assertTrue(viewModel.uiState.value.isDiscarded)
+    assertFalse(viewModel.uiState.value.isDiscardDialogVisible)
+  }
+
+  @Test
+  fun leavingWithChangesAsksFirstAndKeepEditingKeepsThem() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val viewModel = loadedViewModel(file)
+    viewModel.updateCharacterName("Updated")
+
+    viewModel.requestLeave()
+    assertTrue(viewModel.uiState.value.isDiscardDialogVisible)
+    assertFalse(viewModel.uiState.value.isDiscarded)
+
+    viewModel.dismissDiscardDialog()
+    assertFalse(viewModel.uiState.value.isDiscardDialogVisible)
+    assertFalse(viewModel.uiState.value.isDiscarded)
+    assertEquals("Updated", viewModel.uiState.value.character?.name)
+  }
+
+  @Test
+  fun discardingLeavesWithoutWritingTheChanges() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val repository = FakeRepository(file)
+    val viewModel = loadedViewModel(file, repository)
+    viewModel.updateCharacterName("Updated")
+    viewModel.requestLeave()
+
+    viewModel.discard()
+    runCurrent()
+
+    assertTrue(viewModel.uiState.value.isDiscarded)
+    assertFalse(viewModel.uiState.value.isDiscardDialogVisible)
+    assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
+  }
+
+  @Test
+  fun leavingDuringASaveIsIgnoredSoTheSaveClosesTheEditor() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val saveGate = CompletableDeferred<Unit>()
+    val viewModel = loadedViewModel(file, FakeRepository(file, updateFileGate = saveGate))
+    viewModel.updateCharacterName("Updated")
+    viewModel.saveJDRfile()
+    runCurrent()
+
+    viewModel.requestLeave()
+    assertFalse(viewModel.uiState.value.isDiscardDialogVisible)
+    assertFalse(viewModel.uiState.value.isDiscarded)
+
+    saveGate.complete(Unit)
+    runCurrent()
+    assertTrue(viewModel.uiState.value.isSaved)
+    assertFalse(viewModel.uiState.value.isDiscarded)
+  }
+
+  @Test
+  fun leavingWhileTheFileLoadsStopsTheLoad() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val loadGate = CompletableDeferred<Unit>()
+    val viewModel = EditFileViewModel(FakeRepository(file, getFileGate = loadGate))
+    viewModel.loadFile(file.id)
+    runCurrent()
+
+    viewModel.requestLeave()
+    loadGate.complete(Unit)
+    runCurrent()
+
+    assertTrue(viewModel.uiState.value.isDiscarded)
+    assertNull(viewModel.uiState.value.character)
+  }
+
+  @Test
   fun changingEitherLoreDraftFieldDuringSaveKeepsTheEditorUnsaved() = runTest {
     val edits = listOf("New title" to "Draft content", "Draft title" to "New content")
 

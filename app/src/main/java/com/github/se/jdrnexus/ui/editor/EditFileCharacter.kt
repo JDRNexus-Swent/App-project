@@ -34,7 +34,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,40 +47,30 @@ import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.sheet.CharacterAction
 import com.github.se.jdrnexus.model.sheet.CharacterStat
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.DiscardChangesDialog
+import com.github.se.jdrnexus.ui.components.DiscardDialogTags
 
 /**
  * Displays an editor for a character file, including its name, stats, actions, and save state.
  *
- * Leaving (the top bar's back or system Back) with unsaved changes first asks to discard them.
- * While a save runs, leaving is ignored: a successful save closes the editor through [onSaved], and
- * a failed one keeps it open to show its error.
+ * The top bar's back and system Back call [EditFileInterfaceVM.requestLeave], which asks before
+ * discarding unsaved changes and ignores leaving while a save runs.
  *
- * @param viewModel supplies the character data and handles edits and saving.
- * @param onBack is called when the user leaves the editor: at once without unsaved changes,
- *   otherwise after confirming the discard.
+ * @param viewModel supplies the character data and handles edits, saving, and leaving.
+ * @param onBack is called when the view model reports that the user left without saving.
  * @param onSaved is called when the view model reports a successful save.
  */
 @Composable
 fun EditFileCharacter(
-    viewModel: EditFileViewModel,
+    viewModel: EditFileInterfaceVM,
     onBack: () -> Unit,
     onSaved: () -> Unit,
 ) {
   val state by viewModel.uiState.collectAsState()
-  var isDiscardDialogVisible by rememberSaveable { mutableStateOf(false) }
-  // Reads the view model's latest state, not [state]: that copy is only refreshed on the next
-  // frame, so a Back pressed right after an edit would leave without asking.
-  val requestLeave: () -> Unit = {
-    val current = viewModel.uiState.value
-    when {
-      current.isSaving -> Unit
-      current.hasUnsavedChanges -> isDiscardDialogVisible = true
-      else -> onBack()
-    }
-  }
 
   LaunchedEffect(state.isSaved) { if (state.isSaved) onSaved() }
-  BackHandler(onBack = requestLeave)
+  LaunchedEffect(state.isDiscarded) { if (state.isDiscarded) onBack() }
+  BackHandler(onBack = viewModel::requestLeave)
 
   EditFileScaffold(
       isLoading = state.isLoading,
@@ -91,7 +80,7 @@ fun EditFileCharacter(
       backTestTag = C.Tag.edit_character_back,
       error = state.error,
       emptyMessage = stringResource(R.string.edit_character_empty),
-      onBack = requestLeave,
+      onBack = viewModel::requestLeave,
   ) {
     val character = state.character ?: return@EditFileScaffold
     val enabled = !state.isReadOnly
@@ -291,13 +280,17 @@ fun EditFileCharacter(
     }
   }
 
-  if (isDiscardDialogVisible) {
-    EditFileDiscardDialog(
-        onConfirm = {
-          isDiscardDialogVisible = false
-          onBack()
-        },
-        onDismiss = { isDiscardDialogVisible = false },
+  if (state.isDiscardDialogVisible) {
+    DiscardChangesDialog(
+        body = stringResource(R.string.edit_file_discard_body),
+        tags =
+            DiscardDialogTags(
+                dialog = C.Tag.edit_file_discard_dialog,
+                confirm = C.Tag.edit_file_discard_confirm,
+                cancel = C.Tag.edit_file_discard_cancel,
+            ),
+        onConfirm = viewModel::discard,
+        onDismiss = viewModel::dismissDiscardDialog,
     )
   }
 }

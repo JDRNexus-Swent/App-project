@@ -12,6 +12,10 @@
     <string name="sign_out_unsynced_message">Changes made offline will be lost: they have not reached the server yet.</string>
     <string name="sign_out_unsynced_cancel">Cancel</string>
     <string name="sign_out_unsynced_confirm">Sign out anyway</string>
+    <!-- Dialog asking to discard unsaved changes, shared by the editors; each gives its own body. -->
+    <string name="discard_changes_title">Discard changes?</string>
+    <string name="discard_changes_confirm">Discard</string>
+    <string name="discard_changes_cancel">Keep editing</string>
     <string name="edit_lore_title">LORE NOTE</string>
     <string name="edit_lore_loading">Loading lore…</string>
     <string name="edit_lore_empty">No lore is loaded.</string>
@@ -47,10 +51,7 @@
     <string name="edit_character_description_label">Description</string>
     <string name="edit_character_add_action">Confirm new action</string>
     <string name="edit_character_action_label">Action</string>
-    <string name="edit_file_discard_title">Discard changes?</string>
     <string name="edit_file_discard_body">Your unsaved changes to this sheet will be lost.</string>
-    <string name="edit_file_discard_confirm">Discard</string>
-    <string name="edit_file_discard_cancel">Keep editing</string>
     <!-- Game management screen -->
     <string name="play_action">Play</string>
     <string name="enter_workspace_action">Enter workspace</string>
@@ -531,10 +532,7 @@
     <string name="soundboard_edit_add_track">Add track</string>
     <string name="soundboard_edit_add_sound">Add sound</string>
     <string name="soundboard_edit_save">Save soundboard</string>
-    <string name="soundboard_edit_discard_title">Discard changes?</string>
     <string name="soundboard_edit_discard_body">Your unsaved changes and the sounds imported since the last save will be lost.</string>
-    <string name="soundboard_edit_discard_confirm">Discard</string>
-    <string name="soundboard_edit_discard_cancel">Keep editing</string>
     <string name="home_section_upcoming">Upcoming sessions</string>
     <string name="home_section_near_you">Adventures near you</string>
     <string name="home_section_recent">Recent groups</string>

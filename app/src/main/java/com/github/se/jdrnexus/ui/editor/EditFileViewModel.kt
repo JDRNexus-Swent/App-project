@@ -429,6 +429,23 @@ class EditFileViewModel(
     }
   }
 
+  override fun requestLeave() {
+    val current = _uiState.value
+    if (current.isSaving) return
+    if (current.hasUnsavedChanges) _uiState.update { it.copy(isDiscardDialogVisible = true) }
+    else discard()
+  }
+
+  override fun dismissDiscardDialog() {
+    _uiState.update { it.copy(isDiscardDialogVisible = false) }
+  }
+
+  override fun discard() {
+    // Otherwise a load still running would overwrite isDiscarded before the screen sees it.
+    loadJob?.cancel()
+    _uiState.update { it.copy(isDiscardDialogVisible = false, isDiscarded = true) }
+  }
+
   private fun updateLoreSection(
       sectionID: String,
       clearFieldErrors: Set<EditFileField> = emptySet(),
