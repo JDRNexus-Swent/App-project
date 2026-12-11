@@ -1292,9 +1292,7 @@ class WorkspaceRepositoryFirestoreTest {
     persistFiles(groupRootOf("group"))
 
     val result =
-        runAndPumpMainLooper("setItemHidden") {
-          repository.setItemHidden("missing", "group", true)
-        }
+        runAndPumpMainLooper("setItemHidden") { repository.setItemHidden("missing", "group", true) }
 
     assertFailureWith(result, WorkspaceException::class.java, WorkspaceError.ITEM_MISSING.name)
     assertEquals(listOf("group"), storedIds())
@@ -1306,9 +1304,7 @@ class WorkspaceRepositoryFirestoreTest {
     persistFiles(groupRootOf("group"), orphan)
 
     val result =
-        runAndPumpMainLooper("setItemHidden") {
-          repository.setItemHidden("orphan", "group", false)
-        }
+        runAndPumpMainLooper("setItemHidden") { repository.setItemHidden("orphan", "group", false) }
 
     assertFailureWith(
         result,
