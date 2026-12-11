@@ -6,13 +6,11 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
-import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.OfflineException
 import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.profile.ProfileRepository
-import com.github.se.jdrnexus.model.profile.ProfileRepositoryProvider
 import com.github.se.jdrnexus.model.profile.ProfileRequiredException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -53,8 +51,8 @@ private fun bioError(bio: String): ProfileError? =
  */
 class ProfileViewModel(
     private val connectivityRepository: ConnectivityRepository,
-    private val profileRepository: ProfileRepository = ProfileRepositoryProvider.repository,
-    private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
+    private val profileRepository: ProfileRepository,
+    private val authRepository: AuthRepository,
 ) : ViewModel(), ProfileViewModelInterface {
 
   private val _uiState = MutableStateFlow(ProfileUiState())

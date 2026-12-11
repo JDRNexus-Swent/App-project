@@ -22,6 +22,8 @@ import com.github.se.jdrnexus.model.workspace.FileEdit
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
+import com.github.se.jdrnexus.utils.FakeAuthRepository
+import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import kotlinx.coroutines.CancellationException
@@ -64,7 +66,7 @@ class EditFileViewModelTest {
             content = characterJson,
         )
     val repository = FakeRepository(file)
-    val viewModel = EditFileViewModel(repository)
+    val viewModel = EditFileViewModel(repository, FakeUserGroupsRepository(), FakeAuthRepository())
 
     viewModel.loadFile(file.id)
     runCurrent()
@@ -198,7 +200,8 @@ class EditFileViewModelTest {
     val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
     val loadGate = CompletableDeferred<Unit>()
     val loadRepository = FakeRepository(file, getFileGate = loadGate)
-    val loadingViewModel = EditFileViewModel(loadRepository)
+    val loadingViewModel =
+        EditFileViewModel(loadRepository, FakeUserGroupsRepository(), FakeAuthRepository())
 
     loadingViewModel.loadFile(file.id)
     runCurrent()
@@ -335,13 +338,18 @@ class EditFileViewModelTest {
 
   @Test
   fun loadErrorsAreExposedForMissingFilesRepositoryFailuresAndInvalidContent() = runTest {
-    val missing = EditFileViewModel(FakeRepository())
+    val missing =
+        EditFileViewModel(FakeRepository(), FakeUserGroupsRepository(), FakeAuthRepository())
     missing.loadFile("missing")
     runCurrent()
     assertEquals(EditFileError.FILE_NOT_FOUND, missing.uiState.value.error)
 
     val repositoryFailure =
-        EditFileViewModel(FakeRepository(getFailure = IllegalStateException("Offline")))
+        EditFileViewModel(
+            FakeRepository(getFailure = IllegalStateException("Offline")),
+            FakeUserGroupsRepository(),
+            FakeAuthRepository(),
+        )
     repositoryFailure.loadFile("file")
     runCurrent()
     assertEquals(EditFileError.LOAD_ERROR, repositoryFailure.uiState.value.error)
@@ -833,7 +841,7 @@ class EditFileViewModelTest {
             content = characterJson,
         )
     val repository = FakeRepository(file)
-    val viewModel = EditFileViewModel(repository)
+    val viewModel = EditFileViewModel(repository, FakeUserGroupsRepository(), FakeAuthRepository())
     viewModel.loadFile(file.id)
     runCurrent()
     viewModel.updateCharacterName("Saved Hero")
@@ -947,7 +955,12 @@ class EditFileViewModelTest {
 
   @Test
   fun loadReportsOfflineWhenTheRepositoryNeedsAConnection() = runTest {
-    val viewModel = EditFileViewModel(FakeRepository(loreFile, getFailure = OfflineException()))
+    val viewModel =
+        EditFileViewModel(
+            FakeRepository(loreFile, getFailure = OfflineException()),
+            FakeUserGroupsRepository(),
+            FakeAuthRepository(),
+        )
 
     viewModel.loadFile(loreFile.id)
     runCurrent()
@@ -1015,7 +1028,8 @@ class EditFileViewModelTest {
 
   @Test
   fun saveBeforeLoadingExposesAnError() = runTest {
-    val viewModel = EditFileViewModel(FakeRepository())
+    val viewModel =
+        EditFileViewModel(FakeRepository(), FakeUserGroupsRepository(), FakeAuthRepository())
 
     viewModel.saveJDRfile()
 
@@ -1224,7 +1238,7 @@ class EditFileViewModelTest {
     val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
     val staleGate = CompletableDeferred<Unit>()
     val repository = FakeRepository(file, getFileGate = staleGate, gatedFileId = "missing")
-    val viewModel = EditFileViewModel(repository)
+    val viewModel = EditFileViewModel(repository, FakeUserGroupsRepository(), FakeAuthRepository())
     viewModel.loadFile("missing")
     runCurrent()
 
@@ -1241,7 +1255,11 @@ class EditFileViewModelTest {
   @Test
   fun loadErrorWithoutMessageFallsBackToGenericText() = runTest {
     val loadFailureViewModel =
-        EditFileViewModel(FakeRepository(getFailure = IllegalStateException()))
+        EditFileViewModel(
+            FakeRepository(getFailure = IllegalStateException()),
+            FakeUserGroupsRepository(),
+            FakeAuthRepository(),
+        )
 
     loadFailureViewModel.loadFile("lore")
     runCurrent()
@@ -1620,8 +1638,8 @@ class EditFileViewModelTest {
   private fun TestScope.loadedViewModel(
       file: JDRFile,
       repository: FakeRepository = FakeRepository(file),
-      groupRepository: GroupRepository? = null,
-      authRepository: AuthRepository? = null,
+      groupRepository: GroupRepository = FakeUserGroupsRepository(),
+      authRepository: AuthRepository = FakeAuthRepository(),
       groupId: String? = null,
   ): EditFileViewModel {
     val viewModel = EditFileViewModel(repository, groupRepository, authRepository)

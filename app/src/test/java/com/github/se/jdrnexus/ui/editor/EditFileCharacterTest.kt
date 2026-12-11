@@ -21,6 +21,8 @@ import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.FakeAuthRepository
+import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.fieldsWithoutSentenceCapitals
 import org.junit.Assert.assertEquals
@@ -50,7 +52,12 @@ class EditFileCharacterTest {
 
   @Test
   fun offlineBannerShowsWhileScrolledToTheBottomAndHidesOnReconnect() {
-    val viewModel = EditFileViewModel(NavigationWorkspaceRepository(listOf(longCharacter)))
+    val viewModel =
+        EditFileViewModel(
+            NavigationWorkspaceRepository(listOf(longCharacter)),
+            FakeUserGroupsRepository(),
+            FakeAuthRepository(),
+        )
     viewModel.loadFile(CHARACTER_ID)
     composeTestRule.waitUntil(TIMEOUT_MILLIS) { viewModel.uiState.value.character != null }
     var isOnline by mutableStateOf(true)
@@ -194,7 +201,12 @@ class EditFileCharacterTest {
 
   /** Loads [character] into a real [EditFileViewModel] and shows its editor. */
   private fun showLoadedEditor(character: JDRFile = longCharacter): EditFileViewModel {
-    val viewModel = EditFileViewModel(NavigationWorkspaceRepository(listOf(character)))
+    val viewModel =
+        EditFileViewModel(
+            NavigationWorkspaceRepository(listOf(character)),
+            FakeUserGroupsRepository(),
+            FakeAuthRepository(),
+        )
     viewModel.loadFile(CHARACTER_ID)
     composeTestRule.waitUntil(TIMEOUT_MILLIS) { viewModel.uiState.value.character != null }
     composeTestRule.setContent {

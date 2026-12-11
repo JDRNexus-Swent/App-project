@@ -34,6 +34,8 @@ internal class FakeProfileRepository(
   var unreadableProfileIds: Set<String> = emptySet()
 
   val profileRequests = mutableListOf<String>()
+  /** The user id of each [getProfileStats] call; only the Profile screen reads the stats. */
+  val statsRequests = mutableListOf<String>()
   /** The user ids of each [getProfiles] call, in call order. */
   val getProfilesRequests = mutableListOf<List<String>>()
   val updates = mutableListOf<Triple<String, String, String>>()
@@ -80,7 +82,10 @@ internal class FakeProfileRepository(
     return uploadResult
   }
 
-  override suspend fun getProfileStats(userId: String): Result<ProfileStats> = statsResult
+  override suspend fun getProfileStats(userId: String): Result<ProfileStats> {
+    statsRequests.add(userId)
+    return statsResult
+  }
 
   private companion object {
     const val UNREADABLE_PROFILES_MESSAGE = "No profile could be read."

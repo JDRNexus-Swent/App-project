@@ -5,14 +5,12 @@ package com.github.se.jdrnexus.ui.search
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
-import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.PlayerVisibility
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
-import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.isContainer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -29,14 +27,13 @@ import kotlinx.coroutines.launch
  * workspace. Personal search recursively reads the signed-in user's folder tree; group search also
  * applies the workspace's membership and visibility rules before exposing results.
  *
- * A [groupRepository] is required when [scope] is [DocumentSearchScope.Group]. It is optional for
- * Personal Space search.
+ * [groupRepository] is read only when [scope] is [DocumentSearchScope.Group].
  */
 class DocumentSearchViewModel(
     private val scope: DocumentSearchScope = DocumentSearchScope.Personal,
-    private val repository: WorkspaceRepository = WorkspaceRepositoryProvider.repository,
-    private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
-    private val groupRepository: GroupRepository? = null,
+    private val repository: WorkspaceRepository,
+    private val authRepository: AuthRepository,
+    private val groupRepository: GroupRepository,
 ) : ViewModel(), DocumentSearchInterfaceVM {
   private val _uiState = MutableStateFlow(DocumentSearchUiState())
   override val uiState: StateFlow<DocumentSearchUiState> = _uiState.asStateFlow()
@@ -160,8 +157,7 @@ class DocumentSearchViewModel(
       groupId: String,
       userId: String,
   ): List<DocumentSearchResult> {
-    val groups = groupRepository ?: throw SearchException(SearchError.SEARCH_FAILED)
-    val group = groups.getGroupFlow(groupId).first()
+    val group = groupRepository.getGroupFlow(groupId).first()
     val isGameMaster = group?.gameMasterId == userId
     val isPlayer = group?.participantIds?.contains(userId) == true
     if (group == null || (!isGameMaster && !isPlayer)) {

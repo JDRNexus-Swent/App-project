@@ -7,15 +7,12 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
-import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.group.GroupRepository
-import com.github.se.jdrnexus.model.group.GroupRepositoryProvider
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.model.image.ImageRepository
-import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
 import com.github.se.jdrnexus.model.image.toImageError
 import com.github.se.jdrnexus.model.sheet.DEFAULT_CHARACTER_NAME
 import com.github.se.jdrnexus.model.sheet.DEFAULT_LORE_NAME
@@ -28,7 +25,6 @@ import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.WorkspaceError
 import com.github.se.jdrnexus.model.workspace.WorkspaceException
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
-import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.isContainer
 import com.github.se.jdrnexus.model.workspace.sortedFor
 import com.github.se.jdrnexus.model.workspace.toEdit
@@ -101,21 +97,15 @@ data class DeleteRequest(val item: JDRFile, val groupNames: List<String?>?)
 /**
  * ViewModel of the Personal Space screen.
  *
- * @param imageRepository Stores added images and deletes items with their pictures; null uses
- *   [ImageRepositoryProvider.repository], resolved at the first upload or delete so that a
- *   ViewModel built without Firebase never touches it.
+ * @param imageRepository Stores added images and deletes items with their pictures.
  */
 class PersonalSpaceViewModel(
-    private val repository: WorkspaceRepository = WorkspaceRepositoryProvider.repository,
-    private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
+    private val repository: WorkspaceRepository,
+    private val authRepository: AuthRepository,
     private val connectivityRepository: ConnectivityRepository,
-    private val groupRepository: GroupRepository = GroupRepositoryProvider.repository,
-    imageRepository: ImageRepository? = null,
+    private val groupRepository: GroupRepository,
+    private val imageRepository: ImageRepository,
 ) : ViewModel() {
-
-  private val images: ImageRepository by lazy {
-    imageRepository ?: ImageRepositoryProvider.repository
-  }
 
   /**
    * Whether the device is online. Deleting needs the server, so the screen disables the delete
@@ -564,7 +554,7 @@ class PersonalSpaceViewModel(
         if (!(request.item.ownerId == requireUid()))
             throw WorkspaceException(WorkspaceError.DELETE_NOT_OWNER_ERROR)
         connectivityRepository.isOnline.failWhenOffline {
-          images.deleteItemAndPictures(request.item.id).getOrThrow()
+          imageRepository.deleteItemAndPictures(request.item.id).getOrThrow()
         }
         currentCoroutineContext().ensureActive()
         _uiState.update { it.copy(deleteRequest = null, deleteError = null) }
@@ -614,7 +604,7 @@ class PersonalSpaceViewModel(
                 type = DocumentType.IMAGE,
             )
         error =
-            images
+            imageRepository
                 .uploadImage(file, image) { progress ->
                   _uiState.update { it.copy(imageUpload = ImageUploadState(progress = progress)) }
                 }

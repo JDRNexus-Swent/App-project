@@ -45,6 +45,7 @@ import com.github.se.jdrnexus.ui.components.FolderCard
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
+import com.github.se.jdrnexus.utils.FakeImageRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.groupFile
@@ -691,6 +692,7 @@ class GroupWorkspaceScreenTest {
             repository,
             SignedInAuthRepository,
             connectivity,
+            FakeImageRepository(),
         )
     composeTestRule.setContent {
       val isOnline by connectivity.online.collectAsState()
