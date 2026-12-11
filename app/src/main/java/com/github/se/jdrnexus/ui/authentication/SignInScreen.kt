@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.authentication
 
 import androidx.compose.foundation.BorderStroke
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -138,7 +140,7 @@ fun SignInScreen(
       )
       Spacer(modifier = Modifier.height(8.dp))
       Text(
-          text = "Your next chapter awaits",
+          text = stringResource(R.string.auth_tagline),
           fontSize = 13.sp,
           color = colors.tertiary,
       )
@@ -148,7 +150,7 @@ fun SignInScreen(
 
       // Sign-in introduction.
       Text(
-          text = "Welcome back, adventurer.",
+          text = stringResource(R.string.sign_in_welcome),
           fontSize = 22.sp,
           fontFamily = FontFamily.Serif,
           modifier = Modifier.fillMaxWidth(),
@@ -156,7 +158,7 @@ fun SignInScreen(
       )
       Spacer(modifier = Modifier.height(5.dp))
       Text(
-          text = "Sign in to continue your story.",
+          text = stringResource(R.string.sign_in_subtitle),
           color = colors.tertiary,
           fontSize = 13.sp,
           modifier = Modifier.fillMaxWidth(),
@@ -165,7 +167,7 @@ fun SignInScreen(
 
       // Email field.
       Text(
-          text = "Email address",
+          text = stringResource(R.string.auth_email_label),
           fontWeight = FontWeight.Medium,
           modifier = Modifier.fillMaxWidth(),
           color = colors.onSecondary,
@@ -184,7 +186,9 @@ fun SignInScreen(
                 tint = colors.primary,
             )
           },
-          placeholder = { Text(text = "You@example.com", color = colors.tertiary) },
+          placeholder = {
+            Text(text = stringResource(R.string.auth_email_placeholder), color = colors.tertiary)
+          },
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.sign_in_email),
           colors = appFieldColors(),
@@ -195,7 +199,7 @@ fun SignInScreen(
 
       // Password field.
       Text(
-          text = "Password",
+          text = stringResource(R.string.auth_password_label),
           fontWeight = FontWeight.Medium,
           modifier = Modifier.fillMaxWidth(),
           color = colors.onSecondary,
@@ -229,14 +233,16 @@ fun SignInScreen(
             ) {
               Icon(
                   imageVector = Icons.Outlined.Visibility,
-                  contentDescription = "Toggle password visibility",
+                  contentDescription = stringResource(R.string.auth_toggle_password_visibility),
                   tint = colors.primary,
               )
             }
           },
           visualTransformation =
               if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-          placeholder = { Text(text = "Enter your password", color = colors.tertiary) },
+          placeholder = {
+            Text(text = stringResource(R.string.auth_password_placeholder), color = colors.tertiary)
+          },
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.sign_in_password),
           colors = appFieldColors(),
@@ -270,7 +276,7 @@ fun SignInScreen(
         } else {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Sign In",
+                text = stringResource(R.string.sign_in_button),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -291,7 +297,7 @@ fun SignInScreen(
         )
 
         Text(
-            text = " or continue with ",
+            text = stringResource(R.string.sign_in_or_continue_with),
             color = colors.tertiary,
         )
 
@@ -320,7 +326,7 @@ fun SignInScreen(
       // Link to the Sign-Up screen if the user doesn't have an account yet
       Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "New to the realm? ",
+            stringResource(R.string.sign_in_new_to_realm),
             color = colors.tertiary,
         )
 
@@ -336,7 +342,7 @@ fun SignInScreen(
             contentPadding = PaddingValues(2.dp),
         ) {
           Text(
-              "Sign up",
+              stringResource(R.string.sign_in_sign_up),
               color = colors.primary,
               fontWeight = FontWeight.Bold,
           )
@@ -402,13 +408,13 @@ fun GoogleSignInButton(
     ) {
       Image(
           painter = painterResource(id = R.drawable.google_logo),
-          contentDescription = "Google Logo",
+          contentDescription = stringResource(R.string.sign_in_google_logo),
           modifier = Modifier.size(30.dp).padding(end = 8.dp),
           colorFilter = ColorFilter.tint(logo),
       )
 
       Text(
-          text = "Sign in with Google",
+          text = stringResource(R.string.sign_in_with_google),
           color = textColor,
           fontSize = 16.sp,
       )

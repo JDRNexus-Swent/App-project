@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.profile
 
@@ -73,7 +74,7 @@ class ProfileRepositoryFirestore(
         requireUserId(userId)
         val profile = profiles.document(userId)
         // The rules require a username in every profile, so a picture needs a saved profile.
-        require(profile.get().await().exists()) { NO_PROFILE_MESSAGE }
+        if (!profile.get().await().exists()) throw ProfileRequiredException()
         // Fixed path: a new picture replaces the old one, so each user has at most one file.
         val picture = storage.reference.child("$PICTURES_PATH/$userId.jpg")
         picture.putBytes(compressor.compress(image), JPEG_METADATA).await()
@@ -122,7 +123,6 @@ class ProfileRepositoryFirestore(
     const val PICTURES_PATH = "profilePictures"
 
     const val BLANK_USER_ID_MESSAGE = "User id must not be blank."
-    const val NO_PROFILE_MESSAGE = "Save your profile before adding a picture."
 
     private const val GROUPS_COLLECTION_PATH = "campaign_groups"
 

@@ -1,7 +1,10 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.github.se.jdrnexus.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -23,21 +26,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
 
 private data class ScreenTab(
-    val label: String,
+    val key: String,
+    @StringRes val label: Int,
     val icon: ImageVector,
 )
 
 private val screenTabs =
     listOf(
-        ScreenTab("Home", Icons.Filled.Home),
-        ScreenTab("Campaigns", Icons.AutoMirrored.Outlined.MenuBook),
-        ScreenTab("Files", Icons.Outlined.Folder),
-        ScreenTab("Map", Icons.Outlined.Map),
+        ScreenTab("Home", R.string.tab_home, Icons.Filled.Home),
+        ScreenTab("Campaigns", R.string.tab_campaigns, Icons.AutoMirrored.Outlined.MenuBook),
+        ScreenTab("Files", R.string.tab_files, Icons.Outlined.Folder),
+        ScreenTab("Map", R.string.tab_map, Icons.Outlined.Map),
     )
 
 /**
@@ -73,7 +79,10 @@ fun AppTopBar(
                 onClick = onBack,
                 modifier = Modifier.testTag(backTestTag),
             ) {
-              Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+              Icon(
+                  Icons.AutoMirrored.Filled.ArrowBack,
+                  contentDescription = stringResource(R.string.common_back),
+              )
             }
           } else {
             leadingContent()
@@ -106,14 +115,14 @@ fun ScreenBottomBar(
   ) {
     screenTabs.forEach { tab ->
       NavigationBarItem(
-          selected = selectedTab == tab.label,
-          onClick = { onTabSelected(tab.label) },
+          selected = selectedTab == tab.key,
+          onClick = { onTabSelected(tab.key) },
           enabled = enabled,
           icon = { Icon(tab.icon, contentDescription = null) },
-          label = { Text(tab.label) },
+          label = { Text(stringResource(tab.label)) },
           modifier =
-              Modifier.testTag(C.Tag.bottomTab(tab.label.lowercase())).semantics {
-                selected = selectedTab == tab.label
+              Modifier.testTag(C.Tag.bottomTab(tab.key.lowercase())).semantics {
+                selected = selectedTab == tab.key
               },
           colors =
               NavigationBarItemDefaults.colors(

@@ -44,19 +44,12 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.sheet.CharacterAction
-import com.github.se.jdrnexus.model.sheet.CharacterFile
-import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
-import com.github.se.jdrnexus.model.sheet.CharacterStat
-import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.game.ActivityFeed
-import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 
 /**
  * Displays the player's turn and character sheet, saving pending edits before navigating away.
@@ -319,43 +312,5 @@ private fun PlayerTurnBanner(round: Int) {
           style = MaterialTheme.typography.bodyMedium,
       )
     }
-  }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun GameScreenPlayerPreview() {
-  val character =
-      SessionCharacter(
-          file = JDRFile(id = "preview-character"),
-          character =
-              CharacterFile(
-                  name = "Elara Moonwhisper",
-                  stats =
-                      listOf(
-                          CharacterStat("dex", "Dexterity", 14.0),
-                          CharacterStat("str", "Strenght", 16.0),
-                      ),
-                  actions = listOf(CharacterAction("aim", "Aim", "Take a careful shot.")),
-                  hp = CharacterHealthPoints(current = 18, max = 24),
-              ),
-      )
-  SampleAppTheme {
-    GameScreenPlayerContent(
-        selectedTab = "Campaigns",
-        uiState =
-            GamePlayerUiState(
-                groupId = "preview-group",
-                groupName = "Tides of the Black Depths",
-                character = character,
-            ),
-        saveSucceeded = false,
-        onBack = {},
-        onHpChanged = {},
-        onSave = {},
-        onOpenDice = {},
-        onOpenGroupWorkspace = {},
-        onTabSelected = {},
-    )
   }
 }

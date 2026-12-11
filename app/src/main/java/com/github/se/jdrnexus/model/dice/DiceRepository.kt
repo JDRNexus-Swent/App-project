@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.dice
 
@@ -65,3 +66,6 @@ interface DiceRepository {
    */
   fun getDiceRollsStream(groupId: String): Flow<List<DiceRollEntity>>
 }
+
+/** A group roll cannot be synced without a signed-in player. */
+class DiceSignInRequiredException : IllegalStateException()

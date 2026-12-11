@@ -1,11 +1,12 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Gemini
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.dice
 
 import androidx.lifecycle.ViewModel
-import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.dice.DiceLogic
 import com.github.se.jdrnexus.model.dice.DiceRollResult
+import com.github.se.jdrnexus.model.dice.DiceSignInRequiredException
 import com.github.se.jdrnexus.model.dice.DiceType
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeDiceRepository
@@ -80,7 +81,7 @@ class DiceViewModelTest {
     assertEquals(0, state.modifier)
     assertNull(state.currentResult)
     assertFalse(state.isRolling)
-    assertNull(state.errorMessage)
+    assertNull(state.syncError)
   }
 
   @Test
@@ -217,7 +218,7 @@ class DiceViewModelTest {
     advanceUntilIdle() // Process coroutines
 
     assertEquals(listOf("group_1" to result), diceRepository.savedRolls)
-    assertNull(viewModel.uiState.value.errorMessage)
+    assertNull(viewModel.uiState.value.syncError)
   }
 
   @Test
@@ -232,7 +233,7 @@ class DiceViewModelTest {
     viewModel.rollDice()
     advanceUntilIdle()
 
-    assertTrue(viewModel.uiState.value.errorMessage?.contains(errorMsg) == true)
+    assertEquals(DiceSyncError.SYNC_FAILED, viewModel.uiState.value.syncError)
   }
 
   @Test
@@ -244,7 +245,7 @@ class DiceViewModelTest {
     viewModel.rollDice()
     runCurrent()
 
-    assertEquals("Failed to sync roll: $NEEDS_CONNECTION", viewModel.uiState.value.errorMessage)
+    assertEquals(DiceSyncError.OFFLINE, viewModel.uiState.value.syncError)
     assertEquals(emptyList<Pair<String, DiceRollResult>>(), diceRepository.savedRolls)
   }
 
@@ -256,12 +257,12 @@ class DiceViewModelTest {
     diceRepository.saveGate = CompletableDeferred()
     viewModel.rollDice()
     runCurrent()
-    assertNull(viewModel.uiState.value.errorMessage)
+    assertNull(viewModel.uiState.value.syncError)
 
     connectivity.online.value = false
     runCurrent()
 
-    assertEquals("Failed to sync roll: $NEEDS_CONNECTION", viewModel.uiState.value.errorMessage)
+    assertEquals(DiceSyncError.OFFLINE, viewModel.uiState.value.syncError)
   }
 
   @Test
@@ -275,7 +276,7 @@ class DiceViewModelTest {
     runCurrent()
 
     assertEquals(listOf("group_1" to result), diceRepository.savedRolls)
-    assertNull(viewModel.uiState.value.errorMessage)
+    assertNull(viewModel.uiState.value.syncError)
   }
 
   @Test
@@ -304,7 +305,7 @@ class DiceViewModelTest {
   }
 
   @Test
-  fun `dismissError clears errorMessage`() = runTest {
+  fun `dismissError clears syncError`() = runTest {
     val viewModel = DiceViewModel(diceLogic, diceRepository, groupId = "group_1")
     every { diceLogic.roll(any(), any()) } returns DiceRollResult(DiceType.D20, 10, 0, 10)
     diceRepository.saveResult = Result.failure(Exception("Error"))
@@ -313,25 +314,23 @@ class DiceViewModelTest {
     advanceUntilIdle() // Ensure error state is reached
 
     viewModel.dismissError()
-    assertNull(viewModel.uiState.value.errorMessage)
+    assertNull(viewModel.uiState.value.syncError)
   }
 
   @Test
-  fun `rollDice formats error message correctly on repository failure`() = runTest {
+  fun groupRollReportsSignedOutWhenSyncRequiresSignIn() = runTest {
     val viewModel = DiceViewModel(diceLogic, diceRepository, groupId = "group_1")
     val result = DiceRollResult(DiceType.D20, 10, 0, 10)
-    val simulatedError = "Permission denied"
 
     every { diceLogic.roll(any(), any()) } returns result
-    // Simulate an error
-    diceRepository.saveResult = Result.failure(Exception(simulatedError))
+    diceRepository.saveResult = Result.failure(DiceSignInRequiredException())
 
     viewModel.rollDice()
     advanceUntilIdle()
 
     assertEquals(
-        "Failed to sync roll: $simulatedError",
-        viewModel.uiState.value.errorMessage,
+        DiceSyncError.SIGNED_OUT,
+        viewModel.uiState.value.syncError,
     )
   }
 }

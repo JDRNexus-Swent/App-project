@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.profile
 
@@ -8,7 +9,6 @@ import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.endToEnd.TestFirebaseEmulators
-import com.github.se.jdrnexus.model.profile.ProfileRepositoryFirestore.Companion.NO_PROFILE_MESSAGE
 import com.github.se.jdrnexus.model.profile.ProfileRepositoryFirestore.Companion.PICTURES_PATH
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -118,7 +118,7 @@ class ProfilePictureUploadTest {
   fun uploadProfilePictureFailsWithoutSavedProfile() = runBlocking {
     val result = repository.uploadProfilePicture(userId, imageUri(100, 50))
 
-    assertEquals(NO_PROFILE_MESSAGE, result.exceptionOrNull()?.message)
+    assertEquals(ProfileRequiredException::class.java, result.exceptionOrNull()?.javaClass)
     assertEquals(StorageException.ERROR_OBJECT_NOT_FOUND, storageError { storedPicture(userId) })
   }
 
