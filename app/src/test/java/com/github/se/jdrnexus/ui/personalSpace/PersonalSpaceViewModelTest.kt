@@ -1,6 +1,7 @@
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.personalSpace
 
 import android.net.Uri
@@ -957,6 +958,35 @@ class PersonalSpaceViewModelTest {
     idleMainLooper()
 
     assertEquals(WorkspaceError.ITEM_MISSING, viewModel.uiState.value.renameError)
+    assertEquals(emptyList<FileEdit>(), repository.updates)
+  }
+
+  @Test
+  fun itemThatIsNoLongerAFolderCannotBeRenamed() {
+    val nowAFile = ownedFolder.copy(type = DocumentType.TEXT)
+    val repository = FakePersonalSpaceRepository(rootItems = listOf(nowAFile))
+    val viewModel = renamingViewModel(repository)
+
+    viewModel.onRenameNameChanged("World maps")
+    viewModel.renameFolder()
+    idleMainLooper()
+
+    assertEquals(WorkspaceError.NOT_A_FOLDER_ERROR, viewModel.uiState.value.renameError)
+    assertEquals(emptyList<FileEdit>(), repository.updates)
+  }
+
+  @Test
+  fun renamingWhileSignedOutShowsTheSignedOutError() {
+    val repository = FakePersonalSpaceRepository(rootItems = listOf(ownedFolder))
+    val viewModel = personalSpaceViewModel(repository, FakeAuthRepository(initialUser = null))
+    idleMainLooper()
+    viewModel.onRenameSelected(ownedFolder)
+
+    viewModel.onRenameNameChanged("World maps")
+    viewModel.renameFolder()
+    idleMainLooper()
+
+    assertEquals(WorkspaceError.SIGNED_OUT, viewModel.uiState.value.renameError)
     assertEquals(emptyList<FileEdit>(), repository.updates)
   }
 

@@ -1,6 +1,7 @@
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.workspace
 
 import android.os.Looper
@@ -708,6 +709,37 @@ class WorkspaceRepositoryFirestoreTest {
   }
 
   @Test
+  fun addItemToGroup_failsWhenTheItemDoesNotExist() = runBlocking {
+    persistFiles(groupRootOf("group"))
+
+    val result =
+        runAndPumpMainLooper("addItemToGroup") {
+          repository.addItemToGroup("missing", "group", "group")
+        }
+
+    assertFailureWith(result, WorkspaceException::class.java, WorkspaceError.ITEM_MISSING.name)
+    assertEquals(listOf("group"), storedIds())
+  }
+
+  @Test
+  fun addItemToGroup_failsWhenTheDestinationDoesNotExist() = runBlocking {
+    val file = JDRFile(id = "file", ownerId = "A")
+    persistFiles(groupRootOf("group"), file)
+
+    val result =
+        runAndPumpMainLooper("addItemToGroup") {
+          repository.addItemToGroup("file", "group", "missing")
+        }
+
+    assertFailureWith(
+        result,
+        WorkspaceException::class.java,
+        WorkspaceError.DESTINATION_MISSING.name,
+    )
+    assertEquals(file, getPersistedFile("file"))
+  }
+
+  @Test
   fun addItemToGroup_rejectsBlankIds() = runBlocking {
     assertFailureWith(
         repository.addItemToGroup(" ", "group", "group"),
@@ -1006,6 +1038,16 @@ class WorkspaceRepositoryFirestoreTest {
   }
 
   @Test
+  fun deleteFile_failsWhenTheFileDoesNotExist() = runBlocking {
+    persistFiles(groupRootOf("group"))
+
+    val result = delete("missing")
+
+    assertFailureWith(result, WorkspaceException::class.java, WorkspaceError.ITEM_MISSING.name)
+    assertEquals(listOf("group"), storedIds())
+  }
+
+  @Test
   fun deleteFile_refusesWhenTheCascadeIsTooBigForOneBatch() = runBlocking {
     persistFiles(groupRootOf("group"), inGroup("folder", "group", "group", DocumentType.FOLDER))
     val repositorySpy = spyk(WorkspaceRepositoryFirestore(firestore))
@@ -1243,6 +1285,51 @@ class WorkspaceRepositoryFirestoreTest {
         WorkspaceException::class.java,
         WorkspaceError.CANNOT_HIDE_GROUP_ROOT.name,
     )
+  }
+
+  @Test
+  fun setItemHidden_failsWhenTheItemDoesNotExist() = runBlocking {
+    persistFiles(groupRootOf("group"))
+
+    val result =
+        runAndPumpMainLooper("setItemHidden") {
+          repository.setItemHidden("missing", "group", true)
+        }
+
+    assertFailureWith(result, WorkspaceException::class.java, WorkspaceError.ITEM_MISSING.name)
+    assertEquals(listOf("group"), storedIds())
+  }
+
+  @Test
+  fun setItemHidden_refusesToRevealAnItemWhoseFolderDoesNotExist() = runBlocking {
+    val orphan = inGroup("orphan", "group", "missing", isHidden = true)
+    persistFiles(groupRootOf("group"), orphan)
+
+    val result =
+        runAndPumpMainLooper("setItemHidden") {
+          repository.setItemHidden("orphan", "group", false)
+        }
+
+    assertFailureWith(
+        result,
+        WorkspaceException::class.java,
+        WorkspaceError.PLACEMENT_MISSING.name,
+    )
+    assertEquals(orphan, getPersistedFile("orphan"))
+  }
+
+  @Test
+  fun setItemHidden_revealsAnItemInAVisibleFolder() = runBlocking {
+    val folder = inGroup("folder", "group", "group", DocumentType.FOLDER)
+    val child = inGroup("child", "group", "folder", isHidden = true)
+    persistFiles(groupRootOf("group"), folder, child)
+
+    val result =
+        runAndPumpMainLooper("setItemHidden") { repository.setItemHidden("child", "group", false) }
+
+    assertTrue(result.isSuccess)
+    assertEquals(Placement("folder", false), placementOf("child"))
+    assertEquals(folder, getPersistedFile("folder"))
   }
 
   @Test

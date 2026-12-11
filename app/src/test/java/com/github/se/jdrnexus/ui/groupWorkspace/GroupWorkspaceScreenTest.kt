@@ -1,5 +1,6 @@
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.groupWorkspace
 
 import androidx.compose.foundation.layout.Column
@@ -605,6 +606,27 @@ class GroupWorkspaceScreenTest {
     }
   }
 
+  @Test
+  fun workspaceSaysTheUserIsNoLongerAMemberWhenTheGroupDropsThem() {
+    showWorkspace(
+        group =
+            CampaignGroup(
+                id = GROUP_ID,
+                gameMasterId = OTHER_USER_ID,
+                participantIds = listOf(OTHER_USER_ID),
+            )
+    )
+
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule
+          .onAllNodesWithText("You are no longer a member of this group.")
+          .fetchSemanticsNodes()
+          .size == 1
+    }
+
+    composeTestRule.onNodeWithText("You are no longer a member of this group.").assertIsDisplayed()
+  }
+
   private fun click(tag: String) {
     composeTestRule.onNodeWithTag(tag).performClick()
   }
@@ -650,7 +672,8 @@ class GroupWorkspaceScreenTest {
    * Shows the whole [GroupWorkspaceScreen] of the group [GROUP_NAME], whose Game Master is the
    * signed-in [USER_ID], holding [items]. When a [repository] is passed, its content is shown
    * instead and [items] are ignored. [connectivity] drives both the ViewModel and [LocalIsOnline],
-   * as `JDRNexusApp` does. The ViewModel lists the user's Files from the same repository.
+   * as `JDRNexusApp` does. The ViewModel lists the user's Files from the same repository. A
+   * different [group] changes who the signed-in user is in it.
    */
   private fun showWorkspace(
       vararg items: JDRFile,
@@ -658,9 +681,9 @@ class GroupWorkspaceScreenTest {
       connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
       onBack: () -> Unit = {},
       onFileCreated: (JDRFile) -> Unit = {},
+      group: CampaignGroup =
+          CampaignGroup(id = GROUP_ID, gameMasterId = USER_ID, participantIds = listOf(USER_ID)),
   ) {
-    val group =
-        CampaignGroup(id = GROUP_ID, gameMasterId = USER_ID, participantIds = listOf(USER_ID))
     val viewModel =
         GroupWorkspaceViewModel(
             GROUP_ID,

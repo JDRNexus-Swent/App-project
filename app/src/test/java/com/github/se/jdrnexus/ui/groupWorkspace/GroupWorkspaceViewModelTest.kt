@@ -1,6 +1,7 @@
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.groupWorkspace
 
 import android.net.Uri
@@ -234,6 +235,59 @@ class GroupWorkspaceViewModelTest {
     )
     assertEquals(WorkspaceError.PERSONAL_FILES_LOAD_FAILED, viewModel.uiState.value.errorMessage)
     assertEquals(LoadState.Success, viewModel.uiState.value.loadState)
+  }
+
+  @Test
+  fun reloadingPersonalFilesClearsTheirLoadingError() = runTest {
+    val repository =
+        FakeWorkspaceRepository(personalRootFailure = IllegalStateException("unavailable"))
+    val gm = viewModel(repository, GroupWorkspaceRole.GAME_MASTER)
+    runCurrent()
+    assertEquals(WorkspaceError.PERSONAL_FILES_LOAD_FAILED, gm.uiState.value.errorMessage)
+
+    repository.personalRootFailure = null
+    gm.refreshPersonalFiles(OWNER_ID)
+    runCurrent()
+
+    assertEquals(null, gm.uiState.value.personalFilesError)
+    assertEquals(null, gm.uiState.value.errorMessage)
+  }
+
+  @Test
+  fun personalFilesErrorStaysShownWhenTheFolderContentsAlsoFailToLoad() = runTest {
+    val repository =
+        FakeWorkspaceRepository(
+            listOf(groupFolder("folder")),
+            personalRootFailure = IllegalStateException("unavailable"),
+        )
+    repository.groupReadFailure = IllegalStateException()
+    val player = viewModel(repository, GroupWorkspaceRole.PLAYER)
+
+    runCurrent()
+
+    assertEquals(
+        LoadState.Error(WorkspaceError.CONTENTS_LOAD_FAILED),
+        player.uiState.value.loadState,
+    )
+    assertEquals(WorkspaceError.PERSONAL_FILES_LOAD_FAILED, player.uiState.value.errorMessage)
+  }
+
+  @Test
+  fun personalFilesErrorStaysShownWhenTheWorkspaceFailsToLoad() = runTest {
+    val repository =
+        FakeWorkspaceRepository(
+            personalRootFailure = IllegalStateException("unavailable"),
+            folderFailures = mapOf(GROUP_ID to IllegalStateException("unavailable")),
+        )
+    val gm = viewModel(repository, GroupWorkspaceRole.GAME_MASTER)
+
+    runCurrent()
+
+    assertEquals(
+        LoadState.Error(WorkspaceError.WORKSPACE_LOAD_FAILED),
+        gm.uiState.value.loadState,
+    )
+    assertEquals(WorkspaceError.PERSONAL_FILES_LOAD_FAILED, gm.uiState.value.errorMessage)
   }
 
   @Test
@@ -2242,6 +2296,38 @@ class GroupWorkspaceViewModelTest {
     assertEquals(unshared, repository.files.getValue(unshared.id))
   }
 
+  // A document shared with the group but without a place in it is not part of its workspace.
+  @Test
+  fun sharedItemWithoutAPlacementCannotBeModified() = runTest {
+    val unplaced = JDRFile(id = "unplaced", ownerId = OWNER_ID, sharedGroupsIds = listOf(GROUP_ID))
+    val repository = FakeWorkspaceRepository(listOf(unplaced))
+    val gm = viewModel(repository, GroupWorkspaceRole.GAME_MASTER)
+    runCurrent()
+
+    gm.editItem(unplaced.copy(name = "renamed"))
+    runCurrent()
+
+    assertEquals(WorkspaceError.WRONG_GROUP, gm.uiState.value.errorMessage)
+    assertEquals(unplaced, repository.files.getValue(unplaced.id))
+  }
+
+  // The user signs out between the tap and the write: nothing is saved.
+  @Test
+  fun editingAfterSigningOutSavesNothing() = runTest {
+    val file = groupFile("file", ownerId = OWNER_ID)
+    val repository = FakeWorkspaceRepository(listOf(file))
+    val auth = FakeAuthRepository()
+    val gm = viewModel(repository, GroupWorkspaceRole.GAME_MASTER, auth)
+    runCurrent()
+
+    gm.editItem(file.copy(name = "Changed"))
+    auth.setUser(null)
+    runCurrent()
+
+    assertEquals(LoadState.SignedOut, gm.uiState.value.loadState)
+    assertEquals(file, repository.files.getValue(file.id))
+  }
+
   // A failure without a message falls back to a generic operation error.
   @Test
   fun operationFailureWithoutMessageUsesFallbackError() = runTest {
@@ -2740,7 +2826,7 @@ class GroupWorkspaceViewModelTest {
       initialFiles: List<JDRFile> = emptyList(),
       private val folderGates: Map<String, CompletableDeferred<Unit>> = emptyMap(),
       private val folderFailures: Map<String, Exception> = emptyMap(),
-      private val personalRootFailure: Exception? = null,
+      var personalRootFailure: Exception? = null,
   ) : WorkspaceRepository {
     val files = initialFiles.associateByTo(linkedMapOf(), JDRFile::id)
     private val folderFlows = mutableMapOf<Pair<String, String>, MutableStateFlow<List<JDRFile>>>()
