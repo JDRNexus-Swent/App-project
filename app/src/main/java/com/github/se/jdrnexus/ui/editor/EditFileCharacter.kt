@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
@@ -70,15 +71,15 @@ fun EditFileCharacter(
       hasContent = state.character != null,
       screenTitle = stringResource(R.string.edit_character_title),
       backTestTag = C.Tag.edit_character_back,
-      error = state.error,
+      error = state.error?.text(),
       emptyMessage = stringResource(R.string.edit_character_empty),
       onBack = onBack,
   ) {
     val character = state.character ?: return@EditFileScaffold
     val enabled = !state.isReadOnly
-    val newStatNameError = state.fieldErrors[EditFileField.NewCharacterStatName]
-    val newStatValueError = state.fieldErrors[EditFileField.NewCharacterStatValue]
-    val newActionNameError = state.fieldErrors[EditFileField.NewCharacterActionName]
+    val newStatNameError = state.fieldErrors[EditFileField.NewCharacterStatName]?.text()
+    val newStatValueError = state.fieldErrors[EditFileField.NewCharacterStatValue]?.text()
+    val newActionNameError = state.fieldErrors[EditFileField.NewCharacterActionName]?.text()
 
     LazyColumn(
         modifier =
@@ -109,7 +110,7 @@ fun EditFileCharacter(
               label = stringResource(R.string.edit_character_current_hp_label),
               value = character.hp.current.toString(),
               stateKey = "current-hp",
-              error = state.fieldErrors[EditFileField.CharacterCurrentHp],
+              error = state.fieldErrors[EditFileField.CharacterCurrentHp]?.text(),
               modifier = Modifier.weight(1f).testTag(C.Tag.edit_character_current_hp),
               keyboardType = KeyboardType.Number,
               enabled = enabled,
@@ -125,7 +126,7 @@ fun EditFileCharacter(
               label = stringResource(R.string.edit_character_max_hp_label),
               value = character.hp.max.toString(),
               stateKey = "max-hp",
-              error = state.fieldErrors[EditFileField.CharacterMaxHp],
+              error = state.fieldErrors[EditFileField.CharacterMaxHp]?.text(),
               modifier = Modifier.weight(1f).testTag(C.Tag.edit_character_max_hp),
               keyboardType = KeyboardType.Number,
               enabled = enabled,
@@ -151,8 +152,8 @@ fun EditFileCharacter(
       items(character.stats, key = { "stat-${it.statID}" }) { stat ->
         StatRow(
             stat = stat,
-            nameError = state.fieldErrors[EditFileField.CharacterStatName(stat.statID)],
-            valueError = state.fieldErrors[EditFileField.CharacterStatValue(stat.statID)],
+            nameError = state.fieldErrors[EditFileField.CharacterStatName(stat.statID)]?.text(),
+            valueError = state.fieldErrors[EditFileField.CharacterStatValue(stat.statID)]?.text(),
             onNameChange = { viewModel.updateCharacterStatName(stat.statID, it) },
             onValueChange = { value ->
               // Text that is not a finite number ("-", "", or a pasted "NaN" / "1e999", which
@@ -217,7 +218,8 @@ fun EditFileCharacter(
       items(character.actions, key = { "action-${it.actionID}" }) { action ->
         ActionRow(
             action = action,
-            nameError = state.fieldErrors[EditFileField.CharacterActionName(action.actionID)],
+            nameError =
+                state.fieldErrors[EditFileField.CharacterActionName(action.actionID)]?.text(),
             onNameChange = { viewModel.updateCharacterActionName(action.actionID, it) },
             onDescriptionChange = {
               viewModel.updateCharacterActionDescription(action.actionID, it)
@@ -258,7 +260,7 @@ fun EditFileCharacter(
         }
       }
       state.error?.let { error ->
-        item(key = "error") { EditFileErrorMessage(error, C.Tag.edit_character_error) }
+        item(key = "error") { EditFileErrorMessage(error.text(), C.Tag.edit_character_error) }
       }
       item(key = "save") {
         EditFileSaveButton(

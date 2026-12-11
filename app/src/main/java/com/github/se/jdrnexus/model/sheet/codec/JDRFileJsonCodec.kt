@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.github.se.jdrnexus.model.sheet.codec
@@ -15,7 +16,7 @@ import org.json.JSONObject
 /** Internal JSON mapping for the character and lore file conventions. */
 internal object JDRFileJsonCodec {
   fun deserializeCharacter(json: String): CharacterFile =
-      withCodecErrors(JDRFileCodecException.INVALID_FILE_MESSAGE) { deserializeCharacterJson(json) }
+      withCodecErrors(JDRFileCodecException.Reason.INVALID_FILE) { deserializeCharacterJson(json) }
 
   private fun deserializeCharacterJson(json: String): CharacterFile {
     val root = JSONObject(json)
@@ -80,7 +81,7 @@ internal object JDRFileJsonCodec {
   }
 
   fun deserializeLore(json: String): LoreFile =
-      withCodecErrors(JDRFileCodecException.INVALID_FILE_MESSAGE) { deserializeLoreJson(json) }
+      withCodecErrors(JDRFileCodecException.Reason.INVALID_FILE) { deserializeLoreJson(json) }
 
   private fun deserializeLoreJson(json: String): LoreFile {
     val root = JSONObject(json)
@@ -109,22 +110,22 @@ internal object JDRFileJsonCodec {
   }
 
   fun serializeCharacter(character: CharacterFile?): String =
-      withCodecErrors(JDRFileCodecException.SERIALIZATION_MESSAGE) {
+      withCodecErrors(JDRFileCodecException.Reason.SERIALIZATION_FAILED) {
         character?.let(::characterToJson) ?: template("character")
       }
 
   fun serializeLore(lore: LoreFile?): String =
-      withCodecErrors(JDRFileCodecException.SERIALIZATION_MESSAGE) {
+      withCodecErrors(JDRFileCodecException.Reason.SERIALIZATION_FAILED) {
         lore?.let(::loreToJson) ?: template("lore")
       }
 
-  private inline fun <T> withCodecErrors(message: String, block: () -> T): T =
+  private inline fun <T> withCodecErrors(reason: JDRFileCodecException.Reason, block: () -> T): T =
       try {
         block()
       } catch (e: JSONException) {
-        throw JDRFileCodecException(message, e)
+        throw JDRFileCodecException(reason, e)
       } catch (e: IllegalArgumentException) {
-        throw JDRFileCodecException(message, e)
+        throw JDRFileCodecException(reason, e)
       }
 
   /*

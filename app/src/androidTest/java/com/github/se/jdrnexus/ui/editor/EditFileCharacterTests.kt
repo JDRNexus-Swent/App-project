@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Codex <noreply@openai.com>
@@ -333,11 +334,13 @@ class EditFileCharacterTests {
     composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("save")
     composeTestRule.onNodeWithTag(C.Tag.edit_character_save).performClick()
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
-      viewModel.uiState.value.error == errorMessage
+      viewModel.uiState.value.error == EditFileError.SAVE_ERROR
     }
     composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("error")
     composeTestRule.onNodeWithTag(C.Tag.edit_character_error).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_error).assertTextEquals(errorMessage)
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_error)
+        .assertTextEquals("Unable to save this file.")
   }
 
   @Test
@@ -366,12 +369,12 @@ class EditFileCharacterTests {
         .performScrollTo()
         .performClick()
     assertEquals(0, viewModel.uiState.value.character!!.stats.size)
-    composeTestRule.onNodeWithText(EditFileViewModel.STAT_NAME_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Stat name cannot be empty.").assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_name).performTextInput("Stealth")
-    composeTestRule.onNodeWithText(EditFileViewModel.STAT_NAME_ERROR).assertDoesNotExist()
+    composeTestRule.onNodeWithText("Stat name cannot be empty.").assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextClearance()
     composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextInput("invalid")
-    composeTestRule.onNodeWithText(EditFileViewModel.STAT_VALUE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Stat value must be a finite number.").assertIsDisplayed()
     composeTestRule
         .onNodeWithTag(C.Tag.edit_character_confirm_add_stat)
         .performScrollTo()
@@ -380,18 +383,18 @@ class EditFileCharacterTests {
     composeTestRule
         .onNodeWithTag(C.Tag.edit_character_new_stat_name)
         .assertTextEquals("New stat name", "Stealth")
-    composeTestRule.onNodeWithText(EditFileViewModel.STAT_VALUE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Stat value must be a finite number.").assertIsDisplayed()
 
     composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextClearance()
     composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextInput("14")
-    composeTestRule.onNodeWithText(EditFileViewModel.STAT_VALUE_ERROR).assertDoesNotExist()
+    composeTestRule.onNodeWithText("Stat value must be a finite number.").assertDoesNotExist()
     composeTestRule
         .onNodeWithTag(C.Tag.edit_character_confirm_add_stat)
         .performScrollTo()
         .performClick()
     assertEquals("Stealth", viewModel.uiState.value.character!!.stats.single().name)
-    composeTestRule.onNodeWithText(EditFileViewModel.STAT_NAME_ERROR).assertDoesNotExist()
-    composeTestRule.onNodeWithText(EditFileViewModel.STAT_VALUE_ERROR).assertDoesNotExist()
+    composeTestRule.onNodeWithText("Stat name cannot be empty.").assertDoesNotExist()
+    composeTestRule.onNodeWithText("Stat value must be a finite number.").assertDoesNotExist()
     composeTestRule
         .onNodeWithTag(C.Tag.edit_character_new_stat_name)
         .assertTextEquals("New stat name", "")
@@ -408,9 +411,9 @@ class EditFileCharacterTests {
         .performScrollTo()
         .performClick()
     assertEquals(0, viewModel.uiState.value.character!!.actions.size)
-    composeTestRule.onNodeWithText(EditFileViewModel.ACTION_NAME_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Action name cannot be empty.").assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.edit_character_new_action_name).performTextInput("Guard")
-    composeTestRule.onNodeWithText(EditFileViewModel.ACTION_NAME_ERROR).assertDoesNotExist()
+    composeTestRule.onNodeWithText("Action name cannot be empty.").assertDoesNotExist()
     composeTestRule
         .onNodeWithTag(C.Tag.edit_character_new_action_description)
         .performTextInput("Protect an ally")
@@ -419,7 +422,7 @@ class EditFileCharacterTests {
         .performScrollTo()
         .performClick()
     assertEquals("Guard", viewModel.uiState.value.character!!.actions.single().name)
-    composeTestRule.onNodeWithText(EditFileViewModel.ACTION_NAME_ERROR).assertDoesNotExist()
+    composeTestRule.onNodeWithText("Action name cannot be empty.").assertDoesNotExist()
   }
 
   @Test
@@ -446,12 +449,12 @@ class EditFileCharacterTests {
         .performScrollTo()
         .performClick()
 
-    composeTestRule.onNodeWithText(EditFileViewModel.STAT_NAME_ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithText(EditFileViewModel.STAT_VALUE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Stat name cannot be empty.").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Stat value must be a finite number.").assertIsDisplayed()
     assertEquals(
         mapOf(
-            EditFileField.NewCharacterStatName to EditFileViewModel.STAT_NAME_ERROR,
-            EditFileField.NewCharacterStatValue to EditFileViewModel.STAT_VALUE_ERROR,
+            EditFileField.NewCharacterStatName to EditFileError.STAT_NAME_ERROR,
+            EditFileField.NewCharacterStatValue to EditFileError.STAT_VALUE_ERROR,
         ),
         viewModel.uiState.value.fieldErrors,
     )
