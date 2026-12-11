@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <noreply@openai.com>
 package com.github.se.jdrnexus.ui.game.player
@@ -34,7 +35,7 @@ sealed interface GamePlayerNavigation {
 
   data class SaveFailed(
       val destination: GamePlayerDestination,
-      val saveBeforeLeavingError: String,
+      val saveBeforeLeavingError: GamePlayerError,
   ) : GamePlayerNavigation
 
   data class Ready(val destination: GamePlayerDestination) : GamePlayerNavigation
@@ -49,9 +50,9 @@ data class GamePlayerUiState(
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     /** Displayable repository or validation error, cleared by the next valid action. */
-    val error: String? = null,
+    val error: GamePlayerError? = null,
     /** Displayable reason why the last HP update was rejected, cleared by the next valid one. */
-    val hpError: String? = null,
+    val hpError: GamePlayerError? = null,
     val navigation: GamePlayerNavigation? = null,
     /** The active round when it is the displayed character's turn, or null otherwise. */
     val yourTurnRound: Int? = null,

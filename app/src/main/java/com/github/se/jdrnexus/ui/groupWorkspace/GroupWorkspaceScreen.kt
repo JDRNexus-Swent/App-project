@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.groupWorkspace
 
 import androidx.activity.compose.BackHandler
@@ -102,6 +103,8 @@ import kotlinx.coroutines.launch
  * @param onItemClicked Called when the user opens an item; the Boolean indicates whether the user
  *   can edit the clicked item.
  * @param onFileCreated Called with a character or lore sheet created in this workspace, to open it.
+ * @param renderDialogsAsWindow Whether the image name dialog opens in its own window; tests render
+ *   it inline.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,6 +117,7 @@ fun GroupWorkspaceScreen(
     onItemClicked: ((JDRFile, Boolean) -> Unit)? = null,
     onSearchClicked: () -> Unit = {},
     onFileCreated: (JDRFile) -> Unit = {},
+    renderDialogsAsWindow: Boolean = true,
 ) {
   val uiState by gwViewModel.uiState.collectAsState()
   // Every action of the group workspace needs the server: offline they are disabled, and the
@@ -155,7 +159,10 @@ fun GroupWorkspaceScreen(
       enabled = !isDialogOpen,
       onShown = gwViewModel::clearImageUploadError,
   )
-  val pickImage = rememberImageFilePicker { image, name -> gwViewModel.uploadImage(image, name) }
+  val pickImage =
+      rememberImageFilePicker(renderDialogsAsWindow, isOnline) { image, name ->
+        gwViewModel.uploadImage(image, name)
+      }
 
   // Close a dialog after a successful operation.
   // An error leaves the dialog open so the user can correct or retry.
@@ -710,7 +717,7 @@ private fun WorkspaceContent(
           Modifier.fillMaxSize(),
           contentAlignment = Alignment.Center,
       ) {
-        Text("Sign in to view this workspace.")
+        Text(stringResource(R.string.workspace_signed_out))
       }
     }
 

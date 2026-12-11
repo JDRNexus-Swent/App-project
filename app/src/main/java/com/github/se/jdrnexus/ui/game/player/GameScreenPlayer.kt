@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
@@ -44,19 +45,12 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.sheet.CharacterAction
-import com.github.se.jdrnexus.model.sheet.CharacterFile
-import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
-import com.github.se.jdrnexus.model.sheet.CharacterStat
-import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.game.ActivityFeed
-import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 
 /**
  * Displays the player's turn and character sheet, saving pending edits before navigating away.
@@ -127,7 +121,10 @@ fun GameScreenPlayer(
         onDismissRequest = viewModel::stayOnScreen,
         title = { Text(stringResource(R.string.game_player_leave_title)) },
         text = {
-          Text(failed.saveBeforeLeavingError, Modifier.testTag(C.Tag.game_player_leave_error))
+          Text(
+              failed.saveBeforeLeavingError.text(),
+              Modifier.testTag(C.Tag.game_player_leave_error),
+          )
         },
         confirmButton = {
           TextButton(
@@ -257,7 +254,7 @@ private fun GameScreenPlayerContent(
             val error = uiState.error
             item {
               Text(
-                  text = error ?: stringResource(R.string.game_player_empty),
+                  text = error?.text() ?: stringResource(R.string.game_player_empty),
                   modifier =
                       Modifier.fillMaxWidth()
                           .padding(vertical = 32.dp)
@@ -322,40 +319,18 @@ private fun PlayerTurnBanner(round: Int) {
   }
 }
 
-@Preview(showBackground = true)
 @Composable
-private fun GameScreenPlayerPreview() {
-  val character =
-      SessionCharacter(
-          file = JDRFile(id = "preview-character"),
-          character =
-              CharacterFile(
-                  name = "Elara Moonwhisper",
-                  stats =
-                      listOf(
-                          CharacterStat("dex", "Dexterity", 14.0),
-                          CharacterStat("str", "Strenght", 16.0),
-                      ),
-                  actions = listOf(CharacterAction("aim", "Aim", "Take a careful shot.")),
-                  hp = CharacterHealthPoints(current = 18, max = 24),
-              ),
-      )
-  SampleAppTheme {
-    GameScreenPlayerContent(
-        selectedTab = "Campaigns",
-        uiState =
-            GamePlayerUiState(
-                groupId = "preview-group",
-                groupName = "Tides of the Black Depths",
-                character = character,
-            ),
-        saveSucceeded = false,
-        onBack = {},
-        onHpChanged = {},
-        onSave = {},
-        onOpenDice = {},
-        onOpenGroupWorkspace = {},
-        onTabSelected = {},
+internal fun GamePlayerError.text(): String =
+    stringResource(
+        when (this) {
+          GamePlayerError.CHARACTER_REQUIRED -> R.string.game_player_error_character_required
+          GamePlayerError.CURRENT_HP -> R.string.game_player_error_current_hp
+          GamePlayerError.CURRENT_HP_EXCEEDS_MAX ->
+              R.string.game_player_error_current_hp_exceeds_max
+          GamePlayerError.GROUP_NOT_FOUND -> R.string.invitation_error_group_not_found
+          GamePlayerError.LOAD -> R.string.game_player_error_load
+          GamePlayerError.SAVE -> R.string.game_player_error_save
+          GamePlayerError.SIGNED_OUT -> R.string.game_player_error_signed_out
+          GamePlayerError.OFFLINE -> R.string.connection_lost
+        }
     )
-  }
-}

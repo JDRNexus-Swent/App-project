@@ -1,11 +1,14 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <noreply@openai.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.game.player
 
 import com.github.se.jdrnexus.model.authentication.AuthError
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
+import com.github.se.jdrnexus.model.connectivity.OfflineException
 import com.github.se.jdrnexus.model.game.GameActivityEntry
 import com.github.se.jdrnexus.model.game.GameCombatNPC
 import com.github.se.jdrnexus.model.game.GameCombatant
@@ -24,14 +27,7 @@ import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.ui.game.ActivityItem
-import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel.Companion.CHARACTER_REQUIRED_ERROR
-import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel.Companion.CURRENT_HP_ERROR
-import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel.Companion.CURRENT_HP_EXCEEDS_MAX_ERROR
 import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel.Companion.FIRST_RETRY_DELAY_MS
-import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel.Companion.GROUP_NOT_FOUND_ERROR
-import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel.Companion.LOAD_ERROR
-import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel.Companion.SAVE_ERROR
-import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel.Companion.SIGNED_OUT_ERROR
 import com.github.se.jdrnexus.utils.FakeGameSessionRepository
 import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
@@ -291,19 +287,19 @@ class GamePlayerViewModelTest {
         )
     signedOut.loadSession(group.id)
     advanceUntilIdle()
-    assertEquals(SIGNED_OUT_ERROR, signedOut.uiState.value.error)
+    assertEquals(GamePlayerError.SIGNED_OUT, signedOut.uiState.value.error)
     assertFalse(signedOut.uiState.value.isLoading)
 
     val missingGroup = createViewModel(GroupFilesWorkspaceRepository(), FakeGroupRepository(null))
     missingGroup.loadSession(group.id)
     advanceUntilIdle()
-    assertEquals(GROUP_NOT_FOUND_ERROR, missingGroup.uiState.value.error)
+    assertEquals(GamePlayerError.GROUP_NOT_FOUND, missingGroup.uiState.value.error)
 
     val failing =
         createViewModel(GroupFilesWorkspaceRepository(failure = IllegalStateException("Offline")))
     failing.loadSession(group.id)
     advanceUntilIdle()
-    assertEquals("Offline", failing.uiState.value.error)
+    assertEquals(GamePlayerError.LOAD, failing.uiState.value.error)
     assertFalse(failing.uiState.value.isLoading)
   }
 
@@ -315,7 +311,7 @@ class GamePlayerViewModelTest {
     viewModel.loadSession(group.id)
     advanceUntilIdle()
 
-    assertEquals(LOAD_ERROR, viewModel.uiState.value.error)
+    assertEquals(GamePlayerError.LOAD, viewModel.uiState.value.error)
     assertFalse(viewModel.uiState.value.isLoading)
   }
 
@@ -331,7 +327,7 @@ class GamePlayerViewModelTest {
 
     auth.authState.value = null
     runCurrent()
-    assertEquals(SIGNED_OUT_ERROR, viewModel.uiState.value.error)
+    assertEquals(GamePlayerError.SIGNED_OUT, viewModel.uiState.value.error)
     assertNull(viewModel.uiState.value.groupName)
 
     auth.authState.value = player
@@ -375,9 +371,9 @@ class GamePlayerViewModelTest {
     advanceUntilIdle()
 
     viewModel.updateCharacterHp(-1)
-    assertEquals(CURRENT_HP_ERROR, viewModel.uiState.value.hpError)
+    assertEquals(GamePlayerError.CURRENT_HP, viewModel.uiState.value.hpError)
     viewModel.updateCharacterHp(21)
-    assertEquals(CURRENT_HP_EXCEEDS_MAX_ERROR, viewModel.uiState.value.hpError)
+    assertEquals(GamePlayerError.CURRENT_HP_EXCEEDS_MAX, viewModel.uiState.value.hpError)
 
     assertNull(viewModel.uiState.value.error)
     val sheet = viewModel.uiState.value.character!!
@@ -400,10 +396,10 @@ class GamePlayerViewModelTest {
 
     assertNull(viewModel.uiState.value.character)
     viewModel.updateCharacterHp(5)
-    assertEquals(CHARACTER_REQUIRED_ERROR, viewModel.uiState.value.error)
+    assertEquals(GamePlayerError.CHARACTER_REQUIRED, viewModel.uiState.value.error)
     viewModel.saveCharacter()
     advanceUntilIdle()
-    assertEquals(CHARACTER_REQUIRED_ERROR, viewModel.uiState.value.error)
+    assertEquals(GamePlayerError.CHARACTER_REQUIRED, viewModel.uiState.value.error)
     assertTrue(workspace.updatedFiles.isEmpty())
 
     viewModel.dismissError()
@@ -526,7 +522,7 @@ class GamePlayerViewModelTest {
     runCurrent()
 
     assertEquals(
-        GamePlayerNavigation.SaveFailed(destination, "Permission denied"),
+        GamePlayerNavigation.SaveFailed(destination, GamePlayerError.SAVE),
         viewModel.uiState.value.navigation,
     )
     assertNull(viewModel.consumeNavigation())
@@ -554,7 +550,7 @@ class GamePlayerViewModelTest {
     viewModel.saveCharacter()
     advanceUntilIdle()
 
-    assertEquals(SAVE_ERROR, viewModel.uiState.value.error)
+    assertEquals(GamePlayerError.SAVE, viewModel.uiState.value.error)
     assertFalse(viewModel.uiState.value.isSaving)
     val sheet = viewModel.uiState.value.character!!
     assertTrue(sheet.hasUnsavedChanges)
@@ -603,7 +599,26 @@ class GamePlayerViewModelTest {
     viewModel.saveCharacter()
     advanceUntilIdle()
 
-    assertEquals("Permission denied", viewModel.uiState.value.error)
+    assertEquals(GamePlayerError.SAVE, viewModel.uiState.value.error)
+    assertFalse(viewModel.uiState.value.isSaving)
+  }
+
+  @Test
+  fun saveReportsOfflineWhenTheConnectionIsLost() = runTest {
+    val workspace =
+        GroupFilesWorkspaceRepository(
+            listOf(characterFile("own", player.uid)),
+            updateResult = Result.failure(OfflineException()),
+        )
+    val viewModel = createViewModel(workspace)
+    viewModel.loadSession(group.id)
+    advanceUntilIdle()
+    viewModel.updateCharacterHp(7)
+
+    viewModel.saveCharacter()
+    advanceUntilIdle()
+
+    assertEquals(GamePlayerError.OFFLINE, viewModel.uiState.value.error)
     assertFalse(viewModel.uiState.value.isSaving)
   }
 
@@ -741,7 +756,7 @@ class GamePlayerViewModelTest {
     val viewModel = createViewModel(workspace)
     viewModel.loadSession(group.id)
     advanceUntilIdle()
-    assertEquals("Offline", viewModel.uiState.value.error)
+    assertEquals(GamePlayerError.LOAD, viewModel.uiState.value.error)
 
     workspace.failure = null
     viewModel.loadSession(group.id)
@@ -872,6 +887,67 @@ class GamePlayerViewModelTest {
     assertEquals("own", state.character!!.file.id)
   }
 
+  @Test
+  fun groupComingBackClearsTheGroupNotFoundError() = runTest {
+    val groups = FakeGroupRepository(group)
+    val workspace = GroupFilesWorkspaceRepository(listOf(characterFile("own", player.uid)))
+    val viewModel = createViewModel(workspace, groups)
+    viewModel.loadSession(group.id)
+    runCurrent()
+    groups.remove(group.id)
+    runCurrent()
+    assertEquals(GamePlayerError.GROUP_NOT_FOUND, viewModel.uiState.value.error)
+
+    groups.emit(group)
+    runCurrent()
+
+    assertNull(viewModel.uiState.value.error)
+    assertEquals("own", viewModel.uiState.value.character!!.file.id)
+  }
+
+  @Test
+  fun saveErrorStaysShownWhenTheGroupFilesUpdate() = runTest {
+    val workspace =
+        GroupFilesWorkspaceRepository(
+            listOf(characterFile("own", player.uid)),
+            updateResult = Result.failure(IllegalStateException("")),
+        )
+    val viewModel = createViewModel(workspace)
+    viewModel.loadSession(group.id)
+    runCurrent()
+    viewModel.updateCharacterHp(3)
+    viewModel.saveCharacter()
+    runCurrent()
+    assertEquals(GamePlayerError.SAVE, viewModel.uiState.value.error)
+
+    workspace.files.value = listOf(characterFile("own", player.uid, hero), folder("extra"))
+    runCurrent()
+
+    assertEquals(GamePlayerError.SAVE, viewModel.uiState.value.error)
+  }
+
+  @Test
+  fun navigationFailsWithSaveErrorWhenTheSaveIsCancelled() = runTest {
+    val workspace =
+        GroupFilesWorkspaceRepository(
+            listOf(characterFile("own", player.uid)),
+            updateResult = Result.failure(CancellationException("Save cancelled")),
+        )
+    val viewModel = createViewModel(workspace)
+    viewModel.loadSession(group.id)
+    runCurrent()
+    viewModel.updateCharacterHp(7)
+
+    val destination = GamePlayerDestination.Workspace(group.id)
+    viewModel.requestNavigation(destination)
+    runCurrent()
+
+    assertEquals(
+        GamePlayerNavigation.SaveFailed(destination, GamePlayerError.SAVE),
+        viewModel.uiState.value.navigation,
+    )
+  }
+
   private class FakeGroupRepository(vararg groups: CampaignGroup?) :
       GroupRepository by UnusedGroupRepository {
     private val groupFlows =
@@ -879,6 +955,10 @@ class GamePlayerViewModelTest {
 
     fun emit(group: CampaignGroup) {
       groupFlows.getValue(group.id).value = group
+    }
+
+    fun remove(groupId: String) {
+      groupFlows.getValue(groupId).value = null
     }
 
     override fun getGroupFlow(groupId: String): Flow<CampaignGroup?> =
