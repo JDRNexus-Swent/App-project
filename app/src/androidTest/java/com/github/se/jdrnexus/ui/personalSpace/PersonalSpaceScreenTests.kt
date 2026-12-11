@@ -528,14 +528,16 @@ class PersonalSpaceScreenTests {
     val repository = FakeWorkspaceRepository(flow { throw IllegalStateException("Network down") })
     setScreen(PersonalSpaceViewModel(repository, FakeAuthRepository(), AlwaysOnline))
 
-    composeTestRule.onNodeWithText("Network down").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Unable to load items.").assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Network down").assertCountEquals(0)
     assertEquals(1, repository.rootFetchCount)
 
     composeTestRule.onNodeWithText("Retry").performClick()
     composeTestRule.waitForIdle()
 
     assertEquals(2, repository.rootFetchCount)
-    composeTestRule.onNodeWithText("Network down").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Unable to load items.").assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Network down").assertCountEquals(0)
   }
 
   @Test
