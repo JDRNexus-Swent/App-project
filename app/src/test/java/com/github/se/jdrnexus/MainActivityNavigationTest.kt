@@ -62,7 +62,6 @@ import com.github.se.jdrnexus.model.map.MapGame
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapRepository
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
-import com.github.se.jdrnexus.model.profile.ProfileRepositoryProvider
 import com.github.se.jdrnexus.model.profile.UserProfile
 import com.github.se.jdrnexus.model.sheet.CharacterFile
 import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
@@ -549,28 +548,22 @@ class MainActivityNavigationTest {
 
   @Test
   fun eachProfileVisitLoadsTheProfileWithAFreshViewModel() {
-    // No injected ViewModel: JDRNexusApp creates the real one for the Profile entry.
-    showApp(profileViewModel = null)
-    signIn()
-    // Read only after showApp: the provider's default repository needs the FirebaseApp it starts.
-    val defaultProfileRepository = ProfileRepositoryProvider.repository
     val profileRepository = FakeProfileRepository()
-    ProfileRepositoryProvider.repository = profileRepository
-    try {
-      repeat(2) {
-        composeTestRule.onNodeWithTag(C.Tag.open_profile).performClick()
-        waitForTag(C.Tag.profile_username)
-        composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
-        waitForTag(C.Tag.home_title)
-        composeTestRule.waitForIdle()
-      }
+    // No injected ViewModel: JDRNexusApp creates the real one for the Profile entry.
+    showApp(profileViewModel = null, profileRepository = profileRepository)
+    signIn()
 
-      // ProfileViewModel.loadProfile keeps an already loaded profile of the same user, so only a
-      // new ViewModel on the second visit fetches it again.
-      assertEquals(2, profileRepository.profileRequests.size)
-    } finally {
-      ProfileRepositoryProvider.repository = defaultProfileRepository
+    repeat(2) {
+      composeTestRule.onNodeWithTag(C.Tag.open_profile).performClick()
+      waitForTag(C.Tag.profile_username)
+      composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+      waitForTag(C.Tag.home_title)
+      composeTestRule.waitForIdle()
     }
+
+    // ProfileViewModel.loadProfile keeps an already loaded profile of the same user, so only a
+    // new ViewModel on the second visit fetches it again.
+    assertEquals(2, profileRepository.profileRequests.size)
   }
 
   @Test
