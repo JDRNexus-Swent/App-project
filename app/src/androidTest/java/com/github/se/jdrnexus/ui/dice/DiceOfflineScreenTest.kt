@@ -285,7 +285,7 @@ class DiceOfflineScreenTest {
     node(C.Tag.dice_offline_error_dismiss).performClick()
 
     node(C.Tag.dice_offline_error).assertDoesNotExist()
-    assertEquals(null, vm.uiState.value.errorMessage)
+    assertEquals(null, vm.uiState.value.syncError)
   }
 
   @Test

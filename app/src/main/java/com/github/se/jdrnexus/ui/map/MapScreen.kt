@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -410,9 +411,9 @@ internal fun UserLocationPin() {
  * Floating city search field, with a toggle revealing the game filters and the button opening the
  * Map help. Internal because the Map help draws it too ([mapHelpPages]).
  *
- * The search icon and the keyboard action always forward to [onSearch]: the ViewModel validates the
- * query and reports a blank one in its status. Filter edits go to [onFiltersChange], which applies
- * them at once.
+ * The search icon and the keyboard action hide the keyboard, so it does not cover the search
+ * status, then always forward to [onSearch]: the ViewModel validates the query and reports a blank
+ * one in its status. Filter edits go to [onFiltersChange], which applies them at once.
  *
  * @param filtersExpanded whether the filter controls are shown, from [MapUiState.filtersExpanded].
  * @param onToggleFilters shows or hides the filter controls.
@@ -431,6 +432,12 @@ internal fun MapSearchBar(
     modifier: Modifier = Modifier,
 ) {
   val colors = MaterialTheme.colorScheme
+  val keyboardController = LocalSoftwareKeyboardController.current
+  // Hides the keyboard so the search status in MapBottomOverlay is not covered by it.
+  val search = {
+    keyboardController?.hide()
+    onSearch()
+  }
 
   MapPanel(modifier = modifier) {
     Column(
@@ -445,7 +452,7 @@ internal fun MapSearchBar(
             label = { Text(stringResource(R.string.map_search_city_label)) },
             leadingIcon = {
               IconButton(
-                  onClick = onSearch,
+                  onClick = search,
                   modifier = Modifier.testTag(C.Tag.map_city_search_button),
               ) {
                 Icon(
@@ -461,7 +468,7 @@ internal fun MapSearchBar(
                     capitalization = KeyboardCapitalization.Sentences,
                     imeAction = ImeAction.Search,
                 ),
-            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+            keyboardActions = KeyboardActions(onSearch = { search() }),
             colors =
                 appFieldColors(
                     container = Color.Transparent,
