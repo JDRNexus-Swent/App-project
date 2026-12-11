@@ -98,9 +98,9 @@ internal constructor(
           importsInProgress += id
           try {
             copy(source, copy)
-            val durationMs = readDurationMs(copy)
-            writeLock.withLock { dao.insertAudioFile(AudioFileEntity(id, userId, durationMs)) }
-            ImportedAudio(AudioFile(id, copy.absolutePath, durationMs), picked.nameWithoutExtension)
+            val row = AudioFileEntity(id, userId, readDurationMs(copy))
+            writeLock.withLock { dao.insertAudioFile(row) }
+            ImportedAudio(row.toModel(), picked.nameWithoutExtension)
           } catch (e: Throwable) {
             // Also on cancellation: an import that does not finish leaves nothing behind.
             copy.delete()
