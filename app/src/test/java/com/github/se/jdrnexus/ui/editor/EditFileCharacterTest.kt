@@ -22,6 +22,7 @@ import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
+import com.github.se.jdrnexus.utils.fieldsWithoutSentenceCapitals
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -29,6 +30,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class EditFileCharacterTest {
@@ -172,7 +174,7 @@ class EditFileCharacterTest {
   fun systemBackWithChangesAsksFirstAndDiscardLeavesWithoutSaving() {
     var leaves = 0
     val repository = NavigationWorkspaceRepository(listOf(longCharacter))
-    val viewModel = showLoadedEditor(repository, onBack = { leaves++ })
+    val viewModel = showLoadedEditor(repository = repository, onBack = { leaves++ })
     // Edited through the view model: a focused text field would take the first Back to drop focus.
     composeTestRule.runOnIdle { viewModel.updateCharacterName(EDITED_NAME) }
 
@@ -193,7 +195,8 @@ class EditFileCharacterTest {
     val saveGate = CompletableDeferred<Unit>()
     val viewModel =
         showLoadedEditor(
-            NavigationWorkspaceRepository(listOf(longCharacter), updateFileGate = saveGate),
+            repository =
+                NavigationWorkspaceRepository(listOf(longCharacter), updateFileGate = saveGate),
             onBack = { leaves++ },
             onSaved = { saves++ },
         )
@@ -214,12 +217,38 @@ class EditFileCharacterTest {
     composeTestRule.runOnIdle { assertEquals(0, leaves) }
   }
 
-  /**
-   * Loads [longCharacter] from [repository] into a real [EditFileViewModel] and shows its editor.
-   */
+  @Test
+  // A tall window, so every field of the list is composed without scrolling.
+  @Config(qualifiers = "w411dp-h1600dp")
+  fun textFieldsAskTheKeyboardToCapitalizeSentences() {
+    val character =
+        longCharacter.copy(
+            content =
+                """{"version":1,"type":"character","character":{"name":"Ilyra Vane",""" +
+                    """"stats":[{"statID":"s1","name":"Strength","value":1}],""" +
+                    """"actions":[{"actionID":"a1","name":"Strike","description":"Hits"}],""" +
+                    """"hp":{"current":10,"max":10}}}"""
+        )
+    showLoadedEditor(character)
+
+    assertEquals(
+        emptyList<String>(),
+        composeTestRule.fieldsWithoutSentenceCapitals(
+            C.Tag.edit_character_name,
+            C.Tag.editCharacterStatName("s1"),
+            C.Tag.edit_character_new_stat_name,
+            C.Tag.editCharacterActionName("a1"),
+            C.Tag.editCharacterActionDescription("a1"),
+            C.Tag.edit_character_new_action_name,
+            C.Tag.edit_character_new_action_description,
+        ),
+    )
+  }
+
+  /** Loads [character] from [repository] into a real [EditFileViewModel] and shows its editor. */
   private fun showLoadedEditor(
-      repository: NavigationWorkspaceRepository =
-          NavigationWorkspaceRepository(listOf(longCharacter)),
+      character: JDRFile = longCharacter,
+      repository: NavigationWorkspaceRepository = NavigationWorkspaceRepository(listOf(character)),
       onBack: () -> Unit = {},
       onSaved: () -> Unit = {},
   ): EditFileViewModel {

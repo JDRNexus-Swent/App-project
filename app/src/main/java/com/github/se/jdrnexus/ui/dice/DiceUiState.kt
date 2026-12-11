@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.dice
 
@@ -13,13 +14,12 @@ import com.github.se.jdrnexus.model.dice.DiceType
  * @property currentResult The result of the last roll, or null if no roll has been made yet.
  * @property isRolling A boolean indicating if a roll animation/calculation is currently in
  *   progress. The UI should disable the "Roll" button when this is true.
- * @property errorMessage A user-friendly error message (e.g., if saving to the repository fails).
- *   Null if there are no errors.
+ * @property syncError Why the last group roll could not be synced. Null if there are no errors.
  */
 data class DiceUiState(
     val selectedDice: DiceType = DiceType.D20,
     val modifier: Int = 0,
     val currentResult: DiceRollResult? = null,
     val isRolling: Boolean = false,
-    val errorMessage: String? = null,
+    val syncError: DiceSyncError? = null,
 )

@@ -22,6 +22,7 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.fieldsWithoutSentenceCapitals
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -403,6 +404,17 @@ class GroupManagementScreenTest {
         .onNodeWithTag(C.Tag.group_management_description_field)
         .assertTextContains("Old")
     composeTestRule.onNodeWithText("3/500").assertIsDisplayed()
+  }
+
+  @Test
+  fun theDescriptionFieldAsksTheKeyboardToCapitalizeSentences() {
+    viewModel.uiState.value = managed.copy(descriptionDraft = "")
+    setContent()
+
+    assertEquals(
+        emptyList<String>(),
+        composeTestRule.fieldsWithoutSentenceCapitals(C.Tag.group_management_description_field),
+    )
   }
 
   @Test

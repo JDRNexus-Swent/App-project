@@ -1,3 +1,5 @@
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.github.se.jdrnexus.ui.profile
 
 // Co-authored-by: Codex <codex@openai.com>
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
@@ -57,11 +60,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.github.se.jdrnexus.R
-import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.profile.ProfileStats
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
@@ -175,7 +178,7 @@ private fun ProfileContent(
   Scaffold(
       containerColor = colors.background,
       contentColor = colors.onBackground,
-      topBar = { AppTopBar(title = "Profile", onBack = onBack) },
+      topBar = { AppTopBar(title = stringResource(R.string.profile_title), onBack = onBack) },
       bottomBar = { ScreenBottomBar(selectedTab, onTabSelected) },
   ) { padding ->
     Column(
@@ -201,8 +204,7 @@ private fun ProfileContent(
             ?.takeIf { isOnline }
             ?.let { error ->
               Text(
-                  if (error == NEEDS_CONNECTION) stringResource(R.string.connection_lost)
-                  else error,
+                  error.text(),
                   Modifier.testTag(C.Tag.profile_error),
                   color = colors.error,
               )
@@ -211,7 +213,7 @@ private fun ProfileContent(
                     onClick = onRetry,
                     modifier = Modifier.testTag(C.Tag.profile_retry),
                 ) {
-                  Text("Retry")
+                  Text(stringResource(R.string.common_retry))
                 }
               }
             }
@@ -228,13 +230,13 @@ private fun ProfileContent(
           ProfileEditor(state, isOnline, onUsernameChange, onBioChange, onCancel, onSave)
         } else {
           Text(
-              profile.username.ifBlank { NO_USERNAME },
+              profile.username.ifBlank { stringResource(R.string.profile_no_username) },
               Modifier.testTag(C.Tag.profile_username),
               style = MaterialTheme.typography.headlineMedium,
               textAlign = TextAlign.Center,
           )
           Text(
-              profile.bio.ifBlank { NO_DESCRIPTION },
+              profile.bio.ifBlank { stringResource(R.string.profile_no_description) },
               Modifier.testTag(C.Tag.profile_bio),
               color = colors.onSurfaceVariant,
               textAlign = TextAlign.Center,
@@ -250,7 +252,7 @@ private fun ProfileContent(
           ) {
             Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Edit profile")
+            Text(stringResource(R.string.profile_edit))
           }
           NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.profile_needs_connection)
         }
@@ -269,23 +271,24 @@ private fun ProfileEditor(
     onSave: () -> Unit,
 ) {
   ProfileTextField(
-      label = "Username",
-      hint = "Choose a username",
+      label = stringResource(R.string.auth_username_label),
+      hint = stringResource(R.string.profile_username_hint),
       tag = C.Tag.profile_username,
       value = state.usernameDraft,
       onValueChange = onUsernameChange,
       enabled = !state.isSaving,
-      error = state.usernameError,
+      error = state.usernameError?.text(),
   )
   ProfileTextField(
-      label = "Description",
-      hint = "Tell other players about yourself",
+      label = stringResource(R.string.profile_description_label),
+      hint = stringResource(R.string.profile_description_hint),
       tag = C.Tag.profile_bio,
       value = state.bioDraft,
       onValueChange = onBioChange,
       enabled = !state.isSaving,
-      error = state.bioError,
+      error = state.bioError?.text(),
       minLines = 3,
+      capitalization = KeyboardCapitalization.Sentences,
   )
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
     TextButton(
@@ -293,14 +296,14 @@ private fun ProfileEditor(
         modifier = Modifier.testTag(C.Tag.profile_cancel),
         enabled = !state.isSaving,
     ) {
-      Text("Cancel")
+      Text(stringResource(R.string.common_cancel))
     }
     Button(
         onClick = onSave,
         modifier = Modifier.testTag(C.Tag.profile_save),
         enabled = isOnline && state.canSave && !state.isSaving,
     ) {
-      Text("Save")
+      Text(stringResource(R.string.common_save))
     }
   }
   NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.profile_needs_connection)
@@ -316,6 +319,7 @@ private fun ProfileTextField(
     enabled: Boolean,
     error: String?,
     minLines: Int = 1,
+    capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
 ) {
   OutlinedTextField(
       value = value,
@@ -326,6 +330,7 @@ private fun ProfileTextField(
       placeholder = { Text(hint) },
       isError = error != null,
       supportingText = error?.let { message -> { Text(message) } },
+      keyboardOptions = KeyboardOptions(capitalization = capitalization),
       singleLine = minLines == 1,
       minLines = minLines,
   )
@@ -336,9 +341,9 @@ private fun ProfileStatistics(stats: ProfileStats) {
   val colors = MaterialTheme.colorScheme
   val counters =
       listOf(
-          "Campaigns created" to stats.campaignsCreated,
-          "Groups joined" to stats.groupsJoined,
-          "Files created" to stats.filesCreated,
+          stringResource(R.string.profile_stat_campaigns) to stats.campaignsCreated,
+          stringResource(R.string.profile_stat_groups) to stats.groupsJoined,
+          stringResource(R.string.profile_stat_files) to stats.filesCreated,
       )
   Row(
       Modifier.fillMaxWidth().height(IntrinsicSize.Min).testTag(C.Tag.profile_stats),
@@ -386,7 +391,7 @@ private fun ProfilePicture(
             .clickable(
                 enabled = enabled,
                 role = Role.Button,
-                onClickLabel = "Change profile picture",
+                onClickLabel = stringResource(R.string.profile_change_picture),
                 onClick = onPickPicture,
             )
       }
@@ -404,14 +409,14 @@ private fun ProfilePicture(
           else R.drawable.app_logo_light
       Image(
           painterResource(logo),
-          "Default profile picture",
+          stringResource(R.string.profile_default_picture),
           imageModifier,
           contentScale = ContentScale.Crop,
       )
     } else {
       AsyncImage(
           model = pictureUrl,
-          contentDescription = "Profile picture",
+          contentDescription = stringResource(R.string.profile_picture),
           modifier = imageModifier,
           placeholder = painterResource(R.drawable.profile_picture_loading),
           error = painterResource(R.drawable.profile_picture_error),
@@ -433,9 +438,6 @@ private fun ProfilePicture(
     }
   }
 }
-
-private const val NO_USERNAME = "No username"
-private const val NO_DESCRIPTION = "No description"
 
 // @Preview(name = "Light", showBackground = true)
 // @Preview(
@@ -502,3 +504,22 @@ private const val NO_DESCRIPTION = "No description"
 //
 //  override fun updateProfilePicture(image: Uri) = Unit
 // }
+
+@Composable
+internal fun ProfileError.text(): String =
+    when (this) {
+      ProfileError.USERNAME_REQUIRED -> stringResource(R.string.profile_error_username_required)
+      ProfileError.USERNAME_TOO_SHORT ->
+          stringResource(R.string.profile_error_username_too_short, USERNAME_MIN_LENGTH)
+      ProfileError.USERNAME_TOO_LONG ->
+          stringResource(R.string.profile_error_username_too_long, USERNAME_MAX_LENGTH)
+      ProfileError.BIO_TOO_LONG ->
+          stringResource(R.string.profile_error_bio_too_long, BIO_MAX_LENGTH)
+      ProfileError.ACCOUNT_CHANGED -> stringResource(R.string.profile_error_account_changed)
+      ProfileError.SIGNED_OUT -> stringResource(R.string.profile_error_signed_out)
+      ProfileError.LOAD_FAILED -> stringResource(R.string.profile_error_load_failed)
+      ProfileError.SAVE_FAILED -> stringResource(R.string.profile_error_save_failed)
+      ProfileError.PICTURE_FAILED -> stringResource(R.string.profile_error_picture_failed)
+      ProfileError.PROFILE_REQUIRED -> stringResource(R.string.profile_error_profile_required)
+      ProfileError.OFFLINE -> stringResource(R.string.connection_lost)
+    }

@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.dice
 
@@ -38,7 +39,7 @@ class DiceRepositoryFirestore(
       safeFirestoreRequest {
         // Retrieve the latest known state of the authenticated user
         val currentUser =
-            authRepository.authState.firstOrNull() ?: throw Exception("User is not authenticated")
+            authRepository.authState.firstOrNull() ?: throw DiceSignInRequiredException()
 
         val entity = rollResult.toEntity(currentUser)
 

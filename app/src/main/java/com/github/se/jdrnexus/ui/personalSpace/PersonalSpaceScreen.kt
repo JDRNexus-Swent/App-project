@@ -1,5 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.github.se.jdrnexus.ui.personalSpace
 
 import androidx.activity.compose.BackHandler
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
@@ -44,8 +47,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -123,7 +128,8 @@ fun PersonalSpaceScreen(
       snackbarHost = { SnackbarHost(snackbarHostState) },
       topBar = {
         AppTopBar(
-            title = uiState.folderPath.lastOrNull() ?: "Personal Space",
+            title =
+                uiState.folderPath.lastOrNull() ?: stringResource(R.string.personal_space_title),
             onBack = handleBack,
             trailingContent = {
               SortAndSearchActions(
@@ -151,7 +157,7 @@ fun PersonalSpaceScreen(
             ) {
               Icon(
                   imageVector = Icons.Filled.Add,
-                  contentDescription = "Add item",
+                  contentDescription = stringResource(R.string.personal_space_add_item),
                   tint = themeColors.onPrimary,
               )
             }
@@ -160,7 +166,7 @@ fun PersonalSpaceScreen(
                 onDismissRequest = personalSpaceViewModel::onAddMenuDismissed,
             ) {
               DropdownMenuItem(
-                  text = { Text("New folder") },
+                  text = { Text(stringResource(R.string.personal_space_new_folder)) },
                   onClick = personalSpaceViewModel::onNewFolderSelected,
               )
               DropdownMenuItem(
@@ -198,7 +204,10 @@ fun PersonalSpaceScreen(
         Spacer(modifier = Modifier.height(8.dp))
         if (uiState.folderPath.isNotEmpty()) {
           Text(
-              text = (listOf("My Space") + uiState.folderPath.dropLast(1)).joinToString(" / "),
+              text =
+                  (listOf(stringResource(R.string.personal_space_root_name)) +
+                          uiState.folderPath.dropLast(1))
+                      .joinToString(" / "),
               color = secondaryText,
               fontSize = 12.sp,
               maxLines = 1,
@@ -206,7 +215,9 @@ fun PersonalSpaceScreen(
           )
         }
         Text(
-            text = uiState.folderPath.lastOrNull() ?: "My Space",
+            text =
+                uiState.folderPath.lastOrNull()
+                    ?: stringResource(R.string.personal_space_root_name),
             color = primaryText,
             fontFamily = FontFamily.Serif,
             fontSize = 30.sp,
@@ -217,7 +228,12 @@ fun PersonalSpaceScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
           Text(
-              text = "${personalSpaceItems.size} items",
+              text =
+                  pluralStringResource(
+                      R.plurals.personal_space_item_count,
+                      personalSpaceItems.size,
+                      personalSpaceItems.size,
+                  ),
               color = secondaryText,
               fontSize = 12.sp,
               modifier = Modifier.weight(1f),
@@ -248,7 +264,7 @@ fun PersonalSpaceScreen(
         }
         LoadState.SignedOut -> {
           Text(
-              text = "Sign in to view your files.",
+              text = stringResource(R.string.personal_space_signed_out),
               color = secondaryText,
               modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
           )
@@ -263,7 +279,7 @@ fun PersonalSpaceScreen(
             TextButton(
                 onClick = { personalSpaceViewModel.fetchItems(uiState.currentFolderId) },
             ) {
-              Text("Retry")
+              Text(stringResource(R.string.common_retry))
             }
           }
         }
@@ -272,9 +288,9 @@ fun PersonalSpaceScreen(
               Text(
                   text =
                       if (uiState.currentFolderId.isEmpty()) {
-                        "Your personal space is empty."
+                        stringResource(R.string.personal_space_empty_root)
                       } else {
-                        "This folder is empty."
+                        stringResource(R.string.personal_space_empty_folder)
                       },
                   color = secondaryText,
                   modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
@@ -336,13 +352,15 @@ fun PersonalSpaceScreen(
   if (uiState.isNewFolderDialogOpen) {
     AlertDialog(
         onDismissRequest = personalSpaceViewModel::onNewFolderDialogDismissed,
-        title = { Text("New folder") },
+        title = { Text(stringResource(R.string.personal_space_new_folder)) },
         text = {
           Column {
             OutlinedTextField(
                 value = uiState.newFolderName,
                 onValueChange = personalSpaceViewModel::onNewFolderNameChanged,
-                label = { Text("Folder name") },
+                label = { Text(stringResource(R.string.personal_space_folder_name)) },
+                keyboardOptions =
+                    KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 singleLine = true,
             )
             if (uiState.newFolderError.isNotEmpty()) {
@@ -355,12 +373,12 @@ fun PersonalSpaceScreen(
               onClick = personalSpaceViewModel::createFolder,
               enabled = !uiState.isCreatingFolder,
           ) {
-            Text("Create")
+            Text(stringResource(R.string.common_create))
           }
         },
         dismissButton = {
           TextButton(onClick = personalSpaceViewModel::onNewFolderDialogDismissed) {
-            Text("Cancel")
+            Text(stringResource(R.string.common_cancel))
           }
         },
     )
