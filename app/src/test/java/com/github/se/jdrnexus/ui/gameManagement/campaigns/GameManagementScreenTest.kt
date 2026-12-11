@@ -253,7 +253,7 @@ class GameManagementScreenTest {
   fun loadingStateShowsProgressInsteadOfEmptyState() {
     setContent(uiState = GameManagementUiState(loadState = GroupLoadState.Loading))
 
-    composeTestRule.onNodeWithText("Loading your groups...").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Loading your groups…").assertIsDisplayed()
     composeTestRule.onAllNodesWithText("Your party awaits").assertCountEquals(0)
   }
 
@@ -488,7 +488,7 @@ class GameManagementScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.game_management_create_group_confirm).assertIsNotEnabled()
     composeTestRule.onNodeWithText("Cancel").assertIsNotEnabled()
-    composeTestRule.onNodeWithText("Creating your group. Please wait...").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Creating your group. Please wait…").assertIsDisplayed()
   }
 
   @Test
