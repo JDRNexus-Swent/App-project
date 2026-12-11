@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -39,7 +40,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.sheet.characterSheetSummary
@@ -400,9 +401,10 @@ fun EditItemDialog(
               value = name,
               onValueChange = onNameChange,
               label = { Text(stringResource(R.string.workspace_name), color = color().primary) },
+              keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
               singleLine = true,
               enabled = !isInProgress,
-              colors = workspaceFieldColors(),
+              colors = appFieldColors(),
               isError = errorMessage.isNotBlank(),
               supportingText = {
                 if (errorMessage.isNotBlank()) {
@@ -546,15 +548,6 @@ internal fun OperationButtonContent(
 internal fun color(): ColorScheme {
   return MaterialTheme.colorScheme
 }
-
-@Composable
-internal fun workspaceFieldColors(): TextFieldColors =
-    darkFieldColors(
-        container = color().surfaceContainerHighest,
-        border = color().outline,
-        textPrimary = color().onSecondary,
-        primary = color().primary,
-    )
 
 /**
  * The sort button shared by the Personal space and the Group workspace: it opens a menu of every

@@ -160,6 +160,9 @@ dependencies {
   implementation(libs.material)
   implementation(libs.androidx.media3.exoplayer)
   implementation(libs.androidx.lifecycle.runtime.ktx)
+  // Background jobs: the session reminders and their periodic sync.
+  implementation(libs.androidx.work.runtime)
+  testImplementation(libs.androidx.work.testing)
   implementation(platform(libs.compose.bom))
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
@@ -189,6 +192,7 @@ dependencies {
   implementation(libs.compose.preview)
   implementation(libs.coil.compose)
   implementation(libs.coil.network.okhttp)
+  implementation(libs.reorderable)
   debugImplementation(libs.compose.tooling)
   // UI Tests
   globalTestImplementation(libs.compose.test.junit)

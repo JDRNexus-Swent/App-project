@@ -57,6 +57,8 @@ class PlannedSessionRepositoryFirestoreTest {
   // Three groups run by the GM; the player is a member of the first one only.
   private val groupIds = List(3) { UUID.randomUUID().toString() }
   private val groupId = groupIds[0]
+  // A group the GM runs that their users document does not list at first.
+  private val lateGroupId = UUID.randomUUID().toString()
   private val sessionPath = "campaign_groups/$groupId/sessions/next"
   private val session =
       PlannedSession(
@@ -101,7 +103,7 @@ class PlannedSessionRepositoryFirestoreTest {
 
   @After
   fun tearDown() = runBlocking {
-    val sessions = groupIds.map { "campaign_groups/$it/sessions" }.toTypedArray()
+    val sessions = (groupIds + lateGroupId).map { "campaign_groups/$it/sessions" }.toTypedArray()
     FirebaseEmulatorTestUtils.tearDown(gm, *sessions, "map_sessions", "campaign_groups", "users")
   }
 
@@ -331,6 +333,34 @@ class PlannedSessionRepositoryFirestoreTest {
     assertEquals(Result.success(Unit), repository.saveNextSession(session.copy(freeSeats = 1)))
     observed.awaitLast(listOf(named.copy(freeSeats = 1)))
     observed.job.cancel()
+  }
+
+  @Test
+  fun aRefusedGroupIsWatchedAgainOnceTheUserCanReadIt() = runBlocking {
+    // As a group just created on the phone: it exists, but the server does not list it in the
+    // user's groupIds yet, so the rules refuse its read.
+    FirebaseEmulatorTestUtils.writeGroupBypassingRules(gm, lateGroupId, GM_ID, listOf(GM_ID))
+    FirebaseEmulatorTestUtils.writeBypassingRules(
+        gm,
+        "campaign_groups/$lateGroupId/sessions/next",
+        storedFields,
+    )
+    val observed = Observed(this, repository.observeNextSessions(listOf(lateGroupId)))
+    // Cancelled even when an assertion fails, so runBlocking does not wait for the listener.
+    try {
+      observed.awaitLast(emptyList())
+
+      FirebaseEmulatorTestUtils.writeUserGroupIdsBypassingRules(
+          gm,
+          GM_ID,
+          *groupIds.toTypedArray(),
+          lateGroupId,
+      )
+
+      observed.awaitLast(listOf(named.copy(groupId = lateGroupId)))
+    } finally {
+      observed.job.cancel()
+    }
   }
 
   @Test

@@ -43,7 +43,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -68,24 +67,25 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.MapJoinError
-import com.github.se.jdrnexus.model.help.HelpSeenRepositorySharedPreferences
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DialogFrame
 import com.github.se.jdrnexus.ui.components.GameDetailsDialog
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.OfflineBanner
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
+import com.github.se.jdrnexus.ui.components.appFieldColors
 import com.github.se.jdrnexus.ui.help.HelpSheet
 import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
@@ -121,23 +121,16 @@ private val LOCATION_PERMISSIONS =
  * needs an Activity result launcher, which a ViewModel cannot hold; its outcome is reported to
  * [MapVM.onLocationPermissionResult].
  *
+ * @param helpViewModel decides when the Map help sheet is shown: by itself on the account's first
+ *   visit, then when the search panel's help button is tapped.
  * @param onTabSelected receives the label of the bottom-bar tab the user pressed.
- * @param helpViewModel decides when the Map help sheet is shown: by itself on the first visit on
- *   this device, then when the search panel's help button is tapped.
  */
 @Composable
 fun MapScreen(
     mapVM: MapVM,
+    helpViewModel: HelpViewModel,
     modifier: Modifier = Modifier,
     onTabSelected: (String) -> Unit = {},
-    helpViewModel: HelpViewModel =
-        viewModel(
-            factory =
-                HelpViewModel.factory(
-                    topic = MAP_HELP_TOPIC,
-                    repository = HelpSeenRepositorySharedPreferences(LocalContext.current),
-                )
-        ),
 ) {
   val uiState by mapVM.uiState.collectAsState()
   val isOnline by mapVM.isOnline.collectAsState()
@@ -418,9 +411,9 @@ internal fun UserLocationPin() {
  * Floating city search field, with a toggle revealing the game filters and the button opening the
  * Map help. Internal because the Map help draws it too ([mapHelpPages]).
  *
- * The search icon and the keyboard action always forward to [onSearch]: the ViewModel validates the
- * query and reports a blank one in its status. Filter edits go to [onFiltersChange], which applies
- * them at once.
+ * The search icon and the keyboard action hide the keyboard, so it does not cover the search
+ * status, then always forward to [onSearch]: the ViewModel validates the query and reports a blank
+ * one in its status. Filter edits go to [onFiltersChange], which applies them at once.
  *
  * @param filtersExpanded whether the filter controls are shown, from [MapUiState.filtersExpanded].
  * @param onToggleFilters shows or hides the filter controls.
@@ -439,6 +432,12 @@ internal fun MapSearchBar(
     modifier: Modifier = Modifier,
 ) {
   val colors = MaterialTheme.colorScheme
+  val keyboardController = LocalSoftwareKeyboardController.current
+  // Hides the keyboard so the search status in MapBottomOverlay is not covered by it.
+  val search = {
+    keyboardController?.hide()
+    onSearch()
+  }
 
   MapPanel(modifier = modifier) {
     Column(
@@ -453,7 +452,7 @@ internal fun MapSearchBar(
             label = { Text(stringResource(R.string.map_search_city_label)) },
             leadingIcon = {
               IconButton(
-                  onClick = onSearch,
+                  onClick = search,
                   modifier = Modifier.testTag(C.Tag.map_city_search_button),
               ) {
                 Icon(
@@ -464,17 +463,19 @@ internal fun MapSearchBar(
               }
             },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+            keyboardOptions =
+                KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Search,
+                ),
+            keyboardActions = KeyboardActions(onSearch = { search() }),
             colors =
-                OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = colors.onSurface,
-                    unfocusedTextColor = colors.onSurface,
-                    focusedLabelColor = colors.onSurfaceVariant,
-                    unfocusedLabelColor = colors.onSurfaceVariant,
-                    cursorColor = colors.primary,
-                    focusedBorderColor = Color.Transparent,
-                    unfocusedBorderColor = Color.Transparent,
+                appFieldColors(
+                    container = Color.Transparent,
+                    border = Color.Transparent,
+                    text = colors.onSurface,
+                    cursor = colors.primary,
+                    label = colors.onSurfaceVariant,
                 ),
         )
         VerticalDivider(modifier = Modifier.height(32.dp), color = colors.outline)

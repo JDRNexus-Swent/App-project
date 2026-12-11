@@ -4,6 +4,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus
 
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -22,7 +23,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,10 +35,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -47,19 +53,21 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.work.WorkManager
 import com.github.se.jdrnexus.model.authentication.AuthRepository
-import com.github.se.jdrnexus.model.authentication.AuthRepositoryFirebase
+import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepositoryProvider
 import com.github.se.jdrnexus.model.dice.DiceLogic
 import com.github.se.jdrnexus.model.dice.DiceRepository
-import com.github.se.jdrnexus.model.dice.DiceRepositoryFirestore
+import com.github.se.jdrnexus.model.dice.DiceRepositoryProvider
 import com.github.se.jdrnexus.model.game.GameSessionRepository
-import com.github.se.jdrnexus.model.game.GameSessionRepositoryFirestore
+import com.github.se.jdrnexus.model.game.GameSessionRepositoryProvider
 import com.github.se.jdrnexus.model.group.GroupRepository
-import com.github.se.jdrnexus.model.group.GroupRepositoryFirestore
+import com.github.se.jdrnexus.model.group.GroupRepositoryProvider
 import com.github.se.jdrnexus.model.group.RecentGroupsRepository
-import com.github.se.jdrnexus.model.group.RecentGroupsRepositorySharedPreferences
+import com.github.se.jdrnexus.model.group.RecentGroupsRepositoryProvider
+import com.github.se.jdrnexus.model.help.HelpSeenRepositoryProvider
 import com.github.se.jdrnexus.model.image.ImageRepository
 import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
@@ -69,6 +77,9 @@ import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepositoryProvider
 import com.github.se.jdrnexus.model.profile.ProfileRepository
 import com.github.se.jdrnexus.model.profile.ProfileRepositoryProvider
+import com.github.se.jdrnexus.model.sessionReminder.SessionReminderNotifications
+import com.github.se.jdrnexus.model.sessionReminder.SessionReminderSyncProvider
+import com.github.se.jdrnexus.model.sessionReminder.SessionReminderSyncWorker
 import com.github.se.jdrnexus.model.soundboard.Media3SoundboardPlayer
 import com.github.se.jdrnexus.model.soundboard.SoundboardRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.DocumentType
@@ -91,6 +102,7 @@ import com.github.se.jdrnexus.ui.game.gm.GameScreenGM
 import com.github.se.jdrnexus.ui.game.gm.GameViewModelGMViewModel
 import com.github.se.jdrnexus.ui.game.player.GamePlayerViewModel
 import com.github.se.jdrnexus.ui.game.player.GameScreenPlayer
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.CAMPAIGNS_HELP_TOPIC
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementScreen
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GroupRole
@@ -100,6 +112,7 @@ import com.github.se.jdrnexus.ui.gameManagement.sessions.PlanSessionScreen
 import com.github.se.jdrnexus.ui.gameManagement.sessions.PlanSessionViewModel
 import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceScreen
 import com.github.se.jdrnexus.ui.groupWorkspace.GroupWorkspaceViewModel
+import com.github.se.jdrnexus.ui.help.HelpViewModel
 import com.github.se.jdrnexus.ui.home.HomeScreen
 import com.github.se.jdrnexus.ui.home.NearYouSection
 import com.github.se.jdrnexus.ui.home.NearYouViewModel
@@ -108,6 +121,7 @@ import com.github.se.jdrnexus.ui.home.UpcomingSessionsSection
 import com.github.se.jdrnexus.ui.home.toUpcomingSessionsState
 import com.github.se.jdrnexus.ui.image.ImageViewerScreen
 import com.github.se.jdrnexus.ui.image.ImageViewerViewModel
+import com.github.se.jdrnexus.ui.map.MAP_HELP_TOPIC
 import com.github.se.jdrnexus.ui.map.MapScreen
 import com.github.se.jdrnexus.ui.map.MapViewModel
 import com.github.se.jdrnexus.ui.notification.NotificationDestination
@@ -132,13 +146,20 @@ import com.github.se.jdrnexus.ui.soundboard.SoundboardScreen
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModel
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModelInterface
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
-import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+  /** The group a tapped session reminder asked to open, until the app has opened it. */
+  private var groupToOpen by mutableStateOf<String?>(null)
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    // Not after a rotation: the group was already opened.
+    if (savedInstanceState == null) groupToOpen = intent.groupToOpen()
+    keepSessionRemindersInSync()
     enableEdgeToEdge()
     setContent {
       SampleAppTheme {
@@ -146,12 +167,36 @@ class MainActivity : ComponentActivity() {
             modifier = Modifier.fillMaxSize().semantics { testTag = C.Tag.main_screen_container },
             color = MaterialTheme.colorScheme.background,
         ) {
-          JDRNexusApp()
+          JDRNexusApp(groupToOpen = groupToOpen, onGroupOpened = { groupToOpen = null })
         }
       }
     }
   }
+
+  /**
+   * Keeps the session reminders in sync: live while the app is in the foreground, and every 6 hours
+   * in the background, so a change made while the app was closed isn't missed.
+   */
+  private fun keepSessionRemindersInSync() {
+    SessionReminderSyncWorker.schedule(WorkManager.getInstance(this))
+    val sync = SessionReminderSyncProvider.create(applicationContext)
+    lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { sync.run() } }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    groupToOpen = intent.groupToOpen()
+  }
 }
+
+/**
+ * The group a tapped session reminder asks to open, or null. After a cold start from a reminder,
+ * its intent stays the task's base intent: reopening the app from Recents replays it with
+ * FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY, which must open Home, not the group again.
+ */
+internal fun Intent.groupToOpen(): String? =
+    if (flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) null
+    else getStringExtra(SessionReminderNotifications.EXTRA_GROUP_ID)
 
 enum class AllRoutes {
   SignIn,
@@ -290,6 +335,9 @@ internal fun launchRouteFor(session: SessionState): AllRoutes? =
  *
  * Without a [startDestination], the app opens Home for a user still signed in from a previous
  * launch and SignIn otherwise, showing a loading indicator until the session is known.
+ *
+ * @param groupToOpen The group a tapped session reminder asked to open, or null.
+ * @param onGroupOpened Called once [groupToOpen] was handled, opened or dropped.
  */
 @Composable
 fun JDRNexusApp(
@@ -314,24 +362,15 @@ fun JDRNexusApp(
     plannedSessionRepository: PlannedSessionRepository? = null,
     imageRepository: ImageRepository? = null,
     recentGroupsRepository: RecentGroupsRepository? = null,
+    groupToOpen: String? = null,
+    onGroupOpened: () -> Unit = {},
 ) {
   val activeAuthViewModel = authViewModel ?: viewModel(factory = AuthViewModel.Factory)
-  val activeAuthRepository = authRepository ?: AuthRepositoryFirebase()
-  val activeGroupRepository =
-      groupRepository ?: GroupRepositoryFirestore(FirebaseFirestore.getInstance())
+  val activeAuthRepository = authRepository ?: AuthRepositoryProvider.repository
+  val activeGroupRepository = groupRepository ?: GroupRepositoryProvider.repository
   val activeWorkspaceRepository = workspaceRepository ?: WorkspaceRepositoryProvider.repository
   val activePlannedSessionRepository =
       plannedSessionRepository ?: PlannedSessionRepositoryProvider.repository
-  fun campaignSessionRepository(): GameSessionRepository {
-    gameSessionRepository?.let {
-      return it
-    }
-    val firestore = FirebaseFirestore.getInstance()
-    return GameSessionRepositoryFirestore(
-        firestore,
-        DiceRepositoryFirestore(firestore, activeAuthRepository),
-    )
-  }
 
   val context = LocalContext.current
   val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -343,8 +382,7 @@ fun JDRNexusApp(
       connectivityRepository
           ?: remember(context) { ConnectivityRepositoryProvider.repository(context) }
   val activeRecentGroupsRepository =
-      recentGroupsRepository
-          ?: remember(context) { RecentGroupsRepositorySharedPreferences(context) }
+      recentGroupsRepository ?: RecentGroupsRepositoryProvider.repository
   // Factory of the GameManagementViewModel that Home and Campaigns each create when no
   // gameManagementViewModel is injected.
   val gameManagementViewModelFactory = viewModelFactory {
@@ -475,12 +513,28 @@ fun JDRNexusApp(
   // the Log out button included. Keyed on the route too, so the end is
   // handled once the NavHost has a destination, however late this effect starts.
   val sessionEnded by activeAuthViewModel.sessionEnded.collectAsStateWithLifecycle()
-  val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+  val currentEntry = navController.currentBackStackEntryAsState().value
+  val currentRoute = currentEntry?.destination?.route
   LaunchedEffect(sessionEnded, currentRoute) {
     if (sessionEnded && currentRoute != null) {
       navController.showSignInAfterSessionEnded(currentRoute)
       activeAuthViewModel.onSessionEndHandled()
     }
+  }
+
+  // A tapped session reminder opens its group once the NavHost has a screen. Signed out (SignIn or
+  // SignUp shown), the request is dropped: the group is only readable by a signed-in member.
+  // NavigationHelper ignores a navigation until the current screen is RESUMED (done appearing, app
+  // in front), so the request waits for that instead of being cleared unopened.
+  LaunchedEffect(groupToOpen, currentEntry) {
+    val groupId = groupToOpen ?: return@LaunchedEffect
+    val entry = currentEntry ?: return@LaunchedEffect
+    val route = entry.destination.route
+    if (route != AllRoutes.SignIn.name && route != AllRoutes.SignUp.name) {
+      entry.lifecycle.currentStateFlow.first { it == Lifecycle.State.RESUMED }
+      navigation.navigate(GroupWorkspaceRoute.createRoute(groupId)) { launchSingleTop = true }
+    }
+    onGroupOpened()
   }
 
   CompositionLocalProvider(LocalIsOnline provides isOnline) {
@@ -674,12 +728,7 @@ fun JDRNexusApp(
                   factory =
                       DiceViewModelFactory(
                           diceLogic = DiceLogic(),
-                          diceRepository =
-                              diceRepository
-                                  ?: DiceRepositoryFirestore(
-                                      FirebaseFirestore.getInstance(),
-                                      activeAuthRepository,
-                                  ),
+                          diceRepository = diceRepository ?: DiceRepositoryProvider.repository,
                           groupId = groupId,
                           connectivityRepository = activeConnectivityRepository,
                           initialModifier = initialModifier,
@@ -717,6 +766,7 @@ fun JDRNexusApp(
 
           GameManagementScreen(
               gameManagementViewModel = activeGameManagementViewModel,
+              helpViewModel = helpViewModel(CAMPAIGNS_HELP_TOPIC, authRepository),
               focusGroupId = backStackEntry.arguments?.getString(CampaignsRoute.groupIdArgument),
               profilePictureUrl = rememberProfilePictureUrl(activeProfilePictureViewModel),
               onEnterWorkspace = { groupId ->
@@ -809,7 +859,8 @@ fun JDRNexusApp(
                       viewModelFactory {
                         initializer {
                           GameViewModelGMViewModel(
-                              sessionRepository = campaignSessionRepository(),
+                              sessionRepository =
+                                  gameSessionRepository ?: GameSessionRepositoryProvider.repository,
                               workspaceRepository = activeWorkspaceRepository,
                               groupRepository = activeGroupRepository,
                               groupId = groupId,
@@ -850,7 +901,8 @@ fun JDRNexusApp(
                               workspaceRepository = activeWorkspaceRepository,
                               groupRepository = activeGroupRepository,
                               authRepository = activeAuthRepository,
-                              sessionRepository = campaignSessionRepository(),
+                              sessionRepository =
+                                  gameSessionRepository ?: GameSessionRepositoryProvider.repository,
                           )
                         }
                       }
@@ -883,7 +935,6 @@ fun JDRNexusApp(
               gwViewModel = groupWorkspaceViewModel,
               groupId = groupId,
               groupName = uiState.groupName,
-              personalItems = uiState.personalFiles,
               onBack = { navController.popBackStack() },
               onItemClicked = { file, _ -> openDocument(file, groupId) },
               onFileCreated = { file -> openDocument(file, groupId) },
@@ -973,6 +1024,7 @@ fun JDRNexusApp(
                               connectivityRepository = activeConnectivityRepository,
                           )
                   ),
+              helpViewModel = helpViewModel(MAP_HELP_TOPIC, authRepository),
               onTabSelected = navigation::navigateToTab,
           )
         }
@@ -1129,6 +1181,20 @@ private fun NavHostController.showSignInAfterSessionEnded(route: String) {
     popUpTo(graph.id) { inclusive = true }
     launchSingleTop = true
   }
+}
+
+/**
+ * Returns the ViewModel of the help [topic] for the calling screen, owned by that screen's back
+ * stack entry. An injected [authRepository] also supplies the account for help preferences.
+ */
+@Composable
+private fun helpViewModel(topic: String, authRepository: AuthRepository?): HelpViewModel {
+  val repository =
+      remember(authRepository) {
+        authRepository?.let(HelpSeenRepositoryProvider::forAuthRepository)
+            ?: HelpSeenRepositoryProvider.repository
+      }
+  return viewModel(factory = HelpViewModel.factory(topic, repository))
 }
 
 @Preview(showBackground = true)

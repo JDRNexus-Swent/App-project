@@ -9,6 +9,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -16,7 +19,8 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -25,10 +29,13 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
@@ -48,9 +55,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class GameScreenPlayerTest {
@@ -79,6 +88,19 @@ class GameScreenPlayerTest {
   }
 
   @Test
+  fun headerShowsCampaignNameWhenItBecomesAvailable() {
+    val initial = initialGameState()
+    val viewModel = FakeGamePlayerViewModel(initial)
+    setContent(viewModel)
+    val title = composeTestRule.onNodeWithTag(C.Tag.game_player_title)
+    title.assertIsDisplayed().assertTextEquals("Game session")
+
+    composeTestRule.runOnIdle { viewModel.setState(initial.copy(groupName = "The Sunken Crown")) }
+
+    title.assertIsDisplayed().assertTextEquals("The Sunken Crown")
+  }
+
+  @Test
   fun rendersDynamicCharacterDataAndRoutesDiceWorkspaceAndTabs() {
     val viewModel = FakeGamePlayerViewModel()
     var diceModifier: Int? = null
@@ -92,18 +114,27 @@ class GameScreenPlayerTest {
     )
 
     composeTestRule.onNodeWithText("Ilyra Vane").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Agility").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Value: 13.0").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Quickstep").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithText("Move with sudden speed.").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Take damage (−)").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Heal (+)").assertIsDisplayed()
-
     composeTestRule
-        .onNodeWithTag(C.Tag.gamePlayerStatRoll("stat-agility"))
-        .performScrollTo()
+        .onNodeWithTag(C.Tag.game_player_hp_decrease)
+        .assertIsDisplayed()
+        .assertTextEquals("− Take damage")
+    composeTestRule
+        .onNodeWithTag(C.Tag.game_player_hp_increase)
+        .assertIsDisplayed()
+        .assertTextEquals("+ Heal")
+    val roll = scrollToPlayerItem(C.Tag.gamePlayerStatRoll("stat-agility"))
+    composeTestRule.onNodeWithText("Agility").assertIsDisplayed()
+    composeTestRule.onNodeWithText("13.0").assertIsDisplayed()
+    roll.performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.game_player_list).performScrollToNode(hasText("Quickstep"))
+    composeTestRule.onNodeWithText("Quickstep").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Move with sudden speed.").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.game_player_workspace)
+        .assertIsDisplayed()
+        .assertTextEquals("Workspace")
         .performClick()
-    composeTestRule.onNodeWithTag(C.Tag.game_player_workspace).performClick()
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
 
     composeTestRule.waitForIdle()
@@ -112,6 +143,42 @@ class GameScreenPlayerTest {
     assertEquals("Files", selectedTab)
     assertEquals(listOf("group-1"), viewModel.loadedGroups)
     assertEquals(0, viewModel.saveCalls)
+  }
+
+  @Test
+  @Config(qualifiers = "w400dp-h900dp-port-xhdpi")
+  fun portraitFitsThreeStatRollsAcrossTheSameRow() {
+    val (first, second, third) = showThreeStatRollsAndReadTheirBounds()
+
+    assertEquals(first.top, second.top)
+    assertEquals(first.top, third.top)
+    assertTrue("Adjacent roll buttons should have separate hit targets", first.right <= second.left)
+    assertTrue("Adjacent roll buttons should have separate hit targets", second.right <= third.left)
+  }
+
+  @Test
+  @Config(qualifiers = "w320dp-h900dp-port-xhdpi")
+  fun narrowPortraitWrapsTheThirdStatRollBelowTheFirstTwo() {
+    val (first, second, third) = showThreeStatRollsAndReadTheirBounds()
+
+    assertEquals(first.top, second.top)
+    assertTrue("The third roll button should wrap to the next row", first.bottom <= third.top)
+  }
+
+  @Test
+  @Config(qualifiers = "land")
+  fun landscapeKeepsNavigationVisibleWhileTheSheetScrollsToSave() {
+    val viewModel = FakeGamePlayerViewModel(stateWithStats(STAT_MODIFIERS.map { it.first }))
+    setContent(viewModel)
+
+    scrollToPlayerItem(C.Tag.game_player_save).assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag(C.Tag.game_player_back).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.game_player_workspace).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.bottomTab("campaigns"))
+        .assertIsDisplayed()
+        .assertIsSelected()
   }
 
   @Test
@@ -163,18 +230,38 @@ class GameScreenPlayerTest {
   }
 
   @Test
+  fun healthBarFollowsCommittedHpAndIgnoresInvalidInput() {
+    val viewModel = FakeGamePlayerViewModel()
+    setContent(viewModel)
+    val healthBar = composeTestRule.onNodeWithTag(C.Tag.game_player_hp_progress)
+    healthBar.assert(hasProgressBarRangeInfo(ProgressBarRangeInfo(0.75f, 0f..1f)))
+
+    composeTestRule.onNodeWithTag(C.Tag.game_player_hp_decrease).performClick()
+
+    val damagedHealth = hasProgressBarRangeInfo(ProgressBarRangeInfo(17f / 24f, 0f..1f))
+    healthBar.assert(damagedHealth)
+
+    val hpInput = composeTestRule.onNodeWithTag(C.Tag.game_player_current_hp)
+    hpInput.performTextClearance()
+    hpInput.performTextInput("25")
+
+    healthBar.assert(damagedHealth)
+  }
+
+  @Test
+  fun healthBarShowsEmptyWhenMaximumHpIsZero() {
+    setContent(FakeGamePlayerViewModel(stateWithHp(current = 0, max = 0)))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.game_player_hp_progress)
+        .assert(hasProgressBarRangeInfo(ProgressBarRangeInfo(0f, 0f..1f)))
+    composeTestRule.onNodeWithTag(C.Tag.game_player_hp_decrease).assertIsNotEnabled()
+    composeTestRule.onNodeWithTag(C.Tag.game_player_hp_increase).assertIsNotEnabled()
+  }
+
+  @Test
   fun hpMinimumDisablesDamageAndDisplaysValidationErrorOnce() {
-    val initial = initialGameState()
-    val character = requireNotNull(initial.character)
-    val state =
-        initial.copy(
-            character =
-                character.copy(
-                    character =
-                        character.character.copy(hp = CharacterHealthPoints(current = 0, max = 24))
-                ),
-            hpError = "HP must be between 0 and 24.",
-        )
+    val state = stateWithHp(current = 0, max = 24).copy(hpError = "HP must be between 0 and 24.")
     setContent(FakeGamePlayerViewModel(state))
 
     composeTestRule.onNodeWithTag(C.Tag.game_player_hp_decrease).assertIsNotEnabled()
@@ -240,22 +327,26 @@ class GameScreenPlayerTest {
 
   @Test
   fun maximumHpDisablesHealingWithoutOverflow() {
-    val initial = initialGameState()
-    val character = requireNotNull(initial.character)
-    val state =
-        initial.copy(
-            character =
-                character.copy(
-                    character =
-                        character.character.copy(
-                            hp = CharacterHealthPoints(current = Int.MAX_VALUE, max = Int.MAX_VALUE)
-                        )
-                )
-        )
-    setContent(FakeGamePlayerViewModel(state))
+    setContent(FakeGamePlayerViewModel(stateWithHp(current = Int.MAX_VALUE, max = Int.MAX_VALUE)))
 
     composeTestRule.onNodeWithTag(C.Tag.game_player_hp_increase).assertIsNotEnabled()
-    composeTestRule.onNodeWithText("Max HP: ${Int.MAX_VALUE}").assertIsDisplayed()
+    composeTestRule.onNodeWithText("/ ${Int.MAX_VALUE} HP").assertIsDisplayed()
+  }
+
+  @Test
+  @Config(qualifiers = "w320dp-h900dp-port-xhdpi")
+  fun largeMaximumHpLeavesRoomToEditCurrentHpAtLargeFontScale() {
+    val viewModel = FakeGamePlayerViewModel(stateWithHp(current = INITIAL_HP, max = Int.MAX_VALUE))
+    setContent(viewModel, fontScale = 2f)
+    val hpInput = scrollToPlayerItem(C.Tag.game_player_current_hp)
+
+    hpInput.performTextClearance()
+    hpInput.performTextInput("42")
+
+    val editorWidth = hpInput.assertIsDisplayed().getUnclippedBoundsInRoot().width
+    assertTrue("The HP editor should have room for its enlarged label", editorWidth >= 144.dp)
+    hpInput.assert(hasText("42"))
+    assertEquals(listOf(42), viewModel.hpUpdates)
   }
 
   @Test
@@ -264,43 +355,38 @@ class GameScreenPlayerTest {
     setContent(viewModel)
 
     composeTestRule.onNodeWithTag(C.Tag.game_player_hp_decrease).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.game_player_save).performScrollTo().performClick()
+    scrollToPlayerItem(C.Tag.game_player_save).performClick()
     assertEquals(1, viewModel.saveCalls)
 
-    composeTestRule.onNodeWithText("Saving changes…").performScrollTo().assertIsDisplayed()
+    scrollToPlayerItem(C.Tag.game_player_saving).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Saving changes…").assertIsDisplayed()
     composeTestRule.onAllNodesWithTag(C.Tag.game_player_save).assertCountEquals(0)
 
     viewModel.setState(viewModel.uiState.value.copy(isSaving = false, error = "Save failed."))
-    composeTestRule.onNodeWithText("Save failed.").performScrollTo().assertIsDisplayed()
+    scrollToPlayerItem(C.Tag.game_player_error).assertIsDisplayed().assertTextEquals("Save failed.")
     assertEquals(17, viewModel.selectedCharacter().character.hp.current)
 
-    composeTestRule.onNodeWithTag(C.Tag.game_player_save).performScrollTo().performClick()
+    scrollToPlayerItem(C.Tag.game_player_save).performClick()
     assertEquals(2, viewModel.saveCalls)
     composeTestRule.waitForIdle()
     viewModel.completeSave()
-    composeTestRule
-        .onNodeWithTag(C.Tag.game_player_save_success)
-        .performScrollTo()
-        .assertIsDisplayed()
+    scrollToPlayerItem(C.Tag.game_player_save_success).assertIsDisplayed()
   }
 
   @Test
   fun newHpEditClearsSaveConfirmation() {
-    val viewModel = FakeGamePlayerViewModel()
+    val viewModel = FakeGamePlayerViewModel(initialGameState().copy(activityFeed = emptyList()))
     setContent(viewModel)
-    val damage = composeTestRule.onNodeWithTag(C.Tag.game_player_hp_decrease)
-    damage.performClick()
-    composeTestRule.onNodeWithTag(C.Tag.game_player_save).performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(C.Tag.game_player_hp_decrease).performClick()
+    scrollToPlayerItem(C.Tag.game_player_save).performClick()
     composeTestRule.waitForIdle()
     viewModel.completeSave()
-    composeTestRule
-        .onNodeWithTag(C.Tag.game_player_save_success)
-        .performScrollTo()
-        .assertIsDisplayed()
+    scrollToPlayerItem(C.Tag.game_player_save_success).assertIsDisplayed()
 
-    damage.performScrollTo().performClick()
+    scrollToPlayerItem(C.Tag.game_player_hp_decrease).performClick()
 
-    composeTestRule.onNodeWithTag(C.Tag.game_player_save).performScrollTo()
+    scrollToPlayerItem(C.Tag.game_activity_empty).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.game_player_save).assertIsDisplayed()
     composeTestRule.onAllNodesWithTag(C.Tag.game_player_save_success).assertCountEquals(0)
   }
 
@@ -395,10 +481,7 @@ class GameScreenPlayerTest {
     )
     composeTestRule.onNodeWithTag(C.Tag.game_player_hp_decrease).performClick()
 
-    composeTestRule
-        .onNodeWithTag(C.Tag.gamePlayerStatRoll("stat-agility"))
-        .performScrollTo()
-        .performClick()
+    scrollToPlayerItem(C.Tag.gamePlayerStatRoll("stat-agility")).performClick()
     composeTestRule.waitForIdle()
     assertEquals(emptyList<Pair<Int, Int>>(), openedDice)
     composeTestRule.runOnIdle { screenInstance.value++ }
@@ -417,10 +500,7 @@ class GameScreenPlayerTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
 
     STAT_MODIFIERS.forEach { (stat, modifier) ->
-      val rollButton = hasTestTag(C.Tag.gamePlayerStatRoll(stat.statID))
-      composeTestRule.onNode(hasScrollAction()).performScrollToNode(rollButton)
-      composeTestRule
-          .onNode(rollButton)
+      scrollToPlayerItem(C.Tag.gamePlayerStatRoll(stat.statID))
           .assertTextEquals(context.getString(R.string.game_player_roll, formatModifier(modifier)))
           .performClick()
       composeTestRule.waitForIdle()
@@ -499,9 +579,7 @@ class GameScreenPlayerTest {
     setContent(FakeGamePlayerViewModel(initialGameState().copy(activityFeed = feed)))
 
     composeTestRule.onNodeWithText("Ilyra Vane").assertIsDisplayed()
-    composeTestRule
-        .onNode(hasScrollAction())
-        .performScrollToNode(hasTestTag(C.Tag.gameActivity("roll")))
+    scrollToPlayerItem(C.Tag.gameActivity("roll"))
     composeTestRule.onNodeWithText("Mira · Rolled D20 with modifier 3 (17)").assertIsDisplayed()
   }
 
@@ -512,12 +590,7 @@ class GameScreenPlayerTest {
     setContent(viewModel)
 
     composeTestRule.onNodeWithTag(C.Tag.game_player_hp_decrease).performClick()
-    composeTestRule
-        .onNode(hasScrollAction())
-        .performScrollToNode(hasTestTag(C.Tag.game_activity_error))
-
-    composeTestRule
-        .onNodeWithTag(C.Tag.game_activity_error)
+    scrollToPlayerItem(C.Tag.game_activity_error)
         .assertTextEquals(context.getString(R.string.game_activity_error))
     assertEquals(listOf(INITIAL_HP - 1), viewModel.hpUpdates)
   }
@@ -557,6 +630,25 @@ class GameScreenPlayerTest {
         .assertTextEquals("Save failed.")
   }
 
+  /** Scrolls the player sheet to a tagged node, including items outside the composed viewport. */
+  private fun scrollToPlayerItem(tag: String): SemanticsNodeInteraction {
+    composeTestRule.onNodeWithTag(C.Tag.game_player_list).performScrollToNode(hasTestTag(tag))
+    return composeTestRule.onNodeWithTag(tag)
+  }
+
+  /** Shows a character with three stats and returns the bounds of their roll buttons, in order. */
+  private fun showThreeStatRollsAndReadTheirBounds(): List<DpRect> {
+    val stats = STAT_MODIFIERS.take(3).map { it.first }
+    setContent(FakeGamePlayerViewModel(stateWithStats(stats)))
+    scrollToPlayerItem(C.Tag.gamePlayerStatRoll(stats.first().statID)).assertIsDisplayed()
+    return stats.map {
+      composeTestRule
+          .onNodeWithTag(C.Tag.gamePlayerStatRoll(it.statID))
+          .assertIsDisplayed()
+          .getUnclippedBoundsInRoot()
+    }
+  }
+
   private fun setContent(
       viewModel: FakeGamePlayerViewModel,
       onOpenDice: (Int) -> Unit = {},
@@ -565,19 +657,25 @@ class GameScreenPlayerTest {
       onBack: () -> Unit = {},
       screenInstance: () -> Int = { 0 },
       onOpenDiceForInstance: (Int, Int) -> Unit = { _, modifier -> onOpenDice(modifier) },
+      fontScale: Float? = null,
   ) {
     composeTestRule.setContent {
-      SampleAppTheme {
-        val instance = screenInstance()
-        key(instance) {
-          GameScreenPlayer(
-              groupId = "group-1",
-              viewModel = viewModel,
-              onBack = onBack,
-              onOpenDice = { onOpenDiceForInstance(instance, it) },
-              onOpenGroupWorkspace = onOpenGroupWorkspace,
-              onTabSelected = onTabSelected,
-          )
+      val density = LocalDensity.current
+      CompositionLocalProvider(
+          LocalDensity provides (fontScale?.let { Density(density.density, it) } ?: density)
+      ) {
+        SampleAppTheme {
+          val instance = screenInstance()
+          key(instance) {
+            GameScreenPlayer(
+                groupId = "group-1",
+                viewModel = viewModel,
+                onBack = onBack,
+                onOpenDice = { onOpenDiceForInstance(instance, it) },
+                onOpenGroupWorkspace = onOpenGroupWorkspace,
+                onTabSelected = onTabSelected,
+            )
+          }
         }
       }
     }
@@ -693,13 +791,21 @@ class GameScreenPlayerTest {
             CharacterStat("stat-below-limit", "Charm", -25.0) to -20,
         )
 
-    /** [initialGameState] whose character has [stats] instead of its own. */
-    private fun stateWithStats(stats: List<CharacterStat>): GamePlayerUiState {
+    /** [initialGameState] whose character file is changed by [transform]. */
+    private fun stateWithCharacter(transform: (CharacterFile) -> CharacterFile): GamePlayerUiState {
       val state = initialGameState()
       val character = requireNotNull(state.character)
-      return state.copy(
-          character = character.copy(character = character.character.copy(stats = stats))
-      )
+      return state.copy(character = character.copy(character = transform(character.character)))
+    }
+
+    /** [initialGameState] whose character has [stats] instead of its own. */
+    private fun stateWithStats(stats: List<CharacterStat>) = stateWithCharacter {
+      it.copy(stats = stats)
+    }
+
+    /** [initialGameState] whose character has [current] out of [max] HP. */
+    private fun stateWithHp(current: Int, max: Int) = stateWithCharacter {
+      it.copy(hp = CharacterHealthPoints(current, max))
     }
 
     private fun initialGameState(): GamePlayerUiState {
