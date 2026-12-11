@@ -567,6 +567,50 @@ class MainActivityNavigationTest {
   }
 
   @Test
+  fun signOutWarnsAboutTheUnsyncedChangesOfTheWorkspaceRepositoryTheAppWasGiven() {
+    val repository = FakeAuthRepository()
+    // No injected ViewModel: JDRNexusApp creates the real AuthViewModel from its repositories.
+    showApp(
+        repository,
+        groupRepository = groupRepository(),
+        workspaceRepository = PendingWritesWorkspaceRepository(pendingWrites = true),
+        authViewModel = null,
+    )
+    signIn()
+
+    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+
+    waitForTag(C.Tag.sign_out_unsynced_dialog)
+    assertEquals(FakeAuthRepository.TEST_USER, repository.currentUser)
+  }
+
+  @Test
+  fun personalSearchFindsTheFilesOfTheWorkspaceRepositoryTheAppWasGiven() {
+    val atlas =
+        JDRFile(
+            id = "atlas-1",
+            name = "Dragon Atlas",
+            ownerId = FakeAuthRepository.TEST_USER.uid,
+            type = DocumentType.TEXT,
+        )
+    // No injected search ViewModel: JDRNexusApp creates the real one from its repositories.
+    showApp(
+        groupRepository = groupRepository(),
+        workspaceRepository = NavigationWorkspaceRepository(listOf(atlas)),
+        imageRepository = FakeImageRepository(),
+    )
+    signIn()
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+    waitForTag(C.Tag.search_open)
+    composeTestRule.onNodeWithTag(C.Tag.search_open).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.search_query).performTextInput("Atlas")
+
+    waitForTag(C.Tag.searchResult(atlas.id))
+    composeTestRule.onNodeWithTag(C.Tag.searchResult(atlas.id)).assertTextContains("Dragon Atlas")
+  }
+
+  @Test
   fun doubleTapOnProfileButtonOpensASingleProfile() {
     showApp(profileViewModel = RecordingProfileViewModel(LOADED_PROFILE_STATE))
     signIn()
@@ -2509,12 +2553,12 @@ class MainActivityNavigationTest {
   private fun showApp(
       repository: AuthRepository = FakeAuthRepository(),
       groupRepository: GroupRepository? = null,
-      workspaceRepository: NavigationWorkspaceRepository = NavigationWorkspaceRepository(),
+      workspaceRepository: WorkspaceRepository = NavigationWorkspaceRepository(),
       gameSessionRepository: NavigationGameSessionRepository? = null,
       diceRepository: FakeDiceRepository = FakeDiceRepository(),
       connectivityRepository: FakeConnectivityRepository = FakeConnectivityRepository(),
       profileViewModel: RecordingProfileViewModel? = RecordingProfileViewModel(),
-      authViewModel: AuthViewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository()),
+      authViewModel: AuthViewModel? = AuthViewModel(repository, PendingWritesWorkspaceRepository()),
       soundboardViewModelFactory: ViewModelProvider.Factory? = soundboardFactory,
       personalSpaceViewModel: PersonalSpaceViewModel? = null,
       personalSearchViewModel: DocumentSearchInterfaceVM? = null,
