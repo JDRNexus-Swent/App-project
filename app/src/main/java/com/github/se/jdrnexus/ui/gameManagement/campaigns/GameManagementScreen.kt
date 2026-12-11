@@ -71,7 +71,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -95,7 +94,6 @@ import com.github.se.jdrnexus.ui.notification.NotificationBell
 import com.github.se.jdrnexus.ui.profile.PROFILE_BUTTON_EDGE_INSET
 import com.github.se.jdrnexus.ui.profile.ProfileButton
 import com.github.se.jdrnexus.ui.theme.LocalAppUiColors
-import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -1318,84 +1316,4 @@ private fun CreateGroupDialog(
   } else {
     dialogContent()
   }
-}
-
-/** Previews the screen with sample GM and player groups in dark theme. */
-@Preview(showBackground = true, name = "Game management · dark")
-@Composable
-private fun GameManagementScreenPreview() {
-  SampleAppTheme(darkTheme = true) {
-    GameManagementScreenContent(
-        uiState =
-            GameManagementUiState(
-                groups =
-                    listOf(
-                        UserGroup(
-                            group =
-                                CampaignGroup(
-                                    id = "tides",
-                                    name = "Tides of the Black Depths",
-                                    description = "Pathfinder 2e",
-                                    gameMasterId = "current-user",
-                                    participantIds =
-                                        listOf(
-                                            "current-user",
-                                            "player-1",
-                                            "player-2",
-                                            "player-3",
-                                            "player-4",
-                                            "player-5",
-                                        ),
-                                ),
-                            role = GroupRole.GAME_MASTER,
-                        ),
-                        UserGroup(
-                            group =
-                                CampaignGroup(
-                                    id = "clockwork",
-                                    name = "Clockwork Dominion",
-                                    description = "D&D 5e · GM Aria",
-                                    gameMasterId = "another-user",
-                                    participantIds =
-                                        listOf(
-                                            "current-user",
-                                            "player-2",
-                                            "player-3",
-                                            "player-4",
-                                            "player-5",
-                                        ),
-                                ),
-                            role = GroupRole.PLAYER,
-                        ),
-                    ),
-                loadState = GroupLoadState.Success,
-            ),
-        onCreateGroupClick = {},
-        onGroupNameChanged = {},
-        onCreateGroup = {},
-        onDismissCreateDialog = {},
-        onRetryLoad = {},
-        onDismissSuccess = {},
-        onEnterWorkspace = {},
-        onPlay = { _, _ -> },
-        onManageGroup = {},
-        onPlanSession = {},
-        invitationVM = NoOpInvitationVM,
-        onTabSelected = {},
-    )
-  }
-}
-
-/**
- * A [GroupInvitationVM] whose actions do nothing, for previews and tests that only render the
- * screen.
- */
-internal object NoOpInvitationVM : GroupInvitationVM {
-  override fun loadInvitation(groupId: String) = Unit
-
-  override fun regenerateInvitation(groupId: String) = Unit
-
-  override fun joinGroup(code: String) = Unit
-
-  override fun resetJoinState() = Unit
 }
