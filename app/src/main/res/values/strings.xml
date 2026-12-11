@@ -655,7 +655,7 @@
     <string name="home_section_near_you">Adventures near you</string>
     <string name="home_section_recent">Recent groups</string>
     <string name="home_recent_manage">Manage</string>
-    <string name="home_recent_loading">Loading your groups...</string>
+    <string name="home_recent_loading">Loading your groups…</string>
     <string name="home_dice">Dice</string>
     <string name="home_soundboard">Soundboard</string>
     <string name="home_no_group_title">You\'re not in any group yet</string>
@@ -738,7 +738,7 @@
     <string name="groups_signed_out">Sign in to manage campaigns.</string>
     <string name="groups_creation_footnote">Group creation starts a new party. Management and invitations belong only to that group\'s GameMaster.</string>
     <string name="groups_heading">Your groups</string>
-    <string name="groups_loading_title">Loading your groups...</string>
+    <string name="groups_loading_title">Loading your groups…</string>
     <string name="groups_loading_hint">Gathering your parties and memberships.</string>
     <string name="groups_retry_loading">Retry loading</string>
     <string name="groups_empty_title">Your party awaits</string>
@@ -751,8 +751,8 @@
     <string name="groups_dialog_name_label">Group name · Required</string>
     <string name="groups_dialog_name_placeholder">Name your adventuring party</string>
     <string name="groups_dialog_name_hint">Choose a name your party will recognize.</string>
-    <string name="groups_dialog_creating_wait">Creating your group. Please wait...</string>
-    <string name="groups_dialog_creating">Creating...</string>
+    <string name="groups_dialog_creating_wait">Creating your group. Please wait…</string>
+    <string name="groups_dialog_creating">Creating…</string>
     <string name="groups_dialog_retry">Retry creation</string>
     <string name="groups_dialog_create">Create group</string>
     <string name="tab_home">Home</string>
