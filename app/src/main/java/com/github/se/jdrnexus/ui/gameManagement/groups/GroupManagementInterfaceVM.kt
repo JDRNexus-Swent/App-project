@@ -50,8 +50,8 @@ enum class GroupManagementError {
   NEEDS_CONNECTION,
 
   /**
-   * The connection dropped after removing a player, leaving or deleting the group was saved on the
-   * device: Firestore sends the change when the connection comes back, so it is shown as done.
+   * The connection dropped after removing a player or leaving the group was saved on the device:
+   * Firestore sends the change when the connection comes back, so it is shown as done.
    */
   FINISHES_ONLINE,
 }
