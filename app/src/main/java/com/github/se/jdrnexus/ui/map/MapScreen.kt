@@ -331,6 +331,10 @@ private fun rememberMarkerStateAt(coordinates: MapCoordinates): MarkerState =
 
 private fun MapCoordinates.toLatLng() = LatLng(latitude, longitude)
 
+/** Where each game's pin is drawn, by game id: for now, at the game's own coordinates. */
+internal fun spreadPins(games: List<MapGameUiModel>): Map<String, MapCoordinates> =
+    games.associate { it.id to it.coordinates }
+
 /**
  * Accent-colored pin for a campaign session: larger and filled, with a halo, when [selected]. A
  * session of one of the user's groups ([isOwnGroup]) uses the secondary color instead of the
