@@ -11,6 +11,8 @@ enum class NotificationType {
   MEMBERSHIP_CHANGE,
   /** A change to campaign content or campaign status. */
   CAMPAIGN_UPDATE,
+  /** A reminder of a group's next session, one hour before it starts. */
+  SESSION_REMINDER,
 }
 
 /** A notification persisted for exactly one authenticated user. */

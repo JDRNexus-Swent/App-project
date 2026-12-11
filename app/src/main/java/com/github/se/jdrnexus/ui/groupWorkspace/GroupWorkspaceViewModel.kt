@@ -63,9 +63,20 @@ enum class GroupWorkspaceRole {
   PLAYER,
 }
 
+/**
+ * What the current user may do with one item of the workspace.
+ *
+ * @property canEdit Whether the user may rename the item: only its owner may.
+ * @property canRemove Whether the user may remove the item from the group or hide it: its owner and
+ *   the Game Master may.
+ */
+data class ItemPermissions(val canEdit: Boolean = false, val canRemove: Boolean = false)
+
 data class GroupWorkspaceUiState(
     val currentUserId: String = "",
     val items: List<JDRFile> = emptyList(),
+    /** What the user may do with each of [items], by item id. */
+    val permissions: Map<String, ItemPermissions> = emptyMap(),
     val currentFolderId: String = "",
     val loadState: LoadState = LoadState.Loading,
     val isOperationInProgress: Boolean = false,
@@ -76,6 +87,8 @@ data class GroupWorkspaceUiState(
     val groupId: String = "",
     val groupName: String = "",
     val personalFiles: List<JDRFile> = emptyList(),
+    /** The [personalFiles] the user may share with this group, in the same order. */
+    val shareableItems: List<JDRFile> = emptyList(),
     val personalFilesError: String = "",
     /** The image being added by [GroupWorkspaceViewModel.uploadImage]. */
     val imageUpload: ImageUploadState = ImageUploadState(),
@@ -160,18 +173,40 @@ class GroupWorkspaceViewModel(
     return repository.getFile(folderId).getOrThrow() ?: throw IllegalStateException(error)
   }
 
+  /**
+   * What [uid] may do with [item]: the one rule behind the actions the screen offers and the checks
+   * the actions run.
+   */
+  private fun permissionsFor(item: JDRFile, uid: String): ItemPermissions {
+    val isOwner = item.ownerId == uid
+    return ItemPermissions(
+        canEdit = isOwner,
+        canRemove = isOwner || role == GroupWorkspaceRole.GAME_MASTER,
+    )
+  }
+
   /** Ensures that the user is allowed to edit the specified item. */
   private fun requireCanEdit(item: JDRFile, uid: String) {
     requireMember()
-    check(item.ownerId == uid) { ItemErrors.NOT_OWNER }
+    check(permissionsFor(item, uid).canEdit) { ItemErrors.NOT_OWNER }
   }
 
-  /** ensure that only the owner or the game master can perform a certain operation */
-  private fun requireOwnerOrGameMaster(item: JDRFile, uid: String) {
-    check(role == GroupWorkspaceRole.GAME_MASTER || item.ownerId == uid) {
-      "You are not allowed to perform this operation."
-    }
+  /** Ensures that the user may remove the item from the group or change its visibility. */
+  private fun requireCanRemove(item: JDRFile, uid: String) {
+    check(permissionsFor(item, uid).canRemove) { "You are not allowed to perform this operation." }
   }
+
+  /**
+   * Why [uid] may not share [item] with this group, or null when they may: the one rule behind the
+   * items the share dialog lists and the checks [shareItem] runs.
+   */
+  private fun shareRefusal(item: JDRFile, uid: String): String? =
+      when {
+        item.type == DocumentType.GROUP_ROOT -> "A group root cannot be added here."
+        item.ownerId != uid -> "You can only share items that you own."
+        groupId in item.sharedGroupsIds -> "This item is already in the group."
+        else -> null
+      }
 
   /**
    * Ensures that the item is shared with the current group and has a placement in that group's
@@ -329,6 +364,8 @@ class GroupWorkspaceViewModel(
       it.copy(
           currentUserId = "",
           items = emptyList(),
+          permissions = emptyMap(),
+          shareableItems = emptyList(),
           currentFolderId = "",
           currentFolderName = "",
           folderHistory = emptyList(),
@@ -351,6 +388,7 @@ class GroupWorkspaceViewModel(
         _uiState.update {
           it.copy(
               personalFiles = files,
+              shareableItems = files.filter { file -> shareRefusal(file, uid) == null },
               personalFilesError = "",
               errorMessage = if (it.personalFilesError.isNotBlank()) "" else it.errorMessage,
           )
@@ -363,6 +401,7 @@ class GroupWorkspaceViewModel(
       _uiState.update {
         it.copy(
             personalFiles = emptyList(),
+            shareableItems = emptyList(),
             personalFilesError = message,
             errorMessage = message,
         )
@@ -525,6 +564,8 @@ class GroupWorkspaceViewModel(
             _uiState.update {
               it.copy(
                   items = visibleItems.sortedFor(it.sortOrder),
+                  permissions =
+                      visibleItems.associate { item -> item.id to permissionsFor(item, uid) },
                   currentFolderName = latestFolderName,
                   loadState = LoadState.Success,
               )
@@ -740,9 +781,7 @@ class GroupWorkspaceViewModel(
 
         val item = getItem(itemId, "Item not found")
 
-        check(item.type != DocumentType.GROUP_ROOT) { "A group root cannot be added here." }
-        check(item.ownerId == uid) { "You can only share items that you own." }
-        check(groupId !in item.sharedGroupsIds) { "This item is already in the group." }
+        shareRefusal(item, uid)?.let { refusal -> throw IllegalStateException(refusal) }
         repository
             .addItemToGroup(
                 itemId = item.id,
@@ -768,7 +807,7 @@ class GroupWorkspaceViewModel(
         val existing = getItem(item.id, ItemErrors.ITEM_NOT_FOUND)
 
         requireItemInCurrentWorkspace(existing, parentId)
-        requireOwnerOrGameMaster(existing, uid)
+        requireCanRemove(existing, uid)
 
         repository
             .removeItemFromGroup(
@@ -836,7 +875,7 @@ class GroupWorkspaceViewModel(
         val uid = requireUid()
         val existing = getItem(item.id, ItemErrors.ITEM_NOT_FOUND)
         requireItemInCurrentWorkspace(existing, folderId)
-        requireOwnerOrGameMaster(existing, uid)
+        requireCanRemove(existing, uid)
         repository.setItemHidden(existing.id, groupId, isHidden).getOrThrow()
       }
     }

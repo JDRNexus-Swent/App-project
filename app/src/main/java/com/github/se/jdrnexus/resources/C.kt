@@ -486,8 +486,10 @@ object C {
     fun gameGmRestore(key: String) = "game_gm_restore_$key"
 
     const val group_management_loading = "group_management_loading"
+    const val group_management_working = "group_management_working"
     const val group_management_error = "group_management_error"
     const val group_management_delete = "group_management_delete"
+    const val group_management_leave = "group_management_leave"
     const val group_management_confirm = "group_management_confirm"
     const val group_management_cancel = "group_management_cancel"
     const val group_management_retry = "group_management_retry"
@@ -556,6 +558,7 @@ object C {
     const val soundboard_edit_name = "soundboard_edit_name"
     const val soundboard_edit_add_playlist = "soundboard_edit_add_playlist"
     const val soundboard_edit_playlist_name = "soundboard_edit_playlist_name"
+    const val soundboard_edit_remove_playlist = "soundboard_edit_remove_playlist"
     const val soundboard_edit_add_track = "soundboard_edit_add_track"
     const val soundboard_edit_add_track_progress = "soundboard_edit_add_track_progress"
     const val soundboard_edit_track_error = "soundboard_edit_track_error"
@@ -580,6 +583,12 @@ object C {
 
     /** Tag of the remove button of the effect whose audio has [audioId]. */
     fun soundboardEditEffectRemove(audioId: String) = "soundboard_edit_effect_remove_$audioId"
+
+    /** Tag of the drag handle of the track whose audio has [audioId]. */
+    fun soundboardEditTrackDrag(audioId: String) = "soundboard_edit_track_drag_$audioId"
+
+    /** Tag of the drag handle of the effect whose audio has [audioId]. */
+    fun soundboardEditEffectDrag(audioId: String) = "soundboard_edit_effect_drag_$audioId"
 
     /** Tag of the search result item with [fileId]. */
     fun searchResult(fileId: String) = "document_search_result_$fileId"

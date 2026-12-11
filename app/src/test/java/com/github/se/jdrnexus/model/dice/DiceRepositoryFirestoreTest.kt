@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: AI Agent
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.dice
@@ -98,7 +99,7 @@ class DiceRepositoryFirestoreTest {
           DiceRollResult(diceType = DiceType.D6, rawValue = 3, modifier = 0, totalValue = 3)
       val result = repository.saveRollResult(testGroupId, rollResult)
       assertTrue("saveRollResult should fail when unauthenticated", result.isFailure)
-      assertEquals("User is not authenticated", result.exceptionOrNull()?.message)
+      assertEquals(DiceSignInRequiredException::class.java, result.exceptionOrNull()?.javaClass)
       // Nothing was written.
       assertEquals(
           emptyList<DiceRollEntity>(),

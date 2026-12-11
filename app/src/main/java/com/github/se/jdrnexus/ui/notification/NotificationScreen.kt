@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Refresh
@@ -497,6 +498,7 @@ private fun NotificationType.icon(): ImageVector =
       NotificationType.GROUP_INVITATION -> Icons.Filled.GroupAdd
       NotificationType.MEMBERSHIP_CHANGE -> Icons.Filled.PersonAdd
       NotificationType.CAMPAIGN_UPDATE -> Icons.AutoMirrored.Filled.MenuBook
+      NotificationType.SESSION_REMINDER -> Icons.Filled.Event
     }
 
 /**

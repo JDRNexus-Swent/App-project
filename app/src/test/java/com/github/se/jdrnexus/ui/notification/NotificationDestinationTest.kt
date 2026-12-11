@@ -31,6 +31,14 @@ class NotificationDestinationTest {
   }
 
   @Test
+  fun sessionReminderLeadsToItsGroupWorkspace() {
+    val reminder =
+        testNotification(ID, type = NotificationType.SESSION_REMINDER, groupId = GROUP_ID)
+
+    assertEquals(NotificationDestination.GroupWorkspace(GROUP_ID), reminder.destination())
+  }
+
+  @Test
   fun groupNotificationWithoutGroupLeadsNowhere() {
     val update = testNotification(ID, type = NotificationType.CAMPAIGN_UPDATE, groupId = null)
 

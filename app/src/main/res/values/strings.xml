@@ -1,5 +1,6 @@
 <!-- Co-authored-by: Codex <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
+<!-- Co-authored-by: OpenAI Codex <noreply@openai.com> -->
 <resources>
     <string name="app_name">JDRNexus</string>
     <string name="offline_banner">You\'re offline</string>
@@ -299,6 +300,16 @@
     <string name="profile_leave_message">Your profile or picture is still being saved. If you leave now, the change may be lost.</string>
     <string name="profile_leave_confirm">Leave anyway</string>
     <string name="profile_leave_stay">Stay</string>
+    <string name="profile_error_username_required">Enter a username.</string>
+    <string name="profile_error_username_too_short">The username needs at least %1$d characters.</string>
+    <string name="profile_error_username_too_long">The username holds at most %1$d characters.</string>
+    <string name="profile_error_bio_too_long">The bio holds at most %1$d characters.</string>
+    <string name="profile_error_account_changed">The signed-in account changed. Reload the profile.</string>
+    <string name="profile_error_signed_out">You must be signed in.</string>
+    <string name="profile_error_load_failed">Unable to load the profile.</string>
+    <string name="profile_error_save_failed">Unable to save the profile.</string>
+    <string name="profile_error_picture_failed">Unable to update the profile picture.</string>
+    <string name="profile_error_profile_required">Save your profile before adding a picture.</string>
 
     <string name="notifications_title">Notifications</string>
     <string name="notifications_open">Notifications</string>
@@ -420,6 +431,10 @@
     <string name="group_management_load_failed">Couldn\'t load the group.</string>
     <string name="group_management_remove_failed">Couldn\'t remove the player. Try again.</string>
     <string name="group_management_delete_failed">Couldn\'t delete the group. Try again.</string>
+    <string name="group_management_leave">Leave group</string>
+    <string name="group_management_leave_title">Leave \"%1$s\"?</string>
+    <string name="group_management_leave_message">You will lose access to the group and its workspace. Your documents shared with the group leave it and stay in your personal files.</string>
+    <string name="group_management_leave_failed">Couldn\'t leave the group. Try again.</string>
     <string name="group_management_needs_connection">The connection was lost. Try again.</string>
     <string name="group_management_too_many_documents">Too many shared documents to update at once. Remove some of them from the group, then try again. Nothing was changed.</string>
     <string name="group_management_edit_description">Edit description</string>
@@ -502,6 +517,14 @@
     <string name="soundboard_edit_name_required">Name required</string>
     <string name="soundboard_edit_remove_cd">Remove %1$s</string>
     <string name="soundboard_edit_remove_unnamed_cd">Remove unnamed sound</string>
+    <string name="soundboard_edit_remove_playlist_cd">Remove playlist %1$s</string>
+    <string name="soundboard_edit_remove_unnamed_playlist_cd">Remove unnamed playlist</string>
+    <string name="soundboard_edit_reorder_cd">Reorder %1$s</string>
+    <string name="soundboard_edit_reorder_unnamed_cd">Reorder unnamed sound</string>
+    <string name="soundboard_edit_move_up">Move up</string>
+    <string name="soundboard_edit_move_down">Move down</string>
+    <string name="soundboard_edit_move_left">Move left</string>
+    <string name="soundboard_edit_move_right">Move right</string>
     <string name="soundboard_edit_add_track">Add track</string>
     <string name="soundboard_edit_add_sound">Add sound</string>
     <string name="soundboard_edit_save">Save soundboard</string>
@@ -552,4 +575,7 @@
     <string name="auth_error_google_sign_in_unavailable">Unable to start Google sign-in. Please try again.</string>
     <string name="auth_error_google_sign_in_failed">Google sign-in failed. Please try again.</string>
     <string name="auth_error_account_needs_recovery">Your account was created, but setup and cleanup did not finish. Do not retry sign-up; try signing in with this email or contact support.</string>
+    <string name="dice_error_sync_failed">Failed to sync roll.</string>
+    <string name="dice_error_offline">Your roll was not shared: the connection was lost.</string>
+    <string name="dice_error_signed_out">Sign in again to share your roll with the group.</string>
 </resources>
