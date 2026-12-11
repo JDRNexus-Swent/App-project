@@ -6,9 +6,13 @@ package com.github.se.jdrnexus.ui.map
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -55,6 +60,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -71,11 +78,15 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.dismiss
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.group.MapJoinError
@@ -101,6 +112,7 @@ import com.google.maps.android.compose.rememberCameraPositionState
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 // ============ Screen ============
 
@@ -109,6 +121,12 @@ private const val MAP_TAB = "Map"
 
 /** Space between the screen edges and the panels floating over the map. */
 private val OverlayInset = 12.dp
+
+/** Part of its height the game card must be dragged down to close when released. */
+private const val DISMISS_DRAG_FRACTION = 1f / 3
+
+/** Downward speed, per second, above which a released game card closes however far it moved. */
+private val DismissFlingVelocity = 1_000.dp
 
 /** Fine and coarse location, so that the user may grant either precision. */
 private val LOCATION_PERMISSIONS =
@@ -160,6 +178,7 @@ fun MapScreen(
       MapLayer(
           uiState = uiState,
           onSelectGame = mapVM::selectGame,
+          onMapClick = { mapVM.selectGame(null) },
           bottomPadding = bottomOverlayHeight,
       )
       MapSearchBar(
@@ -185,6 +204,7 @@ fun MapScreen(
             }
           },
           onViewGameDetails = { mapVM.onDetailsOpenChange(true) },
+          onCloseGame = { mapVM.selectGame(null) },
           modifier =
               Modifier.align(Alignment.BottomCenter)
                   .fillMaxWidth()
@@ -259,7 +279,8 @@ private val INITIAL_CAMERA = CameraPosition.fromLatLngZoom(LatLng(0.0, 0.0), 2f)
 
 /**
  * Google map styled for the current theme, with a pin per game and the user's position, as in the
- * mockups (a searched city only moves the camera). Tapping a game pin selects that game.
+ * mockups (a searched city only moves the camera). Tapping a game pin selects that game; tapping
+ * anywhere else on the map calls [onMapClick].
  *
  * The camera follows [MapUiState.camera]. The ViewModel moves it to a found city, the device
  * location or a selected game; until then, while the Map opens, it points at the visible session
@@ -269,7 +290,12 @@ private val INITIAL_CAMERA = CameraPosition.fromLatLngZoom(LatLng(0.0, 0.0), 2f)
  *   and centers the camera in the part left visible.
  */
 @Composable
-private fun MapLayer(uiState: MapUiState, onSelectGame: (String) -> Unit, bottomPadding: Dp) {
+private fun MapLayer(
+    uiState: MapUiState,
+    onSelectGame: (String) -> Unit,
+    onMapClick: () -> Unit,
+    bottomPadding: Dp,
+) {
   val isDarkTheme = LocalAppUiColors.current.isDarkTheme
   val context = LocalContext.current
   val cameraPositionState = rememberCameraPositionState { position = INITIAL_CAMERA }
@@ -290,6 +316,7 @@ private fun MapLayer(uiState: MapUiState, onSelectGame: (String) -> Unit, bottom
       modifier = Modifier.fillMaxSize().testTag(C.Tag.map_google_map),
       cameraPositionState = cameraPositionState,
       properties = mapProperties,
+      onMapClick = { onMapClick() },
       // The mockups have no zoom buttons; pinch-to-zoom still works.
       uiSettings = MapUiSettings(zoomControlsEnabled = false),
       contentPadding = PaddingValues(bottom = bottomPadding),
@@ -540,6 +567,7 @@ private fun MapFiltersPanel(
  * there is one, and the card of the selected game when one is selected.
  *
  * @param onRetry receives the operation of the failed [MapStatus], so that it can be repeated.
+ * @param onCloseGame called when the user closes the selected game's card.
  */
 @Composable
 private fun MapBottomOverlay(
@@ -547,6 +575,7 @@ private fun MapBottomOverlay(
     onRequestLocation: () -> Unit,
     onRetry: (MapOperation) -> Unit,
     onViewGameDetails: () -> Unit,
+    onCloseGame: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
   val colors = MaterialTheme.colorScheme
@@ -567,11 +596,15 @@ private fun MapBottomOverlay(
       MapStatusBanner(isLoading = uiState.isLoading, status = uiState.status, onRetry = onRetry)
     }
     uiState.selectedGame?.let { game ->
-      SelectedGameCard(
-          game = game,
-          searchedCity = uiState.searchedCity,
-          onViewDetails = onViewGameDetails,
-      )
+      // Each game gets its own card, so the closing animation of the previous one can't close it.
+      key(game.id) {
+        SelectedGameCard(
+            game = game,
+            searchedCity = uiState.searchedCity,
+            onViewDetails = onViewGameDetails,
+            onDismiss = onCloseGame,
+        )
+      }
     }
   }
 }
@@ -636,24 +669,69 @@ private fun MapStatusBanner(
  * date, and a button opening the game's details. Internal because the Map help draws it too
  * ([mapHelpPages]).
  *
+ * The card follows the finger when dragged down. Released past [DISMISS_DRAG_FRACTION] of its
+ * height, or flung down faster than [DismissFlingVelocity], it slides out and calls [onDismiss];
+ * otherwise it springs back. TalkBack users close it with the Dismiss action of its drag handle.
+ *
  * @param searchedCity the city the distance is measured from, from [MapUiState.searchedCity]; null
  *   when it is measured from the user.
+ * @param onDismiss called when the user closes the card.
  */
 @Composable
 internal fun SelectedGameCard(
     game: MapGameUiModel,
     searchedCity: MapCoordinates?,
     onViewDetails: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
-  MapPanel(modifier = Modifier.fillMaxWidth(), borderColor = colors.primary.copy(alpha = 0.4f)) {
+  val density = LocalDensity.current
+  val dismissLabel = stringResource(R.string.map_close_game_card)
+  // How far the card is dragged down, in px.
+  var dragOffset by remember { mutableFloatStateOf(0f) }
+  var cardHeight by remember { mutableIntStateOf(0) }
+  val dragState = rememberDraggableState { delta ->
+    dragOffset = (dragOffset + delta).coerceAtLeast(0f)
+  }
+  MapPanel(
+      modifier =
+          Modifier.fillMaxWidth()
+              .onSizeChanged { cardHeight = it.height }
+              .offset { IntOffset(0, dragOffset.roundToInt()) }
+              .draggable(
+                  state = dragState,
+                  orientation = Orientation.Vertical,
+                  onDragStopped = { velocity ->
+                    val flungDown = velocity > with(density) { DismissFlingVelocity.toPx() }
+                    val closing = flungDown || dragOffset > cardHeight * DISMISS_DRAG_FRACTION
+                    // Slides the card out of sight, or back in place, as a drag: grabbing the card
+                    // again cancels it, and a card caught while sliding out stays open.
+                    dragState.drag {
+                      animate(dragOffset, if (closing) cardHeight.toFloat() else 0f) { value, _ ->
+                        dragBy(value - dragOffset)
+                      }
+                    }
+                    if (closing) onDismiss()
+                  },
+              )
+              .testTag(C.Tag.map_selected_game_card),
+      borderColor = colors.primary.copy(alpha = 0.4f),
+  ) {
     Column(modifier = Modifier.padding(16.dp)) {
-      // Drag handle, as on a bottom sheet.
+      // Drag handle: dragging the card down closes it. Its description makes TalkBack focus it,
+      // so TalkBack users reach the Dismiss action from its actions menu.
       Box(
           modifier =
               Modifier.align(Alignment.CenterHorizontally)
                   .size(width = 32.dp, height = 4.dp)
                   .background(colors.outline, RoundedCornerShape(4.dp))
+                  .semantics {
+                    contentDescription = dismissLabel
+                    dismiss(label = dismissLabel) {
+                      onDismiss()
+                      true
+                    }
+                  }
       )
       Spacer(Modifier.height(12.dp))
       Row(

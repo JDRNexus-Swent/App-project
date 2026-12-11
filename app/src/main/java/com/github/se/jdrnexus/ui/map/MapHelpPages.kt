@@ -47,7 +47,12 @@ fun mapHelpPages(): List<HelpPage> =
             title = R.string.map_help_card_title,
             body = R.string.map_help_card_body,
             illustration = {
-              SelectedGameCard(exampleGame(), searchedCity = null, onViewDetails = {})
+              SelectedGameCard(
+                  exampleGame(),
+                  searchedCity = null,
+                  onViewDetails = {},
+                  onDismiss = {},
+              )
             },
             illustrationMaxHeightFraction = MAP_HELP_ILLUSTRATION_HEIGHT_FRACTION,
         ),
