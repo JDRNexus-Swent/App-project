@@ -32,9 +32,9 @@ import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DialogFrame
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
+import com.github.se.jdrnexus.ui.components.appFieldColors
 import com.github.se.jdrnexus.ui.components.pickedImageName
 import com.github.se.jdrnexus.ui.components.rememberImagePicker
-import com.github.se.jdrnexus.ui.components.workspaceFieldColors
 import kotlin.math.roundToInt
 
 /** Text shown to the user when an image upload fails with this error. */
@@ -121,7 +121,7 @@ private fun ImageNameDialog(
         onValueChange = onNameChange,
         label = { Text(stringResource(R.string.workspace_name)) },
         singleLine = true,
-        colors = workspaceFieldColors(),
+        colors = appFieldColors(),
         modifier = Modifier.fillMaxWidth().testTag(C.Tag.image_name_input),
     )
     NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.image_name_needs_connection)
