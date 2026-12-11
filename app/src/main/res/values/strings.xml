@@ -230,7 +230,6 @@
         <item quantity="one">%1$d item · Shared group workspace</item>
         <item quantity="other">%1$d items · Shared group workspace</item>
     </plurals>
-    <string name="workspace_load_error">Unable to load workspace</string>
     <string name="workspace_operation_in_progress">Saving workspace changes…</string>
     <string name="workspace_empty_title">No files yet</string>
     <string name="workspace_empty_message">Add files to share them with the group.</string>
