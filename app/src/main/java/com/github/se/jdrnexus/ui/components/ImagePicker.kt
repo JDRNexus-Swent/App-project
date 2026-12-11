@@ -22,7 +22,8 @@ fun rememberImagePicker(onPicked: (Uri) -> Unit): () -> Unit {
 
 /**
  * Returns the display name of the picture at [image] without its image extension (`"map.png"` gives
- * `"map"`), or [fallback] when [contentResolver] does not know a non-blank name for it. Only a
+ * `"map"`), or [fallback] when [contentResolver] does not know a non-blank name for it or the name
+ * is only digits, as the media id the Android photo picker gives instead of a file name. Only a
  * `.jpg`, `.jpeg`, `.png` or `.webp` ending is dropped, so a name without one keeps its dots (`"Dr.
  * Dre"` stays `"Dr. Dre"`).
  */
@@ -37,7 +38,8 @@ fun pickedImageName(contentResolver: ContentResolver, image: Uri, fallback: Stri
         null
       }
   val name = displayName?.let(::withoutImageExtension)?.trim()
-  return if (name.isNullOrEmpty()) fallback else name
+  // The Android photo picker gives a picture's media id ("1000012345.jpg"), not its file name.
+  return if (name.isNullOrEmpty() || name.all(Char::isDigit)) fallback else name
 }
 
 /** The extensions of the picture types an upload accepts, which [pickedImageName] drops. */

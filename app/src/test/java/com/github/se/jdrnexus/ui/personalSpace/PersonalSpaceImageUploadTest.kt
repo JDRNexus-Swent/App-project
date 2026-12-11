@@ -29,7 +29,7 @@ import com.github.se.jdrnexus.utils.FakeImageRepository
 import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.RecordingPickerOwner
-import com.github.se.jdrnexus.utils.answerLastPick
+import com.github.se.jdrnexus.utils.pickImageAndUpload
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
@@ -238,6 +238,7 @@ class PersonalSpaceImageUploadTest {
               onDocumentClicked = {},
               onCreateFile = {},
               onTabSelected = { tabs += it },
+              renderDialogsAsWindow = false,
           )
         }
       }
@@ -245,12 +246,11 @@ class PersonalSpaceImageUploadTest {
     composeTestRule.waitForIdle()
   }
 
-  /** Picks [picture] through "+" then "New image". */
+  /** Picks [picture] through "+" then "New image" and uploads it under the proposed name. */
   private fun chooseNewImage() {
     composeTestRule.onNodeWithContentDescription("Add item").performClick()
     composeTestRule.onNodeWithTag(C.Tag.personal_new_image).performClick()
-    composeTestRule.runOnIdle { picker.answerLastPick(picture) }
-    composeTestRule.waitForIdle()
+    composeTestRule.pickImageAndUpload(picker, picture)
   }
 
   private companion object {

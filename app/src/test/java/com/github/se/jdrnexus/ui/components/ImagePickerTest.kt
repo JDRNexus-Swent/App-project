@@ -84,6 +84,14 @@ class ImagePickerTest {
   }
 
   @Test
+  fun aPhotoPickerIdInsteadOfANameGivesTheFallback() {
+    // The Android photo picker names a picture by its media id, not by its file name.
+    assertEquals(FALLBACK, pickedImageName(resolverNaming("1000012345.jpg"), picture, FALLBACK))
+    assertEquals(FALLBACK, pickedImageName(resolverNaming("42"), picture, FALLBACK))
+    assertEquals("Map 2", pickedImageName(resolverNaming("Map 2.png"), picture, FALLBACK))
+  }
+
+  @Test
   fun refusedQueryGivesTheFallback() {
     val resolver = mockk<ContentResolver>()
     every { resolver.query(picture, any(), null, null, null) } throws SecurityException("denied")

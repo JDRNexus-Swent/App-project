@@ -393,6 +393,8 @@
     <string name="campaign_help_example_name">The Sunken Crown</string>
     <string name="image_type">IMAGE</string>
     <string name="image_default_name">Image</string>
+    <string name="image_name_dialog_title">Name the image</string>
+    <string name="image_name_dialog_upload">Upload</string>
     <string name="image_action">Image</string>
     <string name="image_new">New image</string>
     <string name="image_uploading">Uploading image… %1$d%%</string>
