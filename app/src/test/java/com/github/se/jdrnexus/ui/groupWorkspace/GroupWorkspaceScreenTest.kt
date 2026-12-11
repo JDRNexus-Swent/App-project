@@ -1,4 +1,6 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.groupWorkspace
 
 import androidx.compose.foundation.layout.Column
@@ -523,13 +525,13 @@ class GroupWorkspaceScreenTest {
     showWorkspace(repository = repository)
     chooseAction(C.Tag.workspace_add_file)
     composeTestRule.onNodeWithText("Gone").performClick()
-    composeTestRule.onNodeWithText("Item not found").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Item not found.").assertIsDisplayed()
 
     Espresso.pressBack()
 
     composeTestRule.onNodeWithTag(C.Tag.workspace_add_files_dialog).assertDoesNotExist()
     // Nor does the error follow the user to the screen's snackbar.
-    composeTestRule.onNodeWithText("Item not found").assertDoesNotExist()
+    composeTestRule.onNodeWithText("Item not found.").assertDoesNotExist()
   }
 
   @Test
@@ -583,25 +585,46 @@ class GroupWorkspaceScreenTest {
   // An error kept after its snackbar would hide the next identical one.
   @Test
   fun sameErrorIsShownAgainOnceItsSnackbarIsGone() {
-    val refusal = "Visibility denied"
+    val errorMessage = "Unable to change this item's visibility."
     val repository =
         object :
             WorkspaceRepository by NavigationWorkspaceRepository(
                 listOf(groupFile(CARD_ID, GROUP_ID, USER_ID))
             ) {
           override suspend fun setItemHidden(itemId: String, groupId: String, isHidden: Boolean) =
-              Result.failure<Unit>(IllegalStateException(refusal))
+              Result.failure<Unit>(IllegalStateException("Visibility denied"))
         }
     showWorkspace(repository = repository)
     waitForCard(CARD_ID)
 
     repeat(2) {
       click(C.Tag.workspaceVisibility(CARD_ID))
-      composeTestRule.onNodeWithText(refusal).assertIsDisplayed()
+      composeTestRule.onNodeWithText(errorMessage).assertIsDisplayed()
 
       composeTestRule.mainClock.advanceTimeBy(SNACKBAR_GONE_MS)
-      composeTestRule.onNodeWithText(refusal).assertDoesNotExist()
+      composeTestRule.onNodeWithText(errorMessage).assertDoesNotExist()
     }
+  }
+
+  @Test
+  fun workspaceSaysTheUserIsNoLongerAMemberWhenTheGroupDropsThem() {
+    showWorkspace(
+        group =
+            CampaignGroup(
+                id = GROUP_ID,
+                gameMasterId = OTHER_USER_ID,
+                participantIds = listOf(OTHER_USER_ID),
+            )
+    )
+
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule
+          .onAllNodesWithText("You are no longer a member of this group.")
+          .fetchSemanticsNodes()
+          .size == 1
+    }
+
+    composeTestRule.onNodeWithText("You are no longer a member of this group.").assertIsDisplayed()
   }
 
   private fun click(tag: String) {
@@ -649,7 +672,8 @@ class GroupWorkspaceScreenTest {
    * Shows the whole [GroupWorkspaceScreen] of the group [GROUP_NAME], whose Game Master is the
    * signed-in [USER_ID], holding [items]. When a [repository] is passed, its content is shown
    * instead and [items] are ignored. [connectivity] drives both the ViewModel and [LocalIsOnline],
-   * as `JDRNexusApp` does. The ViewModel lists the user's Files from the same repository.
+   * as `JDRNexusApp` does. The ViewModel lists the user's Files from the same repository. A
+   * different [group] changes who the signed-in user is in it.
    */
   private fun showWorkspace(
       vararg items: JDRFile,
@@ -657,9 +681,9 @@ class GroupWorkspaceScreenTest {
       connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
       onBack: () -> Unit = {},
       onFileCreated: (JDRFile) -> Unit = {},
+      group: CampaignGroup =
+          CampaignGroup(id = GROUP_ID, gameMasterId = USER_ID, participantIds = listOf(USER_ID)),
   ) {
-    val group =
-        CampaignGroup(id = GROUP_ID, gameMasterId = USER_ID, participantIds = listOf(USER_ID))
     val viewModel =
         GroupWorkspaceViewModel(
             GROUP_ID,

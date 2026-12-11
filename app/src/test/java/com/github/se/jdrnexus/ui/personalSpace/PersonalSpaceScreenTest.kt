@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.personalSpace
 
@@ -16,6 +17,8 @@ import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.WorkspaceError
+import com.github.se.jdrnexus.model.workspace.WorkspaceException
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.FakeAuthRepository
@@ -299,7 +302,8 @@ class PersonalSpaceScreenTest {
 
   @Test
   fun aFailedDeleteShowsItsErrorAndKeepsTheDialogOpen() {
-    images.deleteResult = Result.failure(IllegalStateException("A group root cannot be deleted."))
+    images.deleteResult =
+        Result.failure(WorkspaceException(WorkspaceError.CANNOT_DELETE_GROUP_ROOT))
     setScreen()
     clickDelete(character)
 

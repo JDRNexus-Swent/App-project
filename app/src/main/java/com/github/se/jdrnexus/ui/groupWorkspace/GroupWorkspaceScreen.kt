@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
@@ -86,6 +87,7 @@ import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.components.SortAndSearchActions
 import com.github.se.jdrnexus.ui.components.appFieldColors
 import com.github.se.jdrnexus.ui.components.color
+import com.github.se.jdrnexus.ui.components.text
 import com.github.se.jdrnexus.ui.image.ImageUploadErrorEffect
 import com.github.se.jdrnexus.ui.image.ImageUploadProgress
 import com.github.se.jdrnexus.ui.image.LeaveWhileUploadingDialog
@@ -144,11 +146,12 @@ fun GroupWorkspaceScreen(
           itemToRemoveId != null ||
           itemToViewId != null
 
-  LaunchedEffect(uiState.errorMessage, isDialogOpen) {
-    val message = uiState.errorMessage
-    if (message.isNotBlank() && !isDialogOpen) {
-      snackbarHostState.showSnackbar(message)
-      if (gwViewModel.uiState.value.errorMessage == message) {
+  val error = uiState.errorMessage
+  val errorText = error?.text()
+  LaunchedEffect(error, errorText, isDialogOpen) {
+    if (errorText != null && !isDialogOpen) {
+      snackbarHostState.showSnackbar(errorText)
+      if (gwViewModel.uiState.value.errorMessage == error) {
         gwViewModel.clearError()
       }
     }
@@ -329,11 +332,11 @@ fun GroupWorkspaceScreen(
               singleLine = true,
               enabled = !uiState.isOperationInProgress,
               colors = appFieldColors(),
-              isError = uiState.errorMessage.isNotBlank(),
+              isError = uiState.errorMessage != null,
               supportingText = {
-                if (uiState.errorMessage.isNotBlank()) {
+                if (uiState.errorMessage != null) {
                   Text(
-                      text = uiState.errorMessage,
+                      text = uiState.errorMessage?.text().orEmpty(),
                   )
                 } else if (!isOnline) {
                   NeedsConnectionHint(
@@ -355,7 +358,7 @@ fun GroupWorkspaceScreen(
                   val job = gwViewModel.createFolder(folderName.trim())
                   job?.join()
 
-                  if (gwViewModel.uiState.value.errorMessage.isEmpty()) {
+                  if (gwViewModel.uiState.value.errorMessage == null) {
                     showCreateFolderDialog = false
                     folderName = ""
                   }
@@ -403,9 +406,9 @@ fun GroupWorkspaceScreen(
         text = {
           Column {
             // Display any error from the ViewModel.
-            if (uiState.errorMessage.isNotBlank()) {
+            if (uiState.errorMessage != null) {
               Text(
-                  text = uiState.errorMessage,
+                  text = uiState.errorMessage?.text().orEmpty(),
                   color = MaterialTheme.colorScheme.error,
                   modifier = Modifier.padding(bottom = 8.dp),
               )
@@ -438,7 +441,7 @@ fun GroupWorkspaceScreen(
                                   val job = gwViewModel.shareItem(item.id)
                                   job?.join()
 
-                                  if (gwViewModel.uiState.value.errorMessage.isEmpty()) {
+                                  if (gwViewModel.uiState.value.errorMessage == null) {
                                     showAddFilesDialog = false
                                   }
                                 }
@@ -491,7 +494,7 @@ fun GroupWorkspaceScreen(
               isFolder = file.type == DocumentType.FOLDER,
               name = editedName,
               onNameChange = { editedName = it },
-              errorMessage = uiState.errorMessage,
+              errorMessage = uiState.errorMessage?.text().orEmpty(),
               isInProgress = uiState.isOperationInProgress,
               isOnline = isOnline,
               onSave = {
@@ -502,7 +505,7 @@ fun GroupWorkspaceScreen(
 
                   job?.join()
 
-                  if (gwViewModel.uiState.value.errorMessage.isEmpty()) {
+                  if (gwViewModel.uiState.value.errorMessage == null) {
                     itemToEditId = null
                   }
                 }
@@ -524,7 +527,7 @@ fun GroupWorkspaceScreen(
               title = stringResource(R.string.workspace_remove_title),
               message = stringResource(R.string.workspace_remove_message, file.name),
               confirmLabel = stringResource(R.string.workspace_remove),
-              errorMessage = uiState.errorMessage,
+              errorMessage = uiState.errorMessage?.text().orEmpty(),
               isInProgress = uiState.isOperationInProgress,
               confirmEnabled = actionsEnabled,
               isOnline = isOnline,
@@ -544,7 +547,7 @@ fun GroupWorkspaceScreen(
                   val job = gwViewModel.removeItem(file)
                   job.join()
 
-                  if (gwViewModel.uiState.value.errorMessage.isEmpty()) {
+                  if (gwViewModel.uiState.value.errorMessage == null) {
                     itemToRemoveId = null
                   }
                 }
@@ -727,8 +730,8 @@ private fun WorkspaceContent(
           Modifier.fillMaxSize(),
           contentAlignment = Alignment.Center,
       ) {
-        val message = uiState.errorMessage.ifBlank { (uiState.loadState).message }
-        Text(message.ifBlank { stringResource(R.string.workspace_load_error) })
+        val error = uiState.errorMessage ?: uiState.loadState.error
+        Text(error.text())
       }
     }
 

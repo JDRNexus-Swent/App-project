@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.groupWorkspace
@@ -303,7 +304,11 @@ class GroupWorkspaceScreenInstrumentedTest {
   fun errorStateIsRendered() {
     val error = showScreen(WorkspaceFakeRepository(rootFailure = "Read denied"), Role.PLAYER)
     composeTestRule.waitUntil(5_000) { error.uiState.value.loadState is LoadState.Error }
-    composeTestRule.onAllNodesWithText("Read denied").onFirst().assertIsDisplayed()
+    composeTestRule
+        .onAllNodesWithText("Unable to load the group workspace.")
+        .onFirst()
+        .assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Read denied").assertCountEquals(0)
   }
 
   // Verifies Game Masters can create folders through the visible dialog workflow.
@@ -366,7 +371,8 @@ class GroupWorkspaceScreenInstrumentedTest {
     openNewFolderDialog()
     typeFolderName("Maps")
 
-    confirmNewFolderAndWaitForError("Create denied")
+    confirmNewFolderAndWaitForError("Unable to create the folder.")
+    composeTestRule.onAllNodesWithText("Create denied").assertCountEquals(0)
 
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_folder_dialog, true).assertIsDisplayed()
     assertEquals(emptyMap<String, JDRFile>(), repository.files)
@@ -378,11 +384,11 @@ class GroupWorkspaceScreenInstrumentedTest {
     showScreen(WorkspaceFakeRepository(operationFailure = "Create denied"), Role.PLAYER)
     openNewFolderDialog()
     typeFolderName("Maps")
-    confirmNewFolderAndWaitForError("Create denied")
+    confirmNewFolderAndWaitForError("Unable to create the folder.")
 
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_folder_cancel, true).performClick()
 
-    assertNewFolderDialogClosedWithoutError("Create denied")
+    assertNewFolderDialogClosedWithoutError("Unable to create the folder.")
     openNewFolderDialog()
     composeTestRule.onNodeWithText("Maps").assertDoesNotExist()
   }
@@ -509,9 +515,13 @@ class GroupWorkspaceScreenInstrumentedTest {
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_character, true).performClick()
 
     composeTestRule.waitUntil(5_000) {
-      composeTestRule.onAllNodesWithText("Create denied").fetchSemanticsNodes().isNotEmpty()
+      composeTestRule
+          .onAllNodesWithText("Unable to create the file.")
+          .fetchSemanticsNodes()
+          .isNotEmpty()
     }
-    composeTestRule.onNodeWithText("Create denied").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Unable to create the file.").assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Create denied").assertCountEquals(0)
     assertEquals(emptyList<String>(), createdIds)
   }
 
@@ -685,7 +695,8 @@ class GroupWorkspaceScreenInstrumentedTest {
     composeTestRule.onNodeWithText("Notes").performClick()
 
     composeTestRule.waitUntil(5_000) { repository.lastError == "Write denied" }
-    composeTestRule.onNodeWithText("Write denied").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Unable to add this item to the group.").assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Write denied").assertCountEquals(0)
     composeTestRule.onNodeWithTag(C.Tag.workspace_add_files_list, true).assertIsDisplayed()
     composeTestRule.onNodeWithText("Notes").assertIsDisplayed()
   }
@@ -995,7 +1006,8 @@ class GroupWorkspaceScreenInstrumentedTest {
     composeTestRule.onNodeWithTag(C.Tag.workspaceEdit("notes"), true).performClick()
     composeTestRule.onNodeWithTag(C.Tag.workspace_edit_item_save, true).performClick()
     composeTestRule.waitUntil(5_000) { repository.lastError == "Write denied" }
-    composeTestRule.onNodeWithText("Write denied").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Unable to save this item.").assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Write denied").assertCountEquals(0)
     composeTestRule.onNodeWithText("Edit file").assertIsDisplayed()
   }
 
@@ -1010,7 +1022,8 @@ class GroupWorkspaceScreenInstrumentedTest {
     composeTestRule.onNodeWithTag(C.Tag.workspace_remove_item_confirm, true).performClick()
     composeTestRule.waitUntil(5_000) { repository.lastError == "Remove denied" }
 
-    composeTestRule.onNodeWithText("Remove denied").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Unable to remove this item from the group.").assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Remove denied").assertCountEquals(0)
     composeTestRule.onNodeWithTag(C.Tag.workspace_remove_item_dialog, true).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.workspaceItem("notes"), true).assertIsDisplayed()
     composeTestRule
@@ -1077,7 +1090,8 @@ class GroupWorkspaceScreenInstrumentedTest {
     composeTestRule.onNodeWithTag(C.Tag.workspaceVisibility("notes"), true).performClick()
     composeTestRule.waitUntil(5_000) { repository.lastError == "Visibility denied" }
 
-    composeTestRule.onNodeWithText("Visibility denied").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Unable to change this item's visibility.").assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Visibility denied").assertCountEquals(0)
     composeTestRule.onNodeWithTag(C.Tag.workspaceItem("notes"), true).assertIsDisplayed()
   }
 
@@ -1091,10 +1105,11 @@ class GroupWorkspaceScreenInstrumentedTest {
     composeTestRule.onNodeWithTag(C.Tag.workspaceRemove("notes"), true).performClick()
     composeTestRule.onNodeWithTag(C.Tag.workspace_remove_item_confirm, true).performClick()
     composeTestRule.waitUntil(5_000) { repository.lastError == "Remove denied" }
-    composeTestRule.onNodeWithText("Remove denied").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Unable to remove this item from the group.").assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Remove denied").assertCountEquals(0)
 
     composeTestRule.onNodeWithTag(C.Tag.workspace_remove_item_cancel, true).performClick()
-    composeTestRule.waitUntil(5_000) { viewModel.uiState.value.errorMessage.isEmpty() }
+    composeTestRule.waitUntil(5_000) { viewModel.uiState.value.errorMessage == null }
   }
 
   @Test

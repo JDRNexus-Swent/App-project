@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Sonnet 5.5
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.workspace
@@ -376,7 +377,7 @@ class CascadeRulesTest {
 
     val error = runCatching { removal(outside, FakeTree(emptyMap())) }.exceptionOrNull()
 
-    assertEquals(IllegalStateException::class.java, error?.javaClass)
+    assertEquals(WorkspaceError.REMOVAL_NOT_IN_GROUP, (error as WorkspaceException).error)
   }
 
   /**

@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.personalSpace
@@ -8,7 +9,6 @@ import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
-import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.group.GroupRepository
@@ -25,13 +25,15 @@ import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
+import com.github.se.jdrnexus.model.workspace.WorkspaceError
+import com.github.se.jdrnexus.model.workspace.WorkspaceException
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.isContainer
 import com.github.se.jdrnexus.model.workspace.sortedFor
 import com.github.se.jdrnexus.model.workspace.toEdit
-import com.github.se.jdrnexus.ui.components.ItemErrors
 import com.github.se.jdrnexus.ui.components.LoadState
+import com.github.se.jdrnexus.ui.components.toWorkspaceError
 import com.github.se.jdrnexus.ui.image.ImageUploadState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -72,16 +74,16 @@ data class PersonalSpaceUiState(
     val isAddMenuExpanded: Boolean = false,
     val isNewFolderDialogOpen: Boolean = false,
     val newFolderName: String = "",
-    val newFolderError: String = "",
+    val newFolderError: WorkspaceError? = null,
     val isCreatingFolder: Boolean = false,
     val renamingItemId: String? = null,
     val renameName: String = "",
-    val renameError: String = "",
+    val renameError: WorkspaceError? = null,
     val isRenaming: Boolean = false,
     val isCreatingFile: Boolean = false,
     val deleteRequest: DeleteRequest? = null,
     val isDeleting: Boolean = false,
-    val deleteError: String = "",
+    val deleteError: WorkspaceError? = null,
     val sortOrder: FileSortOrder = DEFAULT_FILE_SORT_ORDER,
     val imageUpload: ImageUploadState = ImageUploadState(),
 )
@@ -157,7 +159,7 @@ class PersonalSpaceViewModel(
 
   /** UID of the signed-in user, read from the auth repository. */
   private suspend fun requireUid(): String =
-      authRepository.authState.first()?.uid ?: throw IllegalStateException("You must be signed in.")
+      authRepository.authState.first()?.uid ?: throw WorkspaceException(WorkspaceError.SIGNED_OUT)
 
   // ============ Fetching functions ============
 
@@ -171,7 +173,7 @@ class PersonalSpaceViewModel(
             fetchJob?.cancel()
             navigationPath.clear()
             folderNames.clear()
-            val message = failure.message?.takeIf(String::isNotBlank) ?: "Unable to load items."
+            val message = failure.toWorkspaceError(WorkspaceError.ITEMS_LOAD_FAILED)
             _uiState.value = PersonalSpaceUiState(loadState = LoadState.Error(message))
           }
           .collect { userId ->
@@ -223,7 +225,7 @@ class PersonalSpaceViewModel(
       } catch (e: CancellationException) {
         throw e // never swallow cancellation
       } catch (e: Exception) {
-        val message = e.message?.takeIf(String::isNotBlank) ?: "Unable to load items."
+        val message = e.toWorkspaceError(WorkspaceError.ITEMS_LOAD_FAILED)
         _uiState.update { it.copy(loadState = LoadState.Error(message)) }
       }
     }
@@ -304,7 +306,7 @@ class PersonalSpaceViewModel(
           isAddMenuExpanded = false,
           isNewFolderDialogOpen = true,
           newFolderName = "",
-          newFolderError = "",
+          newFolderError = null,
       )
     }
   }
@@ -315,7 +317,7 @@ class PersonalSpaceViewModel(
    * error.
    */
   fun onNewFolderNameChanged(name: String) {
-    _uiState.update { it.copy(newFolderName = name, newFolderError = "") }
+    _uiState.update { it.copy(newFolderName = name, newFolderError = null) }
   }
 
   /**
@@ -324,7 +326,7 @@ class PersonalSpaceViewModel(
    */
   fun onNewFolderDialogDismissed() {
     _uiState.update {
-      it.copy(isNewFolderDialogOpen = false, newFolderName = "", newFolderError = "")
+      it.copy(isNewFolderDialogOpen = false, newFolderName = "", newFolderError = null)
     }
   }
 
@@ -344,7 +346,7 @@ class PersonalSpaceViewModel(
     if (state.isCreatingFolder) return
     val name = state.newFolderName.trim()
     if (name.isEmpty()) {
-      _uiState.update { it.copy(newFolderError = "Folder name cannot be empty.") }
+      _uiState.update { it.copy(newFolderError = WorkspaceError.FOLDER_NAME_REQUIRED) }
       return
     }
     _uiState.update { it.copy(isCreatingFolder = true) }
@@ -363,13 +365,13 @@ class PersonalSpaceViewModel(
         repository.createFile(folder).getOrThrow()
         currentCoroutineContext().ensureActive()
         _uiState.update {
-          it.copy(isNewFolderDialogOpen = false, newFolderName = "", newFolderError = "")
+          it.copy(isNewFolderDialogOpen = false, newFolderName = "", newFolderError = null)
         }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
         currentCoroutineContext().ensureActive()
-        val message = e.message?.takeIf(String::isNotBlank) ?: "Unable to create the folder."
+        val message = e.toWorkspaceError(WorkspaceError.CREATE_FOLDER_FAILED)
         _uiState.update { it.copy(newFolderError = message) }
       } finally {
         _uiState.update { it.copy(isCreatingFolder = false) }
@@ -385,7 +387,9 @@ class PersonalSpaceViewModel(
    */
   fun onRenameSelected(item: JDRFile) {
     if (item.type != DocumentType.FOLDER) return
-    _uiState.update { it.copy(renamingItemId = item.id, renameName = item.name, renameError = "") }
+    _uiState.update {
+      it.copy(renamingItemId = item.id, renameName = item.name, renameError = null)
+    }
   }
 
   /** Call from the rename field's text-change callback. */
@@ -396,7 +400,7 @@ class PersonalSpaceViewModel(
   /** Closes the rename dialog and clears its draft, unless a rename is running. */
   fun onRenameDialogDismissed() {
     if (_uiState.value.isRenaming) return
-    _uiState.update { it.copy(renamingItemId = null, renameName = "", renameError = "") }
+    _uiState.update { it.copy(renamingItemId = null, renameName = "", renameError = null) }
   }
 
   /**
@@ -415,28 +419,29 @@ class PersonalSpaceViewModel(
     if (state.isRenaming) return
     val name = state.renameName.trim()
     if (name.isEmpty()) {
-      _uiState.update { it.copy(renameError = ItemErrors.BLANK_NAME) }
+      _uiState.update { it.copy(renameError = WorkspaceError.ITEM_NAME_REQUIRED) }
       return
     }
-    _uiState.update { it.copy(isRenaming = true, renameError = "") }
+    _uiState.update { it.copy(isRenaming = true, renameError = null) }
 
     launchAction {
       try {
         val uid = requireUid()
         val existing =
             repository.getFile(itemId).getOrThrow()
-                ?: throw IllegalStateException(ItemErrors.ITEM_NOT_FOUND)
-        check(existing.type == DocumentType.FOLDER) { NOT_A_FOLDER_ERROR }
-        check(existing.ownerId == uid) { ItemErrors.NOT_OWNER }
+                ?: throw WorkspaceException(WorkspaceError.ITEM_MISSING)
+        if (!(existing.type == DocumentType.FOLDER))
+            throw WorkspaceException(WorkspaceError.NOT_A_FOLDER_ERROR)
+        if (!(existing.ownerId == uid)) throw WorkspaceException(WorkspaceError.NOT_OWNER)
 
         repository.updateFile(existing.copy(name = name).toEdit()).getOrThrow()
         currentCoroutineContext().ensureActive()
-        _uiState.update { it.copy(renamingItemId = null, renameName = "", renameError = "") }
+        _uiState.update { it.copy(renamingItemId = null, renameName = "", renameError = null) }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
         currentCoroutineContext().ensureActive()
-        val message = e.message?.takeIf(String::isNotBlank) ?: RENAME_ERROR
+        val message = e.toWorkspaceError(WorkspaceError.RENAME_ERROR)
         _uiState.update { it.copy(renameError = message) }
       } finally {
         _uiState.update { it.copy(isRenaming = false) }
@@ -480,7 +485,7 @@ class PersonalSpaceViewModel(
             throw e
           } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            val message = e.message?.takeIf(String::isNotBlank) ?: CREATE_FILE_ERROR
+            val message = e.toWorkspaceError(WorkspaceError.CREATE_FILE_ERROR)
             _uiState.update { it.copy(loadState = LoadState.Error(message)) }
             return@launchAction
           } finally {
@@ -503,7 +508,7 @@ class PersonalSpaceViewModel(
   fun onDeleteSelected(item: JDRFile) {
     if (item.type == DocumentType.GROUP_ROOT || _uiState.value.isDeleting) return
     deleteDetailsJob?.cancel()
-    _uiState.update { it.copy(deleteRequest = DeleteRequest(item, null), deleteError = "") }
+    _uiState.update { it.copy(deleteRequest = DeleteRequest(item, null), deleteError = null) }
 
     deleteDetailsJob = launchAction {
       connectivityRepository.isOnline.first { it }
@@ -533,7 +538,7 @@ class PersonalSpaceViewModel(
   fun onDeleteDialogDismissed() {
     if (_uiState.value.isDeleting) return
     deleteDetailsJob?.cancel()
-    _uiState.update { it.copy(deleteRequest = null, deleteError = "") }
+    _uiState.update { it.copy(deleteRequest = null, deleteError = null) }
   }
 
   /**
@@ -544,29 +549,30 @@ class PersonalSpaceViewModel(
    *
    * Ignored until the group names are known (which needs the device online) and while a delete is
    * running. Offline, or if the connection drops before the delete starts, it fails with
-   * [NEEDS_CONNECTION]. On success the dialog closes and the item-list flow loaded by [fetchItems]
-   * drops the item; on failure the dialog stays open and the error is exposed in
+   * [WorkspaceError.OFFLINE]. On success the dialog closes and the item-list flow loaded by
+   * [fetchItems] drops the item; on failure the dialog stays open and the error is exposed in
    * [PersonalSpaceUiState.deleteError].
    */
   fun confirmDelete() {
     val state = _uiState.value
     val request = state.deleteRequest ?: return
     if (state.isDeleting || request.groupNames == null) return
-    _uiState.update { it.copy(isDeleting = true, deleteError = "") }
+    _uiState.update { it.copy(isDeleting = true, deleteError = null) }
 
     launchAction {
       try {
-        check(request.item.ownerId == requireUid()) { DELETE_NOT_OWNER_ERROR }
+        if (!(request.item.ownerId == requireUid()))
+            throw WorkspaceException(WorkspaceError.DELETE_NOT_OWNER_ERROR)
         connectivityRepository.isOnline.failWhenOffline {
           images.deleteItemAndPictures(request.item.id).getOrThrow()
         }
         currentCoroutineContext().ensureActive()
-        _uiState.update { it.copy(deleteRequest = null, deleteError = "") }
+        _uiState.update { it.copy(deleteRequest = null, deleteError = null) }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
         currentCoroutineContext().ensureActive()
-        val message = e.message?.takeIf(String::isNotBlank) ?: DELETE_ERROR
+        val message = e.toWorkspaceError(WorkspaceError.DELETE_ERROR)
         _uiState.update { it.copy(deleteError = message) }
       } finally {
         _uiState.update { it.copy(isDeleting = false) }
@@ -630,11 +636,6 @@ class PersonalSpaceViewModel(
   }
 
   internal companion object {
-    const val DELETE_ERROR = "Unable to delete the item."
-    const val DELETE_NOT_OWNER_ERROR = "You cannot delete an item that you do not own."
-    const val NOT_A_FOLDER_ERROR = "Only folders can be renamed here."
-    const val RENAME_ERROR = "Unable to rename the folder."
-    const val CREATE_FILE_ERROR = "Unable to create the file."
     const val NOT_A_SHEET_ERROR = "Only character and lore sheets can be created here."
   }
 }

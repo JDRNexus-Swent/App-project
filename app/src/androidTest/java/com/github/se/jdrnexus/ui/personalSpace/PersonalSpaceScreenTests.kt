@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.personalSpace
@@ -49,6 +50,7 @@ import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileEdit
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
+import com.github.se.jdrnexus.model.workspace.WorkspaceError
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.FolderItem
@@ -237,7 +239,7 @@ class PersonalSpaceScreenTests {
     composeTestRule.onNodeWithText("Create").performClick()
     composeTestRule.waitForIdle()
 
-    assertEquals("Folder name cannot be empty.", viewModel.uiState.value.newFolderError)
+    assertEquals(WorkspaceError.FOLDER_NAME_REQUIRED, viewModel.uiState.value.newFolderError)
     composeTestRule.onNodeWithText("Folder name cannot be empty.").assertIsDisplayed()
 
     composeTestRule.onNode(hasSetTextAction()).performTextInput("New campaign")
@@ -526,14 +528,16 @@ class PersonalSpaceScreenTests {
     val repository = FakeWorkspaceRepository(flow { throw IllegalStateException("Network down") })
     setScreen(PersonalSpaceViewModel(repository, FakeAuthRepository(), AlwaysOnline))
 
-    composeTestRule.onNodeWithText("Network down").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Unable to load items.").assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Network down").assertCountEquals(0)
     assertEquals(1, repository.rootFetchCount)
 
     composeTestRule.onNodeWithText("Retry").performClick()
     composeTestRule.waitForIdle()
 
     assertEquals(2, repository.rootFetchCount)
-    composeTestRule.onNodeWithText("Network down").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Unable to load items.").assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Network down").assertCountEquals(0)
   }
 
   @Test
