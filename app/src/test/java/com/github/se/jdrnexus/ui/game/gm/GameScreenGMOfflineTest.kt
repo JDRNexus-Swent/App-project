@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.game.gm
 
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
+import com.github.se.jdrnexus.model.game.GameSessionError
 import com.github.se.jdrnexus.model.sheet.CharacterFile
 import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
 import com.github.se.jdrnexus.resources.C
@@ -121,14 +123,14 @@ class GameScreenGMOfflineTest {
 
   @Test
   fun theConnectionErrorIsLeftToTheHintOffline() {
-    setContent(ACTIVE_COMBAT.copy(error = NEEDS_CONNECTION), isOnline = false)
+    setContent(ACTIVE_COMBAT.copy(error = GameSessionError.OFFLINE), isOnline = false)
 
     composeTestRule.onAllNodesWithTag(C.Tag.game_gm_error).assertCountEquals(0)
   }
 
   @Test
   fun backOnlineTheConnectionErrorSaysTheChangeHasToBeMadeAgain() {
-    setContent(ACTIVE_COMBAT.copy(error = NEEDS_CONNECTION), isOnline = true)
+    setContent(ACTIVE_COMBAT.copy(error = GameSessionError.OFFLINE), isOnline = true)
 
     composeTestRule.onNodeWithTag(C.Tag.game_gm_error).assertIsDisplayed()
     composeTestRule.onNodeWithText(CONNECTION_LOST).assertIsDisplayed()
@@ -165,7 +167,7 @@ class GameScreenGMOfflineTest {
 
   @Test
   fun otherErrorsStayShownOffline() {
-    setContent(ACTIVE_COMBAT.copy(error = "Failed to load the activity feed."), isOnline = false)
+    setContent(ACTIVE_COMBAT.copy(error = GameSessionError.ACTIVITY_LOAD), isOnline = false)
 
     composeTestRule.onNodeWithTag(C.Tag.game_gm_error).assertIsDisplayed()
     composeTestRule.onNodeWithText("Failed to load the activity feed.").assertIsDisplayed()

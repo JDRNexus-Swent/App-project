@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.jdrnexus.model.game.GameSessionError
 import com.github.se.jdrnexus.model.sheet.CharacterFile
 import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
 import com.github.se.jdrnexus.model.sheet.LoreFile
@@ -118,10 +120,13 @@ class GameScreenGMTest {
   fun errorStateShowsMessageAndRetries() {
     var retries = 0
     setContent {
-      GameScreenGMContent(GameViewModelGMUiState(error = "Unable to load"), onRetry = { retries++ })
+      GameScreenGMContent(
+          GameViewModelGMUiState(error = GameSessionError.SESSION_LOAD),
+          onRetry = { retries++ },
+      )
     }
     composeTestRule.onNodeWithTag(C.Tag.game_gm_error).assertIsDisplayed()
-    composeTestRule.onNodeWithText("Unable to load").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Failed to load the campaign session.").assertIsDisplayed()
     composeTestRule.onNodeWithText("Retry").performClick()
     assertEquals(1, retries)
   }
@@ -265,7 +270,10 @@ class GameScreenGMTest {
   fun screenForwardsActionsToViewModel() {
     val viewModel =
         FakeGameViewModelGM(
-            GameViewModelGMUiState(combatants = listOf(testEnemy()), error = "Unable to load")
+            GameViewModelGMUiState(
+                combatants = listOf(testEnemy()),
+                error = GameSessionError.SESSION_LOAD,
+            )
         )
     var selectedTab = ""
     var diceClicks = 0

@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.game
@@ -90,7 +91,10 @@ class GameSessionRepositoryFirestoreTest {
 
     val result = repository.saveSession(groupId, session.copy(currentRound = 0))
     assertTrue(result.isFailure)
-    assertEquals("Combat round must be at least one.", result.exceptionOrNull()?.message)
+    assertEquals(
+        GameSessionError.INVALID_ROUND,
+        (result.exceptionOrNull() as GameSessionException).error,
+    )
   }
 
   @Test
@@ -128,20 +132,26 @@ class GameSessionRepositoryFirestoreTest {
     val invalidGroup = repository.saveSession("", GameSessionSnapshot())
 
     assertEquals(
-        "Combatant IDs must be unique.",
-        repository.saveSession(groupId, duplicateEnemies).exceptionOrNull()?.message,
+        GameSessionError.DUPLICATE_COMBATANT_IDS,
+        (repository.saveSession(groupId, duplicateEnemies).exceptionOrNull()
+                as GameSessionException)
+            .error,
     )
     assertEquals(
-        "Enemy HP must be between zero and max HP.",
-        repository.saveSession(groupId, invalidHp).exceptionOrNull()?.message,
+        GameSessionError.INVALID_ENEMY_HP,
+        (repository.saveSession(groupId, invalidHp).exceptionOrNull() as GameSessionException)
+            .error,
     )
     assertEquals(
-        "Enemy AC must be finite and non-negative.",
-        repository.saveSession(groupId, invalidArmorClass).exceptionOrNull()?.message,
+        GameSessionError.INVALID_ENEMY_AC,
+        (repository.saveSession(groupId, invalidArmorClass).exceptionOrNull()
+                as GameSessionException)
+            .error,
     )
     assertEquals(
-        "NPC IDs must be unique.",
-        repository.saveSession(groupId, duplicateNpcs).exceptionOrNull()?.message,
+        GameSessionError.DUPLICATE_NPC_IDS,
+        (repository.saveSession(groupId, duplicateNpcs).exceptionOrNull() as GameSessionException)
+            .error,
     )
     assertEquals("Group ID cannot be empty.", invalidGroup.exceptionOrNull()?.message)
   }
