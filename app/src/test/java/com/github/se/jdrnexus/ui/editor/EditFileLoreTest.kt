@@ -161,7 +161,10 @@ class EditFileLoreTest {
       viewModel.uiState.value =
           viewModel.uiState.value.copy(
               fieldErrors =
-                  mapOf(EditFileField.LoreSectionTitle(section.sectionID) to SECTION_TITLE_ERROR)
+                  mapOf(
+                      EditFileField.LoreSectionTitle(section.sectionID) to
+                          EditFileError.LORE_SECTION_TITLE_ERROR
+                  )
           )
     }
 
@@ -200,10 +203,12 @@ class EditFileLoreTest {
         .assertIsDisplayed()
     composeTestRule.runOnIdle {
       viewModel.uiState.value =
-          viewModel.uiState.value.copy(isSaving = false, error = "Write denied")
+          viewModel.uiState.value.copy(isSaving = false, error = EditFileError.SAVE_ERROR)
     }
     list.performScrollToKey("error")
-    composeTestRule.onNodeWithTag(C.Tag.edit_lore_error).assertTextContains("Write denied")
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_lore_error)
+        .assertTextContains("Unable to save this file.")
     composeTestRule.runOnIdle { assertEquals(0, saved) }
 
     save.assertIsEnabled().performClick()
@@ -339,7 +344,8 @@ class EditFileLoreTest {
       confirmations++
       uiState.value =
           uiState.value.copy(
-              fieldErrors = mapOf(EditFileField.NewLoreSectionTitle to SECTION_TITLE_ERROR)
+              fieldErrors =
+                  mapOf(EditFileField.NewLoreSectionTitle to EditFileError.LORE_SECTION_TITLE_ERROR)
           )
     }
   }

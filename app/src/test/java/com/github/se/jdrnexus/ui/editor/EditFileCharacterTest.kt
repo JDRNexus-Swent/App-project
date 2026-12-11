@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.editor
 
 import androidx.compose.runtime.CompositionLocalProvider
@@ -108,11 +109,33 @@ class EditFileCharacterTest {
     composeTestRule
         .onNodeWithTag(C.Tag.edit_character_current_hp)
         .assert(hasText("25"))
-        .assert(hasText(EditFileViewModel.CURRENT_HP_EXCEEDS_MAX_ERROR))
+        .assert(hasText("Current HP cannot exceed maximum HP."))
     composeTestRule.runOnIdle {
       assertEquals(
-          mapOf(EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_EXCEEDS_MAX_ERROR),
+          mapOf(EditFileField.CharacterCurrentHp to EditFileError.CURRENT_HP_EXCEEDS_MAX_ERROR),
           viewModel.uiState.value.fieldErrors,
+      )
+    }
+  }
+
+  @Test
+  fun aNegativeMaximumHealthPointsStayShownWithTheirErrorAfterLeavingTheField() {
+    val viewModel = showLoadedEditor()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_max_hp)
+        .performClick()
+        .performTextReplacement("-5")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_current_hp).performClick()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_max_hp)
+        .assert(hasText("-5"))
+        .assert(hasText("Maximum HP must be a non-negative number."))
+    composeTestRule.runOnIdle {
+      assertEquals(
+          EditFileError.MAX_HP_ERROR,
+          viewModel.uiState.value.fieldErrors[EditFileField.CharacterMaxHp],
       )
     }
   }

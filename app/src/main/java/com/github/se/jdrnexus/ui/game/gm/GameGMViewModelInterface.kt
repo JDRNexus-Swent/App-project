@@ -1,8 +1,10 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.game.gm
 
+import com.github.se.jdrnexus.model.game.GameSessionError
 import com.github.se.jdrnexus.model.sheet.CharacterFile
 import com.github.se.jdrnexus.model.sheet.LoreFile
 import com.github.se.jdrnexus.model.workspace.DocumentType
@@ -129,7 +131,7 @@ data class GameViewModelGMUiState(
     val activityFeedFailed: Boolean = false,
     val npcs: List<Npc> = emptyList(),
     val isLoading: Boolean = false,
-    val error: String = "",
+    val error: GameSessionError? = null,
     val isGameStarted: Boolean = false,
     val isStartingGame: Boolean = false,
     val groupDocuments: List<GroupDocument> = emptyList(),

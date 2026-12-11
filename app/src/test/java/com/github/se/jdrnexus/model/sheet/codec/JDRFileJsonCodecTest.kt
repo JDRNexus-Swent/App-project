@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 package com.github.se.jdrnexus.model.sheet.codec
@@ -172,7 +173,7 @@ class JDRFileJsonCodecTest {
           JDRFileJsonCodec.deserializeCharacter("{")
         }
 
-    assertEquals(JDRFileCodecException.INVALID_FILE_MESSAGE, error.message)
+    assertEquals(JDRFileCodecException.Reason.INVALID_FILE, error.reason)
     assertTrue(error.cause is org.json.JSONException)
   }
 
@@ -302,7 +303,7 @@ class JDRFileJsonCodecTest {
               )
           )
         }
-    assertEquals(JDRFileCodecException.SERIALIZATION_MESSAGE, error.message)
+    assertEquals(JDRFileCodecException.Reason.SERIALIZATION_FAILED, error.reason)
     assertTrue(error.cause is IllegalArgumentException)
     assertThrows(JDRFileCodecException::class.java) {
       JDRFileJsonCodec.serializeCharacter(

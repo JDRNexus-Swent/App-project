@@ -160,8 +160,8 @@ class DocumentSearchViewModelTest {
   }
 
   @Test
-  fun personalSearchNeverReturnsAGroupRootOrAnImage() {
-    // A group root is the workspace itself; an image cannot be opened from a search result yet.
+  fun personalSearchFindsImagesButNeverAGroupRoot() {
+    // A group root is the workspace itself; an image opens in the image viewer.
     val groupRoot = JDRFile("group-root", "Dragon Campaign", type = DocumentType.GROUP_ROOT)
     val image = JDRFile("image", "Dragon portrait", type = DocumentType.IMAGE)
     val folder = JDRFile("folder", "Dragon Maps", type = DocumentType.FOLDER)
@@ -173,7 +173,35 @@ class DocumentSearchViewModelTest {
     viewModel.onQueryChanged("dragon")
     idleMainLooperForSearch()
 
-    assertEquals(listOf(folder), viewModel.uiState.value.results.map { it.file })
+    assertEquals(listOf(folder, image), viewModel.uiState.value.results.map { it.file })
+  }
+
+  @Test
+  fun groupSearchFindsAnImageWithItsFolderPath() {
+    val groupId = "group"
+    val folder = groupFile("Maps", groupId, "gm", groupId, DocumentType.FOLDER)
+    val image = groupFile("Harbour map", groupId, "player", folder.id, DocumentType.IMAGE)
+    val viewModel =
+        DocumentSearchViewModel(
+            scope = DocumentSearchScope.Group(groupId),
+            repository = FakeWorkspaceRepository(groupFiles = listOf(folder, image)),
+            authRepository = FakeAuthRepository(AuthUser("player", null, null)),
+            groupRepository =
+                FakeGroupRepository(
+                    CampaignGroup(
+                        id = groupId,
+                        gameMasterId = "gm",
+                        participantIds = listOf("player"),
+                    )
+                ),
+        )
+
+    viewModel.onQueryChanged("harbour")
+    idleMainLooperForSearch()
+
+    val result = viewModel.uiState.value.results.single()
+    assertEquals(image, result.file)
+    assertEquals(listOf("Maps"), result.folderPath)
   }
 
   @Test

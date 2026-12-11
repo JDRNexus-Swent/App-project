@@ -203,12 +203,11 @@ class DocumentSearchViewModel(
   }
 
   private class SearchException(val reason: SearchError) : Exception()
-
-  private companion object {
-    /**
-     * The types a result can have: each one opens from the search. A group root is the workspace
-     * itself, and an image cannot be opened yet.
-     */
-    val SEARCHABLE_TYPES = setOf(DocumentType.FOLDER, DocumentType.TEXT, DocumentType.CHARACTER)
-  }
 }
+
+/**
+ * The types a [DocumentSearchViewModel] result can have: each one opens from the search, an image
+ * in the image viewer. A group root is the workspace itself.
+ */
+private val SEARCHABLE_TYPES =
+    setOf(DocumentType.FOLDER, DocumentType.TEXT, DocumentType.CHARACTER, DocumentType.IMAGE)

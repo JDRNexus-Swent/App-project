@@ -7,7 +7,11 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -32,6 +36,7 @@ import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.RecordingPickerOwner
 import com.github.se.jdrnexus.utils.answerLastPick
+import com.github.se.jdrnexus.utils.pickImageAndUpload
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
@@ -222,6 +227,29 @@ class GroupWorkspaceImageUploadTest {
     assertEquals(1, backs)
   }
 
+  @Test
+  fun connectionLostWhileNamingDisablesUploadAndSaysWhy() {
+    val images = FakeImageRepository()
+    val connectivity = FakeConnectivityRepository()
+    showScreen(images, connectivity = connectivity)
+    openCreateItemDialog()
+    composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_image).performClick()
+    composeTestRule.runOnIdle { picker.answerLastPick(picture) }
+    composeTestRule.onNodeWithTag(C.Tag.image_name_upload).assertIsEnabled()
+
+    connectivity.online.value = false
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag(C.Tag.image_name_upload).assertIsNotEnabled()
+    composeTestRule
+        .onNode(
+            hasText(context.getString(R.string.needs_connection)) and
+                hasAnyAncestor(hasTestTag(C.Tag.image_name_dialog))
+        )
+        .assertIsDisplayed()
+    assertEquals(0, images.uploads.size)
+  }
+
   /** An upload that reports half its progress, then waits until the test ends. */
   private fun runningUpload() =
       FakeImageRepository(progressSteps = listOf(0.5f), gate = CompletableDeferred())
@@ -231,6 +259,7 @@ class GroupWorkspaceImageUploadTest {
   private fun showScreen(
       images: FakeImageRepository,
       files: List<JDRFile> = emptyList(),
+      connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
       setContent: (@Composable () -> Unit) -> Unit = composeTestRule::setContent,
   ) {
     val auth = mockk<AuthRepository>()
@@ -248,7 +277,7 @@ class GroupWorkspaceImageUploadTest {
                 ),
             repository = NavigationWorkspaceRepository(files),
             authRepository = auth,
-            connectivityRepository = FakeConnectivityRepository(),
+            connectivityRepository = connectivity,
             imageRepository = images,
         )
     setContent {
@@ -260,6 +289,7 @@ class GroupWorkspaceImageUploadTest {
               groupName = GROUP_NAME,
               onBack = { backs++ },
               onTabSelected = { tabs += it },
+              renderDialogsAsWindow = false,
           )
         }
       }
@@ -278,12 +308,14 @@ class GroupWorkspaceImageUploadTest {
     composeTestRule.waitForIdle()
   }
 
-  /** Chooses "Image" in the item-creation dialog; the photo picker answers with [picked]. */
+  /**
+   * Chooses "Image" in the item-creation dialog; the photo picker answers with [picked], which is
+   * uploaded under the proposed name.
+   */
   private fun chooseImageOption(picked: Uri? = picture) {
     openCreateItemDialog()
     composeTestRule.onNodeWithTag(C.Tag.workspace_create_item_image).performClick()
-    composeTestRule.runOnIdle { picker.answerLastPick(picked) }
-    composeTestRule.waitForIdle()
+    composeTestRule.pickImageAndUpload(picker, picked)
   }
 
   private companion object {

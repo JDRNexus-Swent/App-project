@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Codex <codex@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
@@ -6,6 +7,7 @@ package com.github.se.jdrnexus.ui.game.gm
 import com.github.se.jdrnexus.model.game.GameActivityEntry
 import com.github.se.jdrnexus.model.game.GameCombatNPC
 import com.github.se.jdrnexus.model.game.GameNpc
+import com.github.se.jdrnexus.model.game.GameSessionError
 import com.github.se.jdrnexus.model.game.GameSessionRepository
 import com.github.se.jdrnexus.model.game.GameSessionSnapshot
 import com.github.se.jdrnexus.model.group.CampaignGroup
@@ -144,14 +146,14 @@ class GameGMViewModelTest {
 
     assertFalse(viewModel.uiState.value.isGameStarted)
     assertFalse(viewModel.uiState.value.isStartingGame)
-    assertEquals("Save failed", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.SESSION_SAVE, viewModel.uiState.value.error)
 
     repository.sessionWriteFailure = null
     viewModel.startGame()
     advanceUntilIdle()
 
     assertTrue(viewModel.uiState.value.isGameStarted)
-    assertEquals("", viewModel.uiState.value.error)
+    assertEquals(null, viewModel.uiState.value.error)
   }
 
   @Test
@@ -163,7 +165,7 @@ class GameGMViewModelTest {
     viewModel.startGame()
     advanceUntilIdle()
 
-    assertEquals("Campaign session is not loaded.", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.SESSION_NOT_LOADED, viewModel.uiState.value.error)
     assertFalse(viewModel.uiState.value.isStartingGame)
     assertEquals(0, repository.sessionWriteAttempts)
   }
@@ -232,7 +234,7 @@ class GameGMViewModelTest {
     assertEquals(3, state.currentRound)
     assertEquals(Npc("n1", "Innkeeper", null, "Friendly"), state.npcs.single())
     assertFalse(state.isLoading)
-    assertEquals("", state.error)
+    assertEquals(null, state.error)
   }
 
   @Test
@@ -308,7 +310,7 @@ class GameGMViewModelTest {
     )
     advanceUntilIdle()
     assertTrue(viewModel.uiState.value.enemies.isEmpty())
-    assertTrue(viewModel.uiState.value.error.orEmpty().contains("HP"))
+    assertEquals(GameSessionError.INVALID_ENEMY_HP, viewModel.uiState.value.error)
     assertTrue(repository.savedSessions.isEmpty())
   }
 
@@ -333,7 +335,7 @@ class GameGMViewModelTest {
     advanceUntilIdle()
 
     assertTrue(viewModel.uiState.value.enemies.isEmpty())
-    assertEquals("Enemy AC must be finite and non-negative.", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.INVALID_ENEMY_AC, viewModel.uiState.value.error)
   }
 
   @Test
@@ -357,7 +359,7 @@ class GameGMViewModelTest {
     advanceUntilIdle()
 
     assertTrue(viewModel.uiState.value.enemies.isEmpty())
-    assertEquals("Enemy name cannot be empty.", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.ENEMY_NAME_REQUIRED, viewModel.uiState.value.error)
 
     viewModel.addEnemy(
         CombatNPC(
@@ -381,7 +383,7 @@ class GameGMViewModelTest {
     advanceUntilIdle()
 
     assertTrue(viewModel.uiState.value.enemies.isEmpty())
-    assertEquals("Enemy AC must be finite and non-negative.", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.INVALID_ENEMY_AC, viewModel.uiState.value.error)
   }
 
   @Test
@@ -395,7 +397,7 @@ class GameGMViewModelTest {
     advanceUntilIdle()
 
     assertFalse(viewModel.uiState.value.isCombatActive)
-    assertEquals("Permission denied", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.SESSION_SAVE, viewModel.uiState.value.error)
   }
 
   @Test
@@ -407,14 +409,14 @@ class GameGMViewModelTest {
     advanceUntilIdle()
 
     assertFalse(viewModel.uiState.value.isLoading)
-    assertEquals("Session unavailable", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.SESSION_LOAD, viewModel.uiState.value.error)
 
     viewModel.startCombat()
     advanceUntilIdle()
 
     assertFalse(viewModel.uiState.value.isCombatActive)
     assertTrue(repository.savedSessions.isEmpty())
-    assertEquals("Campaign session is not loaded.", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.SESSION_NOT_LOADED, viewModel.uiState.value.error)
   }
 
   @Test
@@ -423,7 +425,7 @@ class GameGMViewModelTest {
     repository.sessionObservationFailure = IllegalStateException("Session unavailable")
     val viewModel = createViewModel()
     advanceUntilIdle()
-    assertEquals("Session unavailable", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.SESSION_LOAD, viewModel.uiState.value.error)
 
     repository.sessionObservationFailure = null
     repository.session.value =
@@ -464,11 +466,11 @@ class GameGMViewModelTest {
 
     viewModel.addNPC(Npc("", "Innkeeper", null, "Friendly"))
     advanceUntilIdle()
-    assertEquals("NPC ID cannot be empty.", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.NPC_ID_REQUIRED, viewModel.uiState.value.error)
 
     viewModel.addNPC(Npc("n1", " ", null, "Friendly"))
     advanceUntilIdle()
-    assertEquals("NPC name cannot be empty.", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.NPC_NAME_REQUIRED, viewModel.uiState.value.error)
 
     val npc = Npc("n1", "Innkeeper", null, "Friendly")
     viewModel.addNPC(npc)
@@ -476,7 +478,7 @@ class GameGMViewModelTest {
     viewModel.addNPC(npc)
     advanceUntilIdle()
 
-    assertEquals("NPC already exists.", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.NPC_EXISTS, viewModel.uiState.value.error)
     assertEquals(listOf(npc), viewModel.uiState.value.npcs)
     assertEquals(1, repository.savedSessions.size)
   }
@@ -492,16 +494,16 @@ class GameGMViewModelTest {
 
     viewModel.updateNPC("n1", npc.copy(id = "n2"))
     advanceUntilIdle()
-    assertEquals("NPC ID cannot be changed.", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.NPC_ID_CHANGED, viewModel.uiState.value.error)
 
     viewModel.updateNPC("n1", npc.copy(name = " "))
     advanceUntilIdle()
-    assertEquals("NPC name cannot be empty.", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.NPC_NAME_REQUIRED, viewModel.uiState.value.error)
 
     viewModel.updateNPC("missing", npc.copy(id = "missing"))
     advanceUntilIdle()
 
-    assertEquals("NPC was not found.", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.NPC_NOT_FOUND, viewModel.uiState.value.error)
     assertEquals(listOf(npc), viewModel.uiState.value.npcs)
     assertEquals(listOf(npc.toSnapshotNpc()), repository.session.value.npcs)
     assertEquals(1, repository.savedSessions.size)
@@ -553,7 +555,7 @@ class GameGMViewModelTest {
     viewModel.loadActivityFeed()
     advanceUntilIdle()
 
-    assertEquals("Dice history unavailable", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.ACTIVITY_LOAD, viewModel.uiState.value.error)
     assertTrue(viewModel.uiState.value.activityFeedFailed)
   }
 
@@ -565,7 +567,7 @@ class GameGMViewModelTest {
     viewModel.addEnemy(goblin.copy(id = " "))
     advanceUntilIdle()
 
-    assertEquals("Enemy ID cannot be empty.", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.ENEMY_ID_REQUIRED, viewModel.uiState.value.error)
     assertEquals(emptyList<CombatNPC>(), viewModel.uiState.value.enemies)
     assertTrue(repository.savedSessions.isEmpty())
   }
@@ -579,7 +581,7 @@ class GameGMViewModelTest {
     viewModel.addEnemy(goblin)
     advanceUntilIdle()
 
-    assertEquals("Combatant already exists.", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.COMBATANT_EXISTS, viewModel.uiState.value.error)
     assertEquals(listOf(goblin), viewModel.uiState.value.enemies)
     assertEquals(1, repository.savedSessions.size)
   }
@@ -596,7 +598,7 @@ class GameGMViewModelTest {
     advanceUntilIdle()
 
     assertTrue(repository.savedSessions.isEmpty())
-    assertEquals("", viewModel.uiState.value.error)
+    assertEquals(null, viewModel.uiState.value.error)
     assertEquals(1, viewModel.uiState.value.currentRound)
     assertEquals(listOf(goblin), viewModel.uiState.value.enemies)
   }
@@ -616,7 +618,7 @@ class GameGMViewModelTest {
     viewModel.nextTurn()
     advanceUntilIdle()
 
-    assertEquals("Combat round cannot be advanced further.", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.ROUND_LIMIT, viewModel.uiState.value.error)
     assertEquals(Int.MAX_VALUE, viewModel.uiState.value.currentRound)
     assertTrue(repository.savedSessions.isEmpty())
   }
@@ -628,7 +630,7 @@ class GameGMViewModelTest {
     val viewModel = createViewModel()
     advanceUntilIdle()
 
-    assertEquals("Feed unavailable", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.ACTIVITY_SYNC, viewModel.uiState.value.error)
     assertTrue(viewModel.uiState.value.activityFeedFailed)
     assertFalse(viewModel.uiState.value.isLoading)
   }
@@ -678,7 +680,7 @@ class GameGMViewModelTest {
     assertTrue(viewModel.uiState.value.isLoading)
     advanceUntilIdle()
 
-    assertEquals("Feed crashed", viewModel.uiState.value.error)
+    assertEquals(GameSessionError.ACTIVITY_LOAD, viewModel.uiState.value.error)
     assertTrue(viewModel.uiState.value.activityFeedFailed)
     assertFalse(viewModel.uiState.value.isLoading)
   }
@@ -696,7 +698,7 @@ class GameGMViewModelTest {
           viewModel.uiState.value.error
         }
 
-    assertEquals(List(3) { "Failed to save the campaign session." }, errors)
+    assertEquals(List(3) { GameSessionError.SESSION_SAVE }, errors)
   }
 
   private val goblin =

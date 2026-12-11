@@ -279,7 +279,7 @@ class GameManagementViewModel(
           .map { it?.uid }
           .distinctUntilChanged()
           .catch { e ->
-            Log.e("GameManagementViewModel", "Failed to observe the signed-in user", e)
+            Log.e(TAG, "Failed to observe the signed-in user", e)
             cancelActions()
             groupsJob?.cancel()
             groupsJob = null
@@ -433,7 +433,7 @@ class GameManagementViewModel(
         throw cancellation
       } catch (e: Exception) {
         currentCoroutineContext().ensureActive()
-        Log.e("GameManagementViewModel", "Failed to load groups", e)
+        Log.e(TAG, "Failed to load groups", e)
         _uiState.update {
           it.copy(groups = emptyList(), loadState = GroupLoadState.Error, detailsGroupId = null)
         }
@@ -538,7 +538,7 @@ class GameManagementViewModel(
         throw cancellation
       } catch (e: Exception) {
         currentCoroutineContext().ensureActive()
-        Log.e("GameManagementViewModel", "Failed to create group", e)
+        Log.e(TAG, "Failed to create group", e)
         val error =
             if (e is OfflineException) CreateGroupError.OFFLINE else CreateGroupError.CREATE_FAILED
         _uiState.update { it.copy(createState = GroupActionState.Error(error)) }
