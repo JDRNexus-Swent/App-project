@@ -639,7 +639,10 @@ internal fun SelectedGameCard(
     onViewDetails: () -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
-  MapPanel(modifier = Modifier.fillMaxWidth(), borderColor = colors.primary.copy(alpha = 0.4f)) {
+  MapPanel(
+      modifier = Modifier.fillMaxWidth().testTag(C.Tag.map_selected_game_card),
+      borderColor = colors.primary.copy(alpha = 0.4f),
+  ) {
     Column(modifier = Modifier.padding(16.dp)) {
       // Drag handle, as on a bottom sheet.
       Box(

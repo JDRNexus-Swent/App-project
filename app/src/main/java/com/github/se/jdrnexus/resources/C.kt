@@ -282,6 +282,8 @@ object C {
     const val map_location_button = "map_location_button"
     const val map_status_message = "map_status_message"
     const val map_retry = "map_retry"
+    /** Card of the selected game at the bottom of the Map; dragging it down closes it. */
+    const val map_selected_game_card = "map_selected_game_card"
     const val map_selected_game_title = "map_selected_game_title"
     const val map_selected_game_own = "map_selected_game_own"
     const val map_selected_game_distance = "map_selected_game_distance"
