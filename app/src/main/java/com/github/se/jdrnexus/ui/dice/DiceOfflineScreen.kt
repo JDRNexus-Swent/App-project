@@ -1,4 +1,6 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.dice
 
 // import androidx.compose.ui.tooling.preview.Preview
@@ -82,6 +84,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -446,7 +449,7 @@ private fun DiceLandscapeControlsPanel(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
           Text(
-              text = "Dice Roller",
+              text = stringResource(R.string.dice_title),
               color = colors.primaryText,
               fontFamily = FontFamily.Serif,
               fontWeight = FontWeight.SemiBold,
@@ -461,7 +464,11 @@ private fun DiceLandscapeControlsPanel(
           }
         }
         IconButton(onClick = onClose, modifier = Modifier.testTag(C.Tag.dice_offline_close)) {
-          Icon(Icons.Filled.Close, contentDescription = "Close", tint = colors.secondaryText)
+          Icon(
+              Icons.Filled.Close,
+              contentDescription = stringResource(R.string.common_close),
+              tint = colors.secondaryText,
+          )
         }
       }
 
@@ -512,9 +519,9 @@ private fun DiceControls(
       onSelect = diceViewModel::selectDice,
   )
 
-  uiState.errorMessage?.let { message ->
+  uiState.syncError?.let { message ->
     Spacer(Modifier.height(dimens.scaled(16.dp)))
-    ErrorBanner(message = message, colors = colors, onDismiss = diceViewModel::dismissError)
+    ErrorBanner(message = message.text(), colors = colors, onDismiss = diceViewModel::dismissError)
   }
 
   shakeToggle?.let {
@@ -604,7 +611,7 @@ private fun DieFillingColumn(
 @Composable
 private fun DiceHeader(uiState: DiceUiState, colors: DiceThemeColors, onClose: () -> Unit) {
   AppTopBar(
-      title = "Dice Roller",
+      title = stringResource(R.string.dice_title),
       onBack = onClose,
       backTestTag = C.Tag.dice_offline_close,
   )
@@ -640,7 +647,7 @@ private fun RangePill(uiState: DiceUiState, colors: DiceThemeColors) {
       border = BorderStroke(1.dp, colors.panelBorder),
   ) {
     Text(
-        text = "Range: $min – $max",
+        text = stringResource(R.string.dice_range, min, max),
         color = colors.primaryText,
         fontSize = 12.sp,
         modifier =
@@ -807,12 +814,13 @@ private fun DieImage(
     landing.animateTo(1f, tween(LANDING_ANIMATION_MILLIS))
   }
 
+  val dieDescription = stringResource(R.string.dice_die_description, diceType.name)
   val glow = result?.takeUnless { uiState.isRolling }?.let { landingGlow(it, colors) }
   Box(
       modifier =
           Modifier.fillMaxSize()
               .testTag(C.Tag.dice_offline_die)
-              .semantics { contentDescription = "${diceType.name} die" }
+              .semantics { contentDescription = dieDescription }
               .drawBehind {
                 val fade = landing.value
                 if (glow != null && fade < 1f) {
@@ -900,17 +908,18 @@ private fun landingGlow(result: DiceRollResult, colors: DiceThemeColors): Color 
 @Composable
 private fun DieResultText(uiState: DiceUiState, colors: DiceThemeColors) {
   val result = uiState.displayedResult()
+  val totalLabel = stringResource(R.string.dice_total)
 
   Spacer(Modifier.height(8.dp))
   Text(
       text =
           if (uiState.isRolling) {
-            AnnotatedString("Rolling your ${uiState.selectedDice.name}…")
+            AnnotatedString(stringResource(R.string.dice_rolling, uiState.selectedDice.name))
           } else if (result == null) {
-            AnnotatedString("Tap Roll to throw your ${uiState.selectedDice.name}")
+            AnnotatedString(stringResource(R.string.dice_tap_to_roll, uiState.selectedDice.name))
           } else {
             buildAnnotatedString {
-              append("Total: ")
+              append(totalLabel)
               if (result.modifier != 0) {
                 val sign = if (result.modifier > 0) "+" else "−"
                 append("${result.rawValue} $sign ${abs(result.modifier)} = ")
@@ -959,7 +968,11 @@ private fun ModifierControls(
         colors = colors,
         tag = C.Tag.dice_offline_modifier_decrease,
     ) {
-      Icon(Icons.Filled.Remove, contentDescription = "Decrease modifier", tint = colors.primaryText)
+      Icon(
+          Icons.Filled.Remove,
+          contentDescription = stringResource(R.string.dice_modifier_decrease),
+          tint = colors.primaryText,
+      )
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
       Text(
@@ -969,7 +982,11 @@ private fun ModifierControls(
           fontSize = 22.sp,
           modifier = Modifier.testTag(C.Tag.dice_offline_modifier_value),
       )
-      Text(text = "Modifier", color = colors.secondaryText, fontSize = 12.sp)
+      Text(
+          text = stringResource(R.string.dice_modifier_label),
+          color = colors.secondaryText,
+          fontSize = 12.sp,
+      )
     }
     SquareIconButton(
         onClick = { onChange(1) },
@@ -977,7 +994,11 @@ private fun ModifierControls(
         colors = colors,
         tag = C.Tag.dice_offline_modifier_increase,
     ) {
-      Icon(Icons.Filled.Add, contentDescription = "Increase modifier", tint = colors.primaryText)
+      Icon(
+          Icons.Filled.Add,
+          contentDescription = stringResource(R.string.dice_modifier_increase),
+          tint = colors.primaryText,
+      )
     }
   }
 }
@@ -1104,7 +1125,11 @@ private fun ErrorBanner(message: String, colors: DiceThemeColors, onDismiss: () 
   ) {
     Text(text = message, color = colors.errorText, fontSize = 13.sp, modifier = Modifier.weight(1f))
     TextButton(onClick = onDismiss, modifier = Modifier.testTag(C.Tag.dice_offline_error_dismiss)) {
-      Text("Dismiss", color = colors.errorText, fontWeight = FontWeight.Bold)
+      Text(
+          stringResource(R.string.common_dismiss),
+          color = colors.errorText,
+          fontWeight = FontWeight.Bold,
+      )
     }
   }
 }
@@ -1129,7 +1154,7 @@ private fun ShakeToRollToggle(state: ShakeToggleState, colors: DiceThemeColors) 
               .testTag(C.Tag.dice_offline_shake_toggle),
   ) {
     Text(
-        text = "Shake to roll",
+        text = stringResource(R.string.dice_shake_to_roll),
         color = colors.primaryText,
         fontSize = 15.sp,
         modifier = Modifier.weight(1f),
@@ -1174,7 +1199,7 @@ private fun RollButton(
         modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(colors.rollGradient)),
     ) {
       Text(
-          text = if (enabled) "ROLL" else "ROLLING…",
+          text = stringResource(if (enabled) R.string.dice_roll else R.string.dice_rolling_button),
           color = colors.rollText,
           fontFamily = FontFamily.Serif,
           fontWeight = FontWeight.SemiBold,
@@ -1304,9 +1329,19 @@ internal fun formatModifier(modifier: Int): String =
 //     DiceOfflineContent(
 //         uiState =
 //             previewState(DiceType.D12, rawValue = 9)
-//                 .copy(isRolling = true, errorMessage = "Couldn't roll, please retry."),
+//                 .copy(isRolling = true, syncError = "Couldn't roll, please retry."),
 //         diceViewModel = PreviewDiceViewModel,
 //         onClose = {},
 //     )
 //   }
 // }
+
+@Composable
+internal fun DiceSyncError.text(): String =
+    stringResource(
+        when (this) {
+          DiceSyncError.SYNC_FAILED -> R.string.dice_error_sync_failed
+          DiceSyncError.OFFLINE -> R.string.dice_error_offline
+          DiceSyncError.SIGNED_OUT -> R.string.dice_error_signed_out
+        }
+    )

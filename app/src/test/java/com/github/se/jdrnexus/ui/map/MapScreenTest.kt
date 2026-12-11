@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -126,6 +128,34 @@ class MapScreenTest {
         emptyList<String>(),
         composeTestRule.fieldsWithoutSentenceCapitals(C.Tag.map_city_search_field),
     )
+  }
+
+  @Test
+  fun searchingHidesTheKeyboard() {
+    var hideCalls = 0
+    val keyboard =
+        object : SoftwareKeyboardController {
+          override fun show() {}
+
+          override fun hide() {
+            hideCalls++
+          }
+        }
+    composeTestRule.setContent {
+      SampleAppTheme {
+        CompositionLocalProvider(LocalSoftwareKeyboardController provides keyboard) {
+          MapScreen(FakeMapVM(), seenHelpViewModel)
+        }
+      }
+    }
+    val cityField = composeTestRule.onNodeWithTag(C.Tag.map_city_search_field)
+
+    cityField.performTextInput("Lausanne")
+    cityField.performImeAction()
+    assertEquals(1, hideCalls)
+
+    composeTestRule.onNodeWithTag(C.Tag.map_city_search_button).performClick()
+    assertEquals(2, hideCalls)
   }
 
   @Test

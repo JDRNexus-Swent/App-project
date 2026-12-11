@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.components
 
@@ -19,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
@@ -45,7 +47,7 @@ fun JdrNexusLogo(
 
   Image(
       painter = painterResource(id = logo),
-      contentDescription = "JDRNexus logo",
+      contentDescription = stringResource(R.string.logo_description),
       modifier = modifier,
       contentScale = ContentScale.Fit,
   )

@@ -1,6 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.editor
 
 import androidx.compose.foundation.layout.Arrangement
@@ -117,8 +118,8 @@ internal fun EditFileSectionHeading(
     title: String,
     count: Int,
     modifier: Modifier = Modifier,
-    singularCountLabel: String = "item",
-    pluralCountLabel: String = "items",
+    singularCountLabel: String = stringResource(R.string.edit_file_item_singular),
+    pluralCountLabel: String = stringResource(R.string.edit_file_item_plural),
 ) {
   Row(
       modifier = modifier.fillMaxWidth(),
@@ -232,7 +233,7 @@ internal fun EditFileSaveButton(
         enabled = enabled,
         modifier = Modifier.fillMaxWidth().testTag(testTag),
     ) {
-      Text(if (isSaved) "Saved" else "Save")
+      Text(stringResource(if (isSaved) R.string.edit_file_saved else R.string.common_save))
     }
   }
 }

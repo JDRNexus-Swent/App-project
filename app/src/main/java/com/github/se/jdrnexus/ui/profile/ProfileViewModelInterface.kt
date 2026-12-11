@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.profile
 
@@ -22,9 +23,9 @@ data class ProfileUiState(
      * Error to show under the username field, or null. The username is required and holds 3 to 30
      * characters once trimmed. Stays null until the field is edited.
      */
-    val usernameError: String? = null,
+    val usernameError: ProfileError? = null,
     /** Error to show under the bio field, or null. The bio holds at most 300 characters. */
-    val bioError: String? = null,
+    val bioError: ProfileError? = null,
     /** True when the drafts are valid, differ from the saved profile and no save is running. */
     val canSave: Boolean = false,
     /** True while the profile and stats are being loaded. */
@@ -32,7 +33,7 @@ data class ProfileUiState(
     /** True while a save or a picture upload is running. */
     val isSaving: Boolean = false,
     /** Error from the latest repository operation, or null. Cleared when a new one starts. */
-    val errorMessage: String? = null,
+    val errorMessage: ProfileError? = null,
 )
 
 /**
@@ -69,14 +70,14 @@ interface ProfileViewModelInterface {
 
   /**
    * Validates and saves the drafts, then closes the edit form once the save succeeds. Offline, it
-   * fails with [com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION] and keeps the drafts.
+   * fails with [ProfileError.OFFLINE] and keeps the drafts.
    */
   fun saveProfile()
 
   /**
    * Uploads the picked [image] as the new profile picture and shows it once the upload succeeds.
    * Ignored until the profile is loaded or while another save or upload runs. Offline, it fails
-   * with [com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION].
+   * with [ProfileError.OFFLINE].
    */
   fun updateProfilePicture(image: Uri)
 }
