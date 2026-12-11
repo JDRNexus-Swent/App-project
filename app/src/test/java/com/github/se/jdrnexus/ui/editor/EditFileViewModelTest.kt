@@ -1568,6 +1568,39 @@ class EditFileViewModelTest {
     assertNull(viewModel.uiState.value.character)
   }
 
+  /**
+   * Like [leavingWithoutChangesLeavesAtOnce], but before any load, so there is no load to stop. The
+   * editor routes carry no file id: when Android restores the editor after killing the app, the new
+   * ViewModel never receives [EditFileViewModel.loadFile].
+   */
+  @Test
+  fun leavingAnEditorThatNeverLoadedAFileLeavesAtOnce() {
+    val viewModel =
+        EditFileViewModel(FakeRepository(), FakeUserGroupsRepository(), FakeAuthRepository())
+
+    viewModel.requestLeave()
+
+    assertFalse(viewModel.uiState.value.isDiscardDialogVisible)
+    assertTrue(viewModel.uiState.value.isDiscarded)
+  }
+
+  @Test
+  fun reopeningAfterDiscardingStartsAfresh() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val viewModel = loadedViewModel(file)
+    viewModel.updateCharacterName("Updated")
+    viewModel.requestLeave()
+    viewModel.discard()
+
+    // The editor opens while the file loads, so the reset must not wait for the load.
+    viewModel.loadFile(file.id)
+    assertFalse("While loading", viewModel.uiState.value.isDiscarded)
+    runCurrent()
+
+    assertFalse("Once loaded", viewModel.uiState.value.isDiscarded)
+    assertEquals("Jean-claude", viewModel.uiState.value.character?.name)
+  }
+
   @Test
   fun changingEitherLoreDraftFieldDuringSaveKeepsTheEditorUnsaved() = runTest {
     val edits = listOf("New title" to "Draft content", "Draft title" to "New content")
