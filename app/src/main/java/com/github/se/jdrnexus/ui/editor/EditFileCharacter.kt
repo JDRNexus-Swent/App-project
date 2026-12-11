@@ -5,6 +5,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.editor
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,23 +48,30 @@ import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.sheet.CharacterAction
 import com.github.se.jdrnexus.model.sheet.CharacterStat
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.DiscardChangesDialog
+import com.github.se.jdrnexus.ui.components.DiscardDialogTags
 
 /**
  * Displays an editor for a character file, including its name, stats, actions, and save state.
  *
- * @param viewModel supplies the character data and handles edits and saving.
- * @param onBack is called when the user requests to leave the editor.
+ * The top bar's back and system Back call [EditFileInterfaceVM.requestLeave], which asks before
+ * discarding unsaved changes and ignores leaving while a save runs.
+ *
+ * @param viewModel supplies the character data and handles edits, saving, and leaving.
+ * @param onBack is called when the view model reports that the user left without saving.
  * @param onSaved is called when the view model reports a successful save.
  */
 @Composable
 fun EditFileCharacter(
-    viewModel: EditFileViewModel,
+    viewModel: EditFileInterfaceVM,
     onBack: () -> Unit,
     onSaved: () -> Unit,
 ) {
   val state by viewModel.uiState.collectAsState()
 
   LaunchedEffect(state.isSaved) { if (state.isSaved) onSaved() }
+  LaunchedEffect(state.isDiscarded) { if (state.isDiscarded) onBack() }
+  BackHandler(onBack = viewModel::requestLeave)
 
   EditFileScaffold(
       isLoading = state.isLoading,
@@ -73,7 +81,7 @@ fun EditFileCharacter(
       backTestTag = C.Tag.edit_character_back,
       error = state.error?.text(),
       emptyMessage = stringResource(R.string.edit_character_empty),
-      onBack = onBack,
+      onBack = viewModel::requestLeave,
   ) {
     val character = state.character ?: return@EditFileScaffold
     val enabled = !state.isReadOnly
@@ -272,6 +280,20 @@ fun EditFileCharacter(
         )
       }
     }
+  }
+
+  if (state.isDiscardDialogVisible) {
+    DiscardChangesDialog(
+        body = stringResource(R.string.edit_file_discard_body),
+        tags =
+            DiscardDialogTags(
+                dialog = C.Tag.edit_file_discard_dialog,
+                confirm = C.Tag.edit_file_discard_confirm,
+                cancel = C.Tag.edit_file_discard_cancel,
+            ),
+        onConfirm = viewModel::discard,
+        onDismiss = viewModel::dismissDiscardDialog,
+    )
   }
 }
 

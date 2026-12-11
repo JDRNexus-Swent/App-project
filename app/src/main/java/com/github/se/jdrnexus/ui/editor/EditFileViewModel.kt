@@ -83,6 +83,8 @@ class EditFileViewModel(
                 file = file,
                 character = character,
                 lore = lore,
+                savedCharacter = character,
+                savedLore = lore,
                 isReadOnly = groupId != null && !canEditInGroup(file, groupId),
             )
         _uiState.value = loadedState.copy(fieldErrors = collectFieldErrors(loadedState))
@@ -412,6 +414,9 @@ class EditFileViewModel(
         _uiState.update { current ->
           current.copy(
               file = updatedFile,
+              // What was written, not what is shown: edits made during the save stay unsaved.
+              savedCharacter = state.character,
+              savedLore = state.lore,
               isSaving = false,
               isSaved =
                   current.character == state.character &&
@@ -437,6 +442,23 @@ class EditFileViewModel(
         }
       }
     }
+  }
+
+  override fun requestLeave() {
+    val current = _uiState.value
+    if (current.isSaving) return
+    if (current.hasUnsavedChanges) _uiState.update { it.copy(isDiscardDialogVisible = true) }
+    else discard()
+  }
+
+  override fun dismissDiscardDialog() {
+    _uiState.update { it.copy(isDiscardDialogVisible = false) }
+  }
+
+  override fun discard() {
+    // Otherwise a load still running would overwrite isDiscarded before the screen sees it.
+    loadJob?.cancel()
+    _uiState.update { it.copy(isDiscardDialogVisible = false, isDiscarded = true) }
   }
 
   private fun updateLoreSection(

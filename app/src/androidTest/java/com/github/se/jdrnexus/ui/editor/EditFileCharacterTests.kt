@@ -251,7 +251,7 @@ class EditFileCharacterTests {
 
     composeTestRule.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
     composeTestRule.onNodeWithTag(C.Tag.edit_character_back).performClick()
-    assertEquals(true, backClicked)
+    composeTestRule.waitUntil(timeoutMillis = timeOutConstant) { backClicked }
   }
 
   @Test
@@ -280,7 +280,7 @@ class EditFileCharacterTests {
 
     composeTestRule.onNodeWithText("File not found.").assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.edit_character_back).performClick()
-    assertEquals(true, backClicked)
+    composeTestRule.waitUntil(timeoutMillis = timeOutConstant) { backClicked }
   }
 
   @Test
