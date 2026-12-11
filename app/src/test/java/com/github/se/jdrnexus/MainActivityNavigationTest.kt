@@ -562,8 +562,13 @@ class MainActivityNavigationTest {
     }
 
     // ProfileViewModel.loadProfile keeps an already loaded profile of the same user, so only a
-    // new ViewModel on the second visit fetches it again.
-    assertEquals(2, profileRepository.profileRequests.size)
+    // new ViewModel on the second visit fetches it again. Stats, not profiles, are counted: Home's
+    // profile picture also reads the profile each time Home shows, but only the Profile screen
+    // reads the stats.
+    assertEquals(
+        listOf(FakeAuthRepository.TEST_USER.uid, FakeAuthRepository.TEST_USER.uid),
+        profileRepository.statsRequests,
+    )
   }
 
   @Test
