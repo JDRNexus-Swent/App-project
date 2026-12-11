@@ -1,6 +1,7 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.editor
 
 import com.github.se.jdrnexus.model.authentication.AuthRepository
@@ -1545,6 +1546,51 @@ class EditFileViewModelTest {
 
     // A blank title falls back to the default lore name.
     assertEquals(listOf(DEFAULT_LORE_NAME), repository.updatedFiles.map { it.name })
+  }
+
+  @Test
+  fun addingAStatToALoreFileReportsCharacterRequiredAndKeepsTheDraft() = runTest {
+    val viewModel = loadedViewModel(loreFile)
+    viewModel.onAddStatNameChange("Luck")
+    viewModel.onAddStatValueChange("5")
+
+    viewModel.addCharacterStat()
+
+    assertEquals(EditFileError.CHARACTER_REQUIRED_ERROR, viewModel.uiState.value.error)
+    assertNull(viewModel.uiState.value.character)
+    assertEquals("Luck", viewModel.uiState.value.newStatName)
+    assertEquals("5", viewModel.uiState.value.newStatValue)
+  }
+
+  @Test
+  fun addingAnActionToALoreFileReportsCharacterRequiredAndKeepsTheDraft() = runTest {
+    val viewModel = loadedViewModel(loreFile)
+    viewModel.onAddActionNameChange("Slash")
+    viewModel.onAddActionDescriptionChange("A quick cut")
+
+    viewModel.addCharacterAction()
+
+    assertEquals(EditFileError.CHARACTER_REQUIRED_ERROR, viewModel.uiState.value.error)
+    assertNull(viewModel.uiState.value.character)
+    assertEquals("Slash", viewModel.uiState.value.newActionName)
+    assertEquals("A quick cut", viewModel.uiState.value.newActionDescription)
+  }
+
+  @Test
+  fun addingALoreSectionToACharacterFileReportsLoreRequiredAndKeepsTheDraft() = runTest {
+    val viewModel =
+        loadedViewModel(
+            JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+        )
+    viewModel.onAddLoreSectionTitleChange("Chapter")
+    viewModel.onAddLoreSectionDescriptionChange("Once upon a time")
+
+    viewModel.addLoreSection()
+
+    assertEquals(EditFileError.LORE_REQUIRED_ERROR, viewModel.uiState.value.error)
+    assertNull(viewModel.uiState.value.lore)
+    assertEquals("Chapter", viewModel.uiState.value.newSectionTitle)
+    assertEquals("Once upon a time", viewModel.uiState.value.newSectionDescription)
   }
 
   /** Applies [edit] to [viewModel] while its repository write is held by [saveGate]. */
