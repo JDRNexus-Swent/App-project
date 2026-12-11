@@ -101,6 +101,10 @@ import com.google.maps.android.compose.rememberCameraPositionState
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.roundToLong
+import kotlin.math.sin
 
 // ============ Screen ============
 
@@ -294,6 +298,7 @@ private fun MapLayer(uiState: MapUiState, onSelectGame: (String) -> Unit, bottom
       uiSettings = MapUiSettings(zoomControlsEnabled = false),
       contentPadding = PaddingValues(bottom = bottomPadding),
   ) {
+    val pinPositions = remember(uiState.games) { spreadPins(uiState.games) }
     uiState.games.forEach { game ->
       // One stable marker and marker state per game, even when filters or a reload change the list.
       key(game.id) {
@@ -303,7 +308,7 @@ private fun MapLayer(uiState: MapUiState, onSelectGame: (String) -> Unit, bottom
             selected,
             game.isOwnGroup,
             isDarkTheme,
-            state = rememberMarkerStateAt(game.coordinates),
+            state = rememberMarkerStateAt(pinPositions.getValue(game.id)),
             onClick = {
               onSelectGame(game.id)
               // Handled: the ViewModel moves the camera and the card shows the game, so the SDK's
@@ -330,6 +335,53 @@ private fun rememberMarkerStateAt(coordinates: MapCoordinates): MarkerState =
     remember(coordinates) { MarkerState(position = coordinates.toLatLng()) }
 
 private fun MapCoordinates.toLatLng() = LatLng(latitude, longitude)
+
+/**
+ * Where each game's pin is drawn, by game id. Games saved at the same place (their coordinates
+ * match to about a metre, as when several groups typed the same city) would hide each other's pins,
+ * so each of them is drawn on a small circle around that place instead, [PIN_GAP_METRES] from its
+ * neighbours and in game id order, so that the pins keep their positions across reloads. Every
+ * other game keeps its own coordinates. Only the pins move: distances and details use the real
+ * coordinates.
+ */
+internal fun spreadPins(games: List<MapGameUiModel>): Map<String, MapCoordinates> =
+    games
+        .groupBy { it.coordinates.roundedToAboutAMetre() }
+        .values
+        .flatMap { group ->
+          if (group.size == 1) listOf(group.single().let { it.id to it.coordinates })
+          else {
+            // Neighbours on a regular polygon are 2 r sin(π / n) apart.
+            val radius = PIN_GAP_METRES / (2 * sin(PI / group.size))
+            val place = group.minBy { it.id }.coordinates
+            group
+                .sortedBy { it.id }
+                .mapIndexed { index, game ->
+                  game.id to place.movedBy(radius, angle = 2 * PI * index / group.size)
+                }
+          }
+        }
+        .toMap()
+
+/** These coordinates rounded to 5 decimals, about a metre. */
+private fun MapCoordinates.roundedToAboutAMetre() =
+    (latitude * 1e5).roundToLong() to (longitude * 1e5).roundToLong()
+
+/** These coordinates moved [metres] in the direction [angle] (radians, 0 is north). */
+private fun MapCoordinates.movedBy(metres: Double, angle: Double): MapCoordinates {
+  val north = metres * cos(angle) / METRES_PER_DEGREE_LATITUDE
+  val east = metres * sin(angle) / (METRES_PER_DEGREE_LATITUDE * cos(Math.toRadians(latitude)))
+  return copy(latitude = latitude + north, longitude = longitude + east)
+}
+
+/**
+ * Space between the pins of games at one place: about a pin's width at the zoom a selected game is
+ * shown at.
+ */
+private const val PIN_GAP_METRES = 50.0
+
+/** Length of one degree of latitude, nearly the same everywhere. */
+private const val METRES_PER_DEGREE_LATITUDE = 111_320.0
 
 /**
  * Accent-colored pin for a campaign session: larger and filled, with a halo, when [selected]. A
