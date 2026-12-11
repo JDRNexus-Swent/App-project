@@ -8,9 +8,6 @@ import com.github.se.jdrnexus.model.sheet.LoreFile
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import kotlinx.coroutines.flow.StateFlow
 
-/** Validation message for a blank existing or draft lore section title. */
-internal const val LORE_SECTION_TITLE_ERROR = "Section title cannot be empty."
-
 /** Field identity for errors that belong beside an editable value in the screen. */
 sealed interface EditFileField {
   data object NewCharacterStatName : EditFileField
@@ -44,8 +41,8 @@ data class EditFileUiState(
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
-    val error: String? = null,
-    val fieldErrors: Map<EditFileField, String> = emptyMap(),
+    val error: EditFileError? = null,
+    val fieldErrors: Map<EditFileField, EditFileError> = emptyMap(),
     val newStatName: String = "",
     val newStatValue: String = "",
     val newActionName: String = "",

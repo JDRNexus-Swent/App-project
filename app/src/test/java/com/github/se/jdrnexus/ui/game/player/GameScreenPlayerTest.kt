@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
@@ -261,12 +262,12 @@ class GameScreenPlayerTest {
 
   @Test
   fun hpMinimumDisablesDamageAndDisplaysValidationErrorOnce() {
-    val state = stateWithHp(current = 0, max = 24).copy(hpError = "HP must be between 0 and 24.")
+    val state = stateWithHp(current = 0, max = 24).copy(hpError = GamePlayerError.CURRENT_HP)
     setContent(FakeGamePlayerViewModel(state))
 
     composeTestRule.onNodeWithTag(C.Tag.game_player_hp_decrease).assertIsNotEnabled()
     composeTestRule
-        .onAllNodesWithText("HP must be between 0 and 24.")
+        .onAllNodesWithText("Current HP must be a non-negative number.")
         .assertCountEquals(1) // not very relevant, just show an hp error is displayed
   }
 
@@ -279,13 +280,17 @@ class GameScreenPlayerTest {
     hpInput.performTextClearance()
     hpInput.performTextInput("25")
 
-    composeTestRule.onAllNodesWithText("HP must be between 0 and 24.").assertCountEquals(1)
+    composeTestRule
+        .onAllNodesWithText("Current HP must be a non-negative number.")
+        .assertCountEquals(1)
     assertEquals(18, viewModel.selectedCharacter().character.hp.current)
 
     hpInput.performTextClearance()
     hpInput.performTextInput("24")
 
-    composeTestRule.onAllNodesWithText("HP must be between 0 and 24.").assertCountEquals(0)
+    composeTestRule
+        .onAllNodesWithText("Current HP must be a non-negative number.")
+        .assertCountEquals(0)
     assertEquals(24, viewModel.selectedCharacter().character.hp.current)
   }
 
@@ -362,8 +367,10 @@ class GameScreenPlayerTest {
     composeTestRule.onNodeWithText("Saving changes…").assertIsDisplayed()
     composeTestRule.onAllNodesWithTag(C.Tag.game_player_save).assertCountEquals(0)
 
-    viewModel.setState(viewModel.uiState.value.copy(isSaving = false, error = "Save failed."))
-    scrollToPlayerItem(C.Tag.game_player_error).assertIsDisplayed().assertTextEquals("Save failed.")
+    viewModel.setState(viewModel.uiState.value.copy(isSaving = false, error = GamePlayerError.SAVE))
+    scrollToPlayerItem(C.Tag.game_player_error)
+        .assertIsDisplayed()
+        .assertTextEquals("Unable to save this character.")
     assertEquals(17, viewModel.selectedCharacter().character.hp.current)
 
     scrollToPlayerItem(C.Tag.game_player_save).performClick()
@@ -433,8 +440,11 @@ class GameScreenPlayerTest {
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).assertIsSelected()
-    pendingSave.complete(Result.failure(IllegalStateException("Save failed.")))
-    composeTestRule.onNodeWithTag(C.Tag.game_player_leave_error).assertTextEquals("Save failed.")
+    pendingSave.complete(Result.failure(IllegalStateException("raw repository failure")))
+    composeTestRule
+        .onNodeWithTag(C.Tag.game_player_leave_error)
+        .assertTextEquals("Unable to save this character.")
+    composeTestRule.onAllNodesWithText("raw repository failure").assertCountEquals(0)
     composeTestRule.onNodeWithTag(C.Tag.game_player_stay).performClick()
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).assertIsSelected()
@@ -457,11 +467,16 @@ class GameScreenPlayerTest {
     composeTestRule.onNodeWithTag(C.Tag.game_player_workspace).performClick()
     assertEquals(null, workspaceGroup)
     composeTestRule.onNodeWithTag(C.Tag.game_player_leave_error).assertDoesNotExist()
-    pendingSave.complete(Result.failure(IllegalStateException("Save failed.")))
-    composeTestRule.onNodeWithTag(C.Tag.game_player_leave_error).assertTextEquals("Save failed.")
+    pendingSave.complete(Result.failure(IllegalStateException("raw repository failure")))
+    composeTestRule
+        .onNodeWithTag(C.Tag.game_player_leave_error)
+        .assertTextEquals("Unable to save this character.")
+    composeTestRule.onAllNodesWithText("raw repository failure").assertCountEquals(0)
     assertEquals(null, workspaceGroup)
     composeTestRule.runOnIdle { screenInstance.value++ }
-    composeTestRule.onNodeWithTag(C.Tag.game_player_leave_error).assertTextEquals("Save failed.")
+    composeTestRule
+        .onNodeWithTag(C.Tag.game_player_leave_error)
+        .assertTextEquals("Unable to save this character.")
 
     composeTestRule.onNodeWithTag(C.Tag.game_player_leave_anyway).performClick()
     composeTestRule.waitForIdle()
@@ -559,12 +574,12 @@ class GameScreenPlayerTest {
 
   @Test
   fun errorWithoutCharacterDisablesWorkspaceAndBackDoesNotSave() {
-    val viewModel = FakeGamePlayerViewModel(GamePlayerUiState(error = "Session unavailable."))
+    val viewModel = FakeGamePlayerViewModel(GamePlayerUiState(error = GamePlayerError.LOAD))
     var backs = 0
     setContent(viewModel, onBack = { backs++ })
 
     composeTestRule.onNodeWithTag(C.Tag.game_player_error).assertIsDisplayed()
-    composeTestRule.onNodeWithText("Session unavailable.").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Unable to load this session.").assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.game_player_workspace).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.game_player_back).performClick()
 
@@ -623,11 +638,12 @@ class GameScreenPlayerTest {
 
   private fun failSaveOnBack(pendingSave: CompletableDeferred<Result<Unit>>) {
     composeTestRule.onNodeWithTag(C.Tag.game_player_back).performClick()
-    pendingSave.complete(Result.failure(IllegalStateException("Save failed.")))
+    pendingSave.complete(Result.failure(IllegalStateException("raw repository failure")))
     composeTestRule
         .onNodeWithTag(C.Tag.game_player_leave_error)
         .assertIsDisplayed()
-        .assertTextEquals("Save failed.")
+        .assertTextEquals("Unable to save this character.")
+    composeTestRule.onAllNodesWithText("raw repository failure").assertCountEquals(0)
   }
 
   /** Scrolls the player sheet to a tagged node, including items outside the composed viewport. */
@@ -699,7 +715,7 @@ class GameScreenPlayerTest {
       hpUpdates += current
       val selected = selectedCharacter()
       if (current < 0 || current > selected.character.hp.max) {
-        uiState.value = uiState.value.copy(hpError = "HP must be between 0 and 24.")
+        uiState.value = uiState.value.copy(hpError = GamePlayerError.CURRENT_HP)
       } else {
         val updatedCharacter =
             selected.copy(
@@ -729,7 +745,7 @@ class GameScreenPlayerTest {
         val failure = pendingSave?.await()?.exceptionOrNull()
         val navigation =
             if (failure == null) GamePlayerNavigation.Ready(destination)
-            else GamePlayerNavigation.SaveFailed(destination, requireNotNull(failure.message))
+            else GamePlayerNavigation.SaveFailed(destination, GamePlayerError.SAVE)
         uiState.value = uiState.value.copy(navigation = navigation)
       }
     }

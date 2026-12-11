@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.game
 
@@ -41,10 +42,10 @@ class GameSessionSnapshotTest {
 
     assertEquals(
         listOf(
-            "Enemy ID and name are required.",
-            "Enemy ID and name are required.",
-            "Enemy HP must be between zero and max HP.",
-            "Enemy HP must be between zero and max HP.",
+            GameSessionError.INVALID_ENEMY,
+            GameSessionError.INVALID_ENEMY,
+            GameSessionError.INVALID_ENEMY_HP,
+            GameSessionError.INVALID_ENEMY_HP,
         ),
         rejections,
     )
@@ -64,21 +65,21 @@ class GameSessionSnapshotTest {
       rejectionOf(GameSessionSnapshot(combatants = listOf(it)))
     }
 
-    assertEquals(List(4) { "Player character ID, sheet, owner and name are required." }, rejections)
+    assertEquals(List(4) { GameSessionError.INVALID_PLAYER }, rejections)
   }
 
   @Test
   fun enemyWithABlankSourceSheetIsRejected() {
     val session = GameSessionSnapshot(combatants = listOf(goblin.copy(sourceSheetId = " ")))
 
-    assertEquals("Enemy source sheet ID cannot be blank.", rejectionOf(session))
+    assertEquals(GameSessionError.INVALID_ENEMY_SHEET, rejectionOf(session))
   }
 
   @Test
   fun aPlayerAndAnEnemyCannotShareAnId() {
     val session = GameSessionSnapshot(combatants = listOf(aria, goblin.copy(id = aria.id)))
 
-    assertEquals("Combatant IDs must be unique.", rejectionOf(session))
+    assertEquals(GameSessionError.DUPLICATE_COMBATANT_IDS, rejectionOf(session))
   }
 
   @Test
@@ -93,8 +94,8 @@ class GameSessionSnapshotTest {
 
     assertEquals(
         listOf(
-            "Only an active combat has a current turn.",
-            "The current combatant is not in the combat.",
+            GameSessionError.INACTIVE_TURN,
+            GameSessionError.CURRENT_COMBATANT_MISSING,
         ),
         listOf(rejectionOf(outsideCombat), rejectionOf(unknownCombatant)),
     )
@@ -107,11 +108,11 @@ class GameSessionSnapshotTest {
     val rejections = invalidNpcs.map { rejectionOf(GameSessionSnapshot(npcs = listOf(it))) }
 
     assertEquals(
-        listOf("NPC ID and name are required.", "NPC ID and name are required."),
+        listOf(GameSessionError.INVALID_NPC, GameSessionError.INVALID_NPC),
         rejections,
     )
   }
 
-  private fun rejectionOf(session: GameSessionSnapshot): String? =
-      assertThrows(IllegalArgumentException::class.java) { session.validate() }.message
+  private fun rejectionOf(session: GameSessionSnapshot): GameSessionError =
+      assertThrows(GameSessionException::class.java) { session.validate() }.error
 }

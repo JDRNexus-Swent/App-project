@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Sonnet 5.5
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.workspace
@@ -100,7 +101,9 @@ internal suspend fun planRemoval(
     parentHidden: Boolean,
     childrenOf: suspend (JDRFile) -> List<JDRFile>,
 ): GroupRemoval {
-  val parentId = checkNotNull(root.placements[groupId]) { "The item is not in the group." }.folderId
+  val parentId =
+      (root.placements[groupId] ?: throw WorkspaceException(WorkspaceError.REMOVAL_NOT_IN_GROUP))
+          .folderId
 
   // What each folder of the walk contains, kept so the reattachments can be worked out afterwards.
   val content = mutableMapOf<String, List<JDRFile>>()

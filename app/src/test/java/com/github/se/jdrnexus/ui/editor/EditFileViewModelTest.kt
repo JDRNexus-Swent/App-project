@@ -1,11 +1,13 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.editor
 
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
+import com.github.se.jdrnexus.model.connectivity.OfflineException
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.sheet.CharacterAction
@@ -15,12 +17,13 @@ import com.github.se.jdrnexus.model.sheet.CharacterStat
 import com.github.se.jdrnexus.model.sheet.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.sheet.LoreFile
 import com.github.se.jdrnexus.model.sheet.LoreSection
-import com.github.se.jdrnexus.model.sheet.codec.JDRFileCodecException
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileEdit
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
+import com.github.se.jdrnexus.utils.FakeAuthRepository
+import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import kotlinx.coroutines.CancellationException
@@ -39,8 +42,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-
-private const val SECTION_TITLE_ERROR = "Section title cannot be empty."
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EditFileViewModelTest {
@@ -65,7 +66,7 @@ class EditFileViewModelTest {
             content = characterJson,
         )
     val repository = FakeRepository(file)
-    val viewModel = EditFileViewModel(repository)
+    val viewModel = EditFileViewModel(repository, FakeUserGroupsRepository(), FakeAuthRepository())
 
     viewModel.loadFile(file.id)
     runCurrent()
@@ -125,7 +126,7 @@ class EditFileViewModelTest {
 
     assertTrue(viewModel.uiState.value.isReadOnly)
     assertEquals(original, viewModel.uiState.value.character)
-    assertEquals(EditFileViewModel.READ_ONLY_ERROR, viewModel.uiState.value.error)
+    assertEquals(EditFileError.READ_ONLY_ERROR, viewModel.uiState.value.error)
     assertTrue(repository.updatedFiles.isEmpty())
   }
 
@@ -199,7 +200,8 @@ class EditFileViewModelTest {
     val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
     val loadGate = CompletableDeferred<Unit>()
     val loadRepository = FakeRepository(file, getFileGate = loadGate)
-    val loadingViewModel = EditFileViewModel(loadRepository)
+    val loadingViewModel =
+        EditFileViewModel(loadRepository, FakeUserGroupsRepository(), FakeAuthRepository())
 
     loadingViewModel.loadFile(file.id)
     runCurrent()
@@ -336,30 +338,35 @@ class EditFileViewModelTest {
 
   @Test
   fun loadErrorsAreExposedForMissingFilesRepositoryFailuresAndInvalidContent() = runTest {
-    val missing = EditFileViewModel(FakeRepository())
+    val missing =
+        EditFileViewModel(FakeRepository(), FakeUserGroupsRepository(), FakeAuthRepository())
     missing.loadFile("missing")
     runCurrent()
-    assertEquals(EditFileViewModel.FILE_NOT_FOUND, missing.uiState.value.error)
+    assertEquals(EditFileError.FILE_NOT_FOUND, missing.uiState.value.error)
 
     val repositoryFailure =
-        EditFileViewModel(FakeRepository(getFailure = IllegalStateException("Offline")))
+        EditFileViewModel(
+            FakeRepository(getFailure = IllegalStateException("Offline")),
+            FakeUserGroupsRepository(),
+            FakeAuthRepository(),
+        )
     repositoryFailure.loadFile("file")
     runCurrent()
-    assertEquals("Offline", repositoryFailure.uiState.value.error)
+    assertEquals(EditFileError.LOAD_ERROR, repositoryFailure.uiState.value.error)
 
     val mismatched =
         loadedViewModel(JDRFile(id = "mismatch", type = DocumentType.TEXT, content = characterJson))
-    assertEquals(JDRFileCodecException.INVALID_FILE_MESSAGE, mismatched.uiState.value.error)
+    assertEquals(EditFileError.INVALID_JSON_ERROR, mismatched.uiState.value.error)
 
     val folder = loadedViewModel(JDRFile(id = "folder", type = DocumentType.FOLDER, content = ""))
-    assertEquals(EditFileViewModel.FOLDER_ERROR, folder.uiState.value.error)
+    assertEquals(EditFileError.FOLDER_ERROR, folder.uiState.value.error)
 
     val image =
         loadedViewModel(JDRFile(id = "image", type = DocumentType.IMAGE, content = imagePath))
-    assertEquals(EditFileViewModel.FOLDER_ERROR, image.uiState.value.error)
+    assertEquals(EditFileError.FOLDER_ERROR, image.uiState.value.error)
 
     val malformed = loadedViewModel(JDRFile(id = "broken", type = DocumentType.TEXT, content = "{"))
-    assertTrue(malformed.uiState.value.error?.isNotBlank() == true)
+    assertEquals(EditFileError.INVALID_JSON_ERROR, malformed.uiState.value.error)
     assertFalse(malformed.uiState.value.isLoading)
   }
 
@@ -419,7 +426,7 @@ class EditFileViewModelTest {
     viewModel.addCharacterStat()
     assertEquals(initial, viewModel.uiState.value.character)
     assertEquals(
-        EditFileViewModel.STAT_VALUE_ERROR,
+        EditFileError.STAT_VALUE_ERROR,
         viewModel.uiState.value.fieldErrors[EditFileField.NewCharacterStatValue],
     )
 
@@ -427,24 +434,24 @@ class EditFileViewModelTest {
     viewModel.onAddStatValueChange("1.0")
     viewModel.addCharacterStat()
     assertEquals(
-        EditFileViewModel.STAT_NAME_ERROR,
+        EditFileError.STAT_NAME_ERROR,
         viewModel.uiState.value.fieldErrors[EditFileField.NewCharacterStatName],
     )
     viewModel.updateCharacterStatName("strength", "")
     assertEquals(
-        EditFileViewModel.STAT_NAME_ERROR,
+        EditFileError.STAT_NAME_ERROR,
         viewModel.uiState.value.fieldErrors[EditFileField.CharacterStatName("strength")],
     )
     viewModel.updateCharacterStatValue("strength", Double.POSITIVE_INFINITY)
     assertEquals(
-        EditFileViewModel.STAT_VALUE_ERROR,
+        EditFileError.STAT_VALUE_ERROR,
         viewModel.uiState.value.fieldErrors[EditFileField.CharacterStatValue("strength")],
     )
 
     viewModel.updateCharacterStatValue("missing", 1.0)
-    assertEquals(EditFileViewModel.STAT_NOT_FOUND_ERROR, viewModel.uiState.value.error)
+    assertEquals(EditFileError.STAT_NOT_FOUND_ERROR, viewModel.uiState.value.error)
     assertEquals(
-        EditFileViewModel.STAT_VALUE_ERROR,
+        EditFileError.STAT_VALUE_ERROR,
         viewModel.uiState.value.fieldErrors[EditFileField.CharacterStatValue("strength")],
     )
 
@@ -452,16 +459,16 @@ class EditFileViewModelTest {
     viewModel.onAddActionDescriptionChange("Description")
     viewModel.addCharacterAction()
     assertEquals(
-        EditFileViewModel.ACTION_NAME_ERROR,
+        EditFileError.ACTION_NAME_ERROR,
         viewModel.uiState.value.fieldErrors[EditFileField.NewCharacterActionName],
     )
     viewModel.updateCharacterActionName("sword_attack", "")
     assertEquals(
-        EditFileViewModel.ACTION_NAME_ERROR,
+        EditFileError.ACTION_NAME_ERROR,
         viewModel.uiState.value.fieldErrors[EditFileField.CharacterActionName("sword_attack")],
     )
     viewModel.removeCharacterAction("missing")
-    assertEquals(EditFileViewModel.ACTION_NOT_FOUND_ERROR, viewModel.uiState.value.error)
+    assertEquals(EditFileError.ACTION_NOT_FOUND_ERROR, viewModel.uiState.value.error)
   }
 
   @Test
@@ -478,8 +485,8 @@ class EditFileViewModelTest {
 
     assertEquals(
         mapOf(
-            nameField to EditFileViewModel.STAT_NAME_ERROR,
-            valueField to EditFileViewModel.STAT_VALUE_ERROR,
+            nameField to EditFileError.STAT_NAME_ERROR,
+            valueField to EditFileError.STAT_VALUE_ERROR,
         ),
         viewModel.uiState.value.fieldErrors,
     )
@@ -487,7 +494,7 @@ class EditFileViewModelTest {
     viewModel.updateCharacterStatName("strength", "Might")
 
     assertEquals(
-        mapOf(valueField to EditFileViewModel.STAT_VALUE_ERROR),
+        mapOf(valueField to EditFileError.STAT_VALUE_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
 
@@ -508,8 +515,8 @@ class EditFileViewModelTest {
 
     assertEquals(
         mapOf(
-            EditFileField.NewCharacterStatName to EditFileViewModel.STAT_NAME_ERROR,
-            EditFileField.NewCharacterStatValue to EditFileViewModel.STAT_VALUE_ERROR,
+            EditFileField.NewCharacterStatName to EditFileError.STAT_NAME_ERROR,
+            EditFileField.NewCharacterStatValue to EditFileError.STAT_VALUE_ERROR,
         ),
         viewModel.uiState.value.fieldErrors,
     )
@@ -517,13 +524,13 @@ class EditFileViewModelTest {
     viewModel.onAddStatNameChange("Stealth")
 
     assertEquals(
-        mapOf(EditFileField.NewCharacterStatValue to EditFileViewModel.STAT_VALUE_ERROR),
+        mapOf(EditFileField.NewCharacterStatValue to EditFileError.STAT_VALUE_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
 
     viewModel.onAddStatValueChange("invalid")
     assertEquals(
-        mapOf(EditFileField.NewCharacterStatValue to EditFileViewModel.STAT_VALUE_ERROR),
+        mapOf(EditFileField.NewCharacterStatValue to EditFileError.STAT_VALUE_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
 
@@ -532,7 +539,7 @@ class EditFileViewModelTest {
 
     viewModel.onAddActionNameChange("")
     assertEquals(
-        mapOf(EditFileField.NewCharacterActionName to EditFileViewModel.ACTION_NAME_ERROR),
+        mapOf(EditFileField.NewCharacterActionName to EditFileError.ACTION_NAME_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
 
@@ -550,14 +557,14 @@ class EditFileViewModelTest {
     viewModel.updateCharacterCurrentHp(-1)
     assertEquals(CharacterHealthPoints(-1, 24), viewModel.uiState.value.character?.hp)
     assertEquals(
-        mapOf(EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_ERROR),
+        mapOf(EditFileField.CharacterCurrentHp to EditFileError.CURRENT_HP_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
 
     viewModel.updateCharacterCurrentHp(25)
     assertEquals(CharacterHealthPoints(25, 24), viewModel.uiState.value.character?.hp)
     assertEquals(
-        mapOf(EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_EXCEEDS_MAX_ERROR),
+        mapOf(EditFileField.CharacterCurrentHp to EditFileError.CURRENT_HP_EXCEEDS_MAX_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
 
@@ -569,8 +576,8 @@ class EditFileViewModelTest {
     assertEquals(CharacterHealthPoints(20, -1), viewModel.uiState.value.character?.hp)
     assertEquals(
         mapOf(
-            EditFileField.CharacterMaxHp to EditFileViewModel.MAX_HP_ERROR,
-            EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_EXCEEDS_MAX_ERROR,
+            EditFileField.CharacterMaxHp to EditFileError.MAX_HP_ERROR,
+            EditFileField.CharacterCurrentHp to EditFileError.CURRENT_HP_EXCEEDS_MAX_ERROR,
         ),
         viewModel.uiState.value.fieldErrors,
     )
@@ -591,15 +598,15 @@ class EditFileViewModelTest {
     viewModel.updateCharacterMaxHp(-2)
     assertEquals(
         mapOf(
-            EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_ERROR,
-            EditFileField.CharacterMaxHp to EditFileViewModel.MAX_HP_ERROR,
+            EditFileField.CharacterCurrentHp to EditFileError.CURRENT_HP_ERROR,
+            EditFileField.CharacterMaxHp to EditFileError.MAX_HP_ERROR,
         ),
         viewModel.uiState.value.fieldErrors,
     )
 
     viewModel.updateCharacterMaxHp(10)
     assertEquals(
-        mapOf(EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_ERROR),
+        mapOf(EditFileField.CharacterCurrentHp to EditFileError.CURRENT_HP_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
   }
@@ -655,7 +662,7 @@ class EditFileViewModelTest {
     val viewModel = loadedViewModel(invalidFile, repository)
 
     assertEquals(
-        EditFileViewModel.CURRENT_HP_EXCEEDS_MAX_ERROR,
+        EditFileError.CURRENT_HP_EXCEEDS_MAX_ERROR,
         viewModel.uiState.value.fieldErrors[EditFileField.CharacterCurrentHp],
     )
     viewModel.saveJDRfile()
@@ -701,7 +708,7 @@ class EditFileViewModelTest {
     assertEquals("", state.newSectionTitle)
     assertEquals("Draft description", state.newSectionDescription)
     assertEquals(
-        mapOf(EditFileField.NewLoreSectionTitle to SECTION_TITLE_ERROR),
+        mapOf(EditFileField.NewLoreSectionTitle to EditFileError.LORE_SECTION_TITLE_ERROR),
         state.fieldErrors,
     )
 
@@ -719,8 +726,8 @@ class EditFileViewModelTest {
     val existingField = EditFileField.LoreSectionTitle("history")
     assertEquals(
         mapOf(
-            existingField to SECTION_TITLE_ERROR,
-            EditFileField.NewLoreSectionTitle to SECTION_TITLE_ERROR,
+            existingField to EditFileError.LORE_SECTION_TITLE_ERROR,
+            EditFileField.NewLoreSectionTitle to EditFileError.LORE_SECTION_TITLE_ERROR,
         ),
         viewModel.uiState.value.fieldErrors,
     )
@@ -729,7 +736,7 @@ class EditFileViewModelTest {
 
     assertEquals("  Geography  ", viewModel.uiState.value.newSectionTitle)
     assertEquals(
-        mapOf(existingField to SECTION_TITLE_ERROR),
+        mapOf(existingField to EditFileError.LORE_SECTION_TITLE_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
   }
@@ -738,7 +745,7 @@ class EditFileViewModelTest {
   fun blankLoreDraftTitleClearsTheGeneralError() = runTest {
     val viewModel = loadedViewModel(loreFile)
     viewModel.removeLoreSection("missing")
-    assertEquals(EditFileViewModel.SECTION_NOT_FOUND_ERROR, viewModel.uiState.value.error)
+    assertEquals(EditFileError.SECTION_NOT_FOUND_ERROR, viewModel.uiState.value.error)
 
     viewModel.onAddLoreSectionTitleChange(" ")
 
@@ -770,7 +777,7 @@ class EditFileViewModelTest {
 
     assertEquals("", added.newSectionTitle)
     assertEquals("", added.newSectionDescription)
-    assertEquals(emptyMap<EditFileField, String>(), added.fieldErrors)
+    assertEquals(emptyMap<EditFileField, EditFileError>(), added.fieldErrors)
     val sections = reopened.uiState.value.lore!!.sections
     assertEquals(listOf("History", "The King", "Geography"), sections.map { it.title })
     assertEquals("First line\nSecond line  ", sections.last().description)
@@ -792,8 +799,8 @@ class EditFileViewModelTest {
     assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
     assertEquals(
         mapOf(
-            EditFileField.LoreSectionTitle("history") to SECTION_TITLE_ERROR,
-            EditFileField.NewLoreSectionTitle to SECTION_TITLE_ERROR,
+            EditFileField.LoreSectionTitle("history") to EditFileError.LORE_SECTION_TITLE_ERROR,
+            EditFileField.NewLoreSectionTitle to EditFileError.LORE_SECTION_TITLE_ERROR,
         ),
         viewModel.uiState.value.fieldErrors,
     )
@@ -815,11 +822,11 @@ class EditFileViewModelTest {
     val viewModel = loadedViewModel(loreFile)
 
     viewModel.updateLoreSectionTitle("missing", "Title")
-    assertEquals(EditFileViewModel.SECTION_NOT_FOUND_ERROR, viewModel.uiState.value.error)
+    assertEquals(EditFileError.SECTION_NOT_FOUND_ERROR, viewModel.uiState.value.error)
     viewModel.updateLoreSectionDescription("missing", "Description")
-    assertEquals(EditFileViewModel.SECTION_NOT_FOUND_ERROR, viewModel.uiState.value.error)
+    assertEquals(EditFileError.SECTION_NOT_FOUND_ERROR, viewModel.uiState.value.error)
     viewModel.removeLoreSection("missing")
-    assertEquals(EditFileViewModel.SECTION_NOT_FOUND_ERROR, viewModel.uiState.value.error)
+    assertEquals(EditFileError.SECTION_NOT_FOUND_ERROR, viewModel.uiState.value.error)
   }
 
   @Test
@@ -834,7 +841,7 @@ class EditFileViewModelTest {
             content = characterJson,
         )
     val repository = FakeRepository(file)
-    val viewModel = EditFileViewModel(repository)
+    val viewModel = EditFileViewModel(repository, FakeUserGroupsRepository(), FakeAuthRepository())
     viewModel.loadFile(file.id)
     runCurrent()
     viewModel.updateCharacterName("Saved Hero")
@@ -894,10 +901,10 @@ class EditFileViewModelTest {
     viewModel.addCharacterAction()
     viewModel.updateCharacterCurrentHp(25)
     val draftWarnings =
-        mapOf<EditFileField, String>(
-            EditFileField.NewCharacterStatName to EditFileViewModel.STAT_NAME_ERROR,
-            EditFileField.NewCharacterStatValue to EditFileViewModel.STAT_VALUE_ERROR,
-            EditFileField.NewCharacterActionName to EditFileViewModel.ACTION_NAME_ERROR,
+        mapOf<EditFileField, EditFileError>(
+            EditFileField.NewCharacterStatName to EditFileError.STAT_NAME_ERROR,
+            EditFileField.NewCharacterStatValue to EditFileError.STAT_VALUE_ERROR,
+            EditFileField.NewCharacterActionName to EditFileError.ACTION_NAME_ERROR,
         )
 
     viewModel.saveJDRfile()
@@ -906,7 +913,7 @@ class EditFileViewModelTest {
     assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
     assertEquals(
         draftWarnings +
-            (EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_EXCEEDS_MAX_ERROR),
+            (EditFileField.CharacterCurrentHp to EditFileError.CURRENT_HP_EXCEEDS_MAX_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
 
@@ -927,7 +934,7 @@ class EditFileViewModelTest {
     invalid.saveJDRfile()
     runCurrent()
     assertEquals(
-        SECTION_TITLE_ERROR,
+        EditFileError.LORE_SECTION_TITLE_ERROR,
         invalid.uiState.value.fieldErrors[EditFileField.LoreSectionTitle("history")],
     )
     assertTrue(validationRepo.updatedFiles.isEmpty())
@@ -941,9 +948,38 @@ class EditFileViewModelTest {
     failing.updateLoreTitle("Valid title")
     failing.saveJDRfile()
     runCurrent()
-    assertEquals("Write denied", failing.uiState.value.error)
+    assertEquals(EditFileError.SAVE_ERROR, failing.uiState.value.error)
     assertFalse(failing.uiState.value.isSaved)
     assertFalse(failing.uiState.value.isSaving)
+  }
+
+  @Test
+  fun loadReportsOfflineWhenTheRepositoryNeedsAConnection() = runTest {
+    val viewModel =
+        EditFileViewModel(
+            FakeRepository(loreFile, getFailure = OfflineException()),
+            FakeUserGroupsRepository(),
+            FakeAuthRepository(),
+        )
+
+    viewModel.loadFile(loreFile.id)
+    runCurrent()
+
+    assertEquals(EditFileError.OFFLINE, viewModel.uiState.value.error)
+    assertFalse(viewModel.uiState.value.isLoading)
+  }
+
+  @Test
+  fun saveReportsOfflineWhenTheRepositoryNeedsAConnection() = runTest {
+    val repo = FakeRepository(loreFile, updateFailure = OfflineException())
+    val viewModel = loadedViewModel(loreFile, repo)
+    viewModel.updateLoreTitle("Valid title")
+
+    viewModel.saveJDRfile()
+    runCurrent()
+
+    assertEquals(EditFileError.OFFLINE, viewModel.uiState.value.error)
+    assertFalse(viewModel.uiState.value.isSaving)
   }
 
   @Test
@@ -992,11 +1028,12 @@ class EditFileViewModelTest {
 
   @Test
   fun saveBeforeLoadingExposesAnError() = runTest {
-    val viewModel = EditFileViewModel(FakeRepository())
+    val viewModel =
+        EditFileViewModel(FakeRepository(), FakeUserGroupsRepository(), FakeAuthRepository())
 
     viewModel.saveJDRfile()
 
-    assertEquals(EditFileViewModel.LOAD_BEFORE_SAVE_ERROR, viewModel.uiState.value.error)
+    assertEquals(EditFileError.LOAD_BEFORE_SAVE_ERROR, viewModel.uiState.value.error)
   }
 
   @Test
@@ -1008,15 +1045,15 @@ class EditFileViewModelTest {
     viewModel.updateCharacterStatValue("dexterity", Double.NaN)
     assertEquals(
         mapOf(
-            EditFileField.CharacterStatName("dexterity") to EditFileViewModel.STAT_NAME_ERROR,
-            EditFileField.CharacterStatValue("dexterity") to EditFileViewModel.STAT_VALUE_ERROR,
+            EditFileField.CharacterStatName("dexterity") to EditFileError.STAT_NAME_ERROR,
+            EditFileField.CharacterStatValue("dexterity") to EditFileError.STAT_VALUE_ERROR,
         ),
         viewModel.uiState.value.fieldErrors,
     )
 
     viewModel.removeCharacterStat("dexterity")
 
-    assertEquals(emptyMap<EditFileField, String>(), viewModel.uiState.value.fieldErrors)
+    assertEquals(emptyMap<EditFileField, EditFileError>(), viewModel.uiState.value.fieldErrors)
     val reopened = saveAndReopen(viewModel, repository)
     assertTrue(viewModel.uiState.value.isSaved)
     assertEquals(
@@ -1032,15 +1069,13 @@ class EditFileViewModelTest {
     val viewModel = loadedViewModel(file, repository)
     viewModel.updateCharacterActionName("sword_attack", "")
     assertEquals(
-        mapOf(
-            EditFileField.CharacterActionName("sword_attack") to EditFileViewModel.ACTION_NAME_ERROR
-        ),
+        mapOf(EditFileField.CharacterActionName("sword_attack") to EditFileError.ACTION_NAME_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
 
     viewModel.removeCharacterAction("sword_attack")
 
-    assertEquals(emptyMap<EditFileField, String>(), viewModel.uiState.value.fieldErrors)
+    assertEquals(emptyMap<EditFileField, EditFileError>(), viewModel.uiState.value.fieldErrors)
     val reopened = saveAndReopen(viewModel, repository)
     assertTrue(viewModel.uiState.value.isSaved)
     assertEquals(
@@ -1055,13 +1090,13 @@ class EditFileViewModelTest {
     val viewModel = loadedViewModel(loreFile, repository)
     viewModel.updateLoreSectionTitle("history", "")
     assertEquals(
-        mapOf(EditFileField.LoreSectionTitle("history") to SECTION_TITLE_ERROR),
+        mapOf(EditFileField.LoreSectionTitle("history") to EditFileError.LORE_SECTION_TITLE_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
 
     viewModel.removeLoreSection("history")
 
-    assertEquals(emptyMap<EditFileField, String>(), viewModel.uiState.value.fieldErrors)
+    assertEquals(emptyMap<EditFileField, EditFileError>(), viewModel.uiState.value.fieldErrors)
     val reopened = saveAndReopen(viewModel, repository)
     assertTrue(viewModel.uiState.value.isSaved)
     assertEquals(
@@ -1088,7 +1123,7 @@ class EditFileViewModelTest {
       assertEquals(value, state.newStatValue)
       assertEquals(initial, state.character)
       assertEquals(
-          mapOf(EditFileField.NewCharacterStatValue to EditFileViewModel.STAT_VALUE_ERROR),
+          mapOf(EditFileField.NewCharacterStatValue to EditFileError.STAT_VALUE_ERROR),
           state.fieldErrors,
       )
     }
@@ -1117,7 +1152,7 @@ class EditFileViewModelTest {
     assertEquals(" ", state.newActionName)
     assertEquals("Keep this description", state.newActionDescription)
     assertEquals(
-        mapOf(EditFileField.NewCharacterActionName to EditFileViewModel.ACTION_NAME_ERROR),
+        mapOf(EditFileField.NewCharacterActionName to EditFileError.ACTION_NAME_ERROR),
         state.fieldErrors,
     )
   }
@@ -1139,7 +1174,7 @@ class EditFileViewModelTest {
     assertEquals("Restore health", state.newActionDescription)
     assertEquals(initial, state.character)
     assertEquals(
-        mapOf(EditFileField.NewCharacterActionName to EditFileViewModel.ACTION_NAME_ERROR),
+        mapOf(EditFileField.NewCharacterActionName to EditFileError.ACTION_NAME_ERROR),
         state.fieldErrors,
     )
   }
@@ -1172,7 +1207,7 @@ class EditFileViewModelTest {
     assertEquals("Luck", state.newStatName)
     assertEquals("invalid", state.newStatValue)
     assertEquals(
-        mapOf(EditFileField.NewCharacterStatValue to EditFileViewModel.STAT_VALUE_ERROR),
+        mapOf(EditFileField.NewCharacterStatValue to EditFileError.STAT_VALUE_ERROR),
         state.fieldErrors,
     )
   }
@@ -1194,8 +1229,8 @@ class EditFileViewModelTest {
     assertEquals("", state.newStatValue)
     assertEquals("", state.newActionName)
     assertEquals("", state.newActionDescription)
-    assertEquals(emptyMap<EditFileField, String>(), state.fieldErrors)
-    assertEquals(EditFileViewModel.FILE_NOT_FOUND, state.error)
+    assertEquals(emptyMap<EditFileField, EditFileError>(), state.fieldErrors)
+    assertEquals(EditFileError.FILE_NOT_FOUND, state.error)
   }
 
   @Test
@@ -1203,7 +1238,7 @@ class EditFileViewModelTest {
     val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
     val staleGate = CompletableDeferred<Unit>()
     val repository = FakeRepository(file, getFileGate = staleGate, gatedFileId = "missing")
-    val viewModel = EditFileViewModel(repository)
+    val viewModel = EditFileViewModel(repository, FakeUserGroupsRepository(), FakeAuthRepository())
     viewModel.loadFile("missing")
     runCurrent()
 
@@ -1220,12 +1255,16 @@ class EditFileViewModelTest {
   @Test
   fun loadErrorWithoutMessageFallsBackToGenericText() = runTest {
     val loadFailureViewModel =
-        EditFileViewModel(FakeRepository(getFailure = IllegalStateException()))
+        EditFileViewModel(
+            FakeRepository(getFailure = IllegalStateException()),
+            FakeUserGroupsRepository(),
+            FakeAuthRepository(),
+        )
 
     loadFailureViewModel.loadFile("lore")
     runCurrent()
 
-    assertEquals(EditFileViewModel.LOAD_ERROR, loadFailureViewModel.uiState.value.error)
+    assertEquals(EditFileError.LOAD_ERROR, loadFailureViewModel.uiState.value.error)
   }
 
   @Test
@@ -1237,7 +1276,7 @@ class EditFileViewModelTest {
     saveFailureViewModel.saveJDRfile()
     runCurrent()
 
-    assertEquals(EditFileViewModel.SAVE_ERROR, saveFailureViewModel.uiState.value.error)
+    assertEquals(EditFileError.SAVE_ERROR, saveFailureViewModel.uiState.value.error)
   }
 
   @Test
@@ -1254,10 +1293,10 @@ class EditFileViewModelTest {
 
     assertEquals(
         mapOf(
-            EditFileField.CharacterCurrentHp to EditFileViewModel.CURRENT_HP_ERROR,
-            EditFileField.CharacterMaxHp to EditFileViewModel.MAX_HP_ERROR,
-            EditFileField.CharacterStatName("luck") to EditFileViewModel.STAT_NAME_ERROR,
-            EditFileField.CharacterActionName("dodge") to EditFileViewModel.ACTION_NAME_ERROR,
+            EditFileField.CharacterCurrentHp to EditFileError.CURRENT_HP_ERROR,
+            EditFileField.CharacterMaxHp to EditFileError.MAX_HP_ERROR,
+            EditFileField.CharacterStatName("luck") to EditFileError.STAT_NAME_ERROR,
+            EditFileField.CharacterActionName("dodge") to EditFileError.ACTION_NAME_ERROR,
         ),
         viewModel.uiState.value.fieldErrors,
     )
@@ -1280,10 +1319,10 @@ class EditFileViewModelTest {
 
     assertEquals(
         listOf(
-            EditFileViewModel.CHARACTER_REQUIRED_ERROR,
-            EditFileViewModel.LORE_REQUIRED_ERROR,
-            EditFileViewModel.FOLDER_ERROR,
-            EditFileViewModel.FOLDER_ERROR,
+            EditFileError.CHARACTER_REQUIRED_ERROR,
+            EditFileError.LORE_REQUIRED_ERROR,
+            EditFileError.FOLDER_ERROR,
+            EditFileError.FOLDER_ERROR,
         ),
         viewModels.map { it.uiState.value.error },
     )
@@ -1512,7 +1551,12 @@ class EditFileViewModelTest {
   fun leavingWhileTheFileLoadsStopsTheLoad() = runTest {
     val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
     val loadGate = CompletableDeferred<Unit>()
-    val viewModel = EditFileViewModel(FakeRepository(file, getFileGate = loadGate))
+    val viewModel =
+        EditFileViewModel(
+            FakeRepository(file, getFileGate = loadGate),
+            FakeUserGroupsRepository(),
+            FakeAuthRepository(),
+        )
     viewModel.loadFile(file.id)
     runCurrent()
 
@@ -1604,14 +1648,14 @@ class EditFileViewModelTest {
 
     assertEquals(
         listOf(
-            EditFileViewModel.CHARACTER_REQUIRED_ERROR,
-            EditFileViewModel.CHARACTER_REQUIRED_ERROR,
-            EditFileViewModel.CHARACTER_REQUIRED_ERROR,
+            EditFileError.CHARACTER_REQUIRED_ERROR,
+            EditFileError.CHARACTER_REQUIRED_ERROR,
+            EditFileError.CHARACTER_REQUIRED_ERROR,
         ),
         loreViewModels.map { it.uiState.value.error },
     )
     assertEquals(listOf(null, null, null), loreViewModels.map { it.uiState.value.character })
-    assertEquals(EditFileViewModel.LORE_REQUIRED_ERROR, characterViewModel.uiState.value.error)
+    assertEquals(EditFileError.LORE_REQUIRED_ERROR, characterViewModel.uiState.value.error)
     assertNull(characterViewModel.uiState.value.lore)
   }
 
@@ -1631,10 +1675,10 @@ class EditFileViewModelTest {
 
     assertEquals(
         listOf(
-            EditFileViewModel.STAT_NOT_FOUND_ERROR,
-            EditFileViewModel.STAT_NOT_FOUND_ERROR,
-            EditFileViewModel.ACTION_NOT_FOUND_ERROR,
-            EditFileViewModel.ACTION_NOT_FOUND_ERROR,
+            EditFileError.STAT_NOT_FOUND_ERROR,
+            EditFileError.STAT_NOT_FOUND_ERROR,
+            EditFileError.ACTION_NOT_FOUND_ERROR,
+            EditFileError.ACTION_NOT_FOUND_ERROR,
         ),
         viewModels.map { it.uiState.value.error },
     )
@@ -1710,6 +1754,51 @@ class EditFileViewModelTest {
     assertEquals(listOf(DEFAULT_LORE_NAME), repository.updatedFiles.map { it.name })
   }
 
+  @Test
+  fun addingAStatToALoreFileReportsCharacterRequiredAndKeepsTheDraft() = runTest {
+    val viewModel = loadedViewModel(loreFile)
+    viewModel.onAddStatNameChange("Luck")
+    viewModel.onAddStatValueChange("5")
+
+    viewModel.addCharacterStat()
+
+    assertEquals(EditFileError.CHARACTER_REQUIRED_ERROR, viewModel.uiState.value.error)
+    assertNull(viewModel.uiState.value.character)
+    assertEquals("Luck", viewModel.uiState.value.newStatName)
+    assertEquals("5", viewModel.uiState.value.newStatValue)
+  }
+
+  @Test
+  fun addingAnActionToALoreFileReportsCharacterRequiredAndKeepsTheDraft() = runTest {
+    val viewModel = loadedViewModel(loreFile)
+    viewModel.onAddActionNameChange("Slash")
+    viewModel.onAddActionDescriptionChange("A quick cut")
+
+    viewModel.addCharacterAction()
+
+    assertEquals(EditFileError.CHARACTER_REQUIRED_ERROR, viewModel.uiState.value.error)
+    assertNull(viewModel.uiState.value.character)
+    assertEquals("Slash", viewModel.uiState.value.newActionName)
+    assertEquals("A quick cut", viewModel.uiState.value.newActionDescription)
+  }
+
+  @Test
+  fun addingALoreSectionToACharacterFileReportsLoreRequiredAndKeepsTheDraft() = runTest {
+    val viewModel =
+        loadedViewModel(
+            JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+        )
+    viewModel.onAddLoreSectionTitleChange("Chapter")
+    viewModel.onAddLoreSectionDescriptionChange("Once upon a time")
+
+    viewModel.addLoreSection()
+
+    assertEquals(EditFileError.LORE_REQUIRED_ERROR, viewModel.uiState.value.error)
+    assertNull(viewModel.uiState.value.lore)
+    assertEquals("Chapter", viewModel.uiState.value.newSectionTitle)
+    assertEquals("Once upon a time", viewModel.uiState.value.newSectionDescription)
+  }
+
   /** Applies [edit] to [viewModel] while its repository write is held by [saveGate]. */
   private fun TestScope.editDuringSave(
       viewModel: EditFileViewModel,
@@ -1737,8 +1826,8 @@ class EditFileViewModelTest {
   private fun TestScope.loadedViewModel(
       file: JDRFile,
       repository: FakeRepository = FakeRepository(file),
-      groupRepository: GroupRepository? = null,
-      authRepository: AuthRepository? = null,
+      groupRepository: GroupRepository = FakeUserGroupsRepository(),
+      authRepository: AuthRepository = FakeAuthRepository(),
       groupId: String? = null,
   ): EditFileViewModel {
     val viewModel = EditFileViewModel(repository, groupRepository, authRepository)
@@ -1779,7 +1868,7 @@ class EditFileViewModelTest {
 
     assertEquals(
         "$name should not change state when read-only",
-        before.copy(error = EditFileViewModel.READ_ONLY_ERROR, isSaved = false),
+        before.copy(error = EditFileError.READ_ONLY_ERROR, isSaved = false),
         viewModel.uiState.value,
     )
   }

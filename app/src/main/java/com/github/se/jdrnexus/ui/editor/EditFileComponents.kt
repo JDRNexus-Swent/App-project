@@ -237,3 +237,34 @@ internal fun EditFileSaveButton(
     }
   }
 }
+
+@Composable
+internal fun EditFileError.text(): String =
+    stringResource(
+        when (this) {
+          EditFileError.ACTION_NOT_FOUND_ERROR -> R.string.edit_file_error_action_not_found_error
+          EditFileError.ACTION_NAME_ERROR -> R.string.edit_file_error_action_name_error
+          EditFileError.CHARACTER_REQUIRED_ERROR ->
+              R.string.edit_file_error_character_required_error
+          EditFileError.CURRENT_HP_ERROR -> R.string.edit_file_error_current_hp_error
+          EditFileError.CURRENT_HP_EXCEEDS_MAX_ERROR ->
+              R.string.edit_file_error_current_hp_exceeds_max_error
+          EditFileError.FILE_NOT_FOUND -> R.string.edit_file_error_file_not_found
+          EditFileError.FOLDER_ERROR -> R.string.edit_file_error_folder_error
+          EditFileError.INVALID_JSON_ERROR -> R.string.edit_file_error_invalid_json_error
+          EditFileError.LOAD_BEFORE_SAVE_ERROR -> R.string.edit_file_error_load_before_save_error
+          EditFileError.LOAD_ERROR -> R.string.edit_file_error_load_error
+          EditFileError.LORE_REQUIRED_ERROR -> R.string.edit_file_error_lore_required_error
+          EditFileError.MAX_HP_ERROR -> R.string.edit_file_error_max_hp_error
+          EditFileError.SAVE_ERROR -> R.string.edit_file_error_save_error
+          EditFileError.READ_ONLY_ERROR -> R.string.edit_file_error_read_only_error
+          EditFileError.SECTION_NOT_FOUND_ERROR -> R.string.edit_file_error_section_not_found_error
+          EditFileError.STAT_NOT_FOUND_ERROR -> R.string.edit_file_error_stat_not_found_error
+          EditFileError.STAT_NAME_ERROR -> R.string.edit_file_error_stat_name_error
+          EditFileError.STAT_VALUE_ERROR -> R.string.edit_file_error_stat_value_error
+          EditFileError.LORE_SECTION_TITLE_ERROR ->
+              R.string.edit_file_error_lore_section_title_error
+          EditFileError.SERIALIZATION_FAILED -> R.string.edit_file_error_serialization_failed
+          EditFileError.OFFLINE -> R.string.connection_lost
+        }
+    )

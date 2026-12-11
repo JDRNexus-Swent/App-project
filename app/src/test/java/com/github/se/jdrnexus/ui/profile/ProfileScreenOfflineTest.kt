@@ -61,6 +61,7 @@ class ProfileScreenOfflineTest {
     setContent(viewModel)
 
     composeTestRule.onNodeWithTag(C.Tag.profile_username).performTextReplacement("Morgana")
+    assertEquals("Morgana", viewModel.uiState.value.usernameDraft)
     composeTestRule.onNodeWithTag(C.Tag.profile_cancel).performScrollTo().performClick()
 
     assertEquals(1, viewModel.cancelEditingCalls)

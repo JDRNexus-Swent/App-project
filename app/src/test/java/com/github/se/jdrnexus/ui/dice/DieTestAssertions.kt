@@ -3,6 +3,7 @@ package com.github.se.jdrnexus.ui.dice
 
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
+import dev.romainguy.kotlin.math.normalize
 import org.junit.Assert.assertEquals
 
 /**
@@ -35,7 +36,14 @@ internal fun assertSameRotation(expected: Quaternion, actual: Quaternion, messag
   AXES.forEach { axis -> assertSameVector(rotate(expected, axis), rotate(actual, axis), message) }
 }
 
+/**
+ * Whether [a] and [b] point the same way, within [SAME_DIRECTION_COSINE], whatever their lengths.
+ * False when either is zero: normalizing it gives NaN.
+ */
+internal fun sameDirection(a: Float3, b: Float3): Boolean =
+    dotProduct(normalize(a), normalize(b)) > SAME_DIRECTION_COSINE
+
 /** Whether [a] and [b] turn the die the same way, within [SAME_DIRECTION_COSINE]. */
 internal fun sameRotation(a: Quaternion, b: Quaternion): Boolean = AXES.all { axis ->
-  dotProduct(rotate(a, axis), rotate(b, axis)) > SAME_DIRECTION_COSINE
+  sameDirection(rotate(a, axis), rotate(b, axis))
 }

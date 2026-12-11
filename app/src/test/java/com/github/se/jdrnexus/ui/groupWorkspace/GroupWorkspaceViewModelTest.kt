@@ -1,5 +1,7 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.groupWorkspace
 
 import android.net.Uri
@@ -7,7 +9,6 @@ import androidx.lifecycle.ViewModelStore
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
-import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.image.ImageError
@@ -24,6 +25,8 @@ import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.Placement
+import com.github.se.jdrnexus.model.workspace.WorkspaceError
+import com.github.se.jdrnexus.model.workspace.WorkspaceException
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.image.ImageUploadState
@@ -191,6 +194,7 @@ class GroupWorkspaceViewModelTest {
             repository,
             FakeAuthRepository(),
             FakeConnectivityRepository(),
+            FakeImageRepository(),
         )
     runCurrent()
 
@@ -222,13 +226,70 @@ class GroupWorkspaceViewModelTest {
             repository,
             FakeAuthRepository(),
             FakeConnectivityRepository(),
+            FakeImageRepository(),
         )
     runCurrent()
 
     assertEquals(emptyList<JDRFile>(), viewModel.uiState.value.personalFiles)
-    assertEquals("Personal Space unavailable", viewModel.uiState.value.personalFilesError)
-    assertEquals("Personal Space unavailable", viewModel.uiState.value.errorMessage)
+    assertEquals(
+        WorkspaceError.PERSONAL_FILES_LOAD_FAILED,
+        viewModel.uiState.value.personalFilesError,
+    )
+    assertEquals(WorkspaceError.PERSONAL_FILES_LOAD_FAILED, viewModel.uiState.value.errorMessage)
     assertEquals(LoadState.Success, viewModel.uiState.value.loadState)
+  }
+
+  @Test
+  fun reloadingPersonalFilesClearsTheirLoadingError() = runTest {
+    val repository =
+        FakeWorkspaceRepository(personalRootFailure = IllegalStateException("unavailable"))
+    val gm = viewModel(repository, GroupWorkspaceRole.GAME_MASTER)
+    runCurrent()
+    assertEquals(WorkspaceError.PERSONAL_FILES_LOAD_FAILED, gm.uiState.value.errorMessage)
+
+    repository.personalRootFailure = null
+    gm.refreshPersonalFiles(OWNER_ID)
+    runCurrent()
+
+    assertEquals(null, gm.uiState.value.personalFilesError)
+    assertEquals(null, gm.uiState.value.errorMessage)
+  }
+
+  @Test
+  fun personalFilesErrorStaysShownWhenTheFolderContentsAlsoFailToLoad() = runTest {
+    val repository =
+        FakeWorkspaceRepository(
+            listOf(groupFolder("folder")),
+            personalRootFailure = IllegalStateException("unavailable"),
+        )
+    repository.groupReadFailure = IllegalStateException()
+    val player = viewModel(repository, GroupWorkspaceRole.PLAYER)
+
+    runCurrent()
+
+    assertEquals(
+        LoadState.Error(WorkspaceError.CONTENTS_LOAD_FAILED),
+        player.uiState.value.loadState,
+    )
+    assertEquals(WorkspaceError.PERSONAL_FILES_LOAD_FAILED, player.uiState.value.errorMessage)
+  }
+
+  @Test
+  fun personalFilesErrorStaysShownWhenTheWorkspaceFailsToLoad() = runTest {
+    val repository =
+        FakeWorkspaceRepository(
+            personalRootFailure = IllegalStateException("unavailable"),
+            folderFailures = mapOf(GROUP_ID to IllegalStateException("unavailable")),
+        )
+    val gm = viewModel(repository, GroupWorkspaceRole.GAME_MASTER)
+
+    runCurrent()
+
+    assertEquals(
+        LoadState.Error(WorkspaceError.WORKSPACE_LOAD_FAILED),
+        gm.uiState.value.loadState,
+    )
+    assertEquals(WorkspaceError.PERSONAL_FILES_LOAD_FAILED, gm.uiState.value.errorMessage)
   }
 
   @Test
@@ -500,7 +561,7 @@ class GroupWorkspaceViewModelTest {
 
     assertEquals("", viewModel.uiState.value.currentFolderId)
     assertTrue(viewModel.uiState.value.folderHistory.isEmpty())
-    assertEquals("This folder is no longer available.", viewModel.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.FOLDER_UNAVAILABLE, viewModel.uiState.value.errorMessage)
   }
 
   @Test
@@ -548,7 +609,7 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
 
     assertEquals(
-        LoadState.Error("You are no longer a member of this group."),
+        LoadState.Error(WorkspaceError.MEMBERSHIP_LOST),
         viewModel.uiState.value.loadState,
     )
     assertTrue(viewModel.uiState.value.items.isEmpty())
@@ -558,7 +619,7 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
 
     assertEquals(
-        LoadState.Error("You are no longer a member of this group."),
+        LoadState.Error(WorkspaceError.MEMBERSHIP_LOST),
         viewModel.uiState.value.loadState,
     )
     assertTrue(viewModel.uiState.value.items.isEmpty())
@@ -613,7 +674,7 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
 
     assertEquals(
-        LoadState.Error("You are no longer a member of this group."),
+        LoadState.Error(WorkspaceError.MEMBERSHIP_LOST),
         viewModel.uiState.value.loadState,
     )
     assertTrue(viewModel.uiState.value.items.isEmpty())
@@ -684,7 +745,7 @@ class GroupWorkspaceViewModelTest {
     assertEquals("", viewModel.uiState.value.currentFolderName)
     assertFalse(viewModel.uiState.value.isGameMaster)
     assertEquals(
-        LoadState.Error("membership unavailable"),
+        LoadState.Error(WorkspaceError.MEMBERSHIP_LOAD_FAILED),
         viewModel.uiState.value.loadState,
     )
   }
@@ -745,11 +806,11 @@ class GroupWorkspaceViewModelTest {
     assertEquals(emptyList<String>(), afterRemoval.folderHistory)
     assertFalse(afterRemoval.isGameMaster)
     assertEquals(
-        LoadState.Error("You are no longer a member of this group."),
+        LoadState.Error(WorkspaceError.MEMBERSHIP_LOST),
         afterRemoval.loadState,
     )
     assertEquals(
-        afterRemoval.copy(loadState = LoadState.Error("membership unavailable")),
+        afterRemoval.copy(loadState = LoadState.Error(WorkspaceError.MEMBERSHIP_LOAD_FAILED)),
         failed.uiState.value,
     )
   }
@@ -813,7 +874,7 @@ class GroupWorkspaceViewModelTest {
     player.loadWorkspace(unrelatedHiddenFolder.id)
     runCurrent()
     assertEquals(
-        LoadState.Error("You cannot access this folder."),
+        LoadState.Error(WorkspaceError.FOLDER_FORBIDDEN),
         player.uiState.value.loadState,
     )
     assertTrue(player.uiState.value.items.isEmpty())
@@ -910,7 +971,7 @@ class GroupWorkspaceViewModelTest {
     assertTrue(gm.uiState.value.loadState is LoadState.Error)
     player.loadWorkspace(hidden.id)
     runCurrent()
-    assertEquals(LoadState.Error("You cannot access this folder."), player.uiState.value.loadState)
+    assertEquals(LoadState.Error(WorkspaceError.FOLDER_FORBIDDEN), player.uiState.value.loadState)
   }
 
   // Ancestor visibility is rechecked on reload, not observed live while a player stays in a nested
@@ -942,13 +1003,13 @@ class GroupWorkspaceViewModelTest {
 
     player.loadWorkspace(nested.id)
     runCurrent()
-    assertEquals(LoadState.Error("You cannot access this folder."), player.uiState.value.loadState)
+    assertEquals(LoadState.Error(WorkspaceError.FOLDER_FORBIDDEN), player.uiState.value.loadState)
     assertTrue(player.uiState.value.items.isEmpty())
 
     repository.replaceFile(ancestor.withoutPlacement(GROUP_ID))
     player.loadWorkspace(nested.id)
     runCurrent()
-    assertEquals(LoadState.Error("You cannot access this folder."), player.uiState.value.loadState)
+    assertEquals(LoadState.Error(WorkspaceError.FOLDER_FORBIDDEN), player.uiState.value.loadState)
   }
 
   // An exception while evaluating visible folders becomes a workspace error with a clear fallback
@@ -963,10 +1024,10 @@ class GroupWorkspaceViewModelTest {
 
     assertTrue(player.uiState.value.items.isEmpty())
     assertEquals(
-        LoadState.Error("Unable to load workspace."),
+        LoadState.Error(WorkspaceError.CONTENTS_LOAD_FAILED),
         player.uiState.value.loadState,
     )
-    assertEquals("Unable to load workspace.", player.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.CONTENTS_LOAD_FAILED, player.uiState.value.errorMessage)
   }
 
   // Cancellation during workspace collection is propagated and does not become an error state.
@@ -984,7 +1045,7 @@ class GroupWorkspaceViewModelTest {
 
     assertEquals(LoadState.Loading, player.uiState.value.loadState)
     assertTrue(player.uiState.value.items.isEmpty())
-    assertEquals("", player.uiState.value.errorMessage)
+    assertEquals(null, player.uiState.value.errorMessage)
   }
 
   // A suspended older request is canceled, and its later folder emissions cannot replace current
@@ -1072,7 +1133,7 @@ class GroupWorkspaceViewModelTest {
         )
     assertEquals(expected, repository.files.getValue("new-folder-1"))
     assertEquals(listOf(expected), player.uiState.value.items)
-    assertEquals("", player.uiState.value.errorMessage)
+    assertEquals(null, player.uiState.value.errorMessage)
   }
 
   // Each created item gets its own document ID.
@@ -1167,18 +1228,18 @@ class GroupWorkspaceViewModelTest {
 
     player.loadWorkspace(hidden.id)
     runCurrent()
-    assertEquals("You cannot access this folder.", player.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.FOLDER_FORBIDDEN, player.uiState.value.errorMessage)
     assertEquals(emptyList<JDRFile>(), player.uiState.value.items)
 
     player.clearError()
     player.createFolder("Intruder")
     runCurrent()
-    assertEquals("You cannot access this folder.", player.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.FOLDER_FORBIDDEN, player.uiState.value.errorMessage)
 
     player.clearError()
     player.createSheet(DocumentType.CHARACTER) { createdIds += it.id }
     runCurrent()
-    assertEquals("You cannot access this folder.", player.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.FOLDER_FORBIDDEN, player.uiState.value.errorMessage)
     assertEquals(emptyList<String>(), createdIds)
     assertEquals(setOf(hidden, foreignChild), repository.files.values.toSet())
   }
@@ -1216,7 +1277,7 @@ class GroupWorkspaceViewModelTest {
     player.editItem(foreign.copy(name = "Renamed"))
     runCurrent()
     assertEquals(
-        "You cannot edit an item that you do not own.",
+        WorkspaceError.NOT_OWNER,
         player.uiState.value.errorMessage,
     )
 
@@ -1224,7 +1285,7 @@ class GroupWorkspaceViewModelTest {
     player.setItemHidden(foreign, true)
     runCurrent()
     assertEquals(
-        "You are not allowed to perform this operation.",
+        WorkspaceError.FORBIDDEN,
         player.uiState.value.errorMessage,
     )
 
@@ -1232,7 +1293,7 @@ class GroupWorkspaceViewModelTest {
     player.removeItem(foreign)
     runCurrent()
     assertEquals(
-        "You are not allowed to perform this operation.",
+        WorkspaceError.FORBIDDEN,
         player.uiState.value.errorMessage,
     )
     assertEquals(foreign, repository.files.getValue(foreign.id))
@@ -1250,7 +1311,7 @@ class GroupWorkspaceViewModelTest {
     player.createFolder("Maps")
     runCurrent()
 
-    assertEquals("Create denied", player.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.CREATE_FOLDER_FAILED, player.uiState.value.errorMessage)
     assertFalse(player.uiState.value.isOperationInProgress)
     assertEquals(emptyMap<String, JDRFile>(), repository.files.toMap())
   }
@@ -1276,7 +1337,7 @@ class GroupWorkspaceViewModelTest {
     outsider.createFolder("Maps")
     runCurrent()
 
-    assertEquals("You are not a member of this group.", outsider.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.NOT_MEMBER, outsider.uiState.value.errorMessage)
     assertEquals(emptyMap<String, JDRFile>(), repository.files.toMap())
   }
 
@@ -1331,11 +1392,11 @@ class GroupWorkspaceViewModelTest {
         Placement(GROUP_ID, false),
         repository.files.getValue(owned.id).placements[GROUP_ID],
     )
-    assertEquals("", gm.uiState.value.errorMessage)
+    assertEquals(null, gm.uiState.value.errorMessage)
 
     gm.shareItem(foreign.id)
     runCurrent()
-    assertEquals("You can only share items that you own.", gm.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.CANNOT_SHARE_OTHER_OWNERS_ITEM, gm.uiState.value.errorMessage)
     assertTrue(GROUP_ID !in repository.files.getValue(foreign.id).sharedGroupsIds)
     assertEquals(
         listOf(AddRequest(owned.id, GROUP_ID, GROUP_ID, isHidden = false)),
@@ -1361,14 +1422,14 @@ class GroupWorkspaceViewModelTest {
 
     player.shareItem(foreign.id)
     runCurrent()
-    assertEquals("You can only share items that you own.", player.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.CANNOT_SHARE_OTHER_OWNERS_ITEM, player.uiState.value.errorMessage)
     assertTrue(GROUP_ID !in repository.files.getValue(foreign.id).sharedGroupsIds)
     assertTrue(repository.addRequests.isEmpty())
 
     player.clearError()
     player.shareItem(alreadyShared.id)
     runCurrent()
-    assertEquals("This item is already in the group.", player.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.ALREADY_SHARED, player.uiState.value.errorMessage)
     assertEquals(alreadyShared, repository.files.getValue(alreadyShared.id))
     assertTrue(repository.addRequests.isEmpty())
   }
@@ -1387,7 +1448,7 @@ class GroupWorkspaceViewModelTest {
     player.shareItem(owned.id)
     runCurrent()
 
-    assertEquals("You are not a member of this group.", player.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.NOT_MEMBER, player.uiState.value.errorMessage)
     assertEquals(emptyList<AddRequest>(), repository.addRequests)
     assertEquals(emptyList<String>(), repository.files.getValue(owned.id).sharedGroupsIds)
   }
@@ -1450,7 +1511,7 @@ class GroupWorkspaceViewModelTest {
         listOf(foreignFile.id to false),
         repository.hiddenRequests,
     )
-    assertEquals("", gm.uiState.value.errorMessage)
+    assertEquals(null, gm.uiState.value.errorMessage)
   }
 
   // Players cannot hide or reveal another member's item.
@@ -1465,7 +1526,7 @@ class GroupWorkspaceViewModelTest {
     player.setItemHidden(item, true)
     runCurrent()
     assertEquals(
-        "You are not allowed to perform this operation.",
+        WorkspaceError.FORBIDDEN,
         player.uiState.value.errorMessage,
     )
     assertFalse(repository.files.getValue(item.id).placements.getValue(GROUP_ID).isHidden)
@@ -1474,7 +1535,7 @@ class GroupWorkspaceViewModelTest {
     player.setItemHidden(item, false)
     runCurrent()
     assertEquals(
-        "You are not allowed to perform this operation.",
+        WorkspaceError.FORBIDDEN,
         player.uiState.value.errorMessage,
     )
     assertFalse(repository.files.getValue(item.id).placements.getValue(GROUP_ID).isHidden)
@@ -1482,7 +1543,7 @@ class GroupWorkspaceViewModelTest {
     player.clearError()
     player.setItemHidden(hiddenItem, false)
     runCurrent()
-    assertEquals("You cannot access this item.", player.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.ITEM_FORBIDDEN, player.uiState.value.errorMessage)
     assertTrue(repository.files.getValue(hiddenItem.id).placements.getValue(GROUP_ID).isHidden)
     assertTrue(repository.hiddenRequests.isEmpty())
   }
@@ -1497,12 +1558,12 @@ class GroupWorkspaceViewModelTest {
 
     player.setItemHidden(item, true)
     runCurrent()
-    assertEquals("", player.uiState.value.errorMessage)
+    assertEquals(null, player.uiState.value.errorMessage)
     assertTrue(repository.files.getValue(item.id).placements.getValue(GROUP_ID).isHidden)
 
     player.setItemHidden(repository.files.getValue(item.id), false)
     runCurrent()
-    assertEquals("", player.uiState.value.errorMessage)
+    assertEquals(null, player.uiState.value.errorMessage)
     assertFalse(repository.files.getValue(item.id).placements.getValue(GROUP_ID).isHidden)
     assertEquals(listOf(item.id to true, item.id to false), repository.hiddenRequests)
   }
@@ -1519,7 +1580,7 @@ class GroupWorkspaceViewModelTest {
     player.setItemHidden(item, true)
     runCurrent()
 
-    assertEquals("visibility update failed", player.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.VISIBILITY_FAILED, player.uiState.value.errorMessage)
     assertFalse(player.uiState.value.isOperationInProgress)
     assertFalse(repository.files.getValue(item.id).placements.getValue(GROUP_ID).isHidden)
   }
@@ -1538,7 +1599,7 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
 
     assertEquals("", gm.uiState.value.currentFolderId)
-    assertEquals("This folder is no longer available.", gm.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.FOLDER_UNAVAILABLE, gm.uiState.value.errorMessage)
     assertEquals(LoadState.Success, gm.uiState.value.loadState)
   }
 
@@ -1550,7 +1611,7 @@ class GroupWorkspaceViewModelTest {
     val parent = groupFolder("hidden-parent", ownerId = OWNER_ID, hidden = true)
     val item = groupFile("owned-child", parentId = parent.id, ownerId = OWNER_ID, hidden = true)
     val repository = FakeWorkspaceRepository(listOf(parent, item))
-    repository.hiddenFailure = IllegalStateException("Reveal the parent folder first.")
+    repository.hiddenFailure = WorkspaceException(WorkspaceError.PARENT_HIDDEN)
     val player = viewModel(repository, GroupWorkspaceRole.PLAYER)
     runCurrent()
     player.loadWorkspace(parent.id)
@@ -1560,7 +1621,7 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
 
     assertEquals(listOf(item.id to false), repository.hiddenRequests)
-    assertEquals("Reveal the parent folder first.", player.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.PARENT_HIDDEN, player.uiState.value.errorMessage)
     assertTrue(repository.files.getValue(item.id).placements.getValue(GROUP_ID).isHidden)
   }
 
@@ -1578,14 +1639,14 @@ class GroupWorkspaceViewModelTest {
 
     player.editItem(foreign.copy(name = "forged", ownerId = OWNER_ID))
     runCurrent()
-    assertEquals("You cannot edit an item that you do not own.", player.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.NOT_OWNER, player.uiState.value.errorMessage)
     assertEquals(foreign, repository.files.getValue(foreign.id))
 
     player.clearError()
     player.removeItem(foreign)
     runCurrent()
     assertEquals(
-        "You are not allowed to perform this operation.",
+        WorkspaceError.FORBIDDEN,
         player.uiState.value.errorMessage,
     )
     assertEquals(foreign, repository.files.getValue(foreign.id))
@@ -1619,13 +1680,13 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
     gm.editItem(file.copy(name = "Updated"))
     runCurrent()
-    assertEquals("You cannot edit an item that you do not own.", gm.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.NOT_OWNER, gm.uiState.value.errorMessage)
     assertEquals(file, repository.files.getValue(file.id))
 
     gm.clearError()
     gm.editItem(gmFile.copy(name = "GM updated"))
     runCurrent()
-    assertEquals("", gm.uiState.value.errorMessage)
+    assertEquals(null, gm.uiState.value.errorMessage)
     assertEquals("GM updated", repository.files.getValue(gmFile.id).name)
 
     val player = viewModel(repository, GroupWorkspaceRole.PLAYER)
@@ -1634,7 +1695,7 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
     player.editItem(file.copy(name = "Not allowed"))
     runCurrent()
-    assertEquals("You cannot edit an item that you do not own.", player.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.NOT_OWNER, player.uiState.value.errorMessage)
     assertEquals(file, repository.files.getValue(file.id))
   }
 
@@ -1695,7 +1756,7 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
 
     assertEquals(file, repository.files.getValue(file.id))
-    assertEquals("write failed", gm.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.EDIT_FAILED, gm.uiState.value.errorMessage)
     assertFalse(gm.uiState.value.isOperationInProgress)
   }
 
@@ -1708,11 +1769,11 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
 
     assertEquals(null, gm.createFolder("   "))
-    assertEquals("Folder name cannot be empty.", gm.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.FOLDER_NAME_REQUIRED, gm.uiState.value.errorMessage)
     assertEquals(null, gm.shareItem(" "))
-    assertEquals("Item ID cannot be empty.", gm.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.ITEM_ID_REQUIRED, gm.uiState.value.errorMessage)
     assertEquals(null, gm.editItem(file.copy(name = " ")))
-    assertEquals("The item name cannot be blank.", gm.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.ITEM_NAME_REQUIRED, gm.uiState.value.errorMessage)
     assertEquals(listOf(file), repository.files.values.toList())
     assertThrows(IllegalArgumentException::class.java) {
       GroupWorkspaceViewModel(
@@ -1721,6 +1782,7 @@ class GroupWorkspaceViewModelTest {
           repository,
           FakeAuthRepository(),
           FakeConnectivityRepository(),
+          FakeImageRepository(),
       )
     }
   }
@@ -1847,7 +1909,7 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
 
     assertEquals(emptyList<String>(), createdIds)
-    assertEquals("Create denied", gm.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.CREATE_FILE_ERROR, gm.uiState.value.errorMessage)
     assertFalse(gm.uiState.value.isOperationInProgress)
     assertEquals(emptyMap<String, JDRFile>(), repository.files.toMap())
   }
@@ -1880,7 +1942,7 @@ class GroupWorkspaceViewModelTest {
     assertEquals(listOf(stored), player.uiState.value.items)
     assertEquals(ImageUploadState(), player.uiState.value.imageUpload)
     assertFalse(player.uiState.value.isOperationInProgress)
-    assertEquals("", player.uiState.value.errorMessage)
+    assertEquals(null, player.uiState.value.errorMessage)
   }
 
   // An image added in a hidden folder is hidden too.
@@ -1940,7 +2002,7 @@ class GroupWorkspaceViewModelTest {
         ImageUploadState(error = ImageError.TOO_LARGE),
         gm.uiState.value.imageUpload,
     )
-    assertEquals("", gm.uiState.value.errorMessage)
+    assertEquals(null, gm.uiState.value.errorMessage)
     gm.clearImageUploadError()
     assertEquals(ImageUploadState(), gm.uiState.value.imageUpload)
   }
@@ -1967,7 +2029,7 @@ class GroupWorkspaceViewModelTest {
     outsider.uploadImage(picture, "Map")
     runCurrent()
 
-    assertEquals("You are not a member of this group.", outsider.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.NOT_MEMBER, outsider.uiState.value.errorMessage)
     assertEquals(ImageUploadState(), outsider.uiState.value.imageUpload)
     assertEquals(emptyList<Pair<JDRFile, Uri>>(), images.uploads)
   }
@@ -1991,7 +2053,7 @@ class GroupWorkspaceViewModelTest {
     player.uploadImage(picture, "Map")
     runCurrent()
 
-    assertEquals("You cannot access this folder.", player.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.FOLDER_FORBIDDEN, player.uiState.value.errorMessage)
     assertEquals(emptyList<Pair<JDRFile, Uri>>(), images.uploads)
   }
 
@@ -2070,7 +2132,7 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
 
     assertEquals(listOf(DocumentType.TEXT), created.map { it.type })
-    assertEquals("", gm.uiState.value.errorMessage)
+    assertEquals(null, gm.uiState.value.errorMessage)
   }
 
   // Only sheets are created here: a folder has its own dialog and name.
@@ -2096,10 +2158,10 @@ class GroupWorkspaceViewModelTest {
 
     gm.shareItem(root.id)
     runCurrent()
-    assertEquals("A group root cannot be added here.", gm.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.CANNOT_SHARE_GROUP_ROOT, gm.uiState.value.errorMessage)
     gm.shareItem("missing")
     runCurrent()
-    assertEquals("Item not found", gm.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.ITEM_MISSING, gm.uiState.value.errorMessage)
     assertTrue(repository.addRequests.isEmpty())
   }
 
@@ -2118,7 +2180,7 @@ class GroupWorkspaceViewModelTest {
     gm.shareItem(folder.id)
     runCurrent()
 
-    assertEquals("", gm.uiState.value.errorMessage)
+    assertEquals(null, gm.uiState.value.errorMessage)
     assertEquals(
         listOf(
             AddRequest(
@@ -2145,7 +2207,7 @@ class GroupWorkspaceViewModelTest {
         )
     val folder = JDRFile(id = "personal-folder", ownerId = OWNER_ID, type = DocumentType.FOLDER)
     val repository = FakeWorkspaceRepository(listOf(groupRoot, folder))
-    repository.addFailure = IllegalStateException("Too many items to add at once (maximum 500).")
+    repository.addFailure = WorkspaceException(WorkspaceError.ADD_TOO_LARGE)
     val gm = viewModel(repository, GroupWorkspaceRole.GAME_MASTER)
     runCurrent()
 
@@ -2153,7 +2215,7 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
 
     assertEquals(
-        "Too many items to add at once (maximum 500).",
+        WorkspaceError.ADD_TOO_LARGE,
         gm.uiState.value.errorMessage,
     )
     assertEquals(folder, repository.files.getValue(folder.id))
@@ -2199,7 +2261,7 @@ class GroupWorkspaceViewModelTest {
     gm.loadWorkspace(file.id)
     runCurrent()
     assertEquals(
-        LoadState.Error("The requested item is not a folder."),
+        LoadState.Error(WorkspaceError.NOT_FOLDER),
         gm.uiState.value.loadState,
     )
 
@@ -2207,7 +2269,7 @@ class GroupWorkspaceViewModelTest {
       player.loadWorkspace(folder.id)
       runCurrent()
       assertEquals(
-          LoadState.Error("You cannot access this folder."),
+          LoadState.Error(WorkspaceError.FOLDER_FORBIDDEN),
           player.uiState.value.loadState,
       )
     }
@@ -2226,15 +2288,47 @@ class GroupWorkspaceViewModelTest {
     gm.removeItem(nested)
     runCurrent()
     assertEquals(
-        "This item is not in the current workspace folder.",
+        WorkspaceError.WRONG_FOLDER,
         gm.uiState.value.errorMessage,
     )
 
     gm.editItem(unshared.copy(name = "renamed"))
     runCurrent()
-    assertEquals("This item does not belong to the current group.", gm.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.WRONG_GROUP, gm.uiState.value.errorMessage)
     assertTrue(repository.removeRequests.isEmpty())
     assertEquals(unshared, repository.files.getValue(unshared.id))
+  }
+
+  // A document shared with the group but without a place in it is not part of its workspace.
+  @Test
+  fun sharedItemWithoutAPlacementCannotBeModified() = runTest {
+    val unplaced = JDRFile(id = "unplaced", ownerId = OWNER_ID, sharedGroupsIds = listOf(GROUP_ID))
+    val repository = FakeWorkspaceRepository(listOf(unplaced))
+    val gm = viewModel(repository, GroupWorkspaceRole.GAME_MASTER)
+    runCurrent()
+
+    gm.editItem(unplaced.copy(name = "renamed"))
+    runCurrent()
+
+    assertEquals(WorkspaceError.WRONG_GROUP, gm.uiState.value.errorMessage)
+    assertEquals(unplaced, repository.files.getValue(unplaced.id))
+  }
+
+  // The user signs out between the tap and the write: nothing is saved.
+  @Test
+  fun editingAfterSigningOutSavesNothing() = runTest {
+    val file = groupFile("file", ownerId = OWNER_ID)
+    val repository = FakeWorkspaceRepository(listOf(file))
+    val auth = FakeAuthRepository()
+    val gm = viewModel(repository, GroupWorkspaceRole.GAME_MASTER, auth)
+    runCurrent()
+
+    gm.editItem(file.copy(name = "Changed"))
+    auth.setUser(null)
+    runCurrent()
+
+    assertEquals(LoadState.SignedOut, gm.uiState.value.loadState)
+    assertEquals(file, repository.files.getValue(file.id))
   }
 
   // A failure without a message falls back to a generic operation error.
@@ -2250,7 +2344,7 @@ class GroupWorkspaceViewModelTest {
     gm.editItem(file.copy(name = "Changed"))
     runCurrent()
 
-    assertEquals("The workspace operation failed", gm.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.EDIT_FAILED, gm.uiState.value.errorMessage)
     assertFalse(gm.uiState.value.isOperationInProgress)
   }
 
@@ -2267,7 +2361,7 @@ class GroupWorkspaceViewModelTest {
     player.createFolder("New folder")
     runCurrent()
 
-    assertEquals("", player.uiState.value.errorMessage)
+    assertEquals(null, player.uiState.value.errorMessage)
     return repository.files.getValue("new-folder-1")
   }
 
@@ -2290,7 +2384,7 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
 
     val stored = repository.files.getValue(character.id)
-    assertEquals("", player.uiState.value.errorMessage)
+    assertEquals(null, player.uiState.value.errorMessage)
     assertEquals("Brann", stored.name)
     assertEquals(
         CharacterFile(
@@ -2347,7 +2441,7 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
 
     assertEquals(
-        GroupWorkspaceViewModel.CHARACTER_SHEET_UNREADABLE,
+        WorkspaceError.CHARACTER_SHEET_UNREADABLE,
         player.uiState.value.errorMessage,
     )
     assertEquals(character, repository.files.getValue(character.id))
@@ -2364,7 +2458,7 @@ class GroupWorkspaceViewModelTest {
     player.editItem(folder.copy(name = "Maps"))
     runCurrent()
 
-    assertEquals("", player.uiState.value.errorMessage)
+    assertEquals(null, player.uiState.value.errorMessage)
     assertEquals(folder.copy(name = "Maps"), repository.files.getValue(folder.id))
   }
 
@@ -2381,7 +2475,7 @@ class GroupWorkspaceViewModelTest {
     runCurrent()
 
     val stored = repository.files.getValue(lore.id)
-    assertEquals("", player.uiState.value.errorMessage)
+    assertEquals(null, player.uiState.value.errorMessage)
     assertEquals("Atlas", stored.name)
     assertEquals(
         LoreFile("Atlas", listOf(LoreSection("castle", "Castle", "Stone walls"))),
@@ -2400,7 +2494,7 @@ class GroupWorkspaceViewModelTest {
     player.editItem(lore.copy(name = "Atlas"))
     runCurrent()
 
-    assertEquals(GroupWorkspaceViewModel.LORE_SHEET_UNREADABLE, player.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.LORE_SHEET_UNREADABLE, player.uiState.value.errorMessage)
     assertEquals(lore, repository.files.getValue(lore.id))
     assertEquals(emptyList<Boolean>(), repository.updateWaits)
   }
@@ -2442,7 +2536,7 @@ class GroupWorkspaceViewModelTest {
     gm.editItem(folder.copy(name = "  World maps  "))
     runCurrent()
 
-    assertEquals("", gm.uiState.value.errorMessage)
+    assertEquals(null, gm.uiState.value.errorMessage)
     assertEquals(listOf("World maps"), gm.uiState.value.items.map { it.name })
   }
 
@@ -2536,8 +2630,8 @@ class GroupWorkspaceViewModelTest {
     player.editItem(gmFolder.copy(name = "Taken"))
     runCurrent()
 
-    assertEquals("You cannot edit an item that you do not own.", gm.uiState.value.errorMessage)
-    assertEquals("You cannot edit an item that you do not own.", player.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.NOT_OWNER, gm.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.NOT_OWNER, player.uiState.value.errorMessage)
     assertEquals(gmFolder, repository.files.getValue(gmFolder.id))
     assertEquals(playerFolder, repository.files.getValue(playerFolder.id))
   }
@@ -2551,7 +2645,7 @@ class GroupWorkspaceViewModelTest {
     val connectivity = FakeConnectivityRepository(isOnline = false)
     val gm = viewModel(repository, GroupWorkspaceRole.GAME_MASTER, connectivity = connectivity)
     runCurrent()
-    val errors = mutableListOf<String>()
+    val errors = mutableListOf<WorkspaceError?>()
     val operations =
         listOf<() -> Unit>(
             { gm.createFolder("Maps") },
@@ -2569,7 +2663,7 @@ class GroupWorkspaceViewModelTest {
       errors += gm.uiState.value.errorMessage
     }
 
-    assertEquals(List(operations.size) { NEEDS_CONNECTION }, errors)
+    assertEquals(List(operations.size) { WorkspaceError.OFFLINE }, errors)
     assertEquals(emptyList<Boolean>(), repository.createWaits)
     assertEquals(emptyList<Pair<String, Boolean>>(), repository.hiddenRequests)
     assertEquals(0, repository.addRequests.size)
@@ -2594,7 +2688,7 @@ class GroupWorkspaceViewModelTest {
 
     assertTrue(whileWaiting)
     assertFalse(gm.uiState.value.isOperationInProgress)
-    assertEquals(NEEDS_CONNECTION, gm.uiState.value.errorMessage)
+    assertEquals(WorkspaceError.OFFLINE, gm.uiState.value.errorMessage)
   }
 
   // The loaded content stays visible offline, and actions work again once reconnected.
@@ -2614,7 +2708,7 @@ class GroupWorkspaceViewModelTest {
 
     assertEquals(LoadState.Success, gm.uiState.value.loadState)
     assertEquals(listOf("Online"), repository.files.values.map { it.name })
-    assertEquals("", gm.uiState.value.errorMessage)
+    assertEquals(null, gm.uiState.value.errorMessage)
   }
 
   @Test
@@ -2685,7 +2779,7 @@ class GroupWorkspaceViewModelTest {
       authRepository: FakeAuthRepository = FakeAuthRepository(),
       groupRepository: FakeGroupRepository = FakeGroupRepository(groupForRole(role)),
       connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
-      images: FakeImageRepository? = null,
+      images: FakeImageRepository = FakeImageRepository(),
   ) =
       GroupWorkspaceViewModel(
           GROUP_ID,
@@ -2735,7 +2829,7 @@ class GroupWorkspaceViewModelTest {
       initialFiles: List<JDRFile> = emptyList(),
       private val folderGates: Map<String, CompletableDeferred<Unit>> = emptyMap(),
       private val folderFailures: Map<String, Exception> = emptyMap(),
-      private val personalRootFailure: Exception? = null,
+      var personalRootFailure: Exception? = null,
   ) : WorkspaceRepository {
     val files = initialFiles.associateByTo(linkedMapOf(), JDRFile::id)
     private val folderFlows = mutableMapOf<Pair<String, String>, MutableStateFlow<List<JDRFile>>>()

@@ -1,8 +1,9 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.game.gm
 
-import com.github.se.jdrnexus.model.connectivity.NEEDS_CONNECTION
 import com.github.se.jdrnexus.model.game.GamePlayerCombatant
+import com.github.se.jdrnexus.model.game.GameSessionError
 import com.github.se.jdrnexus.model.game.GameSessionSnapshot
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
@@ -48,7 +49,7 @@ class GameGMViewModelOfflineTest {
     advanceUntilIdle()
 
     assertEquals(0, sessions.sessionWriteAttempts)
-    assertEquals(NEEDS_CONNECTION, viewModel.uiState.value.error)
+    assertEquals(GameSessionError.OFFLINE, viewModel.uiState.value.error)
     assertFalse(viewModel.uiState.value.isCombatActive)
   }
 
@@ -67,7 +68,7 @@ class GameGMViewModelOfflineTest {
     runCurrent()
 
     assertFalse(viewModel.uiState.value.isStartingGame)
-    assertEquals(NEEDS_CONNECTION, viewModel.uiState.value.error)
+    assertEquals(GameSessionError.OFFLINE, viewModel.uiState.value.error)
     assertEquals(emptyList<GameSessionSnapshot>(), sessions.savedSessions)
 
     connectivity.online.value = true
@@ -77,7 +78,7 @@ class GameGMViewModelOfflineTest {
 
     assertEquals(listOf(true), sessions.savedSessions.map { it.isCombatActive })
     assertTrue(viewModel.uiState.value.isCombatActive)
-    assertEquals("", viewModel.uiState.value.error)
+    assertEquals(null, viewModel.uiState.value.error)
   }
 
   private fun createViewModel(connectivity: FakeConnectivityRepository) =

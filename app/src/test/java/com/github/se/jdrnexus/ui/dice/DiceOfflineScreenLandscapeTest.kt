@@ -32,6 +32,8 @@ import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.components.MAX_LANDSCAPE_CONTENT_WIDTH
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.FakeConnectivityRepository
+import com.github.se.jdrnexus.utils.FakeDiceRepository
 import com.github.se.jdrnexus.utils.LandscapeTestSizes
 import com.github.se.jdrnexus.utils.anythingScrollsVertically
 import com.github.se.jdrnexus.utils.bounds
@@ -62,7 +64,8 @@ class DiceOfflineScreenLandscapeTest {
   private var screenSize by mutableStateOf(LANDSCAPE_SIZES.first())
 
   private fun setScreen(
-      vm: DiceViewModel = DiceViewModel(DiceLogic(), diceRepository = null),
+      vm: DiceViewModel =
+          DiceViewModel(DiceLogic(), FakeDiceRepository(), FakeConnectivityRepository()),
       onClose: () -> Unit = {},
       isOnline: Boolean = true,
   ) = vm.also {
@@ -346,7 +349,7 @@ class DiceOfflineScreenLandscapeTest {
    */
   @Test
   fun landscapeShowsTheShakeToggleBetweenTheDiceAndTheRollButton() {
-    val vm = DiceViewModel(DiceLogic(), diceRepository = null)
+    val vm = DiceViewModel(DiceLogic(), FakeDiceRepository(), FakeConnectivityRepository())
     composeTestRule.setContent {
       SampleAppTheme(darkTheme = true) {
         Box(Modifier.size(screenSize)) {

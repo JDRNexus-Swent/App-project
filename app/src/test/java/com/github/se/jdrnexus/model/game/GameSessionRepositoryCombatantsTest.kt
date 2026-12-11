@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.game
 
@@ -145,7 +146,7 @@ class GameSessionRepositoryCombatantsTest {
             "Invalid combatant data.",
             "Invalid combatant kind.",
             "Invalid sheetId value.",
-            "The current combatant is not in the combat.",
+            GameSessionError.CURRENT_COMBATANT_MISSING.name,
         ),
         failures,
     )

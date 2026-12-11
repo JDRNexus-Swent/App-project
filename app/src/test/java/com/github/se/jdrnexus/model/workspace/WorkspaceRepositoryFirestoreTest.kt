@@ -1,5 +1,7 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.workspace
 
 import android.os.Looper
@@ -217,8 +219,10 @@ class WorkspaceRepositoryFirestoreTest {
     val result = repository.removeItemFromGroup("", "group-${UUID.randomUUID()}")
 
     assertTrue(result.isFailure)
-    assertEquals(IllegalArgumentException::class.java, result.exceptionOrNull()?.javaClass)
-    assertEquals("Item ID cannot be empty.", result.exceptionOrNull()?.message)
+    assertEquals(
+        WorkspaceError.ITEM_ID_REQUIRED,
+        (result.exceptionOrNull() as WorkspaceException).error,
+    )
   }
 
   @Test
@@ -239,8 +243,10 @@ class WorkspaceRepositoryFirestoreTest {
         )
 
     assertTrue(result.isFailure)
-    assertEquals(IllegalArgumentException::class.java, result.exceptionOrNull()?.javaClass)
-    assertEquals("Item not found.", result.exceptionOrNull()?.message)
+    assertEquals(
+        WorkspaceError.ITEM_MISSING,
+        (result.exceptionOrNull() as WorkspaceException).error,
+    )
   }
 
   @Test
@@ -252,8 +258,10 @@ class WorkspaceRepositoryFirestoreTest {
     val result = removeItemFromGroupAndPumpMainLooper(file.id, groupId)
 
     assertTrue(result.isFailure)
-    assertEquals(IllegalStateException::class.java, result.exceptionOrNull()?.javaClass)
-    assertEquals("This item does not belong to the group.", result.exceptionOrNull()?.message)
+    assertEquals(
+        WorkspaceError.NO_GROUP_PLACEMENT,
+        (result.exceptionOrNull() as WorkspaceException).error,
+    )
     assertEquals(file, getPersistedFile(file.id))
   }
 
@@ -486,8 +494,8 @@ class WorkspaceRepositoryFirestoreTest {
 
     assertFailureWith(
         result,
-        IllegalStateException::class.java,
-        "Too many items to update at once (maximum 500).",
+        WorkspaceException::class.java,
+        WorkspaceError.UPDATE_TOO_LARGE.name,
     )
     assertTrue(isInGroup("folder"))
   }
@@ -507,10 +515,9 @@ class WorkspaceRepositoryFirestoreTest {
     val result = removeItemFromGroupAndPumpMainLooper(groupRoot.id, groupId)
 
     assertTrue(result.isFailure)
-    assertEquals(IllegalStateException::class.java, result.exceptionOrNull()?.javaClass)
     assertEquals(
-        "A group root cannot be removed from its group.",
-        result.exceptionOrNull()?.message,
+        WorkspaceError.CANNOT_REMOVE_GROUP_ROOT,
+        (result.exceptionOrNull() as WorkspaceException).error,
     )
     assertEquals(groupRoot, getPersistedFile(groupRoot.id))
   }
@@ -613,8 +620,8 @@ class WorkspaceRepositoryFirestoreTest {
 
     assertFailureWith(
         result,
-        IllegalStateException::class.java,
-        "This item is already in the group.",
+        WorkspaceException::class.java,
+        WorkspaceError.ALREADY_SHARED.name,
     )
     assertEquals(file, getPersistedFile("file"))
   }
@@ -641,8 +648,8 @@ class WorkspaceRepositoryFirestoreTest {
 
     assertFailureWith(
         result,
-        IllegalStateException::class.java,
-        "This item is already in the group.",
+        WorkspaceException::class.java,
+        WorkspaceError.ALREADY_SHARED.name,
     )
     assertEquals(sharedFile, getPersistedFile("file"))
   }
@@ -658,7 +665,11 @@ class WorkspaceRepositoryFirestoreTest {
           repository.addItemToGroup("file", "group", "text")
         }
 
-    assertFailureWith(result, IllegalStateException::class.java, "The destination is not a folder.")
+    assertFailureWith(
+        result,
+        WorkspaceException::class.java,
+        WorkspaceError.DESTINATION_NOT_FOLDER.name,
+    )
     assertEquals(file, getPersistedFile("file"))
   }
 
@@ -675,8 +686,8 @@ class WorkspaceRepositoryFirestoreTest {
 
     assertFailureWith(
         result,
-        IllegalStateException::class.java,
-        "The destination folder does not belong to the group.",
+        WorkspaceException::class.java,
+        WorkspaceError.DESTINATION_WRONG_GROUP.name,
     )
     assertEquals(file, getPersistedFile("file"))
   }
@@ -692,17 +703,48 @@ class WorkspaceRepositoryFirestoreTest {
 
     assertFailureWith(
         result,
-        IllegalStateException::class.java,
-        "A group root cannot be added to a group.",
+        WorkspaceException::class.java,
+        WorkspaceError.CANNOT_ADD_GROUP_ROOT.name,
     )
+  }
+
+  @Test
+  fun addItemToGroup_failsWhenTheItemDoesNotExist() = runBlocking {
+    persistFiles(groupRootOf("group"))
+
+    val result =
+        runAndPumpMainLooper("addItemToGroup") {
+          repository.addItemToGroup("missing", "group", "group")
+        }
+
+    assertFailureWith(result, WorkspaceException::class.java, WorkspaceError.ITEM_MISSING.name)
+    assertEquals(listOf("group"), storedIds())
+  }
+
+  @Test
+  fun addItemToGroup_failsWhenTheDestinationDoesNotExist() = runBlocking {
+    val file = JDRFile(id = "file", ownerId = "A")
+    persistFiles(groupRootOf("group"), file)
+
+    val result =
+        runAndPumpMainLooper("addItemToGroup") {
+          repository.addItemToGroup("file", "group", "missing")
+        }
+
+    assertFailureWith(
+        result,
+        WorkspaceException::class.java,
+        WorkspaceError.DESTINATION_MISSING.name,
+    )
+    assertEquals(file, getPersistedFile("file"))
   }
 
   @Test
   fun addItemToGroup_rejectsBlankIds() = runBlocking {
     assertFailureWith(
         repository.addItemToGroup(" ", "group", "group"),
-        IllegalArgumentException::class.java,
-        "Item ID cannot be empty.",
+        WorkspaceException::class.java,
+        WorkspaceError.ITEM_ID_REQUIRED.name,
     )
     assertFailureWith(
         repository.addItemToGroup("file", " ", "group"),
@@ -867,8 +909,8 @@ class WorkspaceRepositoryFirestoreTest {
 
     assertFailureWith(
         result,
-        IllegalStateException::class.java,
-        "Too many items to add at once (maximum 500).",
+        WorkspaceException::class.java,
+        WorkspaceError.ADD_TOO_LARGE.name,
     )
     assertEquals(folder, getPersistedFile("folder"))
   }
@@ -989,10 +1031,20 @@ class WorkspaceRepositoryFirestoreTest {
 
     assertFailureWith(
         result,
-        IllegalStateException::class.java,
-        "A group root cannot be deleted.",
+        WorkspaceException::class.java,
+        WorkspaceError.CANNOT_DELETE_GROUP_ROOT.name,
     )
     assertEquals(groupRootOf("group"), getPersistedFile("group"))
+  }
+
+  @Test
+  fun deleteFile_failsWhenTheFileDoesNotExist() = runBlocking {
+    persistFiles(groupRootOf("group"))
+
+    val result = delete("missing")
+
+    assertFailureWith(result, WorkspaceException::class.java, WorkspaceError.ITEM_MISSING.name)
+    assertEquals(listOf("group"), storedIds())
   }
 
   @Test
@@ -1006,8 +1058,8 @@ class WorkspaceRepositoryFirestoreTest {
 
     assertFailureWith(
         result,
-        IllegalStateException::class.java,
-        "Too many items to delete at once (maximum 500).",
+        WorkspaceException::class.java,
+        WorkspaceError.DELETE_TOO_LARGE.name,
     )
     assertTrue(isInGroup("folder"))
   }
@@ -1190,7 +1242,7 @@ class WorkspaceRepositoryFirestoreTest {
     val result =
         runAndPumpMainLooper("setItemHidden") { repository.setItemHidden("child", "group", false) }
 
-    assertFailureWith(result, IllegalStateException::class.java, "Reveal the parent folder first.")
+    assertFailureWith(result, WorkspaceException::class.java, WorkspaceError.PARENT_HIDDEN.name)
     assertEquals(child, getPersistedFile("child"))
   }
 
@@ -1216,8 +1268,8 @@ class WorkspaceRepositoryFirestoreTest {
 
     assertFailureWith(
         result,
-        IllegalStateException::class.java,
-        "This item does not belong to the group.",
+        WorkspaceException::class.java,
+        WorkspaceError.NO_GROUP_PLACEMENT.name,
     )
   }
 
@@ -1228,7 +1280,52 @@ class WorkspaceRepositoryFirestoreTest {
     val result =
         runAndPumpMainLooper("setItemHidden") { repository.setItemHidden("group", "group", true) }
 
-    assertFailureWith(result, IllegalStateException::class.java, "A group root cannot be hidden.")
+    assertFailureWith(
+        result,
+        WorkspaceException::class.java,
+        WorkspaceError.CANNOT_HIDE_GROUP_ROOT.name,
+    )
+  }
+
+  @Test
+  fun setItemHidden_failsWhenTheItemDoesNotExist() = runBlocking {
+    persistFiles(groupRootOf("group"))
+
+    val result =
+        runAndPumpMainLooper("setItemHidden") { repository.setItemHidden("missing", "group", true) }
+
+    assertFailureWith(result, WorkspaceException::class.java, WorkspaceError.ITEM_MISSING.name)
+    assertEquals(listOf("group"), storedIds())
+  }
+
+  @Test
+  fun setItemHidden_refusesToRevealAnItemWhoseFolderDoesNotExist() = runBlocking {
+    val orphan = inGroup("orphan", "group", "missing", isHidden = true)
+    persistFiles(groupRootOf("group"), orphan)
+
+    val result =
+        runAndPumpMainLooper("setItemHidden") { repository.setItemHidden("orphan", "group", false) }
+
+    assertFailureWith(
+        result,
+        WorkspaceException::class.java,
+        WorkspaceError.PLACEMENT_MISSING.name,
+    )
+    assertEquals(orphan, getPersistedFile("orphan"))
+  }
+
+  @Test
+  fun setItemHidden_revealsAnItemInAVisibleFolder() = runBlocking {
+    val folder = inGroup("folder", "group", "group", DocumentType.FOLDER)
+    val child = inGroup("child", "group", "folder", isHidden = true)
+    persistFiles(groupRootOf("group"), folder, child)
+
+    val result =
+        runAndPumpMainLooper("setItemHidden") { repository.setItemHidden("child", "group", false) }
+
+    assertTrue(result.isSuccess)
+    assertEquals(Placement("folder", false), placementOf("child"))
+    assertEquals(folder, getPersistedFile("folder"))
   }
 
   @Test
@@ -1244,8 +1341,8 @@ class WorkspaceRepositoryFirestoreTest {
 
     assertFailureWith(
         result,
-        IllegalStateException::class.java,
-        "Too many items to update at once (maximum 500).",
+        WorkspaceException::class.java,
+        WorkspaceError.UPDATE_TOO_LARGE.name,
     )
     assertEquals(folder, getPersistedFile("folder"))
   }
@@ -1288,8 +1385,8 @@ class WorkspaceRepositoryFirestoreTest {
 
     assertFailureWith(
         result,
-        IllegalStateException::class.java,
-        "The folder is hidden, but some recently added items may still be visible. Try again.",
+        WorkspaceException::class.java,
+        WorkspaceError.HIDE_INCOMPLETE.name,
     )
     assertEquals(hiddenIn(folder, "group"), getPersistedFile("folder"))
   }
@@ -1298,8 +1395,8 @@ class WorkspaceRepositoryFirestoreTest {
   fun setItemHidden_rejectsBlankIds() = runBlocking {
     assertFailureWith(
         repository.setItemHidden(" ", "group", true),
-        IllegalArgumentException::class.java,
-        "Item ID cannot be empty.",
+        WorkspaceException::class.java,
+        WorkspaceError.ITEM_ID_REQUIRED.name,
     )
     assertFailureWith(
         repository.setItemHidden("file", " ", true),

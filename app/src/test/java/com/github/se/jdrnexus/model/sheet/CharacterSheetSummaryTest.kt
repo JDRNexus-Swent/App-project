@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.sheet
 
@@ -92,7 +93,7 @@ class CharacterSheetSummaryTest {
           renameCharacterSheet("not json", "Brann")
         }
 
-    assertEquals(JDRFileCodecException.INVALID_FILE_MESSAGE, error.message)
+    assertEquals(JDRFileCodecException.Reason.INVALID_FILE, error.reason)
   }
 
   private fun sheet(name: String, hp: String? = null): String {

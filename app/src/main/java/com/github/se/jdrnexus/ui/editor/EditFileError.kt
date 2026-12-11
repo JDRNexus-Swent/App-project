@@ -1,0 +1,27 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
+package com.github.se.jdrnexus.ui.editor
+
+/** Errors reported by EditFile operations and validation. */
+enum class EditFileError {
+  ACTION_NOT_FOUND_ERROR,
+  ACTION_NAME_ERROR,
+  CHARACTER_REQUIRED_ERROR,
+  CURRENT_HP_ERROR,
+  CURRENT_HP_EXCEEDS_MAX_ERROR,
+  FILE_NOT_FOUND,
+  FOLDER_ERROR,
+  INVALID_JSON_ERROR,
+  LOAD_BEFORE_SAVE_ERROR,
+  LOAD_ERROR,
+  LORE_REQUIRED_ERROR,
+  MAX_HP_ERROR,
+  SAVE_ERROR,
+  READ_ONLY_ERROR,
+  SECTION_NOT_FOUND_ERROR,
+  STAT_NOT_FOUND_ERROR,
+  STAT_NAME_ERROR,
+  STAT_VALUE_ERROR,
+  LORE_SECTION_TITLE_ERROR,
+  SERIALIZATION_FAILED,
+  OFFLINE,
+}

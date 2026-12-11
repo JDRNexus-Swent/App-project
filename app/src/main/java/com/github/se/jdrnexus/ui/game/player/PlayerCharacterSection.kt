@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.game.player
@@ -81,7 +82,7 @@ internal fun LazyListScope.playerCharacterSection(
         modifier = Modifier.testTag(C.Tag.game_player_character_name),
     )
   }
-  item { PlayerVitality(sheet.hp, uiState.hpError, onHpChanged) }
+  item { PlayerVitality(sheet.hp, uiState.hpError?.text(), onHpChanged) }
   item {
     Text(
         stringResource(R.string.game_player_stats),
@@ -121,7 +122,7 @@ internal fun LazyListScope.playerCharacterSection(
   uiState.error?.let { message ->
     item {
       Text(
-          message,
+          message.text(),
           color = MaterialTheme.colorScheme.error,
           modifier = Modifier.testTag(C.Tag.game_player_error),
       )

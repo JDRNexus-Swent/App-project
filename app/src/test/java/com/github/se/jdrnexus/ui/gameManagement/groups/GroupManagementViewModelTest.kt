@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -54,6 +55,30 @@ class GroupManagementViewModelTest {
 
   private val GroupManagementViewModel.state
     get() = uiState.value
+
+  /**
+   * Starts [action] online for [user], then drops the connection while the repository waits for the
+   * server. With [savesOnDeviceFirst], a removal already shows in the group, as a Firestore batch
+   * is applied on the device before the server answers.
+   */
+  private fun TestScope.dropTheConnectionDuring(
+      user: AuthUser = gameMaster,
+      savesOnDeviceFirst: Boolean = false,
+      action: GroupManagementViewModel.() -> Unit,
+  ): GroupManagementViewModel {
+    val connectivity = FakeConnectivityRepository(isOnline = true)
+    val viewModel = viewModel(user, connectivity)
+    advanceUntilIdle()
+    groups.savesOnDeviceFirst = savesOnDeviceFirst
+    groups.gate = CompletableDeferred()
+    viewModel.action()
+    runCurrent()
+    assertTrue(viewModel.state.isWorking)
+
+    connectivity.online.value = false
+    runCurrent()
+    return viewModel
+  }
 
   @Test
   fun showsTheGameMasterThenThePlayersWithoutNamesWhenNoOneHasAProfile() = runTest {
@@ -264,20 +289,13 @@ class GroupManagementViewModelTest {
 
   @Test
   fun aLeaveWrittenLocallyBeforeTheConnectionDropsStillLeaves() = runTest {
-    val connectivity = FakeConnectivityRepository(isOnline = true)
-    val viewModel = viewModel(AuthUser("p1", null, "Bob"), connectivity)
-    advanceUntilIdle()
-    groups.gate = CompletableDeferred()
-    viewModel.leaveGroup()
-    runCurrent()
+    // Firestore sends the departure once the connection is back.
+    val viewModel =
+        dropTheConnectionDuring(AuthUser("p1", null, "Bob"), savesOnDeviceFirst = true) {
+          leaveGroup()
+        }
 
-    // Firestore's local cache already shows the group without the player, then the server
-    // never answers: Firestore sends the write once the connection is back.
-    groups.group.value = group.copy(participantIds = listOf("gm", "p2"))
-    connectivity.online.value = false
-    runCurrent()
-
-    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
+    assertEquals(GroupManagementError.FINISHES_ONLINE, viewModel.state.error)
     assertTrue(viewModel.state.hasLeft)
   }
 
@@ -375,22 +393,31 @@ class GroupManagementViewModelTest {
 
   @Test
   fun losingTheConnectionDuringADeletionStopsItInsteadOfWorkingForever() = runTest {
-    val connectivity = FakeConnectivityRepository(isOnline = true)
-    val viewModel = viewModel(connectivity = connectivity)
-    advanceUntilIdle()
     // Offline, Firestore never answers: the deletion would wait forever.
-    groups.gate = CompletableDeferred()
-    viewModel.deleteGroup()
-    runCurrent()
-    assertTrue(viewModel.state.isWorking)
-
-    connectivity.online.value = false
-    runCurrent()
+    val viewModel = dropTheConnectionDuring { deleteGroup() }
 
     assertEquals(1, groups.deleteCalls)
     assertFalse(viewModel.state.isWorking)
     assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
     assertFalse(viewModel.state.isGroupDeleted)
+  }
+
+  @Test
+  fun losingTheConnectionAfterARemovalIsSavedOnTheDeviceSaysItWillFinishOnline() = runTest {
+    val viewModel = dropTheConnectionDuring(savesOnDeviceFirst = true) { removeMember("p1") }
+
+    assertEquals(GroupManagementError.FINISHES_ONLINE, viewModel.state.error)
+    assertFalse(viewModel.state.isWorking)
+    assertEquals(listOf("gm", "p2"), viewModel.state.members.map { it.uid })
+  }
+
+  @Test
+  fun losingTheConnectionBeforeARemovalIsSavedSaysTheConnectionWasLost() = runTest {
+    // The removal still waits for the server before anything changes, like its first read.
+    val viewModel = dropTheConnectionDuring { removeMember("p1") }
+
+    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
+    assertEquals(listOf("gm", "p1", "p2"), viewModel.state.members.map { it.uid })
   }
 
   @Test
@@ -723,6 +750,11 @@ class GroupManagementViewModelTest {
     var nextResult: Result<Unit> = Result.success(Unit)
     /** When set, each removal, deletion or update waits for it before returning. */
     var gate: CompletableDeferred<Unit>? = null
+    /**
+     * When true, a removal changes [group] before waiting for [gate], as a Firestore batch is
+     * applied on the device before the server answers.
+     */
+    var savesOnDeviceFirst = false
 
     /** How many times the group was subscribed to, each like a new Firestore listener. */
     var flowCalls = 0
@@ -734,7 +766,7 @@ class GroupManagementViewModelTest {
 
     override suspend fun removeUserFromGroup(groupId: String, userId: String): Result<Unit> {
       removed += userId
-      return finish {
+      return finish(savedOnDeviceFirst = savesOnDeviceFirst) {
         group.value = group.value?.let { it.copy(participantIds = it.participantIds - userId) }
       }
     }
@@ -752,9 +784,13 @@ class GroupManagementViewModelTest {
       return finish { group.value = null }
     }
 
-    private suspend fun finish(onSuccess: () -> Unit): Result<Unit> {
+    private suspend fun finish(
+        savedOnDeviceFirst: Boolean = false,
+        onSuccess: () -> Unit,
+    ): Result<Unit> {
+      if (savedOnDeviceFirst) onSuccess()
       gate?.await()
-      return nextResult.onSuccess { onSuccess() }
+      return nextResult.onSuccess { if (!savedOnDeviceFirst) onSuccess() }
     }
   }
 

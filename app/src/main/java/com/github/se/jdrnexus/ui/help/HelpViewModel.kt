@@ -3,10 +3,7 @@
 package com.github.se.jdrnexus.ui.help
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import com.github.se.jdrnexus.model.help.HelpSeenRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -61,13 +58,5 @@ class HelpViewModel(
   fun onHelpDismissed() {
     _uiState.update { it.copy(showHelp = false) }
     viewModelScope.launch { repository.markSeen(topic) }
-  }
-
-  companion object {
-    /** Creates a [HelpViewModel] for the help of [topic], remembered in [repository]. */
-    fun factory(topic: String, repository: HelpSeenRepository): ViewModelProvider.Factory =
-        viewModelFactory {
-          initializer { HelpViewModel(topic, repository) }
-        }
   }
 }

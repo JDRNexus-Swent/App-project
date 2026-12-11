@@ -94,7 +94,6 @@ import com.github.se.jdrnexus.ui.authentication.SignUpScreen
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.dice.DiceOfflineScreen
 import com.github.se.jdrnexus.ui.dice.DiceViewModel
-import com.github.se.jdrnexus.ui.dice.DiceViewModelFactory
 import com.github.se.jdrnexus.ui.editor.EditFileCharacter
 import com.github.se.jdrnexus.ui.editor.EditFileLore
 import com.github.se.jdrnexus.ui.editor.EditFileViewModel
@@ -365,10 +364,22 @@ fun JDRNexusApp(
     groupToOpen: String? = null,
     onGroupOpened: () -> Unit = {},
 ) {
-  val activeAuthViewModel = authViewModel ?: viewModel(factory = AuthViewModel.Factory)
   val activeAuthRepository = authRepository ?: AuthRepositoryProvider.repository
-  val activeGroupRepository = groupRepository ?: GroupRepositoryProvider.repository
   val activeWorkspaceRepository = workspaceRepository ?: WorkspaceRepositoryProvider.repository
+  val activeAuthViewModel =
+      authViewModel
+          ?: viewModel(
+              factory =
+                  viewModelFactory {
+                    initializer {
+                      AuthViewModel(
+                          repository = activeAuthRepository,
+                          workspaceRepository = activeWorkspaceRepository,
+                      )
+                    }
+                  }
+          )
+  val activeGroupRepository = groupRepository ?: GroupRepositoryProvider.repository
   val activePlannedSessionRepository =
       plannedSessionRepository ?: PlannedSessionRepositoryProvider.repository
 
@@ -495,6 +506,7 @@ fun JDRNexusApp(
             repository = activeWorkspaceRepository,
             authRepository = activeAuthRepository,
             connectivityRepository = activeConnectivityRepository,
+            imageRepository = imageRepository ?: ImageRepositoryProvider.repository,
         )
       }
     }
@@ -595,7 +607,17 @@ fun JDRNexusApp(
               homeGameManagementViewModel.uiState.collectAsStateWithLifecycle()
           val nearYouViewModel =
               viewModel<NearYouViewModel>(
-                  factory = NearYouViewModel.factory(activeConnectivityRepository)
+                  factory =
+                      viewModelFactory {
+                        initializer {
+                          NearYouViewModel(
+                              mapRepository = MapRepositoryProvider.mapRepository,
+                              locationRepository =
+                                  MapRepositoryProvider.locationRepository(context),
+                              connectivityRepository = activeConnectivityRepository,
+                          )
+                        }
+                      }
               )
           val nearYouState by nearYouViewModel.uiState.collectAsStateWithLifecycle()
           HomeScreen(
@@ -701,12 +723,43 @@ fun JDRNexusApp(
                 }
               },
               rootPathLabel = stringResource(R.string.search_personal_space_path),
-              searchViewModel = personalSearchViewModel ?: viewModel<DocumentSearchViewModel>(),
+              searchViewModel =
+                  personalSearchViewModel
+                      ?: viewModel<DocumentSearchViewModel>(
+                          factory =
+                              viewModelFactory {
+                                initializer {
+                                  DocumentSearchViewModel(
+                                      scope = DocumentSearchScope.Personal,
+                                      repository = activeWorkspaceRepository,
+                                      authRepository = activeAuthRepository,
+                                      groupRepository = activeGroupRepository,
+                                  )
+                                }
+                              }
+                      ),
           )
         }
 
         composable(route = AllRoutes.Dice.name) {
-          DiceOfflineScreen(onClose = { navigation.popBackStack() })
+          // No group: the rolls stay on the device and the dice repository is never called.
+          val diceViewModel: DiceViewModel =
+              viewModel(
+                  factory =
+                      viewModelFactory {
+                        initializer {
+                          DiceViewModel(
+                              diceLogic = DiceLogic(),
+                              diceRepository = diceRepository ?: DiceRepositoryProvider.repository,
+                              connectivityRepository = activeConnectivityRepository,
+                          )
+                        }
+                      }
+              )
+          DiceOfflineScreen(
+              diceViewModel = diceViewModel,
+              onClose = { navigation.popBackStack() },
+          )
         }
 
         composable(
@@ -726,13 +779,17 @@ fun JDRNexusApp(
           val diceViewModel: DiceViewModel =
               viewModel(
                   factory =
-                      DiceViewModelFactory(
-                          diceLogic = DiceLogic(),
-                          diceRepository = diceRepository ?: DiceRepositoryProvider.repository,
-                          groupId = groupId,
-                          connectivityRepository = activeConnectivityRepository,
-                          initialModifier = initialModifier,
-                      )
+                      viewModelFactory {
+                        initializer {
+                          DiceViewModel(
+                              diceLogic = DiceLogic(),
+                              diceRepository = diceRepository ?: DiceRepositoryProvider.repository,
+                              connectivityRepository = activeConnectivityRepository,
+                              groupId = groupId,
+                              initialModifier = initialModifier,
+                          )
+                        }
+                      }
               )
           DiceOfflineScreen(
               diceViewModel = diceViewModel,
@@ -1017,12 +1074,19 @@ fun JDRNexusApp(
               mapVM =
                   viewModel<MapViewModel>(
                       factory =
-                          MapViewModel.factory(
-                              groupRepository = activeGroupRepository,
-                              authRepository = activeAuthRepository,
-                              plannedSessionRepository = activePlannedSessionRepository,
-                              connectivityRepository = activeConnectivityRepository,
-                          )
+                          viewModelFactory {
+                            initializer {
+                              MapViewModel(
+                                  mapRepository = MapRepositoryProvider.mapRepository,
+                                  locationRepository =
+                                      MapRepositoryProvider.locationRepository(context),
+                                  plannedSessionRepository = activePlannedSessionRepository,
+                                  groupRepository = activeGroupRepository,
+                                  authRepository = activeAuthRepository,
+                                  connectivityRepository = activeConnectivityRepository,
+                              )
+                            }
+                          }
                   ),
               helpViewModel = helpViewModel(MAP_HELP_TOPIC, authRepository),
               onTabSelected = navigation::navigateToTab,
@@ -1153,6 +1217,8 @@ fun JDRNexusApp(
                             initializer {
                               ProfileViewModel(
                                   connectivityRepository = activeConnectivityRepository,
+                                  profileRepository =
+                                      profileRepository ?: ProfileRepositoryProvider.repository,
                                   authRepository = activeAuthRepository,
                               )
                             }
@@ -1194,7 +1260,7 @@ private fun helpViewModel(topic: String, authRepository: AuthRepository?): HelpV
         authRepository?.let(HelpSeenRepositoryProvider::forAuthRepository)
             ?: HelpSeenRepositoryProvider.repository
       }
-  return viewModel(factory = HelpViewModel.factory(topic, repository))
+  return viewModel(factory = viewModelFactory { initializer { HelpViewModel(topic, repository) } })
 }
 
 @Preview(showBackground = true)

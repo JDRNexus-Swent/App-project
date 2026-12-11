@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.game
 
@@ -51,7 +52,7 @@ class CombatTurnsTest {
 
     val failure = assertThrows(IllegalArgumentException::class.java) { started.withCombatStarted() }
 
-    assertEquals("Combat is already active.", failure.message)
+    assertEquals(GameSessionError.COMBAT_ACTIVE, (failure as GameSessionException).error)
   }
 
   @Test
@@ -99,9 +100,9 @@ class CombatTurnsTest {
             currentCombatantId = "borin",
         )
 
-    val failure = assertThrows(IllegalStateException::class.java) { session.withNextTurn() }
+    val failure = assertThrows(GameSessionException::class.java) { session.withNextTurn() }
 
-    assertEquals("Combat round cannot be advanced further.", failure.message)
+    assertEquals(GameSessionError.ROUND_LIMIT, (failure as GameSessionException).error)
   }
 
   @Test
@@ -141,7 +142,7 @@ class CombatTurnsTest {
     val failure =
         assertThrows(IllegalArgumentException::class.java) { example.withInitiative("ghost", 3) }
 
-    assertEquals("Combatant was not found.", failure.message)
+    assertEquals(GameSessionError.COMBATANT_NOT_FOUND, (failure as GameSessionException).error)
   }
 
   @Test
@@ -240,7 +241,7 @@ class CombatTurnsTest {
           example.withCombatant(goblin1.copy(initiative = 3))
         }
 
-    assertEquals("Combatant already exists.", failure.message)
+    assertEquals(GameSessionError.COMBATANT_EXISTS, (failure as GameSessionException).error)
   }
 
   private fun player(id: String, name: String, initiative: Int) =

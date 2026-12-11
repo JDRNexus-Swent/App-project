@@ -1,3 +1,4 @@
+// Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Codex <noreply@openai.com>
@@ -17,6 +18,8 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
+import com.github.se.jdrnexus.model.group.GroupRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileEdit
 import com.github.se.jdrnexus.model.workspace.JDRFile
@@ -46,7 +49,7 @@ class EditFileCharacterTests {
             content =
                 """{"version":1,"type":"character","character":{"name":"Decimal Test","stats":[{"statID":"decimal-stat","name":"Decimal stat","value":2}],"actions":[],"hp":{"current":10,"max":10}}}""",
         )
-    val viewModel = EditFileViewModel(FakeWorkspaceRepository(file))
+    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file))
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
       viewModel.uiState.value.character != null
@@ -77,7 +80,7 @@ class EditFileCharacterTests {
             content =
                 """{"version":1,"type":"character","character":{"name":"HP Test","stats":[],"actions":[],"hp":{"current":15,"max":20}}}""",
         )
-    val viewModel = EditFileViewModel(FakeWorkspaceRepository(file))
+    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file))
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
       viewModel.uiState.value.character != null
@@ -116,7 +119,7 @@ class EditFileCharacterTests {
         )
     val updateGate = CompletableDeferred<Unit>()
     val repository = FakeWorkspaceRepository(file, updateGate)
-    val viewModel = EditFileViewModel(repository)
+    val viewModel = editorViewModelOn(repository)
     var backClicked = false
     var savedClicked = false
     viewModel.loadFile(file.id)
@@ -260,7 +263,7 @@ class EditFileCharacterTests {
             type = DocumentType.CHARACTER,
             content = "{}",
         )
-    val viewModel = EditFileViewModel(FakeWorkspaceRepository(file))
+    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file))
     var backClicked = false
     viewModel.loadFile("non-existent-id")
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
@@ -291,7 +294,7 @@ class EditFileCharacterTests {
         )
     val loadGate = CompletableDeferred<Unit>()
     val repository = FakeWorkspaceRepository(file, loadGate = loadGate)
-    val viewModel = EditFileViewModel(repository)
+    val viewModel = editorViewModelOn(repository)
     viewModel.loadFile("character-1")
 
     composeTestRule.setContent {
@@ -320,7 +323,7 @@ class EditFileCharacterTests {
                 """{"version":1,"type":"character","character":{"name":"Elara Moonwhisper","stats":[],"actions":[],"hp":{"current":18,"max":24}}}""",
         )
     val errorMessage = "Unable to save character."
-    val viewModel = EditFileViewModel(FakeWorkspaceRepository(file, updateError = errorMessage))
+    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file, updateError = errorMessage))
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
       viewModel.uiState.value.character != null
@@ -333,11 +336,13 @@ class EditFileCharacterTests {
     composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("save")
     composeTestRule.onNodeWithTag(C.Tag.edit_character_save).performClick()
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
-      viewModel.uiState.value.error == errorMessage
+      viewModel.uiState.value.error == EditFileError.SAVE_ERROR
     }
     composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("error")
     composeTestRule.onNodeWithTag(C.Tag.edit_character_error).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_error).assertTextEquals(errorMessage)
+    composeTestRule
+        .onNodeWithTag(C.Tag.edit_character_error)
+        .assertTextEquals("Unable to save this file.")
   }
 
   @Test
@@ -350,7 +355,7 @@ class EditFileCharacterTests {
             content =
                 """{"version":1,"type":"character","character":{"name":"Elara Moonwhisper","stats":[],"actions":[],"hp":{"current":18,"max":24}}}""",
         )
-    val viewModel = EditFileViewModel(FakeWorkspaceRepository(file))
+    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file))
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
       viewModel.uiState.value.character != null
@@ -366,12 +371,12 @@ class EditFileCharacterTests {
         .performScrollTo()
         .performClick()
     assertEquals(0, viewModel.uiState.value.character!!.stats.size)
-    composeTestRule.onNodeWithText(EditFileViewModel.STAT_NAME_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Stat name cannot be empty.").assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_name).performTextInput("Stealth")
-    composeTestRule.onNodeWithText(EditFileViewModel.STAT_NAME_ERROR).assertDoesNotExist()
+    composeTestRule.onNodeWithText("Stat name cannot be empty.").assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextClearance()
     composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextInput("invalid")
-    composeTestRule.onNodeWithText(EditFileViewModel.STAT_VALUE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Stat value must be a finite number.").assertIsDisplayed()
     composeTestRule
         .onNodeWithTag(C.Tag.edit_character_confirm_add_stat)
         .performScrollTo()
@@ -380,18 +385,18 @@ class EditFileCharacterTests {
     composeTestRule
         .onNodeWithTag(C.Tag.edit_character_new_stat_name)
         .assertTextEquals("New stat name", "Stealth")
-    composeTestRule.onNodeWithText(EditFileViewModel.STAT_VALUE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Stat value must be a finite number.").assertIsDisplayed()
 
     composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextClearance()
     composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextInput("14")
-    composeTestRule.onNodeWithText(EditFileViewModel.STAT_VALUE_ERROR).assertDoesNotExist()
+    composeTestRule.onNodeWithText("Stat value must be a finite number.").assertDoesNotExist()
     composeTestRule
         .onNodeWithTag(C.Tag.edit_character_confirm_add_stat)
         .performScrollTo()
         .performClick()
     assertEquals("Stealth", viewModel.uiState.value.character!!.stats.single().name)
-    composeTestRule.onNodeWithText(EditFileViewModel.STAT_NAME_ERROR).assertDoesNotExist()
-    composeTestRule.onNodeWithText(EditFileViewModel.STAT_VALUE_ERROR).assertDoesNotExist()
+    composeTestRule.onNodeWithText("Stat name cannot be empty.").assertDoesNotExist()
+    composeTestRule.onNodeWithText("Stat value must be a finite number.").assertDoesNotExist()
     composeTestRule
         .onNodeWithTag(C.Tag.edit_character_new_stat_name)
         .assertTextEquals("New stat name", "")
@@ -408,9 +413,9 @@ class EditFileCharacterTests {
         .performScrollTo()
         .performClick()
     assertEquals(0, viewModel.uiState.value.character!!.actions.size)
-    composeTestRule.onNodeWithText(EditFileViewModel.ACTION_NAME_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Action name cannot be empty.").assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.edit_character_new_action_name).performTextInput("Guard")
-    composeTestRule.onNodeWithText(EditFileViewModel.ACTION_NAME_ERROR).assertDoesNotExist()
+    composeTestRule.onNodeWithText("Action name cannot be empty.").assertDoesNotExist()
     composeTestRule
         .onNodeWithTag(C.Tag.edit_character_new_action_description)
         .performTextInput("Protect an ally")
@@ -419,7 +424,7 @@ class EditFileCharacterTests {
         .performScrollTo()
         .performClick()
     assertEquals("Guard", viewModel.uiState.value.character!!.actions.single().name)
-    composeTestRule.onNodeWithText(EditFileViewModel.ACTION_NAME_ERROR).assertDoesNotExist()
+    composeTestRule.onNodeWithText("Action name cannot be empty.").assertDoesNotExist()
   }
 
   @Test
@@ -432,7 +437,7 @@ class EditFileCharacterTests {
             content =
                 """{"version":1,"type":"character","character":{"name":"Elara Moonwhisper","stats":[],"actions":[],"hp":{"current":18,"max":24}}}""",
         )
-    val viewModel = EditFileViewModel(FakeWorkspaceRepository(file))
+    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file))
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
       viewModel.uiState.value.character != null
@@ -446,12 +451,12 @@ class EditFileCharacterTests {
         .performScrollTo()
         .performClick()
 
-    composeTestRule.onNodeWithText(EditFileViewModel.STAT_NAME_ERROR).assertIsDisplayed()
-    composeTestRule.onNodeWithText(EditFileViewModel.STAT_VALUE_ERROR).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Stat name cannot be empty.").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Stat value must be a finite number.").assertIsDisplayed()
     assertEquals(
         mapOf(
-            EditFileField.NewCharacterStatName to EditFileViewModel.STAT_NAME_ERROR,
-            EditFileField.NewCharacterStatValue to EditFileViewModel.STAT_VALUE_ERROR,
+            EditFileField.NewCharacterStatName to EditFileError.STAT_NAME_ERROR,
+            EditFileField.NewCharacterStatValue to EditFileError.STAT_VALUE_ERROR,
         ),
         viewModel.uiState.value.fieldErrors,
     )
@@ -466,7 +471,7 @@ class EditFileCharacterTests {
             content =
                 """{"version":1,"type":"character","character":{"name":"Elara Moonwhisper","stats":[{"statID":"strength","name":"Strength","value":16}],"actions":[{"actionID":"longbow","name":"Longbow","description":"Ranged attack"}],"hp":{"current":18,"max":24}}}""",
         )
-    val viewModel = EditFileViewModel(FakeWorkspaceRepository(file))
+    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file))
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
       viewModel.uiState.value.character != null
@@ -565,7 +570,7 @@ class EditFileCharacterTests {
                 """{"version":1,"type":"character","character":{"name":"Elara Moonwhisper","stats":[{"statID":"strength","name":"Strength","value":16}],"actions":[],"hp":{"current":18,"max":24}}}""",
         )
     val repository = FakeWorkspaceRepository(file)
-    val viewModel = EditFileViewModel(repository)
+    val viewModel = editorViewModelOn(repository)
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
       viewModel.uiState.value.character != null
@@ -645,4 +650,15 @@ class EditFileCharacterTests {
         isHidden: Boolean,
     ): Result<Unit> = error("Not used")
   }
+
+  /**
+   * The editor's ViewModel on [repository]; these tests never open a group file, so the group and
+   * auth repositories are never read.
+   */
+  private fun editorViewModelOn(repository: WorkspaceRepository) =
+      EditFileViewModel(
+          repository,
+          GroupRepositoryProvider.repository,
+          AuthRepositoryProvider.repository,
+      )
 }
