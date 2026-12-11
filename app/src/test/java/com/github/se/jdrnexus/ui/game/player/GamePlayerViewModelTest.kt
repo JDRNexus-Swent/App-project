@@ -1,6 +1,7 @@
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <noreply@openai.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.game.player
 
 import com.github.se.jdrnexus.model.authentication.AuthError
@@ -886,6 +887,67 @@ class GamePlayerViewModelTest {
     assertEquals("own", state.character!!.file.id)
   }
 
+  @Test
+  fun groupComingBackClearsTheGroupNotFoundError() = runTest {
+    val groups = FakeGroupRepository(group)
+    val workspace = GroupFilesWorkspaceRepository(listOf(characterFile("own", player.uid)))
+    val viewModel = createViewModel(workspace, groups)
+    viewModel.loadSession(group.id)
+    runCurrent()
+    groups.remove(group.id)
+    runCurrent()
+    assertEquals(GamePlayerError.GROUP_NOT_FOUND, viewModel.uiState.value.error)
+
+    groups.emit(group)
+    runCurrent()
+
+    assertNull(viewModel.uiState.value.error)
+    assertEquals("own", viewModel.uiState.value.character!!.file.id)
+  }
+
+  @Test
+  fun saveErrorStaysShownWhenTheGroupFilesUpdate() = runTest {
+    val workspace =
+        GroupFilesWorkspaceRepository(
+            listOf(characterFile("own", player.uid)),
+            updateResult = Result.failure(IllegalStateException("")),
+        )
+    val viewModel = createViewModel(workspace)
+    viewModel.loadSession(group.id)
+    runCurrent()
+    viewModel.updateCharacterHp(3)
+    viewModel.saveCharacter()
+    runCurrent()
+    assertEquals(GamePlayerError.SAVE, viewModel.uiState.value.error)
+
+    workspace.files.value = listOf(characterFile("own", player.uid, hero), folder("extra"))
+    runCurrent()
+
+    assertEquals(GamePlayerError.SAVE, viewModel.uiState.value.error)
+  }
+
+  @Test
+  fun navigationFailsWithSaveErrorWhenTheSaveIsCancelled() = runTest {
+    val workspace =
+        GroupFilesWorkspaceRepository(
+            listOf(characterFile("own", player.uid)),
+            updateResult = Result.failure(CancellationException("Save cancelled")),
+        )
+    val viewModel = createViewModel(workspace)
+    viewModel.loadSession(group.id)
+    runCurrent()
+    viewModel.updateCharacterHp(7)
+
+    val destination = GamePlayerDestination.Workspace(group.id)
+    viewModel.requestNavigation(destination)
+    runCurrent()
+
+    assertEquals(
+        GamePlayerNavigation.SaveFailed(destination, GamePlayerError.SAVE),
+        viewModel.uiState.value.navigation,
+    )
+  }
+
   private class FakeGroupRepository(vararg groups: CampaignGroup?) :
       GroupRepository by UnusedGroupRepository {
     private val groupFlows =
@@ -893,6 +955,10 @@ class GamePlayerViewModelTest {
 
     fun emit(group: CampaignGroup) {
       groupFlows.getValue(group.id).value = group
+    }
+
+    fun remove(groupId: String) {
+      groupFlows.getValue(groupId).value = null
     }
 
     override fun getGroupFlow(groupId: String): Flow<CampaignGroup?> =
