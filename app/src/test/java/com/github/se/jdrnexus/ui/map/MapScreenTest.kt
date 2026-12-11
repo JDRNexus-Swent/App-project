@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -271,18 +272,36 @@ class MapScreenTest {
     val mapVM = showSelectedGame()
 
     composeTestRule.onNodeWithTag(C.Tag.map_selected_game_card).performTouchInput { swipeDown() }
+    composeTestRule.waitForIdle() // the card slides out before it calls selectGame(null)
 
     assertEquals(listOf<String?>(null), mapVM.selections)
     composeTestRule.onAllNodesWithTag(C.Tag.map_selected_game_card).assertCountEquals(0)
   }
 
   @Test
+  fun aQuickShortFlingClosesTheGameCard() {
+    val mapVM = showSelectedGame()
+
+    // A quarter of the card, fast: closes by speed, not distance.
+    composeTestRule.onNodeWithTag(C.Tag.map_selected_game_card).performTouchInput {
+      swipeDown(top, top + height / 4f, durationMillis = 40)
+    }
+    composeTestRule.waitForIdle()
+
+    assertEquals(listOf<String?>(null), mapVM.selections)
+  }
+
+  @Test
   fun aShortOrUpwardSwipeKeepsTheGameCard() {
     val mapVM = showSelectedGame()
     val card = composeTestRule.onNodeWithTag(C.Tag.map_selected_game_card)
+    val restingTop = card.getUnclippedBoundsInRoot().top
 
     // Slow and a tenth of the card: neither far enough nor a fling.
     card.performTouchInput { swipeDown(top, top + height / 10f, durationMillis = 1_000) }
+    composeTestRule.waitForIdle()
+    // Sprang back in place.
+    assertEquals(restingTop, card.getUnclippedBoundsInRoot().top)
     card.performTouchInput { swipeUp() }
 
     assertEquals(emptyList<String?>(), mapVM.selections)
