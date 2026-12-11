@@ -77,6 +77,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -663,7 +664,7 @@ private fun MapStatusBanner(
  *
  * The card follows the finger when dragged down. Released past [DISMISS_DRAG_FRACTION] of its
  * height, or flung down faster than [DismissFlingVelocity], it slides out and calls [onDismiss];
- * otherwise it springs back. TalkBack users close it with its Dismiss action.
+ * otherwise it springs back. TalkBack users close it with the Dismiss action of its drag handle.
  *
  * @param searchedCity the city the distance is measured from, from [MapUiState.searchedCity]; null
  *   when it is measured from the user.
@@ -706,22 +707,24 @@ internal fun SelectedGameCard(
                     if (closing) onDismiss()
                   },
               )
-              .semantics {
-                dismiss(label = dismissLabel) {
-                  onDismiss()
-                  true
-                }
-              }
               .testTag(C.Tag.map_selected_game_card),
       borderColor = colors.primary.copy(alpha = 0.4f),
   ) {
     Column(modifier = Modifier.padding(16.dp)) {
-      // Drag handle: dragging the card down closes it.
+      // Drag handle: dragging the card down closes it. Its description makes TalkBack focus it,
+      // so TalkBack users reach the Dismiss action from its actions menu.
       Box(
           modifier =
               Modifier.align(Alignment.CenterHorizontally)
                   .size(width = 32.dp, height = 4.dp)
                   .background(colors.outline, RoundedCornerShape(4.dp))
+                  .semantics {
+                    contentDescription = dismissLabel
+                    dismiss(label = dismissLabel) {
+                      onDismiss()
+                      true
+                    }
+                  }
       )
       Spacer(Modifier.height(12.dp))
       Row(

@@ -24,6 +24,7 @@ import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -268,10 +269,13 @@ class MapScreenTest {
   }
 
   @Test
-  fun swipingTheGameCardDownClosesIt() {
+  fun aSlowSwipePastAThirdClosesTheGameCard() {
     val mapVM = showSelectedGame()
 
-    composeTestRule.onNodeWithTag(C.Tag.map_selected_game_card).performTouchInput { swipeDown() }
+    // Half the card, slowly: closes by distance, not speed.
+    composeTestRule.onNodeWithTag(C.Tag.map_selected_game_card).performTouchInput {
+      swipeDown(top, top + height / 2f, durationMillis = 1_000)
+    }
     composeTestRule.waitForIdle() // the card slides out before it calls selectGame(null)
 
     assertEquals(listOf<String?>(null), mapVM.selections)
@@ -312,8 +316,9 @@ class MapScreenTest {
   fun theCloseAccessibilityActionClosesTheGameCard() {
     val mapVM = showSelectedGame()
 
+    // Found by its description, which is what makes TalkBack focus the handle.
     composeTestRule
-        .onNodeWithTag(C.Tag.map_selected_game_card)
+        .onNodeWithContentDescription(context.getString(R.string.map_close_game_card))
         .performSemanticsAction(SemanticsActions.Dismiss)
 
     assertEquals(listOf<String?>(null), mapVM.selections)
