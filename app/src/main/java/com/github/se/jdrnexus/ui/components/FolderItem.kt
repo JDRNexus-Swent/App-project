@@ -1,5 +1,6 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.components
 
 import androidx.compose.foundation.BorderStroke
@@ -87,9 +88,11 @@ fun FolderItem(
             contentDescription =
                 when (folder.type) {
                   DocumentType.FOLDER,
-                  DocumentType.GROUP_ROOT -> "Folder"
-                  DocumentType.CHARACTER -> "Character"
-                  DocumentType.TEXT -> "Text document"
+                  DocumentType.GROUP_ROOT ->
+                      stringResource(R.string.folder_item_type_folder_description)
+                  DocumentType.CHARACTER ->
+                      stringResource(R.string.folder_item_type_character_description)
+                  DocumentType.TEXT -> stringResource(R.string.folder_item_type_text_description)
                   DocumentType.IMAGE -> stringResource(R.string.image_default_name)
                 },
             tint = accentColor,
@@ -101,9 +104,9 @@ fun FolderItem(
             text =
                 when (folder.type) {
                   DocumentType.FOLDER,
-                  DocumentType.GROUP_ROOT -> "FOLDER"
-                  DocumentType.CHARACTER -> "CHARACTER SHEET"
-                  DocumentType.TEXT -> "TEXT DOCUMENT"
+                  DocumentType.GROUP_ROOT -> stringResource(R.string.folder_item_type_folder)
+                  DocumentType.CHARACTER -> stringResource(R.string.folder_item_type_character)
+                  DocumentType.TEXT -> stringResource(R.string.folder_item_type_text)
                   DocumentType.IMAGE -> stringResource(R.string.image_type)
                 },
             color = secondaryText,
