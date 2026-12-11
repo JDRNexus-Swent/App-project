@@ -411,9 +411,18 @@
     <string name="profile_leave_confirm">Leave anyway</string>
     <string name="profile_leave_stay">Stay</string>
     <string name="profile_error_username_required">Enter a username.</string>
-    <string name="profile_error_username_too_short">The username needs at least %1$d characters.</string>
-    <string name="profile_error_username_too_long">The username holds at most %1$d characters.</string>
-    <string name="profile_error_bio_too_long">The bio holds at most %1$d characters.</string>
+    <plurals name="profile_error_username_too_short">
+        <item quantity="one">The username needs at least %d character.</item>
+        <item quantity="other">The username needs at least %d characters.</item>
+    </plurals>
+    <plurals name="profile_error_username_too_long">
+        <item quantity="one">The username holds at most %d character.</item>
+        <item quantity="other">The username holds at most %d characters.</item>
+    </plurals>
+    <plurals name="profile_error_bio_too_long">
+        <item quantity="one">The bio holds at most %d character.</item>
+        <item quantity="other">The bio holds at most %d characters.</item>
+    </plurals>
     <string name="profile_error_account_changed">The signed-in account changed. Reload the profile.</string>
     <string name="profile_error_signed_out">You must be signed in.</string>
     <string name="profile_error_load_failed">Unable to load the profile.</string>
@@ -646,7 +655,7 @@
     <string name="home_section_near_you">Adventures near you</string>
     <string name="home_section_recent">Recent groups</string>
     <string name="home_recent_manage">Manage</string>
-    <string name="home_recent_loading">Loading your groups…</string>
+    <string name="home_recent_loading">Loading your groups...</string>
     <string name="home_dice">Dice</string>
     <string name="home_soundboard">Soundboard</string>
     <string name="home_no_group_title">You\'re not in any group yet</string>
@@ -785,7 +794,10 @@
     <string name="auth_error_network_error">Couldn\'t connect. Check your internet connection and try again.</string>
     <string name="auth_error_too_many_requests">Too many attempts. Wait a little and try again.</string>
     <string name="auth_error_unknown">Something went wrong. Please try again.</string>
-    <string name="auth_error_password_too_short">Password must be at least %1$d characters.</string>
+    <plurals name="auth_error_password_too_short">
+        <item quantity="one">Password must be at least %d character.</item>
+        <item quantity="other">Password must be at least %d characters.</item>
+    </plurals>
     <string name="auth_error_unsupported_google_credential">Unsupported Google credential. Please try again.</string>
     <string name="auth_error_no_google_account">No available Google account was found.</string>
     <string name="auth_error_google_sign_in_unavailable">Unable to start Google sign-in. Please try again.</string>

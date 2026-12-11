@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.profile
 
 // Co-authored-by: Codex <codex@openai.com>
@@ -58,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -510,11 +512,19 @@ internal fun ProfileError.text(): String =
     when (this) {
       ProfileError.USERNAME_REQUIRED -> stringResource(R.string.profile_error_username_required)
       ProfileError.USERNAME_TOO_SHORT ->
-          stringResource(R.string.profile_error_username_too_short, USERNAME_MIN_LENGTH)
+          pluralStringResource(
+              R.plurals.profile_error_username_too_short,
+              USERNAME_MIN_LENGTH,
+              USERNAME_MIN_LENGTH,
+          )
       ProfileError.USERNAME_TOO_LONG ->
-          stringResource(R.string.profile_error_username_too_long, USERNAME_MAX_LENGTH)
+          pluralStringResource(
+              R.plurals.profile_error_username_too_long,
+              USERNAME_MAX_LENGTH,
+              USERNAME_MAX_LENGTH,
+          )
       ProfileError.BIO_TOO_LONG ->
-          stringResource(R.string.profile_error_bio_too_long, BIO_MAX_LENGTH)
+          pluralStringResource(R.plurals.profile_error_bio_too_long, BIO_MAX_LENGTH, BIO_MAX_LENGTH)
       ProfileError.ACCOUNT_CHANGED -> stringResource(R.string.profile_error_account_changed)
       ProfileError.SIGNED_OUT -> stringResource(R.string.profile_error_signed_out)
       ProfileError.LOAD_FAILED -> stringResource(R.string.profile_error_load_failed)
