@@ -525,11 +525,13 @@ class GroupManagementScreenTest {
   }
 
   @Test
-  fun aPlayerHasNoCoverLine() {
-    viewModel.uiState.value = managed.copy(canManage = false, canLeave = true)
+  fun aPlayerHasNoCoverLineAndNeverSeesThePicker() {
+    viewModel.uiState.value =
+        managed.copy(canManage = false, canLeave = true, isCoverPickerOpen = true)
     setContent()
 
     composeTestRule.onAllNodesWithTag(C.Tag.group_management_cover).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.group_cover_dialog).assertCountEquals(0)
   }
 
   @Test
@@ -549,7 +551,6 @@ class GroupManagementScreenTest {
     viewModel.uiState.value =
         managed.copy(
             isCoverPickerOpen = true,
-            coverImagesLoad = CoverImagesLoad.LOADED,
             coverImages = listOf(alphaCover, betaCover),
             currentCover = betaCover,
         )
@@ -566,38 +567,11 @@ class GroupManagementScreenTest {
   }
 
   @Test
-  fun aFailedCoverSaveShowsInThePickerOnly() {
-    viewModel.uiState.value =
-        managed.copy(
-            isCoverPickerOpen = true,
-            coverImagesLoad = CoverImagesLoad.LOADED,
-            coverImages = listOf(alphaCover),
-            error = GroupManagementError.COVER_FAILED,
-        )
+  fun aFailedCoverSaveIsShownOnTheScreen() {
+    viewModel.uiState.value = managed.copy(error = GroupManagementError.COVER_FAILED)
     setContent()
 
-    composeTestRule.onNodeWithTag(C.Tag.group_cover_failed).assertIsDisplayed()
-    composeTestRule.onAllNodesWithTag(C.Tag.group_management_error).assertCountEquals(0)
-  }
-
-  @Test
-  fun thePickerRetriesImagesThatFailedToLoad() {
-    viewModel.uiState.value =
-        managed.copy(isCoverPickerOpen = true, coverImagesLoad = CoverImagesLoad.FAILED)
-    setContent()
-
-    composeTestRule.onNodeWithTag(C.Tag.group_cover_retry).performClick()
-
-    assertEquals(1, viewModel.coverPickerOpenings)
-  }
-
-  @Test
-  fun aPlayerNeverSeesThePicker() {
-    viewModel.uiState.value =
-        managed.copy(canManage = false, canLeave = true, isCoverPickerOpen = true)
-    setContent()
-
-    composeTestRule.onAllNodesWithTag(C.Tag.group_cover_dialog).assertCountEquals(0)
+    composeTestRule.onNodeWithText("Couldn't save the cover. Try again.").assertIsDisplayed()
   }
 
   private fun setContent() = composeTestRule.setContent { Screen() }

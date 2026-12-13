@@ -31,18 +31,6 @@ data class GroupMember(
  */
 data class CoverImage(val fileId: String, val name: String, val url: String?)
 
-/** Where the reading of the images offered as covers stands. */
-enum class CoverImagesLoad {
-  /** Not read yet. */
-  LOADING,
-
-  /** Read: [GroupManagementUiState.coverImages] holds them, possibly none. */
-  LOADED,
-
-  /** The group's files could not be read; opening the cover picker reads them again. */
-  FAILED,
-}
-
 /** A failure the group management screen reports; the screen picks the matching text. */
 enum class GroupManagementError {
   /** The group could not be read. */
@@ -99,8 +87,8 @@ enum class GroupManagementError {
  * @property descriptionDraft The description being edited, or null when the edit dialog is closed.
  * @property groupId The id of the group, which picks its default cover picture.
  * @property coverImages For the Game Master, the images of the group the cover may be chosen from,
- *   sorted by name; empty for a player, who cannot choose it.
- * @property coverImagesLoad Where the reading of [coverImages] stands.
+ *   sorted by name; null until they are read, and for a player, who cannot choose it. Empty when
+ *   the group has none, or they could not be read.
  * @property currentCover The group's cover, when it is one of [coverImages]; null when the group
  *   has none, or its image was since deleted, hidden or removed from the group.
  * @property isCoverPickerOpen True while the Game Master's cover picker is open.
@@ -117,8 +105,7 @@ data class GroupManagementUiState(
     val hasLeft: Boolean = false,
     val descriptionDraft: String? = null,
     val groupId: String = "",
-    val coverImages: List<CoverImage> = emptyList(),
-    val coverImagesLoad: CoverImagesLoad = CoverImagesLoad.LOADING,
+    val coverImages: List<CoverImage>? = null,
     val currentCover: CoverImage? = null,
     val isCoverPickerOpen: Boolean = false,
 )
@@ -175,29 +162,24 @@ interface GroupManagementInterfaceVM {
   fun saveDescription()
 
   /**
-   * Opens the cover picker, and reads the group's images again when they could not be read
-   * ([CoverImagesLoad.FAILED]). Ignored when the user is not the Game Master or while another
-   * action runs.
+   * Opens the cover picker. Ignored when the user is not the Game Master or while an action runs.
    */
   fun openCoverPicker()
 
-  /**
-   * Closes the cover picker and clears a failed save ([GroupManagementError.COVER_FAILED]). Ignored
-   * while the cover is being saved.
-   */
+  /** Closes the cover picker. */
   fun closeCoverPicker()
 
   /**
-   * Makes the image [fileId], one of [GroupManagementUiState.coverImages], the group's cover. On
-   * success the picker closes; on failure it stays open with [GroupManagementError.COVER_FAILED].
-   * Choosing the current cover only closes the picker. Ignored for any other id, while another
-   * action runs, or when the user is not the Game Master.
+   * Closes the cover picker and makes the image [fileId], one of
+   * [GroupManagementUiState.coverImages], the group's cover, unless it already is. A failure is
+   * reported like the other actions' ([GroupManagementError.COVER_FAILED]). Ignored for any other
+   * id, while another action runs, or when the user is not the Game Master.
    */
   fun chooseCover(fileId: String)
 
   /**
-   * Removes the group's cover, so the default picture shows again. Like [chooseCover], the picker
-   * closes on success. Ignored when there is no [GroupManagementUiState.currentCover].
+   * Closes the cover picker and removes the group's cover, so the default picture shows again.
+   * Ignored when there is no [GroupManagementUiState.currentCover].
    */
   fun removeCover()
 }

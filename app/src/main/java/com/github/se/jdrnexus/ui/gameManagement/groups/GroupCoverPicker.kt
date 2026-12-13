@@ -109,36 +109,28 @@ fun GroupCoverRow(
 /**
  * Lets the Game Master choose the group's cover among [images], the group's images visible to its
  * players: a list of thumbnails with their names, the [current] cover checked, and a button that
- * removes the cover. While [images] are read, a progress indicator shows; when they could not be
- * read, a message and a Retry button ([onRetry]). While [isSaving], nothing can be chosen or
- * closed; [saveFailed] shows the failure, the picker staying open for a new try. Saving needs the
- * server: while not [isOnline], the images and the remove button are disabled and a "Needs a
- * connection" line says why.
+ * removes the cover. While [images] is null, they are being read and a progress indicator shows.
+ * Saving needs the server: while not [isOnline], the images and the remove button are disabled and
+ * a "Needs a connection" line says why.
  *
  * @param renderAsWindow whether the dialog opens in its own window; tests render it inline.
  */
 @Composable
 fun GroupCoverDialog(
-    images: List<CoverImage>,
-    load: CoverImagesLoad,
+    images: List<CoverImage>?,
     current: CoverImage?,
-    isSaving: Boolean,
-    saveFailed: Boolean,
     isOnline: Boolean,
     renderAsWindow: Boolean,
     onChoose: (String) -> Unit,
     onRemove: () -> Unit,
-    onRetry: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-  val canChoose = isOnline && !isSaving
   DialogFrame(
       title = stringResource(R.string.group_cover_title),
       tag = C.Tag.group_cover_dialog,
       closeTag = C.Tag.group_cover_close,
       renderAsWindow = renderAsWindow,
       onDismiss = onDismiss,
-      dismissEnabled = !isSaving,
   ) {
     Text(
         stringResource(R.string.group_cover_explanation),
@@ -146,21 +138,10 @@ fun GroupCoverDialog(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     when {
-      load == CoverImagesLoad.LOADING ->
+      images == null ->
           CircularProgressIndicator(
               Modifier.align(Alignment.CenterHorizontally).testTag(C.Tag.group_cover_loading)
           )
-      load == CoverImagesLoad.FAILED ->
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.group_cover_load_failed),
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.weight(1f).testTag(C.Tag.group_cover_load_failed),
-            )
-            TextButton(onClick = onRetry, modifier = Modifier.testTag(C.Tag.group_cover_retry)) {
-              Text(stringResource(R.string.group_management_retry))
-            }
-          }
       images.isEmpty() ->
           Text(
               stringResource(R.string.group_cover_empty),
@@ -175,24 +156,17 @@ fun GroupCoverDialog(
               CoverImageRow(
                   image = image,
                   isCurrent = image.fileId == current?.fileId,
-                  enabled = canChoose,
+                  enabled = isOnline,
                   onClick = { onChoose(image.fileId) },
               )
             }
           }
     }
-    if (saveFailed) {
-      Text(
-          stringResource(R.string.group_cover_failed),
-          color = MaterialTheme.colorScheme.error,
-          modifier = Modifier.testTag(C.Tag.group_cover_failed),
-      )
-    }
     NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.group_cover_needs_connection)
     if (current != null) {
       TextButton(
           onClick = onRemove,
-          enabled = canChoose,
+          enabled = isOnline,
           modifier = Modifier.align(Alignment.End).testTag(C.Tag.group_cover_remove),
       ) {
         Text(stringResource(R.string.group_cover_remove))

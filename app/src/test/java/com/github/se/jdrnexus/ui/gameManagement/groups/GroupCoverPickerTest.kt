@@ -34,30 +34,22 @@ class GroupCoverPickerTest {
 
   private val chosen = mutableListOf<String>()
   private var removals = 0
-  private var retries = 0
   private var dismissals = 0
 
   private fun setDialog(
-      images: List<CoverImage> = listOf(alpha, beta),
-      load: CoverImagesLoad = CoverImagesLoad.LOADED,
+      images: List<CoverImage>? = listOf(alpha, beta),
       current: CoverImage? = null,
-      isSaving: Boolean = false,
-      saveFailed: Boolean = false,
       isOnline: Boolean = true,
   ) {
     composeTestRule.setContent {
       SampleAppTheme(darkTheme = false) {
         GroupCoverDialog(
             images = images,
-            load = load,
             current = current,
-            isSaving = isSaving,
-            saveFailed = saveFailed,
             isOnline = isOnline,
             renderAsWindow = false,
             onChoose = { chosen += it },
             onRemove = { removals++ },
-            onRetry = { retries++ },
             onDismiss = { dismissals++ },
         )
       }
@@ -118,20 +110,10 @@ class GroupCoverPickerTest {
 
   @Test
   fun showsProgressWhileTheImagesLoad() {
-    setDialog(images = emptyList(), load = CoverImagesLoad.LOADING)
+    setDialog(images = null)
 
     composeTestRule.onNodeWithTag(C.Tag.group_cover_loading).assertIsDisplayed()
     composeTestRule.onAllNodesWithTag(C.Tag.group_cover_empty).assertCountEquals(0)
-  }
-
-  @Test
-  fun aLoadFailureOffersRetry() {
-    setDialog(images = emptyList(), load = CoverImagesLoad.FAILED)
-
-    composeTestRule.onNodeWithTag(C.Tag.group_cover_load_failed).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.group_cover_retry).performClick()
-
-    assertEquals(1, retries)
   }
 
   @Test
@@ -139,17 +121,6 @@ class GroupCoverPickerTest {
     setDialog(images = emptyList())
 
     composeTestRule.onNodeWithTag(C.Tag.group_cover_empty).assertIsDisplayed()
-  }
-
-  @Test
-  fun whileSavingNothingCanBeChosenRemovedOrClosed() {
-    setDialog(current = alpha, isSaving = true)
-
-    composeTestRule.onNodeWithTag(C.Tag.groupCoverImage("beta")).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.group_cover_remove).assertIsNotEnabled()
-    composeTestRule.onNodeWithTag(C.Tag.group_cover_close).assertIsNotEnabled()
-
-    assertEquals(emptyList<String>(), chosen)
   }
 
   @Test
@@ -162,13 +133,6 @@ class GroupCoverPickerTest {
     composeTestRule.onNodeWithTag(C.Tag.group_cover_close).assertIsEnabled()
 
     assertEquals(emptyList<String>(), chosen)
-  }
-
-  @Test
-  fun aFailedSaveIsShown() {
-    setDialog(saveFailed = true)
-
-    composeTestRule.onNodeWithTag(C.Tag.group_cover_failed).assertIsDisplayed()
   }
 
   @Test

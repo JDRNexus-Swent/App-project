@@ -171,12 +171,10 @@ fun GroupManagementScreen(
             onChoose = viewModel::openCoverPicker,
         )
       }
-      // A failed save is shown in its dialog, which stays open. Offline, the hint above already
-      // says the connection is missing.
+      // A failed save is shown in the edit dialog, which stays open. Offline, the hint above
+      // already says the connection is missing.
       state.error
-          ?.takeIf {
-            it != GroupManagementError.EDIT_FAILED && it != GroupManagementError.COVER_FAILED
-          }
+          ?.takeIf { it != GroupManagementError.EDIT_FAILED }
           ?.takeUnless { it == GroupManagementError.NEEDS_CONNECTION && !isOnline }
           ?.let { error ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -247,15 +245,11 @@ fun GroupManagementScreen(
   if (state.isCoverPickerOpen && state.canManage) {
     GroupCoverDialog(
         images = state.coverImages,
-        load = state.coverImagesLoad,
         current = state.currentCover,
-        isSaving = state.isWorking,
-        saveFailed = state.error == GroupManagementError.COVER_FAILED,
         isOnline = isOnline,
         renderAsWindow = renderDialogsAsWindow,
         onChoose = viewModel::chooseCover,
         onRemove = viewModel::removeCover,
-        onRetry = viewModel::openCoverPicker,
         onDismiss = viewModel::closeCoverPicker,
     )
   }

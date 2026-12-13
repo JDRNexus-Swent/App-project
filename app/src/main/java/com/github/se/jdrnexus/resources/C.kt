@@ -514,10 +514,7 @@ object C {
     const val group_cover_close = "group_cover_close"
     const val group_cover_loading = "group_cover_loading"
     const val group_cover_empty = "group_cover_empty"
-    const val group_cover_load_failed = "group_cover_load_failed"
-    const val group_cover_retry = "group_cover_retry"
     const val group_cover_remove = "group_cover_remove"
-    const val group_cover_failed = "group_cover_failed"
     const val group_cover_needs_connection = "group_cover_needs_connection"
 
     /** One image of the cover picker. */

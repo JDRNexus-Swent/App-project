@@ -767,7 +767,6 @@ class GroupManagementViewModelTest {
     val viewModel = viewModel()
     advanceUntilIdle()
 
-    assertEquals(CoverImagesLoad.LOADED, viewModel.state.coverImagesLoad)
     assertEquals(listOf(coverOf(alpha), coverOf(beta)), viewModel.state.coverImages)
     assertNull(viewModel.state.currentCover)
     assertEquals(group.id, viewModel.state.groupId)
@@ -780,8 +779,7 @@ class GroupManagementViewModelTest {
 
     viewModel.openCoverPicker()
 
-    assertTrue(viewModel.state.coverImages.isEmpty())
-    assertEquals(CoverImagesLoad.LOADING, viewModel.state.coverImagesLoad)
+    assertNull(viewModel.state.coverImages)
     assertTrue(images.downloadRequests.isEmpty())
     assertFalse(viewModel.state.isCoverPickerOpen)
   }
@@ -813,7 +811,7 @@ class GroupManagementViewModelTest {
     images.downloadFailure = ImageError.NETWORK
     val viewModel = viewModel()
     advanceUntilIdle()
-    assertEquals(listOf(null, null), viewModel.state.coverImages.map { it.url })
+    assertEquals(listOf(null, null), viewModel.state.coverImages?.map { it.url })
 
     images.downloadFailure = null
     workspace.files.value = listOf(beta, alpha)
@@ -832,19 +830,12 @@ class GroupManagementViewModelTest {
   }
 
   @Test
-  fun imagesThatFailToLoadAreReadAgainWhenThePickerOpens() = runTest {
-    workspace.failure = IllegalStateException("offline")
+  fun imagesThatCannotBeReadOfferNone() = runTest {
+    workspace.failure = IllegalStateException("denied")
     val viewModel = viewModel()
     advanceUntilIdle()
-    assertEquals(CoverImagesLoad.FAILED, viewModel.state.coverImagesLoad)
 
-    workspace.failure = null
-    viewModel.openCoverPicker()
-    assertTrue(viewModel.state.isCoverPickerOpen)
-    advanceUntilIdle()
-
-    assertEquals(CoverImagesLoad.LOADED, viewModel.state.coverImagesLoad)
-    assertEquals(listOf(coverOf(alpha), coverOf(beta)), viewModel.state.coverImages)
+    assertEquals(emptyList<CoverImage>(), viewModel.state.coverImages)
   }
 
   @Test
@@ -918,7 +909,7 @@ class GroupManagementViewModelTest {
   }
 
   @Test
-  fun aFailedSaveKeepsThePickerOpenUntilClosedWhichClearsTheError() = runTest {
+  fun aFailedSaveIsReported() = runTest {
     groups.nextResult = Result.failure(IllegalStateException("denied"))
     val viewModel = viewModel()
     advanceUntilIdle()
@@ -926,13 +917,10 @@ class GroupManagementViewModelTest {
 
     viewModel.chooseCover("alpha")
     advanceUntilIdle()
-    assertTrue(viewModel.state.isCoverPickerOpen)
+
+    assertFalse(viewModel.state.isCoverPickerOpen)
     assertEquals(GroupManagementError.COVER_FAILED, viewModel.state.error)
     assertNull(viewModel.state.currentCover)
-
-    viewModel.closeCoverPicker()
-    assertFalse(viewModel.state.isCoverPickerOpen)
-    assertNull(viewModel.state.error)
   }
 
   @Test
@@ -946,11 +934,10 @@ class GroupManagementViewModelTest {
 
     assertTrue(groups.covers.isEmpty())
     assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
-    assertTrue(viewModel.state.isCoverPickerOpen)
   }
 
   @Test
-  fun whileTheCoverIsSavedOtherChoicesAndClosingAreIgnored() = runTest {
+  fun whileTheCoverIsSavedAnotherChoiceAndReopeningAreIgnored() = runTest {
     val viewModel = viewModel()
     advanceUntilIdle()
     viewModel.openCoverPicker()
@@ -958,19 +945,18 @@ class GroupManagementViewModelTest {
 
     viewModel.chooseCover("alpha")
     viewModel.chooseCover("beta")
-    viewModel.closeCoverPicker()
+    viewModel.openCoverPicker()
     runCurrent()
     assertTrue(viewModel.state.isWorking)
-    assertTrue(viewModel.state.isCoverPickerOpen)
+    assertFalse(viewModel.state.isCoverPickerOpen)
 
     groups.gate?.complete(Unit)
     advanceUntilIdle()
     assertEquals(listOf("alpha"), groups.covers)
-    assertFalse(viewModel.state.isCoverPickerOpen)
   }
 
   @Test
-  fun aCoverSavedOnTheDeviceWhenTheConnectionDropsFinishesOnlineAndClosesThePicker() = runTest {
+  fun aCoverSavedOnTheDeviceWhenTheConnectionDropsFinishesOnline() = runTest {
     val viewModel =
         dropTheConnectionDuring(savesOnDeviceFirst = true) {
           openCoverPicker()
@@ -979,34 +965,7 @@ class GroupManagementViewModelTest {
     advanceUntilIdle()
 
     assertEquals(GroupManagementError.FINISHES_ONLINE, viewModel.state.error)
-    assertFalse(viewModel.state.isCoverPickerOpen)
     assertEquals(coverOf(alpha), viewModel.state.currentCover)
-  }
-
-  @Test
-  fun aCoverNotSavedWhenTheConnectionDropsNeedsAConnectionAndKeepsThePickerOpen() = runTest {
-    val viewModel = dropTheConnectionDuring {
-      openCoverPicker()
-      chooseCover("alpha")
-    }
-    advanceUntilIdle()
-
-    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
-    assertTrue(viewModel.state.isCoverPickerOpen)
-    assertNull(viewModel.state.currentCover)
-  }
-
-  @Test
-  fun closingThePickerKeepsAnotherError() = runTest {
-    val viewModel = viewModel(connectivity = FakeConnectivityRepository(isOnline = false))
-    advanceUntilIdle()
-    viewModel.openCoverPicker()
-    viewModel.chooseCover("alpha")
-    advanceUntilIdle()
-
-    viewModel.closeCoverPicker()
-
-    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
   }
 
   /**

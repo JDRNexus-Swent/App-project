@@ -59,9 +59,9 @@ import kotlinx.coroutines.launch
  * For the Game Master, the images the cover may be chosen from are the group's image files visible
  * to its players, followed with [observeGroupFiles] while the screen is open; the download link of
  * each is read once with [ImageRepository.getDownloadUrl], and read again at the next change of the
- * group's files if it failed. Choosing or removing the cover writes it with
- * [GroupRepository.setCoverImage], under the same rules as the other actions (one at a time, and
- * refused offline).
+ * group's files if it failed. When the files cannot be read, no image is offered. Choosing or
+ * removing the cover closes the picker and writes it with [GroupRepository.setCoverImage], under
+ * the same rules as the other actions (one at a time, and refused offline).
  */
 class GroupManagementViewModel(
     private val groupId: String,
@@ -268,53 +268,41 @@ class GroupManagementViewModel(
   override fun openCoverPicker() {
     val state = _uiState.value
     if (!state.canManage || state.isWorking) return
-    if (state.coverImagesLoad == CoverImagesLoad.FAILED) {
-      _uiState.update { it.copy(coverImagesLoad = CoverImagesLoad.LOADING) }
-      followCoverImages()
-    }
     _uiState.update { it.copy(isCoverPickerOpen = true) }
   }
 
   override fun closeCoverPicker() {
-    if (_uiState.value.isWorking) return
-    _uiState.update {
-      it.copy(
-          isCoverPickerOpen = false,
-          error = it.error.takeIf { error -> error != GroupManagementError.COVER_FAILED },
-      )
-    }
+    _uiState.update { it.copy(isCoverPickerOpen = false) }
   }
 
   override fun chooseCover(fileId: String) {
     val state = _uiState.value
-    if (state.coverImages.none { it.fileId == fileId }) return
-    if (state.currentCover?.fileId == fileId) closeCoverPicker() else saveCover(fileId)
+    if (state.coverImages.orEmpty().none { it.fileId == fileId }) return
+    closeCoverPicker()
+    if (state.currentCover?.fileId != fileId) saveCover(fileId)
   }
 
   override fun removeCover() {
     if (_uiState.value.currentCover == null) return
+    closeCoverPicker()
     saveCover("")
   }
 
   /**
-   * Writes [fileId] as the group's cover ("" for none) and closes the picker once it is saved. The
-   * write is a plain update, so Firestore keeps it on the device when the connection drops: the
-   * group then already shows [fileId].
+   * Writes [fileId] as the group's cover ("" for none). The write is a plain update, so Firestore
+   * keeps it on the device when the connection drops: the group then already shows [fileId].
    */
   private fun saveCover(fileId: String) =
       runAction(
           GroupManagementError.COVER_FAILED,
           savedOnDevice = { currentGroup?.coverImageId == fileId },
       ) {
-        groupRepository.setCoverImage(groupId, fileId).onSuccess {
-          _uiState.update { it.copy(isCoverPickerOpen = false) }
-        }
+        groupRepository.setCoverImage(groupId, fileId)
       }
 
   /**
-   * Follows the group's image files visible to its players, until the collection fails; then
-   * [GroupManagementUiState.coverImagesLoad] is [CoverImagesLoad.FAILED] until [openCoverPicker]
-   * follows them again.
+   * Follows the group's image files visible to its players. If they cannot be read, no image is
+   * offered.
    */
   private fun followCoverImages() {
     coverImagesJob =
@@ -324,9 +312,12 @@ class GroupManagementViewModel(
             .onEach { images ->
               coverFiles = images.sortedBy { it.name.lowercase() }
               coverFiles.forEach(::readCoverUrl)
-              _uiState.update { it.withCovers(CoverImagesLoad.LOADED) }
+              _uiState.update { it.withCovers(loaded = true) }
             }
-            .catch { _uiState.update { it.copy(coverImagesLoad = CoverImagesLoad.FAILED) } }
+            .catch {
+              coverFiles = emptyList()
+              _uiState.update { it.withCovers(loaded = true) }
+            }
             .launchIn(viewModelScope)
   }
 
@@ -347,13 +338,12 @@ class GroupManagementViewModel(
    * This state with the images last read, their links, and the group's current cover among them.
    */
   private fun GroupManagementUiState.withCovers(
-      load: CoverImagesLoad = coverImagesLoad
+      loaded: Boolean = coverImages != null
   ): GroupManagementUiState {
     val images = coverFiles.map { CoverImage(it.id, it.name, coverUrls[it.id]) }
     val coverId = currentGroup?.coverImageId.orEmpty()
     return copy(
-        coverImages = images,
-        coverImagesLoad = load,
+        coverImages = images.takeIf { loaded },
         currentCover = images.firstOrNull { it.fileId == coverId },
     )
   }
@@ -411,10 +401,6 @@ class GroupManagementViewModel(
             // A departure saved on the device has happened: the screen closes.
             hasLeft =
                 it.hasLeft || (failure == GroupManagementError.LEAVE_FAILED && finishesOnline),
-            // So has a cover saved on the device: the picker closes, as after a success.
-            isCoverPickerOpen =
-                it.isCoverPickerOpen &&
-                    !(failure == GroupManagementError.COVER_FAILED && finishesOnline),
         )
       }
     }
