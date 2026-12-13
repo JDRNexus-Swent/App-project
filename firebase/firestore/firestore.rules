@@ -261,13 +261,15 @@ service cloud.firestore {
     // root and with the creator's users document.
     function validNewGroup(groupId) {
       let g = request.resource.data;
-      return g.keys().hasOnly(['id', 'name', 'description', 'gameMasterId', 'participantIds'])
+      return g.keys().hasOnly(
+             ['id', 'name', 'description', 'gameMasterId', 'participantIds', 'coverImageId'])
         && g.keys().hasAll(['name', 'description', 'gameMasterId', 'participantIds'])
         && g.get('id', groupId) == groupId
         && g.name is string
         && g.name.size() > 0
         && g.description is string
         && g.description.size() <= 500
+        && g.get('coverImageId', '') == ''
         && g.gameMasterId == uid()
         && g.participantIds == [uid()]
         && getAfter(docPath(groupId)).data.type == 'GROUP_ROOT'
@@ -284,6 +286,24 @@ service cloud.firestore {
         && request.resource.data.description is string
         && request.resource.data.description.size() <= 500
         && getAfter(docPath(groupId)).data.name == request.resource.data.name;
+    }
+
+    // The GM sets the group's cover (DATA_ARCHITECTURE.md, 1.11): '' removes it, otherwise it is an
+    // IMAGE document shared in the group and not hidden there, so players can see it. Nothing else
+    // changes. The image may later be deleted, hidden or unshared: readers check it again.
+    function isCoverEdit(groupId) {
+      let cover = request.resource.data.coverImageId;
+      return resource.data.gameMasterId == uid()
+        && changedKeys().hasOnly(['coverImageId'])
+        && cover is string
+        && (cover == '' || isVisibleImageOf(groupId, cover));
+    }
+    function isVisibleImageOf(groupId, fileId) {
+      let file = get(docPath(fileId)).data;
+      return exists(docPath(fileId))
+        && file.type == 'IMAGE'
+        && groupId in file.sharedGroupsIds
+        && file.placements[groupId].isHidden == false;
     }
 
     // The GM sets or replaces the invitation code of the group. Nothing else changes.
@@ -381,6 +401,7 @@ service cloud.firestore {
       allow create: if signedIn() && validNewGroup(groupId);
       allow update: if signedIn()
           && (isGroupMetadataEdit(groupId)
+              || isCoverEdit(groupId)
               || isInviteCodeEdit(groupId)
               || isParticipantAdded(groupId)
               || isSelfJoin(groupId)

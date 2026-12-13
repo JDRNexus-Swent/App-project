@@ -650,6 +650,9 @@ class DocumentSearchViewModelTest {
         gameMasterId: String,
     ): Result<String> = Result.success("Not used")
 
+    override suspend fun setCoverImage(groupId: String, fileId: String): Result<Unit> =
+        error("Not used")
+
     override suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit> =
         error("Not used")
 

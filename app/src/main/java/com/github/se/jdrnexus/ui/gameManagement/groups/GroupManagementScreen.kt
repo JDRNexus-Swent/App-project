@@ -62,20 +62,23 @@ import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementFieldCol
 
 /**
  * Shows the members of a campaign group and, for its Game Master, the buttons that remove a player
- * or delete the group, each behind a confirmation dialog, and the one that edits the group's
- * description in a dialog; a player gets a button to leave the group instead, also behind a
- * confirmation. All of them need the server: offline they are disabled, and a "Needs a connection"
- * line explains why. While an action runs, a progress indicator shows it, and back and the tabs do
- * nothing: leaving the screen would cancel the request, or hide its failure.
+ * or delete the group, each behind a confirmation dialog, the one that edits the group's
+ * description in a dialog, and its cover line, which opens the cover picker ([GroupCoverDialog]); a
+ * player gets a button to leave the group instead, also behind a confirmation. All of them need the
+ * server: offline they are disabled, and a "Needs a connection" line explains why. While an action
+ * runs, a progress indicator shows it, and back and the tabs do nothing: leaving the screen would
+ * cancel the request, or hide its failure.
  *
  * @param viewModel Provides the members, runs the removal, the departure and the deletion, holds
- *   and saves the description being edited, and retries a failed load.
+ *   and saves the description being edited, chooses or removes the cover, and retries a failed
+ *   load.
  * @param onBack Called by the top bar's back button when no action is running.
  * @param onGroupDeleted Called once the group no longer exists or the user has left it, to leave
  *   the screen.
  * @param onTabSelected Called with the label of the bottom bar tab the user selects.
- * @param renderDialogsAsWindow Whether the description dialog opens in its own window; tests render
- *   it inline, because a text field in a dialog window never lets Robolectric go idle.
+ * @param renderDialogsAsWindow Whether the description and cover dialogs open in their own window;
+ *   tests render them inline, because a text field in a dialog window never lets Robolectric go
+ *   idle.
  */
 @Composable
 fun GroupManagementScreen(
@@ -161,11 +164,19 @@ fun GroupManagementScreen(
         ) {
           Text(stringResource(R.string.group_management_edit_description))
         }
+        GroupCoverRow(
+            groupId = state.groupId,
+            cover = state.currentCover,
+            enabled = actionsEnabled,
+            onChoose = viewModel::openCoverPicker,
+        )
       }
-      // A failed save is shown in the edit dialog, which stays open. Offline, the hint above
-      // already says the connection is missing.
+      // A failed save is shown in its dialog, which stays open. Offline, the hint above already
+      // says the connection is missing.
       state.error
-          ?.takeIf { it != GroupManagementError.EDIT_FAILED }
+          ?.takeIf {
+            it != GroupManagementError.EDIT_FAILED && it != GroupManagementError.COVER_FAILED
+          }
           ?.takeUnless { it == GroupManagementError.NEEDS_CONNECTION && !isOnline }
           ?.let { error ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -233,6 +244,21 @@ fun GroupManagementScreen(
             onDismiss = viewModel::closeDescriptionEditor,
         )
       }
+  if (state.isCoverPickerOpen && state.canManage) {
+    GroupCoverDialog(
+        images = state.coverImages,
+        load = state.coverImagesLoad,
+        current = state.currentCover,
+        isSaving = state.isWorking,
+        saveFailed = state.error == GroupManagementError.COVER_FAILED,
+        isOnline = isOnline,
+        renderAsWindow = renderDialogsAsWindow,
+        onChoose = viewModel::chooseCover,
+        onRemove = viewModel::removeCover,
+        onRetry = viewModel::openCoverPicker,
+        onDismiss = viewModel::closeCoverPicker,
+    )
+  }
   if (confirmDelete) {
     ConfirmDialog(
         title = stringResource(R.string.group_management_delete_title, state.groupName),
@@ -490,6 +516,7 @@ private fun GroupManagementError.messageId(): Int =
       GroupManagementError.LEAVE_FAILED -> R.string.group_management_leave_failed
       GroupManagementError.TOO_MANY_DOCUMENTS -> R.string.group_management_too_many_documents
       GroupManagementError.EDIT_FAILED -> R.string.group_management_edit_failed
+      GroupManagementError.COVER_FAILED -> R.string.group_cover_failed
       GroupManagementError.NEEDS_CONNECTION -> R.string.connection_lost
       GroupManagementError.FINISHES_ONLINE -> R.string.group_management_finishes_online
     }

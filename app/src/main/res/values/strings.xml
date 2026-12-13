@@ -569,6 +569,15 @@
     <string name="group_description_label">Description</string>
     <string name="group_description_counter">%1$d/%2$d</string>
     <string name="group_management_edit_failed">Couldn\'t save the description. Try again.</string>
+    <string name="group_management_choose_cover">Choose cover</string>
+    <string name="group_cover_title">Group cover</string>
+    <string name="group_cover_explanation">Shown on Home\'s upcoming session card. Choose one of the group\'s images that players can see.</string>
+    <string name="group_cover_none">No cover yet: the default picture is shown.</string>
+    <string name="group_cover_current">Current cover</string>
+    <string name="group_cover_empty">The group\'s files have no image that players can see. Add one there first.</string>
+    <string name="group_cover_load_failed">Couldn\'t load the group\'s images.</string>
+    <string name="group_cover_remove">Remove cover</string>
+    <string name="group_cover_failed">Couldn\'t save the cover. Try again.</string>
 
     <!-- Soundboard screen -->
     <string name="soundboard_title">Soundboard</string>

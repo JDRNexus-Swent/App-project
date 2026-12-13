@@ -20,6 +20,29 @@ data class GroupMember(
     val isGameMaster: Boolean,
 )
 
+/**
+ * An image the Game Master may choose as the group's cover: an image file shared in the group and
+ * visible to its players.
+ *
+ * @property fileId The id of the image file.
+ * @property name The name of the image file.
+ * @property url A download link to its picture, or null while it is being read or when it could not
+ *   be read; the screen then shows a default picture.
+ */
+data class CoverImage(val fileId: String, val name: String, val url: String?)
+
+/** Where the reading of the images offered as covers stands. */
+enum class CoverImagesLoad {
+  /** Not read yet. */
+  LOADING,
+
+  /** Read: [GroupManagementUiState.coverImages] holds them, possibly none. */
+  LOADED,
+
+  /** The group's files could not be read; opening the cover picker reads them again. */
+  FAILED,
+}
+
 /** A failure the group management screen reports; the screen picks the matching text. */
 enum class GroupManagementError {
   /** The group could not be read. */
@@ -43,15 +66,19 @@ enum class GroupManagementError {
   /** Saving the description failed; the group is unchanged. */
   EDIT_FAILED,
 
+  /** Choosing or removing the cover failed; the group is unchanged. */
+  COVER_FAILED,
+
   /**
-   * Removing a player, leaving, deleting the group or saving the description was refused, or
-   * stopped, because the device is offline. The group is unchanged.
+   * Removing a player, leaving, deleting the group, saving the description or the cover was
+   * refused, or stopped, because the device is offline. The group is unchanged.
    */
   NEEDS_CONNECTION,
 
   /**
-   * The connection dropped after removing a player or leaving the group was saved on the device:
-   * Firestore sends the change when the connection comes back, so it is shown as done.
+   * The connection dropped after removing a player, leaving the group or changing the cover was
+   * saved on the device: Firestore sends the change when the connection comes back, so it is shown
+   * as done.
    */
   FINISHES_ONLINE,
 }
@@ -70,6 +97,13 @@ enum class GroupManagementError {
  * @property isGroupDeleted True once the group no longer exists; the screen then leaves.
  * @property hasLeft True once the signed-in player has left the group; the screen then leaves.
  * @property descriptionDraft The description being edited, or null when the edit dialog is closed.
+ * @property groupId The id of the group, which picks its default cover picture.
+ * @property coverImages For the Game Master, the images of the group the cover may be chosen from,
+ *   sorted by name; empty for a player, who cannot choose it.
+ * @property coverImagesLoad Where the reading of [coverImages] stands.
+ * @property currentCover The group's cover, when it is one of [coverImages]; null when the group
+ *   has none, or its image was since deleted, hidden or removed from the group.
+ * @property isCoverPickerOpen True while the Game Master's cover picker is open.
  */
 data class GroupManagementUiState(
     val groupName: String = "",
@@ -82,6 +116,11 @@ data class GroupManagementUiState(
     val isGroupDeleted: Boolean = false,
     val hasLeft: Boolean = false,
     val descriptionDraft: String? = null,
+    val groupId: String = "",
+    val coverImages: List<CoverImage> = emptyList(),
+    val coverImagesLoad: CoverImagesLoad = CoverImagesLoad.LOADING,
+    val currentCover: CoverImage? = null,
+    val isCoverPickerOpen: Boolean = false,
 )
 
 /** What the group management screen needs from its ViewModel. */
@@ -134,4 +173,31 @@ interface GroupManagementInterfaceVM {
    * open with the text and [GroupManagementError.EDIT_FAILED]. Ignored while another action runs.
    */
   fun saveDescription()
+
+  /**
+   * Opens the cover picker, and reads the group's images again when they could not be read
+   * ([CoverImagesLoad.FAILED]). Ignored when the user is not the Game Master or while another
+   * action runs.
+   */
+  fun openCoverPicker()
+
+  /**
+   * Closes the cover picker and clears a failed save ([GroupManagementError.COVER_FAILED]). Ignored
+   * while the cover is being saved.
+   */
+  fun closeCoverPicker()
+
+  /**
+   * Makes the image [fileId], one of [GroupManagementUiState.coverImages], the group's cover. On
+   * success the picker closes; on failure it stays open with [GroupManagementError.COVER_FAILED].
+   * Choosing the current cover only closes the picker. Ignored for any other id, while another
+   * action runs, or when the user is not the Game Master.
+   */
+  fun chooseCover(fileId: String)
+
+  /**
+   * Removes the group's cover, so the default picture shows again. Like [chooseCover], the picker
+   * closes on success. Ignored when there is no [GroupManagementUiState.currentCover].
+   */
+  fun removeCover()
 }

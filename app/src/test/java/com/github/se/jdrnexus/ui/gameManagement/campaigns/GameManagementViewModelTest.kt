@@ -1640,6 +1640,9 @@ class GameManagementViewModelTest {
       }
     }
 
+    override suspend fun setCoverImage(groupId: String, fileId: String): Result<Unit> =
+        error("Not used")
+
     override suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit> =
         error("Not used")
 
@@ -1767,6 +1770,9 @@ class GameManagementViewModelTest {
               groupId: String,
               gameMasterId: String,
           ): Result<String> = error("Not used")
+
+          override suspend fun setCoverImage(groupId: String, fileId: String): Result<Unit> =
+              error("Not used")
 
           override suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit> =
               error("Not used")

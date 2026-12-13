@@ -498,6 +498,108 @@ class GroupManagementScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.group_management_description_cancel).assertIsEnabled()
   }
 
+  // ------------------------------------------------------------------ cover
+
+  private val alphaCover = CoverImage("alpha", "Alpha", null)
+  private val betaCover = CoverImage("beta", "Beta", null)
+
+  @Test
+  fun theGameMasterSeesTheCoverLineWhichOpensThePicker() {
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_cover).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText("No cover yet: the default picture is shown.")
+        .assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_choose_cover).performClick()
+
+    assertEquals(1, viewModel.coverPickerOpenings)
+  }
+
+  @Test
+  fun theCoverLineNamesTheCurrentCover() {
+    viewModel.uiState.value = managed.copy(currentCover = betaCover)
+    setContent()
+
+    composeTestRule.onNodeWithText("Beta").assertIsDisplayed()
+  }
+
+  @Test
+  fun aPlayerHasNoCoverLine() {
+    viewModel.uiState.value = managed.copy(canManage = false, canLeave = true)
+    setContent()
+
+    composeTestRule.onAllNodesWithTag(C.Tag.group_management_cover).assertCountEquals(0)
+  }
+
+  @Test
+  fun offlineTheCoverCannotBeChosen() {
+    val offline = FakeGroupManagementVM(managed, isOnline = false)
+    composeTestRule.setContent {
+      SampleAppTheme(darkTheme = false) {
+        GroupManagementScreen(offline, {}, {}, {}, renderDialogsAsWindow = false)
+      }
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_choose_cover).assertIsNotEnabled()
+  }
+
+  @Test
+  fun theOpenPickerSendsEachChoiceToTheViewModel() {
+    viewModel.uiState.value =
+        managed.copy(
+            isCoverPickerOpen = true,
+            coverImagesLoad = CoverImagesLoad.LOADED,
+            coverImages = listOf(alphaCover, betaCover),
+            currentCover = betaCover,
+        )
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_cover_dialog).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.groupCoverImage("alpha")).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.group_cover_remove).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.group_cover_close).performClick()
+
+    assertEquals(listOf("alpha"), viewModel.chosenCovers)
+    assertEquals(1, viewModel.coverRemovals)
+    assertEquals(1, viewModel.coverPickerClosings)
+  }
+
+  @Test
+  fun aFailedCoverSaveShowsInThePickerOnly() {
+    viewModel.uiState.value =
+        managed.copy(
+            isCoverPickerOpen = true,
+            coverImagesLoad = CoverImagesLoad.LOADED,
+            coverImages = listOf(alphaCover),
+            error = GroupManagementError.COVER_FAILED,
+        )
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_cover_failed).assertIsDisplayed()
+    composeTestRule.onAllNodesWithTag(C.Tag.group_management_error).assertCountEquals(0)
+  }
+
+  @Test
+  fun thePickerRetriesImagesThatFailedToLoad() {
+    viewModel.uiState.value =
+        managed.copy(isCoverPickerOpen = true, coverImagesLoad = CoverImagesLoad.FAILED)
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_cover_retry).performClick()
+
+    assertEquals(1, viewModel.coverPickerOpenings)
+  }
+
+  @Test
+  fun aPlayerNeverSeesThePicker() {
+    viewModel.uiState.value =
+        managed.copy(canManage = false, canLeave = true, isCoverPickerOpen = true)
+    setContent()
+
+    composeTestRule.onAllNodesWithTag(C.Tag.group_cover_dialog).assertCountEquals(0)
+  }
+
   private fun setContent() = composeTestRule.setContent { Screen() }
 
   @Composable
@@ -561,6 +663,27 @@ class GroupManagementScreenTest {
 
     override fun saveDescription() {
       saves++
+    }
+
+    var coverPickerOpenings = 0
+    var coverPickerClosings = 0
+    val chosenCovers = mutableListOf<String>()
+    var coverRemovals = 0
+
+    override fun openCoverPicker() {
+      coverPickerOpenings++
+    }
+
+    override fun closeCoverPicker() {
+      coverPickerClosings++
+    }
+
+    override fun chooseCover(fileId: String) {
+      chosenCovers += fileId
+    }
+
+    override fun removeCover() {
+      coverRemovals++
     }
   }
 }

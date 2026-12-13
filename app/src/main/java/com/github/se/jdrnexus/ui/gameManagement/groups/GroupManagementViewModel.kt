@@ -13,8 +13,13 @@ import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.TooManyDocumentsException
+import com.github.se.jdrnexus.model.image.ImageRepository
 import com.github.se.jdrnexus.model.profile.ProfileRepository
 import com.github.se.jdrnexus.model.profile.UserProfile
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
+import com.github.se.jdrnexus.model.workspace.observeGroupFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,13 +28,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
  * Lets any member of the group [groupId] see its members, and its Game Master remove a player, edit
- * the group's description or delete the group.
+ * the group's description, choose the group's cover or delete the group.
  *
  * The members come from [GroupRepository.getGroupFlow], so the list follows every change while the
  * screen is open. Each member is named and pictured by their profile
@@ -49,6 +55,13 @@ import kotlinx.coroutines.launch
  * Firestore keeps it until it can send it ([GroupManagementError.FINISHES_ONLINE]), or not
  * ([GroupManagementError.NEEDS_CONNECTION]). A deletion saved on the device makes the group stop
  * existing there, which closes the screen at once.
+ *
+ * For the Game Master, the images the cover may be chosen from are the group's image files visible
+ * to its players, followed with [observeGroupFiles] while the screen is open; the download link of
+ * each is read once with [ImageRepository.getDownloadUrl], and read again at the next change of the
+ * group's files if it failed. Choosing or removing the cover writes it with
+ * [GroupRepository.setCoverImage], under the same rules as the other actions (one at a time, and
+ * refused offline).
  */
 class GroupManagementViewModel(
     private val groupId: String,
@@ -56,8 +69,10 @@ class GroupManagementViewModel(
     private val authRepository: AuthRepository,
     private val profileRepository: ProfileRepository,
     private val connectivityRepository: ConnectivityRepository,
+    private val workspaceRepository: WorkspaceRepository,
+    private val imageRepository: ImageRepository,
 ) : ViewModel(), GroupManagementInterfaceVM {
-  private val _uiState = MutableStateFlow(GroupManagementUiState())
+  private val _uiState = MutableStateFlow(GroupManagementUiState(groupId = groupId))
   override val uiState: StateFlow<GroupManagementUiState> = _uiState.asStateFlow()
 
   override val isOnline: StateFlow<Boolean> = connectivityRepository.isOnlineIn(viewModelScope)
@@ -84,6 +99,18 @@ class GroupManagementViewModel(
 
   /** The user id of the signed-in user, as of the last group shown; "" when signed out. */
   private var signedInUid = ""
+
+  /** The collection of the group's images, while the user is its Game Master. */
+  private var coverImagesJob: Job? = null
+
+  /** The group's images visible to its players, sorted by name, as last read. */
+  private var coverFiles: List<JDRFile> = emptyList()
+
+  /** The download links read so far, by image id. */
+  private val coverUrls = mutableMapOf<String, String>()
+
+  /** The ids of the images whose download link is being read. */
+  private val urlReads = mutableSetOf<String>()
 
   init {
     followGroup()
@@ -222,16 +249,113 @@ class GroupManagementViewModel(
     }
     val players = group.participantIds.filter { it != gameMaster }
     signedInUid = user?.uid.orEmpty()
+    val canManage = user?.uid == gameMaster
     _uiState.update {
       it.copy(
-          groupName = group.name,
-          members = listOf(member(gameMaster)) + players.map(::member),
-          // The names arrive with the profiles: waiting avoids showing neutral labels that change.
-          isLoading = !profiles.firstReadDone,
-          canManage = user?.uid == gameMaster,
-          canLeave = signedInUid in players,
+              groupName = group.name,
+              members = listOf(member(gameMaster)) + players.map(::member),
+              // The names arrive with the profiles: waiting avoids showing neutral labels that
+              // change.
+              isLoading = !profiles.firstReadDone,
+              canManage = canManage,
+              canLeave = signedInUid in players,
+          )
+          .withCovers()
+    }
+    if (canManage && coverImagesJob == null) followCoverImages()
+  }
+
+  override fun openCoverPicker() {
+    val state = _uiState.value
+    if (!state.canManage || state.isWorking) return
+    if (state.coverImagesLoad == CoverImagesLoad.FAILED) {
+      _uiState.update { it.copy(coverImagesLoad = CoverImagesLoad.LOADING) }
+      followCoverImages()
+    }
+    _uiState.update { it.copy(isCoverPickerOpen = true) }
+  }
+
+  override fun closeCoverPicker() {
+    if (_uiState.value.isWorking) return
+    _uiState.update {
+      it.copy(
+          isCoverPickerOpen = false,
+          error = it.error.takeIf { error -> error != GroupManagementError.COVER_FAILED },
       )
     }
+  }
+
+  override fun chooseCover(fileId: String) {
+    val state = _uiState.value
+    if (state.coverImages.none { it.fileId == fileId }) return
+    if (state.currentCover?.fileId == fileId) closeCoverPicker() else saveCover(fileId)
+  }
+
+  override fun removeCover() {
+    if (_uiState.value.currentCover == null) return
+    saveCover("")
+  }
+
+  /**
+   * Writes [fileId] as the group's cover ("" for none) and closes the picker once it is saved. The
+   * write is a plain update, so Firestore keeps it on the device when the connection drops: the
+   * group then already shows [fileId].
+   */
+  private fun saveCover(fileId: String) =
+      runAction(
+          GroupManagementError.COVER_FAILED,
+          savedOnDevice = { currentGroup?.coverImageId == fileId },
+      ) {
+        groupRepository.setCoverImage(groupId, fileId).onSuccess {
+          _uiState.update { it.copy(isCoverPickerOpen = false) }
+        }
+      }
+
+  /**
+   * Follows the group's image files visible to its players, until the collection fails; then
+   * [GroupManagementUiState.coverImagesLoad] is [CoverImagesLoad.FAILED] until [openCoverPicker]
+   * follows them again.
+   */
+  private fun followCoverImages() {
+    coverImagesJob =
+        workspaceRepository
+            .observeGroupFiles(groupId)
+            .map { files -> files.map { it.file }.filter { it.type == DocumentType.IMAGE } }
+            .onEach { images ->
+              coverFiles = images.sortedBy { it.name.lowercase() }
+              coverFiles.forEach(::readCoverUrl)
+              _uiState.update { it.withCovers(CoverImagesLoad.LOADED) }
+            }
+            .catch { _uiState.update { it.copy(coverImagesLoad = CoverImagesLoad.FAILED) } }
+            .launchIn(viewModelScope)
+  }
+
+  /**
+   * Reads the download link of [image], unless it is known or being read. A failed read leaves the
+   * image without a link, and is tried again at the next change of the group's files.
+   */
+  private fun readCoverUrl(image: JDRFile) {
+    if (image.id in coverUrls || !urlReads.add(image.id)) return
+    viewModelScope.launch {
+      imageRepository.getDownloadUrl(image).onSuccess { coverUrls[image.id] = it }
+      urlReads -= image.id
+      _uiState.update { it.withCovers() }
+    }
+  }
+
+  /**
+   * This state with the images last read, their links, and the group's current cover among them.
+   */
+  private fun GroupManagementUiState.withCovers(
+      load: CoverImagesLoad = coverImagesLoad
+  ): GroupManagementUiState {
+    val images = coverFiles.map { CoverImage(it.id, it.name, coverUrls[it.id]) }
+    val coverId = currentGroup?.coverImageId.orEmpty()
+    return copy(
+        coverImages = images,
+        coverImagesLoad = load,
+        currentCover = images.firstOrNull { it.fileId == coverId },
+    )
   }
 
   /**
@@ -287,6 +411,10 @@ class GroupManagementViewModel(
             // A departure saved on the device has happened: the screen closes.
             hasLeft =
                 it.hasLeft || (failure == GroupManagementError.LEAVE_FAILED && finishesOnline),
+            // So has a cover saved on the device: the picker closes, as after a success.
+            isCoverPickerOpen =
+                it.isCoverPickerOpen &&
+                    !(failure == GroupManagementError.COVER_FAILED && finishesOnline),
         )
       }
     }
