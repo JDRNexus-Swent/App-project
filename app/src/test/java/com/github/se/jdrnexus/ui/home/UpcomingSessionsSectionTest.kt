@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <codex@openai.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.home
 
 import androidx.compose.foundation.layout.Box
@@ -155,6 +156,20 @@ class UpcomingSessionsSectionTest {
     composeTestRule
         .onAllNodesWithTag(C.Tag.home_upcoming_image, useUnmergedTree = true)
         .assertCountEquals(items.size)
+  }
+
+  @Test
+  fun aCoverIsDrawnOverTheDefaultPictureOnlyWhenTheGroupHasOne() {
+    // The default picture stays under the cover, so it shows while the cover loads or fails.
+    val withCover = session(1).copy(coverUrl = "https://storage.test/cover")
+    show(UpcomingSessionsState.Sessions(listOf(withCover, session(2))))
+
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.home_upcoming_image, useUnmergedTree = true)
+        .assertCountEquals(2)
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.home_upcoming_cover, useUnmergedTree = true)
+        .assertCountEquals(1)
   }
 
   @Test

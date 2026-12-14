@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.home
 
 import com.github.se.jdrnexus.R
@@ -46,6 +47,22 @@ class UpcomingSessionsTest {
 
   private fun sessionsOf(state: GameManagementUiState) =
       (state.toUpcomingSessionsState() as UpcomingSessionsState.Sessions).items
+
+  @Test
+  fun eachCardGetsItsGroupsCoverOrNone() {
+    val result =
+        sessionsOf(
+            state(
+                    listOf(group("a"), group("b")),
+                    listOf(plannedSession("a", at(10)), plannedSession("b", at(11))),
+                )
+                .copy(coverUrls = mapOf("a" to "https://storage.test/a"))
+        )
+
+    assertEquals(listOf("https://storage.test/a", null), result.map { it.coverUrl })
+    // The default picture is kept under the cover.
+    assertEquals(defaultSessionImage("a"), result.first().imageRes)
+  }
 
   @Test
   fun sessionsAreSortedSoonestFirst() {

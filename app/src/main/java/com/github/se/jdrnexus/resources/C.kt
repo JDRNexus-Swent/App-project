@@ -235,8 +235,11 @@ object C {
     /** Tag of the Upcoming sessions card at [index] (0 for the soonest session). */
     fun homeUpcomingCard(index: Int) = "home_upcoming_card_$index"
 
-    /** Picture of an Upcoming sessions card. */
+    /** Default picture of an Upcoming sessions card. */
     const val home_upcoming_image = "home_upcoming_image"
+
+    /** The group's cover on an Upcoming sessions card, drawn over its default picture. */
+    const val home_upcoming_cover = "home_upcoming_cover"
 
     /** Placeholder of Home's Near you section while it loads. */
     const val near_you_loading = "near_you_loading"

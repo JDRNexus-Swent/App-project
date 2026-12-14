@@ -32,11 +32,16 @@ import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.RecentGroupsRepository
 import com.github.se.jdrnexus.model.help.HelpSeenRepository
+import com.github.se.jdrnexus.model.image.ImageLink
+import com.github.se.jdrnexus.model.image.ImageRepository
 import com.github.se.jdrnexus.model.notification.Notification
 import com.github.se.jdrnexus.model.notification.NotificationRepository
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.model.profile.ProfileRepository
+import com.github.se.jdrnexus.model.workspace.FileEdit
+import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
 import com.github.se.jdrnexus.ui.help.HelpViewModel
@@ -428,6 +433,8 @@ class GameManagementScreenTest {
 
               override suspend fun open(userId: String, groupId: String) = Unit
             },
+            NoCoverWorkspaceRepository(),
+            NoCoverImageRepository(),
         )
     // Already seen: the help would otherwise open by itself and cover the screen.
     val helpViewModel =
@@ -619,6 +626,63 @@ class GameManagementScreenTest {
 
           override fun getUserGroups(userId: String): Flow<List<CampaignGroup>> = error("Not used")
         }
+  }
+
+  /** No group of these tests has a cover, so its image file is never followed. */
+  private class NoCoverWorkspaceRepository : WorkspaceRepository {
+    override fun getNewUid(): String = error("Not used")
+
+    override suspend fun createFile(file: JDRFile, waitForServer: Boolean): Result<Unit> =
+        error("Not used")
+
+    override suspend fun updateFile(edit: FileEdit, waitForServer: Boolean): Result<Unit> =
+        error("Not used")
+
+    override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> = error("Not used")
+
+    override suspend fun getFile(fileId: String): Result<JDRFile?> = error("Not used")
+
+    override suspend fun removeItemFromGroup(itemId: String, groupId: String): Result<Unit> =
+        error("Not used")
+
+    override suspend fun addItemToGroup(
+        itemId: String,
+        groupId: String,
+        folderId: String,
+        isHidden: Boolean,
+        includeContent: Boolean,
+    ): Result<Unit> = error("Not used")
+
+    override suspend fun setItemHidden(
+        itemId: String,
+        groupId: String,
+        isHidden: Boolean,
+    ): Result<Unit> = error("Not used")
+
+    override suspend fun hasPendingWrites(): Boolean = error("Not used")
+
+    override fun getFileFlow(fileId: String): Flow<JDRFile?> = error("Not used")
+
+    override fun getPersonalFolderFiles(folderId: String, ownerId: String): Flow<List<JDRFile>> =
+        error("Not used")
+
+    override fun getGroupFolderFiles(folderId: String, groupId: String): Flow<List<JDRFile>> =
+        error("Not used")
+  }
+
+  /** No group of these tests has a cover, so no cover link is ever read. */
+  private class NoCoverImageRepository : ImageRepository {
+    override suspend fun uploadImage(
+        file: JDRFile,
+        image: Uri,
+        onProgress: (Float) -> Unit,
+    ): Result<JDRFile> = error("Not used")
+
+    override suspend fun getDownloadUrl(file: JDRFile): Result<String> = error("Not used")
+
+    override suspend fun getImage(fileId: String): Result<ImageLink> = error("Not used")
+
+    override suspend fun deleteItemAndPictures(fileId: String): Result<Unit> = error("Not used")
   }
 }
 

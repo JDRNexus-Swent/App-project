@@ -17,11 +17,12 @@ import kotlinx.coroutines.flow.map
 
 /**
  * Serves the files placed in groups from memory, live: changing [files] re-emits every folder
- * listing, as Firestore does when a file is shared or moved during a session. While [files] is
- * null, no listing has arrived yet. Only the group folder reads and [updateFile] are supported;
- * [hasPendingWrites] returns false and every other call fails the test.
+ * listing and every followed file, as Firestore does when a file is shared or moved during a
+ * session. While [files] is null, no listing has arrived yet. Only the group folder reads,
+ * [getFileFlow] and [updateFile] are supported; [hasPendingWrites] returns false and every other
+ * call fails the test.
  *
- * @property failure When set, every group folder read fails with it.
+ * @property failure When set, every group folder read and every followed file fails with it.
  * @param updateResult What [updateFile] returns.
  * @param updateGate When set, [updateFile] waits for it before returning.
  */
@@ -79,7 +80,13 @@ class GroupFilesWorkspaceRepository(
 
   override suspend fun hasPendingWrites(): Boolean = false
 
-  override fun getFileFlow(fileId: String): Flow<JDRFile?> = error("Not used")
+  /** Like Firestore: the file [fileId] as [files] holds it, or null once it is gone. */
+  override fun getFileFlow(fileId: String): Flow<JDRFile?> {
+    failure?.let {
+      return flow { throw it }
+    }
+    return files.filterNotNull().map { all -> all.firstOrNull { it.id == fileId } }
+  }
 
   override fun getPersonalFolderFiles(folderId: String, ownerId: String): Flow<List<JDRFile>> =
       error("Not used")
