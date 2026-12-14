@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.fieldsWithoutSentenceCapitals
@@ -436,6 +437,14 @@ class PlanSessionScreenTest {
 
     override fun onShowOnMapChange(show: Boolean) {
       calls += "showOnMap($show)"
+    }
+
+    override fun openLocationPicker(canUseDeviceLocation: Boolean) {
+      calls += "openLocationPicker($canUseDeviceLocation)"
+    }
+
+    override fun onLocationPicked(location: MapLocation) {
+      calls += "picked(${location.latitude}, ${location.longitude})"
     }
 
     override fun openDialog(dialog: PlanSessionDialog) {

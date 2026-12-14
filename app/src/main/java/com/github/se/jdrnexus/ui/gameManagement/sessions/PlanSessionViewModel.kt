@@ -7,6 +7,7 @@ import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.OfflineException
 import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.connectivity.isOnlineIn
+import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapLocationRepository
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionError
@@ -65,6 +66,10 @@ class PlanSessionViewModel(
   }
 
   override fun onShowOnMapChange(show: Boolean) = edit { copy(showOnMap = show) }
+
+  override fun openLocationPicker(canUseDeviceLocation: Boolean) {}
+
+  override fun onLocationPicked(location: MapLocation) {}
 
   override fun openDialog(dialog: PlanSessionDialog) {
     _uiState.update { it.copy(openDialog = dialog) }

@@ -406,6 +406,7 @@ private fun PlanSessionDialogs(state: PlanSessionUiState, viewModel: PlanSession
         TimePicker(state = pickerState)
       }
     }
+    PlanSessionDialog.LOCATION -> Unit
     PlanSessionDialog.CANCEL_CONFIRMATION ->
         AlertDialog(
             onDismissRequest = viewModel::closeDialog,
