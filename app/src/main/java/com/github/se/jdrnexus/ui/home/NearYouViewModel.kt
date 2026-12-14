@@ -3,18 +3,13 @@
 package com.github.se.jdrnexus.ui.home
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.OfflineException
 import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.map.MapGame
 import com.github.se.jdrnexus.model.map.MapLocationRepository
 import com.github.se.jdrnexus.model.map.MapRepository
-import com.github.se.jdrnexus.model.map.MapRepositoryProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -169,18 +164,5 @@ class NearYouViewModel(
 
     /** Most adventures Near you shows. */
     const val MAX_ADVENTURES = 3
-
-    /** Builds a [NearYouViewModel] on the app's map repositories and [connectivityRepository]. */
-    fun factory(connectivityRepository: ConnectivityRepository): ViewModelProvider.Factory =
-        viewModelFactory {
-          initializer {
-            val application = checkNotNull(this[APPLICATION_KEY])
-            NearYouViewModel(
-                MapRepositoryProvider.mapRepository,
-                MapRepositoryProvider.locationRepository(application),
-                connectivityRepository,
-            )
-          }
-        }
   }
 }

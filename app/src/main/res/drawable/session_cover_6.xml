@@ -1,9 +1,10 @@
 <!-- Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com> -->
+<!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
 <!-- Original artwork made for JDRNexus with AI assistance. Fixed colours: the same in light and dark themes. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="320dp"
-    android:height="180dp"
+    android:width="160dp"
+    android:height="90dp"
     android:viewportWidth="320"
     android:viewportHeight="180">
     <path android:pathData="M0,0h320v180h-320z">

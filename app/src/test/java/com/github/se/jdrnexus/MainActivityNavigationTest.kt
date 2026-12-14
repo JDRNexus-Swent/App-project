@@ -62,7 +62,6 @@ import com.github.se.jdrnexus.model.map.MapGame
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapRepository
 import com.github.se.jdrnexus.model.map.MapRepositoryProvider
-import com.github.se.jdrnexus.model.profile.ProfileRepositoryProvider
 import com.github.se.jdrnexus.model.profile.UserProfile
 import com.github.se.jdrnexus.model.sheet.CharacterFile
 import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
@@ -101,6 +100,7 @@ import com.github.se.jdrnexus.ui.soundboard.SoundboardEditViewModel
 import com.github.se.jdrnexus.ui.soundboard.SoundboardUiState
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModel
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModelInterface
+import com.github.se.jdrnexus.utils.FakeAuthRepository
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeDiceRepository
 import com.github.se.jdrnexus.utils.FakeImageRepository
@@ -115,6 +115,7 @@ import com.github.se.jdrnexus.utils.LOADED_PROFILE_STATE
 import com.github.se.jdrnexus.utils.NavigationGameSessionRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
+import com.github.se.jdrnexus.utils.PendingWritesWorkspaceRepository
 import com.github.se.jdrnexus.utils.RecordingProfileViewModel
 import com.github.se.jdrnexus.utils.TestScreenLifecycleOwner
 import com.github.se.jdrnexus.utils.bounds
@@ -290,7 +291,7 @@ class MainActivityNavigationTest {
     // A session restored at launch and ended before the app composes, as when a test signs out in
     // @Before after the activity started: the app must still leave Home.
     val repository = FakeAuthRepository(initialUser = FakeAuthRepository.TEST_USER)
-    val viewModel = AuthViewModel(repository)
+    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
     composeTestRule.runOnIdle { repository.endSession() }
 
     showApp(repository, groupRepository = groupRepository(), authViewModel = viewModel)
@@ -547,28 +548,71 @@ class MainActivityNavigationTest {
 
   @Test
   fun eachProfileVisitLoadsTheProfileWithAFreshViewModel() {
-    // No injected ViewModel: JDRNexusApp creates the real one for the Profile entry.
-    showApp(profileViewModel = null)
-    signIn()
-    // Read only after showApp: the provider's default repository needs the FirebaseApp it starts.
-    val defaultProfileRepository = ProfileRepositoryProvider.repository
     val profileRepository = FakeProfileRepository()
-    ProfileRepositoryProvider.repository = profileRepository
-    try {
-      repeat(2) {
-        composeTestRule.onNodeWithTag(C.Tag.open_profile).performClick()
-        waitForTag(C.Tag.profile_username)
-        composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
-        waitForTag(C.Tag.home_title)
-        composeTestRule.waitForIdle()
-      }
+    // No injected ViewModel: JDRNexusApp creates the real one for the Profile entry.
+    showApp(profileViewModel = null, profileRepository = profileRepository)
+    signIn()
 
-      // ProfileViewModel.loadProfile keeps an already loaded profile of the same user, so only a
-      // new ViewModel on the second visit fetches it again.
-      assertEquals(2, profileRepository.profileRequests.size)
-    } finally {
-      ProfileRepositoryProvider.repository = defaultProfileRepository
+    repeat(2) {
+      composeTestRule.onNodeWithTag(C.Tag.open_profile).performClick()
+      waitForTag(C.Tag.profile_username)
+      composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+      waitForTag(C.Tag.home_title)
+      composeTestRule.waitForIdle()
     }
+
+    // ProfileViewModel.loadProfile keeps an already loaded profile of the same user, so only a
+    // new ViewModel on the second visit fetches it again. Stats, not profiles, are counted: Home's
+    // profile picture also reads the profile each time Home shows, but only the Profile screen
+    // reads the stats.
+    assertEquals(
+        listOf(FakeAuthRepository.TEST_USER.uid, FakeAuthRepository.TEST_USER.uid),
+        profileRepository.statsRequests,
+    )
+  }
+
+  @Test
+  fun signOutWarnsAboutTheUnsyncedChangesOfTheWorkspaceRepositoryTheAppWasGiven() {
+    val repository = FakeAuthRepository()
+    // No injected ViewModel: JDRNexusApp creates the real AuthViewModel from its repositories.
+    showApp(
+        repository,
+        groupRepository = groupRepository(),
+        workspaceRepository = PendingWritesWorkspaceRepository(pendingWrites = true),
+        authViewModel = null,
+    )
+    signIn()
+
+    composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
+
+    waitForTag(C.Tag.sign_out_unsynced_dialog)
+    assertEquals(FakeAuthRepository.TEST_USER, repository.currentUser)
+  }
+
+  @Test
+  fun personalSearchFindsTheFilesOfTheWorkspaceRepositoryTheAppWasGiven() {
+    val atlas =
+        JDRFile(
+            id = "atlas-1",
+            name = "Dragon Atlas",
+            ownerId = FakeAuthRepository.TEST_USER.uid,
+            type = DocumentType.TEXT,
+        )
+    // No injected search ViewModel: JDRNexusApp creates the real one from its repositories.
+    showApp(
+        groupRepository = groupRepository(),
+        workspaceRepository = NavigationWorkspaceRepository(listOf(atlas)),
+        imageRepository = FakeImageRepository(),
+    )
+    signIn()
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
+    waitForTag(C.Tag.search_open)
+    composeTestRule.onNodeWithTag(C.Tag.search_open).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.search_query).performTextInput("Atlas")
+
+    waitForTag(C.Tag.searchResult(atlas.id))
+    composeTestRule.onNodeWithTag(C.Tag.searchResult(atlas.id)).assertTextContains("Dragon Atlas")
   }
 
   @Test
@@ -693,7 +737,7 @@ class MainActivityNavigationTest {
   fun signOutExceptionKeepsAppAliveAndHomeUsable() {
     val repository = FakeAuthRepository()
     repository.signOutFailure = IllegalStateException("Sign-out failed")
-    val viewModel = AuthViewModel(repository)
+    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
     composeTestRule.setContent {
       // This test opens the dice screen, and Robolectric cannot render the 3D die: draw the flat
       // one instead.
@@ -1082,6 +1126,7 @@ class MainActivityNavigationTest {
             DocumentSearchViewModel(
                 repository = workspaceRepository,
                 authRepository = authRepository,
+                groupRepository = FakeUserGroupsRepository(),
             ),
     )
     signIn()
@@ -1417,7 +1462,7 @@ class MainActivityNavigationTest {
     val groupRepository = groupRepository("user-1")
     val authRepository = FakeAuthRepository()
     val restorationTester = StateRestorationTester(composeTestRule)
-    val authViewModel = AuthViewModel(authRepository)
+    val authViewModel = AuthViewModel(authRepository, PendingWritesWorkspaceRepository())
     val workspaceRepository = NavigationWorkspaceRepository()
 
     restorationTester.setContent {
@@ -1508,7 +1553,7 @@ class MainActivityNavigationTest {
         JDRFile(id = "campaign", name = "Campaign", ownerId = "user-1", type = DocumentType.FOLDER)
     val repository = FakeAuthRepository(FakeAuthRepository.TEST_USER)
     val workspaceRepository = FakeWorkspaceRepository(listOf(folder))
-    val authViewModel = AuthViewModel(repository)
+    val authViewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
     val gameManagementViewModel =
         GameManagementViewModel(
             FakeGroupRepository(),
@@ -1527,7 +1572,8 @@ class MainActivityNavigationTest {
             FakeUserGroupsRepository(),
             FakeImageRepository(),
         )
-    val editFileViewModel = EditFileViewModel(workspaceRepository)
+    val editFileViewModel =
+        EditFileViewModel(workspaceRepository, FakeUserGroupsRepository(), FakeAuthRepository())
     val searchViewModel = FakeSearchViewModel(folder)
     // The search is the first screen: there is no Personal Space under it to open the folder in.
     composeTestRule.setContent {
@@ -1558,7 +1604,7 @@ class MainActivityNavigationTest {
   @Test
   fun homeWithoutGroupsOpensCampaignsFromTheNoGroupButton() {
     val repository = FakeAuthRepository(initialUser = FakeAuthRepository.TEST_USER)
-    val authViewModel = AuthViewModel(repository)
+    val authViewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
     composeTestRule.setContent {
       JDRNexusApp(
           authViewModel = authViewModel,
@@ -1620,7 +1666,7 @@ class MainActivityNavigationTest {
     val authRepository = FakeAuthRepository()
     val workspaceRepository = FakeWorkspaceRepository(emptyList())
     val groupRepository = FakeGroupRepository()
-    val authViewModel = AuthViewModel(authRepository)
+    val authViewModel = AuthViewModel(authRepository, PendingWritesWorkspaceRepository())
     val personalSpaceViewModel =
         PersonalSpaceViewModel(
             workspaceRepository,
@@ -1629,11 +1675,13 @@ class MainActivityNavigationTest {
             FakeUserGroupsRepository(),
             FakeImageRepository(),
         )
-    val editFileViewModel = EditFileViewModel(workspaceRepository)
+    val editFileViewModel =
+        EditFileViewModel(workspaceRepository, FakeUserGroupsRepository(), FakeAuthRepository())
     val searchViewModel =
         DocumentSearchViewModel(
             repository = workspaceRepository,
             authRepository = authRepository,
+            groupRepository = FakeUserGroupsRepository(),
         )
 
     // Rotation recreates the UI but retains its ViewModels; this emulates that save/restore cycle.
@@ -2510,12 +2558,12 @@ class MainActivityNavigationTest {
   private fun showApp(
       repository: AuthRepository = FakeAuthRepository(),
       groupRepository: GroupRepository? = null,
-      workspaceRepository: NavigationWorkspaceRepository = NavigationWorkspaceRepository(),
+      workspaceRepository: WorkspaceRepository = NavigationWorkspaceRepository(),
       gameSessionRepository: NavigationGameSessionRepository? = null,
       diceRepository: FakeDiceRepository = FakeDiceRepository(),
       connectivityRepository: FakeConnectivityRepository = FakeConnectivityRepository(),
       profileViewModel: RecordingProfileViewModel? = RecordingProfileViewModel(),
-      authViewModel: AuthViewModel = AuthViewModel(repository),
+      authViewModel: AuthViewModel? = AuthViewModel(repository, PendingWritesWorkspaceRepository()),
       soundboardViewModelFactory: ViewModelProvider.Factory? = soundboardFactory,
       personalSpaceViewModel: PersonalSpaceViewModel? = null,
       personalSearchViewModel: DocumentSearchInterfaceVM? = null,
@@ -2536,7 +2584,8 @@ class MainActivityNavigationTest {
     val editFileViewModel =
         EditFileViewModel(
             workspaceRepository = workspaceRepository,
-            groupRepository = groupRepository,
+            // Without a group repository the editor never treats a group file as editable.
+            groupRepository = groupRepository ?: FakeUserGroupsRepository(),
             authRepository = repository,
         )
     composeTestRule.setContent {
@@ -2722,7 +2771,7 @@ class MainActivityNavigationTest {
     val workspaceRepository =
         FakeWorkspaceRepository(listOfNotNull(personalFolder, loreFile) + extraFiles)
     val groupRepository = FakeGroupRepository()
-    val authViewModel = AuthViewModel(repository)
+    val authViewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
     val personalSpaceViewModel =
         PersonalSpaceViewModel(
             workspaceRepository,
@@ -2741,7 +2790,8 @@ class MainActivityNavigationTest {
             FakeProfileRepository(),
             FakeRecentGroupsRepository(),
         )
-    val editFileViewModel = EditFileViewModel(workspaceRepository)
+    val editFileViewModel =
+        EditFileViewModel(workspaceRepository, FakeUserGroupsRepository(), FakeAuthRepository())
     authenticatedImageRepository =
         FakeImageRepository(workspaceRepository = workspaceRepository, linkFor = imageLinkFor)
     val content: @Composable () -> Unit = {

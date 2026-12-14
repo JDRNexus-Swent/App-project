@@ -3,11 +3,7 @@
 package com.github.se.jdrnexus.ui.map
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.OfflineException
@@ -22,7 +18,6 @@ import com.github.se.jdrnexus.model.map.MapGame
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapLocationRepository
 import com.github.se.jdrnexus.model.map.MapRepository
-import com.github.se.jdrnexus.model.map.MapRepositoryProvider
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import java.time.LocalDateTime
@@ -49,9 +44,8 @@ import kotlinx.coroutines.launch
 /**
  * Coordinates map data requests and exposes map screen state: the public listings around a point,
  * from [mapRepository], and the next session of each of the signed-in user's groups, which is shown
- * whatever its distance and the filters. Sessions whose start has passed by [now] are hidden. The
- * screen obtains it with `viewModel<MapViewModel>(factory = MapViewModel.factory(...))`; tests pass
- * fake repositories.
+ * whatever its distance and the filters. Sessions whose start has passed by [now] are hidden.
+ * `MainActivity` builds it with the app's repositories; tests pass fake repositories.
  */
 class MapViewModel(
     private val mapRepository: MapRepository,
@@ -494,30 +488,6 @@ class MapViewModel(
   private fun MapCoordinates.toModel() = MapLocation(latitude, longitude, label)
 
   internal companion object {
-    /**
-     * Builds a [MapViewModel] on the app's map repositories, with the user's groups from
-     * [groupRepository], the signed-in user from [authRepository], the groups' sessions from
-     * [plannedSessionRepository] and the connection from [connectivityRepository].
-     */
-    fun factory(
-        groupRepository: GroupRepository,
-        authRepository: AuthRepository,
-        plannedSessionRepository: PlannedSessionRepository,
-        connectivityRepository: ConnectivityRepository,
-    ): ViewModelProvider.Factory = viewModelFactory {
-      initializer {
-        val application = checkNotNull(this[APPLICATION_KEY])
-        MapViewModel(
-            MapRepositoryProvider.mapRepository,
-            MapRepositoryProvider.locationRepository(application),
-            plannedSessionRepository,
-            groupRepository,
-            authRepository,
-            connectivityRepository,
-        )
-      }
-    }
-
     const val CITY_ZOOM = 12f
     const val USER_LOCATION_ZOOM = 15f
     const val GAME_ZOOM = 16f

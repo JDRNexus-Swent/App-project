@@ -13,6 +13,7 @@ import com.github.se.jdrnexus.model.workspace.FileEdit
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
+import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,9 +51,8 @@ class DocumentSearchViewModelTest {
             personalFiles = listOf(personalFolder, personalFile, nestedCharacter),
         )
     val viewModel =
-        DocumentSearchViewModel(
+        searchViewModel(
             repository = repository,
-            authRepository = FakeAuthRepository(),
         )
 
     viewModel.retry()
@@ -97,13 +97,12 @@ class DocumentSearchViewModelTest {
             personalParentId = nestedFolder.id,
         )
     val viewModel =
-        DocumentSearchViewModel(
+        searchViewModel(
             repository =
                 FakeWorkspaceRepository(
                     // Children come before their folders: the read order must not matter.
                     personalFiles = listOf(character, nestedFolder, lore, rootFolder),
                 ),
-            authRepository = FakeAuthRepository(),
         )
 
     viewModel.onQueryChanged("dragon")
@@ -130,9 +129,8 @@ class DocumentSearchViewModelTest {
     val inFolder = JDRFile("inside", "Dragon Egg", personalParentId = folder.id)
     val orphan = JDRFile("orphan", "Dragon Bone", personalParentId = "deleted-folder")
     val viewModel =
-        DocumentSearchViewModel(
+        searchViewModel(
             repository = FakeWorkspaceRepository(personalFiles = listOf(folder, inFolder, orphan)),
-            authRepository = FakeAuthRepository(),
         )
 
     viewModel.onQueryChanged("dragon")
@@ -150,7 +148,9 @@ class DocumentSearchViewModelTest {
     val deepFile = JDRFile("deep", "Dragon deep", personalParentId = subfolder.id)
     val repository = FakeWorkspaceRepository(personalFiles = listOf(folder, subfolder, deepFile))
     val viewModel =
-        DocumentSearchViewModel(repository = repository, authRepository = FakeAuthRepository())
+        searchViewModel(
+            repository = repository,
+        )
 
     viewModel.onQueryChanged("dragon")
     idleMainLooperForSearch()
@@ -166,9 +166,8 @@ class DocumentSearchViewModelTest {
     val image = JDRFile("image", "Dragon portrait", type = DocumentType.IMAGE)
     val folder = JDRFile("folder", "Dragon Maps", type = DocumentType.FOLDER)
     val viewModel =
-        DocumentSearchViewModel(
+        searchViewModel(
             repository = FakeWorkspaceRepository(personalFiles = listOf(groupRoot, image, folder)),
-            authRepository = FakeAuthRepository(),
         )
 
     viewModel.onQueryChanged("dragon")
@@ -214,7 +213,7 @@ class DocumentSearchViewModelTest {
     val hiddenFolder =
         groupFile("Map secrets", groupId, "gm", groupId, DocumentType.FOLDER, hidden = true)
     val viewModel =
-        DocumentSearchViewModel(
+        searchViewModel(
             scope = DocumentSearchScope.Group(groupId),
             repository =
                 FakeWorkspaceRepository(
@@ -255,9 +254,8 @@ class DocumentSearchViewModelTest {
             JDRFile("word-prefix-b", "Forgotten Lore"),
         )
     val viewModel =
-        DocumentSearchViewModel(
+        searchViewModel(
             repository = FakeWorkspaceRepository(personalFiles = matchingFiles),
-            authRepository = FakeAuthRepository(),
         )
 
     viewModel.onQueryChanged("lore")
@@ -273,7 +271,9 @@ class DocumentSearchViewModelTest {
   fun retryRepeatsTheCurrentSearchAndBlankQueryDoesNotSearch() {
     val repository = FakeWorkspaceRepository(personalFiles = listOf(personalFile))
     val viewModel =
-        DocumentSearchViewModel(repository = repository, authRepository = FakeAuthRepository())
+        searchViewModel(
+            repository = repository,
+        )
 
     viewModel.onQueryChanged("Dragon")
     idleMainLooperForSearch()
@@ -286,9 +286,9 @@ class DocumentSearchViewModelTest {
   }
 
   @Test
-  fun reportsNotSignedInAndMissingGroupRepositoryErrors() {
+  fun reportsNotSignedInError() {
     val signedOutViewModel =
-        DocumentSearchViewModel(
+        searchViewModel(
             repository = FakeWorkspaceRepository(),
             authRepository = FakeAuthRepository(null),
         )
@@ -298,29 +298,15 @@ class DocumentSearchViewModelTest {
         DocumentSearchStatus.Error(SearchError.NOT_SIGNED_IN),
         signedOutViewModel.uiState.value.status,
     )
-
-    val missingGroupRepositoryViewModel =
-        DocumentSearchViewModel(
-            scope = DocumentSearchScope.Group("group"),
-            repository = FakeWorkspaceRepository(),
-            authRepository = FakeAuthRepository(),
-        )
-    missingGroupRepositoryViewModel.onQueryChanged("Dragon")
-    idleMainLooperForSearch()
-    assertEquals(
-        DocumentSearchStatus.Error(SearchError.SEARCH_FAILED),
-        missingGroupRepositoryViewModel.uiState.value.status,
-    )
   }
 
   @Test
   fun rejectsBlankGroupId() {
     val error =
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
-          DocumentSearchViewModel(
+          searchViewModel(
               scope = DocumentSearchScope.Group(" "),
               repository = FakeWorkspaceRepository(),
-              authRepository = FakeAuthRepository(),
           )
         }
 
@@ -331,7 +317,9 @@ class DocumentSearchViewModelTest {
   fun clearingQueryCancelsThePendingSearch() {
     val repository = FakeWorkspaceRepository(personalFiles = listOf(personalFile))
     val viewModel =
-        DocumentSearchViewModel(repository = repository, authRepository = FakeAuthRepository())
+        searchViewModel(
+            repository = repository,
+        )
 
     viewModel.onQueryChanged("Dragon")
     viewModel.clearQuery()
@@ -344,9 +332,8 @@ class DocumentSearchViewModelTest {
   @Test
   fun reportsNoResultsAndSearchFailure() {
     val viewModel =
-        DocumentSearchViewModel(
+        searchViewModel(
             repository = FakeWorkspaceRepository(personalFiles = listOf(personalFile)),
-            authRepository = FakeAuthRepository(),
         )
 
     viewModel.onQueryChanged("missing")
@@ -354,10 +341,9 @@ class DocumentSearchViewModelTest {
     assertEquals(DocumentSearchStatus.NoResults, viewModel.uiState.value.status)
 
     val failingViewModel =
-        DocumentSearchViewModel(
+        searchViewModel(
             repository =
                 FakeWorkspaceRepository(personalFailure = IllegalStateException("offline")),
-            authRepository = FakeAuthRepository(),
         )
     failingViewModel.onQueryChanged("Dragon")
     idleMainLooperForSearch()
@@ -383,7 +369,7 @@ class DocumentSearchViewModelTest {
             groupFiles = listOf(hiddenFolder, otherHiddenFile, visibleFile, ownHiddenFile)
         )
     val viewModel =
-        DocumentSearchViewModel(
+        searchViewModel(
             scope = DocumentSearchScope.Group(groupId),
             repository = repository,
             authRepository = FakeAuthRepository(AuthUser("player", null, null)),
@@ -411,10 +397,9 @@ class DocumentSearchViewModelTest {
   @Test
   fun groupSearchDeniesNonMembers() {
     val viewModel =
-        DocumentSearchViewModel(
+        searchViewModel(
             scope = DocumentSearchScope.Group("group"),
             repository = FakeWorkspaceRepository(),
-            authRepository = FakeAuthRepository(),
             groupRepository = FakeGroupRepository(CampaignGroup(id = "group")),
         )
 
@@ -442,7 +427,7 @@ class DocumentSearchViewModelTest {
     val mismatchedPlacement =
         groupFile("Needle mismatch", groupId, "player", "other-folder", DocumentType.TEXT)
     val viewModel =
-        DocumentSearchViewModel(
+        searchViewModel(
             scope = DocumentSearchScope.Group(groupId),
             repository =
                 FakeWorkspaceRepository(
@@ -466,7 +451,7 @@ class DocumentSearchViewModelTest {
         groupFile("Needle folder", groupId, "player", groupId, DocumentType.FOLDER, hidden = true)
     val inside = groupFile("Needle inside", groupId, "player", hiddenFolder.id, DocumentType.TEXT)
     val viewModel =
-        DocumentSearchViewModel(
+        searchViewModel(
             scope = DocumentSearchScope.Group(groupId),
             repository = FakeWorkspaceRepository(groupFiles = listOf(hiddenFolder, inside)),
             authRepository = FakeAuthRepository(AuthUser("gm", null, null)),
@@ -507,7 +492,7 @@ class DocumentSearchViewModelTest {
                 )
         )
     val viewModel =
-        DocumentSearchViewModel(
+        searchViewModel(
             scope = DocumentSearchScope.Group(groupId),
             repository = repository,
             authRepository = FakeAuthRepository(AuthUser("player", null, null)),
@@ -538,7 +523,7 @@ class DocumentSearchViewModelTest {
     val deepFile = groupFile("Needle deep", groupId, "gm", subfolder.id, DocumentType.TEXT)
     val repository = FakeWorkspaceRepository(groupFiles = listOf(folder, subfolder, deepFile))
     val viewModel =
-        DocumentSearchViewModel(
+        searchViewModel(
             scope = DocumentSearchScope.Group(groupId),
             repository = repository,
             authRepository = FakeAuthRepository(AuthUser("gm", null, null)),
@@ -696,4 +681,15 @@ class DocumentSearchViewModelTest {
 
     override suspend fun signOut(): AuthResult<Unit> = error("Not used")
   }
+
+  /**
+   * A [DocumentSearchViewModel]; the signed-in user and the groups are fakes unless a test passes
+   * them.
+   */
+  private fun searchViewModel(
+      scope: DocumentSearchScope = DocumentSearchScope.Personal,
+      repository: WorkspaceRepository,
+      authRepository: AuthRepository = FakeAuthRepository(),
+      groupRepository: GroupRepository = FakeUserGroupsRepository(),
+  ) = DocumentSearchViewModel(scope, repository, authRepository, groupRepository)
 }

@@ -5,7 +5,6 @@
 package com.github.se.jdrnexus.ui.game.gm
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.OfflineException
@@ -52,31 +51,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-
-/** Factory for creating a GM session ViewModel with repository interfaces. */
-class GameViewModelGMViewModelFactory(
-    private val sessionRepository: GameSessionRepository,
-    private val workspaceRepository: WorkspaceRepository,
-    private val groupRepository: GroupRepository,
-    private val groupId: String,
-    private val connectivityRepository: ConnectivityRepository,
-) : ViewModelProvider.Factory {
-
-  @Suppress("UNCHECKED_CAST")
-  override fun <T : ViewModel> create(modelClass: Class<T>): T {
-    if (modelClass.isAssignableFrom(GameViewModelGMViewModel::class.java)) {
-      return GameViewModelGMViewModel(
-          sessionRepository,
-          workspaceRepository,
-          groupRepository,
-          groupId,
-          connectivityRepository,
-      )
-          as T
-    }
-    throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
-  }
-}
 
 /**
  * Coordinates the GM screen with repository-backed campaign state.

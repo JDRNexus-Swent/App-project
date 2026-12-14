@@ -12,6 +12,10 @@
     <string name="sign_out_unsynced_message">Changes made offline will be lost: they have not reached the server yet.</string>
     <string name="sign_out_unsynced_cancel">Cancel</string>
     <string name="sign_out_unsynced_confirm">Sign out anyway</string>
+    <!-- Dialog asking to discard unsaved changes, shared by the editors; each gives its own body. -->
+    <string name="discard_changes_title">Discard changes?</string>
+    <string name="discard_changes_confirm">Discard</string>
+    <string name="discard_changes_cancel">Keep editing</string>
     <string name="edit_lore_title">LORE NOTE</string>
     <string name="edit_lore_loading">Loading lore…</string>
     <string name="edit_lore_empty">No lore is loaded.</string>
@@ -67,6 +71,7 @@
     <string name="edit_character_description_label">Description</string>
     <string name="edit_character_add_action">Confirm new action</string>
     <string name="edit_character_action_label">Action</string>
+    <string name="edit_file_discard_body">Your unsaved changes to this sheet will be lost.</string>
     <!-- Game management screen -->
     <string name="play_action">Play</string>
     <string name="enter_workspace_action">Enter workspace</string>
@@ -230,7 +235,6 @@
         <item quantity="one">%1$d item · Shared group workspace</item>
         <item quantity="other">%1$d items · Shared group workspace</item>
     </plurals>
-    <string name="workspace_load_error">Unable to load workspace</string>
     <string name="workspace_operation_in_progress">Saving workspace changes…</string>
     <string name="workspace_empty_title">No files yet</string>
     <string name="workspace_empty_message">Add files to share them with the group.</string>
@@ -322,6 +326,7 @@
     <string name="map_distance_from_place">%1$.1f km from %2$s</string>
     <string name="map_searched_city">searched city</string>
     <string name="map_view_game_details">View game details</string>
+    <string name="map_close_game_card">Close game card</string>
     <string name="map_help_pins_title">The Map</string>
     <string name="map_help_pins_body">Each pin is an upcoming game session. Your own groups\' pins have their own color, and \"You\" marks where you are.</string>
     <string name="map_help_search_title">Search and filter</string>
@@ -412,9 +417,18 @@
     <string name="profile_leave_confirm">Leave anyway</string>
     <string name="profile_leave_stay">Stay</string>
     <string name="profile_error_username_required">Enter a username.</string>
-    <string name="profile_error_username_too_short">The username needs at least %1$d characters.</string>
-    <string name="profile_error_username_too_long">The username holds at most %1$d characters.</string>
-    <string name="profile_error_bio_too_long">The bio holds at most %1$d characters.</string>
+    <plurals name="profile_error_username_too_short">
+        <item quantity="one">The username needs at least %d character.</item>
+        <item quantity="other">The username needs at least %d characters.</item>
+    </plurals>
+    <plurals name="profile_error_username_too_long">
+        <item quantity="one">The username holds at most %d character.</item>
+        <item quantity="other">The username holds at most %d characters.</item>
+    </plurals>
+    <plurals name="profile_error_bio_too_long">
+        <item quantity="one">The bio holds at most %d character.</item>
+        <item quantity="other">The bio holds at most %d characters.</item>
+    </plurals>
     <string name="profile_error_account_changed">The signed-in account changed. Reload the profile.</string>
     <string name="profile_error_signed_out">You must be signed in.</string>
     <string name="profile_error_load_failed">Unable to load the profile.</string>
@@ -546,7 +560,7 @@
     <string name="group_management_leave_title">Leave \"%1$s\"?</string>
     <string name="group_management_leave_message">You will lose access to the group and its workspace. Your documents shared with the group leave it and stay in your personal files.</string>
     <string name="group_management_leave_failed">Couldn\'t leave the group. Try again.</string>
-    <string name="group_management_needs_connection">The connection was lost. Try again.</string>
+    <string name="group_management_finishes_online">The connection was lost. The change is saved on this device and will finish once you are back online.</string>
     <string name="group_management_too_many_documents">Too many shared documents to update at once. Remove some of them from the group, then try again. Nothing was changed.</string>
     <string name="group_management_edit_description">Edit description</string>
     <string name="group_management_save">Save</string>
@@ -639,10 +653,7 @@
     <string name="soundboard_edit_add_track">Add track</string>
     <string name="soundboard_edit_add_sound">Add sound</string>
     <string name="soundboard_edit_save">Save soundboard</string>
-    <string name="soundboard_edit_discard_title">Discard changes?</string>
     <string name="soundboard_edit_discard_body">Your unsaved changes and the sounds imported since the last save will be lost.</string>
-    <string name="soundboard_edit_discard_confirm">Discard</string>
-    <string name="soundboard_edit_discard_cancel">Keep editing</string>
     <string name="home_section_upcoming">Upcoming sessions</string>
     <string name="home_section_near_you">Adventures near you</string>
     <string name="home_section_recent">Recent groups</string>
@@ -730,7 +741,7 @@
     <string name="groups_signed_out">Sign in to manage campaigns.</string>
     <string name="groups_creation_footnote">Group creation starts a new party. Management and invitations belong only to that group\'s GameMaster.</string>
     <string name="groups_heading">Your groups</string>
-    <string name="groups_loading_title">Loading your groups...</string>
+    <string name="groups_loading_title">Loading your groups…</string>
     <string name="groups_loading_hint">Gathering your parties and memberships.</string>
     <string name="groups_retry_loading">Retry loading</string>
     <string name="groups_empty_title">Your party awaits</string>
@@ -743,8 +754,8 @@
     <string name="groups_dialog_name_label">Group name · Required</string>
     <string name="groups_dialog_name_placeholder">Name your adventuring party</string>
     <string name="groups_dialog_name_hint">Choose a name your party will recognize.</string>
-    <string name="groups_dialog_creating_wait">Creating your group. Please wait...</string>
-    <string name="groups_dialog_creating">Creating...</string>
+    <string name="groups_dialog_creating_wait">Creating your group. Please wait…</string>
+    <string name="groups_dialog_creating">Creating…</string>
     <string name="groups_dialog_retry">Retry creation</string>
     <string name="groups_dialog_create">Create group</string>
     <string name="tab_home">Home</string>
@@ -786,7 +797,10 @@
     <string name="auth_error_network_error">Couldn\'t connect. Check your internet connection and try again.</string>
     <string name="auth_error_too_many_requests">Too many attempts. Wait a little and try again.</string>
     <string name="auth_error_unknown">Something went wrong. Please try again.</string>
-    <string name="auth_error_password_too_short">Password must be at least %1$d characters.</string>
+    <plurals name="auth_error_password_too_short">
+        <item quantity="one">Password must be at least %d character.</item>
+        <item quantity="other">Password must be at least %d characters.</item>
+    </plurals>
     <string name="auth_error_unsupported_google_credential">Unsupported Google credential. Please try again.</string>
     <string name="auth_error_no_google_account">No available Google account was found.</string>
     <string name="auth_error_google_sign_in_unavailable">Unable to start Google sign-in. Please try again.</string>

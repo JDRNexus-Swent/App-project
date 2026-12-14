@@ -41,6 +41,8 @@ import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.theme.LightColorScheme
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.FakeAuthRepository
+import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.fieldsWithoutSentenceCapitals
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -297,7 +299,12 @@ class EditFileLoreTest {
 
   /** Loads [file] from an in-memory repository and waits for editable content. */
   private fun loadLore(file: JDRFile): EditFileViewModel {
-    val viewModel = EditFileViewModel(NavigationWorkspaceRepository(listOf(file)))
+    val viewModel =
+        EditFileViewModel(
+            NavigationWorkspaceRepository(listOf(file)),
+            FakeUserGroupsRepository(),
+            FakeAuthRepository(),
+        )
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(TIMEOUT_MILLIS) { viewModel.uiState.value.lore != null }
     return viewModel
@@ -305,7 +312,11 @@ class EditFileLoreTest {
 
   /** Records screen actions and supplies the resulting state so the screen can render it. */
   private class RecordingLoreEditor(lore: LoreFile = LoreFile("The Kingdom", emptyList())) :
-      EditFileInterfaceVM by EditFileViewModel() {
+      EditFileInterfaceVM by EditFileViewModel(
+          NavigationWorkspaceRepository(),
+          FakeUserGroupsRepository(),
+          FakeAuthRepository(),
+      ) {
     override val uiState = MutableStateFlow(EditFileUiState(lore = lore))
     val titleEdits = mutableListOf<String>()
     val descriptionEdits = mutableListOf<String>()

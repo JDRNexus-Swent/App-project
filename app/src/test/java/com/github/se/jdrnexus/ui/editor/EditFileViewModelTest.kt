@@ -22,6 +22,8 @@ import com.github.se.jdrnexus.model.workspace.FileEdit
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.Placement
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
+import com.github.se.jdrnexus.utils.FakeAuthRepository
+import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import kotlinx.coroutines.CancellationException
@@ -64,7 +66,7 @@ class EditFileViewModelTest {
             content = characterJson,
         )
     val repository = FakeRepository(file)
-    val viewModel = EditFileViewModel(repository)
+    val viewModel = EditFileViewModel(repository, FakeUserGroupsRepository(), FakeAuthRepository())
 
     viewModel.loadFile(file.id)
     runCurrent()
@@ -198,7 +200,8 @@ class EditFileViewModelTest {
     val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
     val loadGate = CompletableDeferred<Unit>()
     val loadRepository = FakeRepository(file, getFileGate = loadGate)
-    val loadingViewModel = EditFileViewModel(loadRepository)
+    val loadingViewModel =
+        EditFileViewModel(loadRepository, FakeUserGroupsRepository(), FakeAuthRepository())
 
     loadingViewModel.loadFile(file.id)
     runCurrent()
@@ -335,13 +338,18 @@ class EditFileViewModelTest {
 
   @Test
   fun loadErrorsAreExposedForMissingFilesRepositoryFailuresAndInvalidContent() = runTest {
-    val missing = EditFileViewModel(FakeRepository())
+    val missing =
+        EditFileViewModel(FakeRepository(), FakeUserGroupsRepository(), FakeAuthRepository())
     missing.loadFile("missing")
     runCurrent()
     assertEquals(EditFileError.FILE_NOT_FOUND, missing.uiState.value.error)
 
     val repositoryFailure =
-        EditFileViewModel(FakeRepository(getFailure = IllegalStateException("Offline")))
+        EditFileViewModel(
+            FakeRepository(getFailure = IllegalStateException("Offline")),
+            FakeUserGroupsRepository(),
+            FakeAuthRepository(),
+        )
     repositoryFailure.loadFile("file")
     runCurrent()
     assertEquals(EditFileError.LOAD_ERROR, repositoryFailure.uiState.value.error)
@@ -833,7 +841,7 @@ class EditFileViewModelTest {
             content = characterJson,
         )
     val repository = FakeRepository(file)
-    val viewModel = EditFileViewModel(repository)
+    val viewModel = EditFileViewModel(repository, FakeUserGroupsRepository(), FakeAuthRepository())
     viewModel.loadFile(file.id)
     runCurrent()
     viewModel.updateCharacterName("Saved Hero")
@@ -947,7 +955,12 @@ class EditFileViewModelTest {
 
   @Test
   fun loadReportsOfflineWhenTheRepositoryNeedsAConnection() = runTest {
-    val viewModel = EditFileViewModel(FakeRepository(loreFile, getFailure = OfflineException()))
+    val viewModel =
+        EditFileViewModel(
+            FakeRepository(loreFile, getFailure = OfflineException()),
+            FakeUserGroupsRepository(),
+            FakeAuthRepository(),
+        )
 
     viewModel.loadFile(loreFile.id)
     runCurrent()
@@ -1015,7 +1028,8 @@ class EditFileViewModelTest {
 
   @Test
   fun saveBeforeLoadingExposesAnError() = runTest {
-    val viewModel = EditFileViewModel(FakeRepository())
+    val viewModel =
+        EditFileViewModel(FakeRepository(), FakeUserGroupsRepository(), FakeAuthRepository())
 
     viewModel.saveJDRfile()
 
@@ -1224,7 +1238,7 @@ class EditFileViewModelTest {
     val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
     val staleGate = CompletableDeferred<Unit>()
     val repository = FakeRepository(file, getFileGate = staleGate, gatedFileId = "missing")
-    val viewModel = EditFileViewModel(repository)
+    val viewModel = EditFileViewModel(repository, FakeUserGroupsRepository(), FakeAuthRepository())
     viewModel.loadFile("missing")
     runCurrent()
 
@@ -1241,7 +1255,11 @@ class EditFileViewModelTest {
   @Test
   fun loadErrorWithoutMessageFallsBackToGenericText() = runTest {
     val loadFailureViewModel =
-        EditFileViewModel(FakeRepository(getFailure = IllegalStateException()))
+        EditFileViewModel(
+            FakeRepository(getFailure = IllegalStateException()),
+            FakeUserGroupsRepository(),
+            FakeAuthRepository(),
+        )
 
     loadFailureViewModel.loadFile("lore")
     runCurrent()
@@ -1360,6 +1378,227 @@ class EditFileViewModelTest {
     assertEquals("Edited Hero", viewModel.uiState.value.character?.name)
     assertFalse(viewModel.uiState.value.isSaved)
     assertFalse(viewModel.uiState.value.isSaving)
+  }
+
+  @Test
+  fun editingTheSheetMakesItUnsavedUntilTheLoadedValueIsTypedBack() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val viewModel = loadedViewModel(file)
+    assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+
+    viewModel.updateCharacterName("Updated")
+    assertTrue(viewModel.uiState.value.hasUnsavedChanges)
+
+    viewModel.updateCharacterName("Jean-claude")
+    assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+  }
+
+  @Test
+  fun editingTheLoreMakesItUnsaved() = runTest {
+    val viewModel = loadedViewModel(loreFile)
+    assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+
+    viewModel.updateLoreTitle("The Empire")
+
+    assertTrue(viewModel.uiState.value.hasUnsavedChanges)
+  }
+
+  @Test
+  fun textInANewEntryInputIsUnsavedButBlankTextIsNot() = runTest {
+    val character =
+        JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val drafts =
+        mapOf<String, Pair<JDRFile, (EditFileViewModel, String) -> Unit>>(
+            "stat name" to (character to EditFileViewModel::onAddStatNameChange),
+            "stat value" to (character to EditFileViewModel::onAddStatValueChange),
+            "action name" to (character to EditFileViewModel::onAddActionNameChange),
+            "action description" to (character to EditFileViewModel::onAddActionDescriptionChange),
+            "section title" to (loreFile to EditFileViewModel::onAddLoreSectionTitleChange),
+            "section description" to
+                (loreFile to EditFileViewModel::onAddLoreSectionDescriptionChange),
+        )
+
+    drafts.forEach { (input, draft) ->
+      val (file, type) = draft
+      val viewModel = loadedViewModel(file)
+
+      type(viewModel, "  ")
+      assertFalse("Blank new $input", viewModel.uiState.value.hasUnsavedChanges)
+      type(viewModel, "7")
+      assertTrue("New $input", viewModel.uiState.value.hasUnsavedChanges)
+    }
+  }
+
+  @Test
+  fun aSuccessfulSaveLeavesNothingUnsaved() = runTest {
+    val character =
+        JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val edits =
+        mapOf<JDRFile, (EditFileViewModel) -> Unit>(
+            character to { it.updateCharacterName("Saved Hero") },
+            loreFile to { it.updateLoreTitle("The Empire") },
+        )
+
+    edits.forEach { (file, edit) ->
+      val viewModel = loadedViewModel(file)
+      edit(viewModel)
+
+      viewModel.saveJDRfile()
+      runCurrent()
+
+      assertTrue(viewModel.uiState.value.isSaved)
+      assertFalse("Saved ${file.type}", viewModel.uiState.value.hasUnsavedChanges)
+    }
+  }
+
+  @Test
+  fun anEditDuringASaveStaysUnsavedAgainstTheWrittenVersion() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val saveGate = CompletableDeferred<Unit>()
+    val viewModel = loadedViewModel(file, FakeRepository(file, updateFileGate = saveGate))
+    viewModel.updateCharacterName("Saved Hero")
+    viewModel.saveJDRfile()
+    runCurrent()
+    viewModel.updateCharacterName("Edited Hero")
+
+    saveGate.complete(Unit)
+    runCurrent()
+
+    assertTrue(viewModel.uiState.value.hasUnsavedChanges)
+    // The written name is the new reference, not the edited one nor the loaded one.
+    viewModel.updateCharacterName("Saved Hero")
+    assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+  }
+
+  @Test
+  fun aFailedSaveKeepsTheChangesUnsaved() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val repository = FakeRepository(file, updateFailure = IllegalStateException("Network down"))
+    val viewModel = loadedViewModel(file, repository)
+    viewModel.updateCharacterName("Updated")
+
+    viewModel.saveJDRfile()
+    runCurrent()
+
+    assertFalse(viewModel.uiState.value.isSaving)
+    assertFalse(viewModel.uiState.value.isSaved)
+    assertTrue(viewModel.uiState.value.hasUnsavedChanges)
+  }
+
+  @Test
+  fun leavingWithoutChangesLeavesAtOnce() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val viewModel = loadedViewModel(file)
+
+    viewModel.requestLeave()
+
+    assertTrue(viewModel.uiState.value.isDiscarded)
+    assertFalse(viewModel.uiState.value.isDiscardDialogVisible)
+  }
+
+  @Test
+  fun leavingWithChangesAsksFirstAndKeepEditingKeepsThem() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val viewModel = loadedViewModel(file)
+    viewModel.updateCharacterName("Updated")
+
+    viewModel.requestLeave()
+    assertTrue(viewModel.uiState.value.isDiscardDialogVisible)
+    assertFalse(viewModel.uiState.value.isDiscarded)
+
+    viewModel.dismissDiscardDialog()
+    assertFalse(viewModel.uiState.value.isDiscardDialogVisible)
+    assertFalse(viewModel.uiState.value.isDiscarded)
+    assertEquals("Updated", viewModel.uiState.value.character?.name)
+  }
+
+  @Test
+  fun discardingLeavesWithoutWritingTheChanges() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val repository = FakeRepository(file)
+    val viewModel = loadedViewModel(file, repository)
+    viewModel.updateCharacterName("Updated")
+    viewModel.requestLeave()
+
+    viewModel.discard()
+    runCurrent()
+
+    assertTrue(viewModel.uiState.value.isDiscarded)
+    assertFalse(viewModel.uiState.value.isDiscardDialogVisible)
+    assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
+  }
+
+  @Test
+  fun leavingDuringASaveIsIgnoredSoTheSaveClosesTheEditor() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val saveGate = CompletableDeferred<Unit>()
+    val viewModel = loadedViewModel(file, FakeRepository(file, updateFileGate = saveGate))
+    viewModel.updateCharacterName("Updated")
+    viewModel.saveJDRfile()
+    runCurrent()
+
+    viewModel.requestLeave()
+    assertFalse(viewModel.uiState.value.isDiscardDialogVisible)
+    assertFalse(viewModel.uiState.value.isDiscarded)
+
+    saveGate.complete(Unit)
+    runCurrent()
+    assertTrue(viewModel.uiState.value.isSaved)
+    assertFalse(viewModel.uiState.value.isDiscarded)
+  }
+
+  @Test
+  fun leavingWhileTheFileLoadsStopsTheLoad() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val loadGate = CompletableDeferred<Unit>()
+    val viewModel =
+        EditFileViewModel(
+            FakeRepository(file, getFileGate = loadGate),
+            FakeUserGroupsRepository(),
+            FakeAuthRepository(),
+        )
+    viewModel.loadFile(file.id)
+    runCurrent()
+
+    viewModel.requestLeave()
+    loadGate.complete(Unit)
+    runCurrent()
+
+    assertTrue(viewModel.uiState.value.isDiscarded)
+    assertNull(viewModel.uiState.value.character)
+  }
+
+  /**
+   * Like [leavingWithoutChangesLeavesAtOnce], but before any load, so there is no load to stop. The
+   * editor routes carry no file id: when Android restores the editor after killing the app, the new
+   * ViewModel never receives [EditFileViewModel.loadFile].
+   */
+  @Test
+  fun leavingAnEditorThatNeverLoadedAFileLeavesAtOnce() {
+    val viewModel =
+        EditFileViewModel(FakeRepository(), FakeUserGroupsRepository(), FakeAuthRepository())
+
+    viewModel.requestLeave()
+
+    assertFalse(viewModel.uiState.value.isDiscardDialogVisible)
+    assertTrue(viewModel.uiState.value.isDiscarded)
+  }
+
+  @Test
+  fun reopeningAfterDiscardingStartsAfresh() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val viewModel = loadedViewModel(file)
+    viewModel.updateCharacterName("Updated")
+    viewModel.requestLeave()
+    viewModel.discard()
+
+    // The editor opens while the file loads, so the reset must not wait for the load.
+    viewModel.loadFile(file.id)
+    assertFalse("While loading", viewModel.uiState.value.isDiscarded)
+    runCurrent()
+
+    assertFalse("Once loaded", viewModel.uiState.value.isDiscarded)
+    assertEquals("Jean-claude", viewModel.uiState.value.character?.name)
   }
 
   @Test
@@ -1620,8 +1859,8 @@ class EditFileViewModelTest {
   private fun TestScope.loadedViewModel(
       file: JDRFile,
       repository: FakeRepository = FakeRepository(file),
-      groupRepository: GroupRepository? = null,
-      authRepository: AuthRepository? = null,
+      groupRepository: GroupRepository = FakeUserGroupsRepository(),
+      authRepository: AuthRepository = FakeAuthRepository(),
       groupId: String? = null,
   ): EditFileViewModel {
     val viewModel = EditFileViewModel(repository, groupRepository, authRepository)

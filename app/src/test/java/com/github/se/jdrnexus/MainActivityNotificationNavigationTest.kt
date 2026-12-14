@@ -29,6 +29,7 @@ import com.github.se.jdrnexus.utils.FakeNotificationViewModel
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
+import com.github.se.jdrnexus.utils.PendingWritesWorkspaceRepository
 import com.github.se.jdrnexus.utils.loadedNotifications
 import com.github.se.jdrnexus.utils.testNotification
 import com.google.firebase.FirebaseApp
@@ -211,7 +212,7 @@ class MainActivityNotificationNavigationTest {
       checkNotNull(FirebaseApp.initializeApp(context))
     }
     val authRepository = SignedInAuthRepository()
-    val authViewModel = AuthViewModel(authRepository)
+    val authViewModel = AuthViewModel(authRepository, PendingWritesWorkspaceRepository())
     val group =
         CampaignGroup(
             id = GROUP_ID,

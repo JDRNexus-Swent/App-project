@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -68,6 +67,8 @@ import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.soundboard.Soundboard
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.components.DiscardChangesDialog
+import com.github.se.jdrnexus.ui.components.DiscardDialogTags
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import sh.calvin.reorderable.ReorderableColumn
 import sh.calvin.reorderable.ReorderableItem
@@ -176,7 +177,17 @@ fun SoundboardEditScreen(
   }
 
   if (uiState.isDiscardDialogVisible) {
-    DiscardDialog(onConfirm = viewModel::discard, onDismiss = viewModel::dismissDiscardDialog)
+    DiscardChangesDialog(
+        body = stringResource(R.string.soundboard_edit_discard_body),
+        tags =
+            DiscardDialogTags(
+                dialog = C.Tag.soundboard_edit_discard_dialog,
+                confirm = C.Tag.soundboard_edit_discard_confirm,
+                cancel = C.Tag.soundboard_edit_discard_cancel,
+            ),
+        onConfirm = viewModel::discard,
+        onDismiss = viewModel::dismissDiscardDialog,
+    )
   }
 }
 
@@ -699,36 +710,4 @@ private fun AddButton(
     }
     Text(text, Modifier.padding(start = 8.dp))
   }
-}
-
-// ============ Discard dialog ============
-
-/**
- * Asks the Game Master to confirm leaving without saving. [onConfirm] discards the draft;
- * [onDismiss] keeps editing.
- */
-@Composable
-private fun DiscardDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-  AlertDialog(
-      onDismissRequest = onDismiss,
-      modifier = Modifier.testTag(C.Tag.soundboard_edit_discard_dialog),
-      title = { Text(stringResource(R.string.soundboard_edit_discard_title)) },
-      text = { Text(stringResource(R.string.soundboard_edit_discard_body)) },
-      confirmButton = {
-        TextButton(
-            onClick = onConfirm,
-            modifier = Modifier.testTag(C.Tag.soundboard_edit_discard_confirm),
-        ) {
-          Text(stringResource(R.string.soundboard_edit_discard_confirm))
-        }
-      },
-      dismissButton = {
-        TextButton(
-            onClick = onDismiss,
-            modifier = Modifier.testTag(C.Tag.soundboard_edit_discard_cancel),
-        ) {
-          Text(stringResource(R.string.soundboard_edit_discard_cancel))
-        }
-      },
-  )
 }

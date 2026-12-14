@@ -2,6 +2,7 @@
 package com.github.se.jdrnexus.ui.authentication
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.authentication.AuthError
@@ -27,8 +28,9 @@ internal fun AuthError.text(): String =
       AuthError.TOO_MANY_REQUESTS -> stringResource(R.string.auth_error_too_many_requests)
       AuthError.UNKNOWN -> stringResource(R.string.auth_error_unknown)
       AuthError.PASSWORD_TOO_SHORT ->
-          stringResource(
-              R.string.auth_error_password_too_short,
+          pluralStringResource(
+              R.plurals.auth_error_password_too_short,
+              AuthViewModel.MIN_PASSWORD_LENGTH,
               AuthViewModel.MIN_PASSWORD_LENGTH,
           )
       AuthError.UNSUPPORTED_GOOGLE_CREDENTIAL ->

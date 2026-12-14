@@ -133,7 +133,11 @@ class HomeScreenS1Test {
   @Test
   fun logoutButtonInvokesCallbackOnSuccessfulSignOut() {
     val signOutResult = CompletableDeferred<AuthResult<Unit>>()
-    val viewModel = AuthViewModel(FakeAuthRepository { signOutResult.await() })
+    val viewModel =
+        AuthViewModel(
+            FakeAuthRepository { signOutResult.await() },
+            PendingWritesWorkspaceRepository(),
+        )
     var loggedOut = false
 
     composeTestRule.setContent {
@@ -150,7 +154,11 @@ class HomeScreenS1Test {
   @Test
   fun logoutCallbackDoesNotRunWhenSignOutFails() {
     val signOutResult = CompletableDeferred<AuthResult<Unit>>()
-    val viewModel = AuthViewModel(FakeAuthRepository { signOutResult.await() })
+    val viewModel =
+        AuthViewModel(
+            FakeAuthRepository { signOutResult.await() },
+            PendingWritesWorkspaceRepository(),
+        )
     var loggedOut = false
 
     composeTestRule.setContent {
@@ -169,7 +177,7 @@ class HomeScreenS1Test {
   fun logoutCannotBeRequestedAgainWhileSignOutIsPending() {
     val signOutResult = CompletableDeferred<AuthResult<Unit>>()
     val repository = FakeAuthRepository { signOutResult.await() }
-    val viewModel = AuthViewModel(repository)
+    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
     composeTestRule.setContent { SampleAppTheme { HomeScreen(viewModel) } }
 
     composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
@@ -339,7 +347,7 @@ class HomeScreenS1Test {
   fun notificationBellCannotOpenNotificationsWhileSignOutIsPending() {
     val signOutResult = CompletableDeferred<AuthResult<Unit>>()
     val repository = FakeAuthRepository { signOutResult.await() }
-    val viewModel = AuthViewModel(repository)
+    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
     var notificationClicks = 0
     composeTestRule.setContent {
       SampleAppTheme { HomeScreen(viewModel, onNotificationsClick = { notificationClicks++ }) }
@@ -390,7 +398,7 @@ class HomeScreenS1Test {
   fun profileButtonCannotOpenProfileWhileSignOutIsPending() {
     val signOutResult = CompletableDeferred<AuthResult<Unit>>()
     val repository = FakeAuthRepository { signOutResult.await() }
-    val viewModel = AuthViewModel(repository)
+    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
     var profileClicks = 0
     composeTestRule.setContent {
       SampleAppTheme { HomeScreen(viewModel, onProfileClick = { profileClicks++ }) }
@@ -472,7 +480,7 @@ class HomeScreenS1Test {
   fun quickToolsStayDisabledAfterTheWindowIsResizedToLandscapeWhileSignOutIsPending() {
     val signOutResult = CompletableDeferred<AuthResult<Unit>>()
     val repository = FakeAuthRepository { signOutResult.await() }
-    val viewModel = AuthViewModel(repository)
+    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
     var diceClicks = 0
     screenSize = LandscapeTestSizes.PORTRAIT_PHONE
     composeTestRule.setContent {
@@ -502,7 +510,7 @@ class HomeScreenS1Test {
   fun quickToolsStayDisabledWhenTheScreenIsRecreatedWhileSignOutIsPending() {
     val signOutResult = CompletableDeferred<AuthResult<Unit>>()
     val repository = FakeAuthRepository { signOutResult.await() }
-    val viewModel = AuthViewModel(repository)
+    val viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository())
     var diceClicks = 0
     val restorationTester = StateRestorationTester(composeTestRule)
     restorationTester.setContent {
@@ -744,7 +752,7 @@ class HomeScreenS1Test {
         groupLoadState = GroupLoadState.Empty,
         onGroupManagementClick = { campaignsOpened++ },
         onDiceClick = { diceClicks++ },
-        viewModel = AuthViewModel(repository),
+        viewModel = AuthViewModel(repository, PendingWritesWorkspaceRepository()),
     )
 
     composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
@@ -880,7 +888,8 @@ class HomeScreenS1Test {
   private fun assertAbsent(tag: String) =
       composeTestRule.onAllNodesWithTag(tag).assertCountEquals(0)
 
-  private fun createViewModel() = AuthViewModel(FakeAuthRepository())
+  private fun createViewModel() =
+      AuthViewModel(FakeAuthRepository(), PendingWritesWorkspaceRepository())
 
   private class FakeAuthRepository(
       private val signOutAction: suspend () -> AuthResult<Unit> = { AuthResult.Success(Unit) }

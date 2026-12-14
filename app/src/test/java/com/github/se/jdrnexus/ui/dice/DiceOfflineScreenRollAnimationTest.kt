@@ -27,6 +27,8 @@ import com.github.se.jdrnexus.model.dice.DiceType
 import com.github.se.jdrnexus.model.sensor.ShakeDetector
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.FakeConnectivityRepository
+import com.github.se.jdrnexus.utils.FakeDiceRepository
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
 import java.util.concurrent.atomic.AtomicInteger
@@ -234,7 +236,7 @@ class DiceOfflineScreenRollAnimationTest {
    * shakes, then stops the clock.
    */
   private fun setShakeScreen(shaker: ManualShakeDetector): DiceViewModel {
-    val vm = DiceViewModel(DiceLogic(), diceRepository = null)
+    val vm = DiceViewModel(DiceLogic(), FakeDiceRepository(), FakeConnectivityRepository())
     composeTestRule.setContent {
       SampleAppTheme {
         DiceOfflineScreen(diceViewModel = vm, shakeDetector = shaker, dieView = recordingDieView)

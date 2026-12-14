@@ -49,7 +49,34 @@ data class EditFileUiState(
     val newActionDescription: String = "",
     val newSectionTitle: String = "",
     val newSectionDescription: String = "",
-)
+    /** The character as last loaded or saved, which [hasUnsavedChanges] compares [character] to. */
+    val savedCharacter: CharacterFile? = null,
+    /** The lore as last loaded or saved, which [hasUnsavedChanges] compares [lore] to. */
+    val savedLore: LoreFile? = null,
+    /** Whether the editor asks to confirm discarding unsaved changes before leaving. */
+    val isDiscardDialogVisible: Boolean = false,
+    /** Whether the user left without saving, so the screen closes. */
+    val isDiscarded: Boolean = false,
+) {
+  /**
+   * Whether leaving now would lose something: the sheet differs from its last loaded or saved
+   * version, or the inputs for a new entry hold text that was not confirmed yet. Editing a value
+   * and then typing it back clears it.
+   */
+  val hasUnsavedChanges: Boolean
+    get() =
+        character != savedCharacter ||
+            lore != savedLore ||
+            listOf(
+                    newStatName,
+                    newStatValue,
+                    newActionName,
+                    newActionDescription,
+                    newSectionTitle,
+                    newSectionDescription,
+                )
+                .any { it.isNotBlank() }
+}
 
 /** UI-facing contract for editing and saving a character or lore file. */
 interface EditFileInterfaceVM {
@@ -142,4 +169,21 @@ interface EditFileInterfaceVM {
    * the start of the write.
    */
   fun saveJDRfile()
+
+  /**
+   * Called when the user leaves the editor. Shows the discard dialog when
+   * [EditFileUiState.hasUnsavedChanges] is true; otherwise calls [discard]. Ignored while a save
+   * runs: a successful save closes the editor through [EditFileUiState.isSaved], and a failed one
+   * stays open to show its error.
+   */
+  fun requestLeave()
+
+  /** Hides the discard dialog and keeps the changes. */
+  fun dismissDiscardDialog()
+
+  /**
+   * Leaves without saving: hides the discard dialog, stops a load still running, and sets
+   * [EditFileUiState.isDiscarded] so the screen closes. The next [loadFile] starts afresh.
+   */
+  fun discard()
 }

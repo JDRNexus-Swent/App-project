@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -20,15 +21,21 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -289,6 +296,70 @@ class MapScreenTest {
         .assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.map_view_game_details).performClick()
     assertEquals(listOf(true), mapVM.detailsOpenChanges)
+  }
+
+  @Test
+  fun aSlowSwipePastAThirdClosesTheGameCard() {
+    val mapVM = showSelectedGame()
+
+    // Half the card, slowly: closes by distance, not speed.
+    composeTestRule.onNodeWithTag(C.Tag.map_selected_game_card).performTouchInput {
+      swipeDown(top, top + height / 2f, durationMillis = 1_000)
+    }
+    composeTestRule.waitForIdle() // the card slides out before it calls selectGame(null)
+
+    assertEquals(listOf<String?>(null), mapVM.selections)
+    composeTestRule.onAllNodesWithTag(C.Tag.map_selected_game_card).assertCountEquals(0)
+  }
+
+  @Test
+  fun aQuickShortFlingClosesTheGameCard() {
+    val mapVM = showSelectedGame()
+
+    // A quarter of the card, fast: closes by speed, not distance.
+    composeTestRule.onNodeWithTag(C.Tag.map_selected_game_card).performTouchInput {
+      swipeDown(top, top + height / 4f, durationMillis = 40)
+    }
+    composeTestRule.waitForIdle()
+
+    assertEquals(listOf<String?>(null), mapVM.selections)
+  }
+
+  @Test
+  fun aShortOrUpwardSwipeKeepsTheGameCard() {
+    val mapVM = showSelectedGame()
+    val card = composeTestRule.onNodeWithTag(C.Tag.map_selected_game_card)
+    val restingTop = card.getUnclippedBoundsInRoot().top
+
+    // Slow and a tenth of the card: neither far enough nor a fling.
+    card.performTouchInput { swipeDown(top, top + height / 10f, durationMillis = 1_000) }
+    composeTestRule.waitForIdle()
+    // Sprang back in place.
+    assertEquals(restingTop, card.getUnclippedBoundsInRoot().top)
+    card.performTouchInput { swipeUp() }
+
+    assertEquals(emptyList<String?>(), mapVM.selections)
+    card.assertIsDisplayed()
+  }
+
+  @Test
+  fun theCloseAccessibilityActionClosesTheGameCard() {
+    val mapVM = showSelectedGame()
+
+    // Found by its description, which is what makes TalkBack focus the handle.
+    composeTestRule
+        .onNodeWithContentDescription(context.getString(R.string.map_close_game_card))
+        .performSemanticsAction(SemanticsActions.Dismiss)
+
+    assertEquals(listOf<String?>(null), mapVM.selections)
+  }
+
+  /** Shows the Map with [SUNKEN_CROWN] selected, so its card is on screen. */
+  private fun showSelectedGame(): FakeMapVM {
+    val mapVM =
+        FakeMapVM(MapUiState(games = listOf(SUNKEN_CROWN), selectedGameId = SUNKEN_CROWN.id))
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, seenHelpViewModel) } }
+    return mapVM
   }
 
   @Test
@@ -716,7 +787,12 @@ class MapScreenTest {
       searchedCity = state.value.cityQuery
     }
 
-    override fun selectGame(gameId: String?) = Unit
+    val selections = mutableListOf<String?>()
+
+    override fun selectGame(gameId: String?) {
+      selections += gameId
+      state.value = state.value.copy(selectedGameId = gameId)
+    }
 
     override fun onLocationPermissionResult(granted: Boolean) {
       permissionResults += granted

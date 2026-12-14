@@ -64,7 +64,6 @@ import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DivideWithDiamonds
@@ -73,7 +72,7 @@ import com.github.se.jdrnexus.ui.components.appFieldColors
 
 @Composable
 fun SignInScreen(
-    signInViewModel: AuthViewModel = viewModel(),
+    signInViewModel: AuthViewModel,
     credentialManager: CredentialManager = CredentialManager.create(LocalContext.current),
     onSignInSuccess: () -> Unit = {},
     onSignUp: () -> Unit = {},

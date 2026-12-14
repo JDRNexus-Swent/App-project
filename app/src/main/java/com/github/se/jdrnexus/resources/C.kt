@@ -62,6 +62,9 @@ object C {
     const val edit_character_confirm_add_action = "confirm_add_action"
     const val edit_character_error = "edit_character_error"
     const val edit_character_save = "edit_character_save"
+    const val edit_file_discard_dialog = "edit_file_discard_dialog"
+    const val edit_file_discard_confirm = "edit_file_discard_confirm"
+    const val edit_file_discard_cancel = "edit_file_discard_cancel"
 
     /** Tag of the remove button of the lore section with [sectionId]. */
     fun editLoreRemoveSection(sectionId: String) = "remove_section_$sectionId"
@@ -288,6 +291,8 @@ object C {
     const val map_location_button = "map_location_button"
     const val map_status_message = "map_status_message"
     const val map_retry = "map_retry"
+    /** Card of the selected game at the bottom of the Map; dragging it down closes it. */
+    const val map_selected_game_card = "map_selected_game_card"
     const val map_selected_game_title = "map_selected_game_title"
     const val map_selected_game_own = "map_selected_game_own"
     const val map_selected_game_distance = "map_selected_game_distance"

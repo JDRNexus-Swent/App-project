@@ -44,11 +44,16 @@ enum class GroupManagementError {
   EDIT_FAILED,
 
   /**
-   * Removing a player, leaving or deleting the group was refused, or stopped, because the device is
-   * offline. The group is unchanged, unless the connection dropped once the change was committed
-   * locally: Firestore then applies it when the connection comes back.
+   * Removing a player, leaving, deleting the group or saving the description was refused, or
+   * stopped, because the device is offline. The group is unchanged.
    */
   NEEDS_CONNECTION,
+
+  /**
+   * The connection dropped after removing a player or leaving the group was saved on the device:
+   * Firestore sends the change when the connection comes back, so it is shown as done.
+   */
+  FINISHES_ONLINE,
 }
 
 /**

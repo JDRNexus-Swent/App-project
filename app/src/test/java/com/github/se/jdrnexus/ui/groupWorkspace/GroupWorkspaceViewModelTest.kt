@@ -194,6 +194,7 @@ class GroupWorkspaceViewModelTest {
             repository,
             FakeAuthRepository(),
             FakeConnectivityRepository(),
+            FakeImageRepository(),
         )
     runCurrent()
 
@@ -225,6 +226,7 @@ class GroupWorkspaceViewModelTest {
             repository,
             FakeAuthRepository(),
             FakeConnectivityRepository(),
+            FakeImageRepository(),
         )
     runCurrent()
 
@@ -1780,6 +1782,7 @@ class GroupWorkspaceViewModelTest {
           repository,
           FakeAuthRepository(),
           FakeConnectivityRepository(),
+          FakeImageRepository(),
       )
     }
   }
@@ -2776,7 +2779,7 @@ class GroupWorkspaceViewModelTest {
       authRepository: FakeAuthRepository = FakeAuthRepository(),
       groupRepository: FakeGroupRepository = FakeGroupRepository(groupForRole(role)),
       connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
-      images: FakeImageRepository? = null,
+      images: FakeImageRepository = FakeImageRepository(),
   ) =
       GroupWorkspaceViewModel(
           GROUP_ID,

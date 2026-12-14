@@ -315,6 +315,21 @@ class GroupManagementScreenTest {
   }
 
   @Test
+  fun aChangeThatFinishesOnceBackOnlineIsShownWhileOffline() {
+    viewModel.uiState.value = managed.copy(error = GroupManagementError.FINISHES_ONLINE)
+    viewModel.isOnline.value = false
+
+    setContent()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.group_management_error)
+        .assertTextEquals(
+            "The connection was lost. The change is saved on this device and will finish once " +
+                "you are back online."
+        )
+  }
+
+  @Test
   fun showsTheLoadingStateAndEachError() {
     viewModel.uiState.value = GroupManagementUiState()
     setContent()
@@ -330,6 +345,9 @@ class GroupManagementScreenTest {
                 "Too many shared documents to update at once. Remove some of them from the group, " +
                     "then try again. Nothing was changed.",
             GroupManagementError.NEEDS_CONNECTION to "The connection was lost. Try again.",
+            GroupManagementError.FINISHES_ONLINE to
+                "The connection was lost. The change is saved on this device and will finish " +
+                    "once you are back online.",
         )
         .forEach { (error, text) ->
           viewModel.uiState.value = managed.copy(error = error)

@@ -6,7 +6,6 @@ package com.github.se.jdrnexus.ui.editor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
-import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 import com.github.se.jdrnexus.model.connectivity.OfflineException
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.sheet.CharacterAction
@@ -21,7 +20,6 @@ import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
-import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.toEdit
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -34,13 +32,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class EditFileViewModel(
-    workspaceRepository: WorkspaceRepository? = null,
-    groupRepository: GroupRepository? = null,
-    private val authRepository: AuthRepository? = null,
+    private val workspaceRepository: WorkspaceRepository,
+    private val groupRepository: GroupRepository,
+    private val authRepository: AuthRepository,
 ) : ViewModel(), EditFileInterfaceVM {
-  private val repository by lazy { workspaceRepository ?: WorkspaceRepositoryProvider.repository }
-  private val groups = groupRepository
-  private val auth by lazy { authRepository ?: AuthRepositoryProvider.repository }
 
   private val _uiState = MutableStateFlow(EditFileUiState())
   override val uiState: StateFlow<EditFileUiState> = _uiState.asStateFlow()
@@ -53,7 +48,7 @@ class EditFileViewModel(
     loadJob = viewModelScope.launch {
       val file =
           try {
-            repository.getFile(fileId).getOrThrow()
+            workspaceRepository.getFile(fileId).getOrThrow()
           } catch (e: CancellationException) {
             throw e
           } catch (e: Exception) {
@@ -88,6 +83,8 @@ class EditFileViewModel(
                 file = file,
                 character = character,
                 lore = lore,
+                savedCharacter = character,
+                savedLore = lore,
                 isReadOnly = groupId != null && !canEditInGroup(file, groupId),
             )
         _uiState.value = loadedState.copy(fieldErrors = collectFieldErrors(loadedState))
@@ -413,10 +410,13 @@ class EditFileViewModel(
     _uiState.update { it.copy(isSaving = true, isSaved = false, error = null) }
     viewModelScope.launch {
       try {
-        repository.updateFile(updatedFile.toEdit()).getOrThrow()
+        workspaceRepository.updateFile(updatedFile.toEdit()).getOrThrow()
         _uiState.update { current ->
           current.copy(
               file = updatedFile,
+              // What was written, not what is shown: edits made during the save stay unsaved.
+              savedCharacter = state.character,
+              savedLore = state.lore,
               isSaving = false,
               isSaved =
                   current.character == state.character &&
@@ -442,6 +442,23 @@ class EditFileViewModel(
         }
       }
     }
+  }
+
+  override fun requestLeave() {
+    val current = _uiState.value
+    if (current.isSaving) return
+    if (current.hasUnsavedChanges) _uiState.update { it.copy(isDiscardDialogVisible = true) }
+    else discard()
+  }
+
+  override fun dismissDiscardDialog() {
+    _uiState.update { it.copy(isDiscardDialogVisible = false) }
+  }
+
+  override fun discard() {
+    // Otherwise a load still running would overwrite isDiscarded before the screen sees it.
+    loadJob?.cancel()
+    _uiState.update { it.copy(isDiscardDialogVisible = false, isDiscarded = true) }
   }
 
   private fun updateLoreSection(
@@ -606,8 +623,8 @@ class EditFileViewModel(
       file: JDRFile,
       groupId: String,
   ): Boolean {
-    val userId = auth.authState.first()?.uid ?: return false
-    val group = groups?.getGroupFlow(groupId)?.first() ?: return false
+    val userId = authRepository.authState.first()?.uid ?: return false
+    val group = groupRepository.getGroupFlow(groupId).first() ?: return false
     val isMember = group.gameMasterId == userId || userId in group.participantIds
     return isMember && file.ownerId == userId
   }

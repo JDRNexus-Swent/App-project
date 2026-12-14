@@ -7,14 +7,12 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
-import com.github.se.jdrnexus.model.authentication.AuthRepositoryProvider
 import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.model.image.ImageRepository
-import com.github.se.jdrnexus.model.image.ImageRepositoryProvider
 import com.github.se.jdrnexus.model.image.toImageError
 import com.github.se.jdrnexus.model.sheet.DEFAULT_CHARACTER_NAME
 import com.github.se.jdrnexus.model.sheet.DEFAULT_LORE_NAME
@@ -31,7 +29,6 @@ import com.github.se.jdrnexus.model.workspace.PlayerVisibility
 import com.github.se.jdrnexus.model.workspace.WorkspaceError
 import com.github.se.jdrnexus.model.workspace.WorkspaceException
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
-import com.github.se.jdrnexus.model.workspace.WorkspaceRepositoryProvider
 import com.github.se.jdrnexus.model.workspace.isContainer
 import com.github.se.jdrnexus.model.workspace.sortedFor
 import com.github.se.jdrnexus.model.workspace.toEdit
@@ -105,21 +102,16 @@ data class GroupWorkspaceUiState(
  * [WorkspaceError.OFFLINE] when [connectivityRepository] reports the device offline, or when the
  * connection drops while it runs. Content already loaded stays visible offline.
  *
- * @param imageRepository Stores added images; null uses [ImageRepositoryProvider.repository],
- *   resolved at the first upload so that a ViewModel built without Firebase never touches it.
+ * @param imageRepository Stores added images.
  */
 class GroupWorkspaceViewModel(
     private val groupId: String,
     private val groupRepository: GroupRepository,
-    private val repository: WorkspaceRepository = WorkspaceRepositoryProvider.repository,
-    private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
+    private val repository: WorkspaceRepository,
+    private val authRepository: AuthRepository,
     private val connectivityRepository: ConnectivityRepository,
-    imageRepository: ImageRepository? = null,
+    private val imageRepository: ImageRepository,
 ) : ViewModel() {
-
-  private val images: ImageRepository by lazy {
-    imageRepository ?: ImageRepositoryProvider.repository
-  }
 
   private var role: GroupWorkspaceRole? = null
   private val _uiState = MutableStateFlow(GroupWorkspaceUiState())
@@ -737,7 +729,7 @@ class GroupWorkspaceViewModel(
         performOperation(WorkspaceError.CREATE_FILE_ERROR) {
           val item = newItemInFolder(parentId, name, DocumentType.IMAGE)
           error =
-              images
+              imageRepository
                   .uploadImage(item, image) { progress ->
                     _uiState.update { it.copy(imageUpload = ImageUploadState(progress = progress)) }
                   }

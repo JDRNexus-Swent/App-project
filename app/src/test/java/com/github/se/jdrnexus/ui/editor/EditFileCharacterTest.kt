@@ -15,12 +15,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.FakeAuthRepository
+import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.fieldsWithoutSentenceCapitals
 import org.junit.Assert.assertEquals
@@ -50,7 +53,12 @@ class EditFileCharacterTest {
 
   @Test
   fun offlineBannerShowsWhileScrolledToTheBottomAndHidesOnReconnect() {
-    val viewModel = EditFileViewModel(NavigationWorkspaceRepository(listOf(longCharacter)))
+    val viewModel =
+        EditFileViewModel(
+            NavigationWorkspaceRepository(listOf(longCharacter)),
+            FakeUserGroupsRepository(),
+            FakeAuthRepository(),
+        )
     viewModel.loadFile(CHARACTER_ID)
     composeTestRule.waitUntil(TIMEOUT_MILLIS) { viewModel.uiState.value.character != null }
     var isOnline by mutableStateOf(true)
@@ -165,6 +173,48 @@ class EditFileCharacterTest {
   }
 
   @Test
+  fun backWithoutChangesLeavesAtOnce() {
+    var leaves = 0
+    showLoadedEditor(onBack = { leaves++ })
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_back).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals(1, leaves) }
+  }
+
+  @Test
+  fun backWithChangesAsksFirstAndKeepEditingStaysOnTheSheet() {
+    var leaves = 0
+    showLoadedEditor(onBack = { leaves++ })
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_name).performTextReplacement(EDITED_NAME)
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_back).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_cancel).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_name).assert(hasText(EDITED_NAME))
+    composeTestRule.runOnIdle { assertEquals(0, leaves) }
+  }
+
+  @Test
+  fun systemBackWithChangesAsksFirstAndDiscardLeaves() {
+    var leaves = 0
+    val viewModel = showLoadedEditor(onBack = { leaves++ })
+    // Edited through the view model: a focused text field would take the first Back to drop focus.
+    composeTestRule.runOnIdle { viewModel.updateCharacterName(EDITED_NAME) }
+
+    Espresso.pressBack()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_confirm).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals(1, leaves) }
+  }
+
+  @Test
   // A tall window, so every field of the list is composed without scrolling.
   @Config(qualifiers = "w411dp-h1600dp")
   fun textFieldsAskTheKeyboardToCapitalizeSentences() {
@@ -193,18 +243,27 @@ class EditFileCharacterTest {
   }
 
   /** Loads [character] into a real [EditFileViewModel] and shows its editor. */
-  private fun showLoadedEditor(character: JDRFile = longCharacter): EditFileViewModel {
-    val viewModel = EditFileViewModel(NavigationWorkspaceRepository(listOf(character)))
+  private fun showLoadedEditor(
+      character: JDRFile = longCharacter,
+      onBack: () -> Unit = {},
+  ): EditFileViewModel {
+    val viewModel =
+        EditFileViewModel(
+            NavigationWorkspaceRepository(listOf(character)),
+            FakeUserGroupsRepository(),
+            FakeAuthRepository(),
+        )
     viewModel.loadFile(CHARACTER_ID)
     composeTestRule.waitUntil(TIMEOUT_MILLIS) { viewModel.uiState.value.character != null }
     composeTestRule.setContent {
-      SampleAppTheme { EditFileCharacter(viewModel = viewModel, onBack = {}, onSaved = {}) }
+      SampleAppTheme { EditFileCharacter(viewModel = viewModel, onBack = onBack, onSaved = {}) }
     }
     return viewModel
   }
 
   private companion object {
     const val CHARACTER_ID = "character-1"
+    const val EDITED_NAME = "Ilyra the Bold"
     const val STAT_COUNT = 12
     const val TIMEOUT_MILLIS = 2_000L
   }
