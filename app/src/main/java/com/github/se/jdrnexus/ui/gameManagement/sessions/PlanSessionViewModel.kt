@@ -28,11 +28,11 @@ import kotlinx.coroutines.launch
  * Plans, edits and cancels the next session of the group [groupId] for its Game Master.
  *
  * On creation it reads the group's current session once from [plannedSessionRepository] and fills
- * the form with it. [save] checks every field, turns the place into coordinates with
- * [MapLocationRepository.searchCity], then saves; [cancelSession] removes the session. Both need
- * the server: they fail with [PlanSessionRequestError.NEEDS_CONNECTION] while
- * [connectivityRepository] reports the device offline. Once one succeeds,
- * [PlanSessionUiState.isDone] is set and the screen closes.
+ * the form with it. [save] checks every field, takes the point picked on the map or else turns the
+ * place into coordinates with [MapLocationRepository.searchCity], then saves; [cancelSession]
+ * removes the session. Both need the server: they fail with
+ * [PlanSessionRequestError.NEEDS_CONNECTION] while [connectivityRepository] reports the device
+ * offline. Once one succeeds, [PlanSessionUiState.isDone] is set and the screen closes.
  *
  * @param now the current time, which a session must start after.
  */
@@ -59,7 +59,13 @@ class PlanSessionViewModel(
 
   override fun onTimeChange(time: LocalTime) = edit { copy(time = time, openDialog = null) }
 
-  override fun onPlaceNameChange(text: String) = edit { copy(placeName = text) }
+  override fun onPlaceNameChange(text: String) = edit {
+    // A different name is a different place: drop the pin so that the new name is looked up.
+    copy(
+        placeName = text,
+        pickedLocation = pickedLocation.takeIf { text.trim() == placeName.trim() },
+    )
+  }
 
   override fun onFreeSeatsChange(text: String) = edit {
     copy(freeSeats = text.filter(Char::isDigit).take(MAX_SEATS_DIGITS).toIntOrNull())
@@ -67,9 +73,26 @@ class PlanSessionViewModel(
 
   override fun onShowOnMapChange(show: Boolean) = edit { copy(showOnMap = show) }
 
-  override fun openLocationPicker(canUseDeviceLocation: Boolean) {}
+  override fun openLocationPicker(canUseDeviceLocation: Boolean) {
+    val state = _uiState.value
+    if (!state.isFormUsable) return
+    _uiState.update { it.copy(openDialog = PlanSessionDialog.LOCATION) }
+    if (state.pickedLocation != null || !canUseDeviceLocation) return
+    viewModelScope.launch {
+      try {
+        val device = locationRepository.getDeviceLocation()
+        _uiState.update { it.copy(deviceLocation = device) }
+      } catch (cancellation: CancellationException) {
+        throw cancellation
+      } catch (failure: Exception) {
+        // Only the picker's starting view depends on it: it stays on its default view.
+      }
+    }
+  }
 
-  override fun onLocationPicked(location: MapLocation) {}
+  override fun onLocationPicked(location: MapLocation) = edit {
+    copy(pickedLocation = location, openDialog = null)
+  }
 
   override fun openDialog(dialog: PlanSessionDialog) {
     _uiState.update { it.copy(openDialog = dialog) }
@@ -90,13 +113,15 @@ class PlanSessionViewModel(
     }
     runRequest(PlanSessionRequestError.SAVE_FAILED) {
       val location =
-          try {
-            locationRepository.searchCity(state.placeName.trim())
-          } catch (cancellation: CancellationException) {
-            throw cancellation
-          } catch (failure: Exception) {
-            return@runRequest PlanSessionRequestError.PLACE_SEARCH_FAILED
-          } ?: return@runRequest PlanSessionFieldError.PLACE_NOT_FOUND
+          state.pickedLocation
+              ?: try {
+                locationRepository.searchCity(state.placeName.trim())
+              } catch (cancellation: CancellationException) {
+                throw cancellation
+              } catch (failure: Exception) {
+                return@runRequest PlanSessionRequestError.PLACE_SEARCH_FAILED
+              }
+              ?: return@runRequest PlanSessionFieldError.PLACE_NOT_FOUND
       plannedSessionRepository
           .saveNextSession(
               PlannedSession(
@@ -215,6 +240,7 @@ class PlanSessionViewModel(
               date = session.dateTime.toLocalDate(),
               time = session.dateTime.toLocalTime(),
               placeName = session.placeName,
+              pickedLocation = MapLocation(session.latitude, session.longitude),
               freeSeats = session.freeSeats,
               showOnMap = session.showOnMap,
           )
