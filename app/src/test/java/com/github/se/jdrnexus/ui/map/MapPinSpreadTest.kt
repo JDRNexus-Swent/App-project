@@ -27,8 +27,8 @@ class MapPinSpreadTest {
   @Test fun sixGamesAtOnePlaceMoveApartAroundIt() = assertSpreadAroundLausanne(count = 6)
 
   @Test
-  fun gamesUnderAMetreApartCountAsOnePlace() {
-    // About 0.1 m north of Lausanne: the same place for a pin.
+  fun gamesRoundingToTheSameMetreCountAsOnePlace() {
+    // About 0.1 m north of Lausanne: the same coordinates once rounded to 5 decimals.
     val nearby = LAUSANNE.copy(latitude = LAUSANNE.latitude + 0.000001)
 
     val positions = spreadPins(listOf(game("a", LAUSANNE), game("b", nearby)))
@@ -65,8 +65,9 @@ class MapPinSpreadTest {
 
   /** Distance in metres between two nearby points, flat-earth approximation. */
   private fun metresBetween(a: MapCoordinates, b: MapCoordinates): Double {
-    val north = (a.latitude - b.latitude) * METRES_PER_DEGREE
-    val east = (a.longitude - b.longitude) * METRES_PER_DEGREE * cos(Math.toRadians(a.latitude))
+    val north = (a.latitude - b.latitude) * METRES_PER_DEGREE_LATITUDE
+    val east =
+        (a.longitude - b.longitude) * METRES_PER_DEGREE_LATITUDE * cos(Math.toRadians(a.latitude))
     return hypot(north, east)
   }
 
@@ -83,11 +84,5 @@ class MapPinSpreadTest {
   private companion object {
     val LAUSANNE = MapCoordinates(46.519962, 6.633597)
     val GENEVA = MapCoordinates(46.204391, 6.143158)
-
-    /** The space spreadPins leaves between neighbouring pins, about a pin's width at zoom 16. */
-    const val PIN_GAP_METRES = 50.0
-
-    /** Length of one degree of latitude. */
-    const val METRES_PER_DEGREE = 111_320.0
   }
 }
