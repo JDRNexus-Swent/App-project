@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -95,6 +96,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -106,6 +108,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.dice.DiceRollResult
 import com.github.se.jdrnexus.model.dice.DiceType
+import com.github.se.jdrnexus.model.dice.MAX_DICE_COUNT
+import com.github.se.jdrnexus.model.dice.MIN_DICE_COUNT
+import com.github.se.jdrnexus.model.dice.RollMode
+import com.github.se.jdrnexus.model.dice.totalRange
 import com.github.se.jdrnexus.model.sensor.AccelerometerShakeDetector
 import com.github.se.jdrnexus.model.sensor.ShakeDetector
 import com.github.se.jdrnexus.resources.C
@@ -347,9 +353,9 @@ private const val LANDSCAPE_DIE_WIDTH_FRACTION = 1f / 3f
 private const val LANDSCAPE_PANEL_GAP_FRACTION = 0.03f
 
 /**
- * Landscape body of the dice card: the die alone in the left third, and on the right the title,
- * close button, result, modifier, dice selector and roll button, so a short, wide screen keeps a
- * big die and every control without scrolling.
+ * Landscape body of the dice card: the die and its result in the left third, and on the right the
+ * title, close button, dice count, modifier, dice selector, roll mode and roll button, so a short,
+ * wide screen keeps a big die and every control without scrolling.
  */
 @Composable
 private fun DiceLandscapeBody(
@@ -374,17 +380,18 @@ private fun DiceLandscapeBody(
         modifier = Modifier.widthIn(max = MAX_LANDSCAPE_CONTENT_WIDTH).fillMaxSize()
     ) {
       val diePanelWidth = maxWidth * LANDSCAPE_DIE_WIDTH_FRACTION
-      // Square, so the die is as big as its panel allows in both directions.
-      val dieSize = minOf(diePanelWidth, maxHeight)
       Row(
           modifier = Modifier.fillMaxSize(),
           horizontalArrangement = Arrangement.spacedBy(maxWidth * LANDSCAPE_PANEL_GAP_FRACTION),
       ) {
-        Box(
+        // The result sits under the die, which takes the rest of the panel: square, so it is as big
+        // as the panel allows in both directions.
+        Column(
             modifier = Modifier.width(diePanelWidth).fillMaxHeight(),
-            contentAlignment = Alignment.Center,
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-          Box(Modifier.size(dieSize)) {
+          Box(Modifier.weight(1f, fill = false).aspectRatio(1f)) {
             DieImage(
                 uiState = uiState,
                 colors = colors,
@@ -393,6 +400,7 @@ private fun DiceLandscapeBody(
                 onRollAnimationFinished = diceViewModel::onRollAnimationFinished,
             )
           }
+          DieResultText(uiState = uiState, colors = colors)
         }
 
         DiceLandscapeControlsPanel(
@@ -410,8 +418,7 @@ private fun DiceLandscapeBody(
 }
 
 /**
- * Right panel of [DiceLandscapeBody]: title, close button, result and [DiceControls], centered
- * vertically.
+ * Right panel of [DiceLandscapeBody]: title, close button and [DiceControls], centered vertically.
  */
 @Composable
 private fun DiceLandscapeControlsPanel(
@@ -463,8 +470,6 @@ private fun DiceLandscapeControlsPanel(
         }
       }
 
-      DieResultText(uiState = uiState, colors = colors)
-
       Spacer(Modifier.height(dimens.scaled(20.dp)))
       DiceControls(
           uiState = uiState,
@@ -472,16 +477,18 @@ private fun DiceLandscapeControlsPanel(
           colors = colors,
           dimens = dimens,
           shakeToggle = shakeToggle,
-          oneRowSelector = true,
+          compact = true,
       )
     }
   }
 }
 
 /**
- * Modifier, dice selector, error banner, "Shake to roll" toggle and roll button, shared by both
- * orientations. They are disabled while a roll is in progress. A null [shakeToggle] hides the
- * toggle. [oneRowSelector] keeps the six dice on one row, to save height in landscape.
+ * Dice count and modifier, dice selector, roll mode, error banner, "Shake to roll" toggle and roll
+ * button, shared by both orientations. They are disabled while a roll is in progress, and the dice
+ * count also with advantage or disadvantage, which roll a single die. A null [shakeToggle] hides
+ * the toggle. [compact] saves height in landscape: the six dice stay on one row and the roll modes
+ * lose their padding.
  */
 @Composable
 private fun DiceControls(
@@ -490,15 +497,50 @@ private fun DiceControls(
     colors: DiceThemeColors,
     dimens: DiceDimens,
     shakeToggle: ShakeToggleState?,
-    oneRowSelector: Boolean = false,
+    compact: Boolean = false,
 ) {
   val controlsEnabled = !uiState.isRolling
-  ModifierControls(
-      modifier = uiState.modifier,
-      enabled = controlsEnabled,
-      colors = colors,
-      onChange = diceViewModel::increaseModifier,
-  )
+  val countEnabled = controlsEnabled && uiState.rollMode == RollMode.NORMAL
+  // Side by side when the width allows it, one above the other on narrow screens.
+  FlowRow(
+      horizontalArrangement =
+          Arrangement.spacedBy(dimens.scaled(24.dp), Alignment.CenterHorizontally),
+      verticalArrangement = Arrangement.spacedBy(dimens.scaled(12.dp)),
+      modifier = Modifier.fillMaxWidth(),
+  ) {
+    StepperControl(
+        valueText = uiState.diceCount.toString(),
+        label = stringResource(R.string.dice_count_label),
+        canDecrease = countEnabled && uiState.diceCount > MIN_DICE_COUNT,
+        canIncrease = countEnabled && uiState.diceCount < MAX_DICE_COUNT,
+        colors = colors,
+        tags =
+            StepperTags(
+                value = C.Tag.dice_offline_count_value,
+                decrease = C.Tag.dice_offline_count_decrease,
+                increase = C.Tag.dice_offline_count_increase,
+            ),
+        decreaseDescription = stringResource(R.string.dice_count_decrease),
+        increaseDescription = stringResource(R.string.dice_count_increase),
+        onChange = diceViewModel::increaseDiceCount,
+    )
+    StepperControl(
+        valueText = formatModifier(uiState.modifier),
+        label = stringResource(R.string.dice_modifier_label),
+        canDecrease = controlsEnabled,
+        canIncrease = controlsEnabled,
+        colors = colors,
+        tags =
+            StepperTags(
+                value = C.Tag.dice_offline_modifier_value,
+                decrease = C.Tag.dice_offline_modifier_decrease,
+                increase = C.Tag.dice_offline_modifier_increase,
+            ),
+        decreaseDescription = stringResource(R.string.dice_modifier_decrease),
+        increaseDescription = stringResource(R.string.dice_modifier_increase),
+        onChange = diceViewModel::increaseModifier,
+    )
+  }
 
   Spacer(Modifier.height(dimens.scaled(20.dp)))
   DiceSelector(
@@ -506,8 +548,18 @@ private fun DiceControls(
       enabled = controlsEnabled,
       colors = colors,
       dimens = dimens,
-      oneRow = oneRowSelector,
+      oneRow = compact,
       onSelect = diceViewModel::selectDice,
+  )
+
+  Spacer(Modifier.height(dimens.scaled(if (compact) 8.dp else 12.dp)))
+  RollModeSelector(
+      selected = uiState.rollMode,
+      enabled = controlsEnabled,
+      colors = colors,
+      padding = if (compact) 0.dp else dimens.scaled(6.dp),
+      gap = dimens.scaled(8.dp),
+      onSelect = diceViewModel::selectRollMode,
   )
 
   uiState.syncError?.let { message ->
@@ -522,6 +574,7 @@ private fun DiceControls(
 
   Spacer(Modifier.height(dimens.scaled(20.dp)))
   RollButton(
+      label = rollButtonLabel(uiState),
       enabled = controlsEnabled,
       colors = colors,
       dimens = dimens,
@@ -627,18 +680,17 @@ private fun SelectedDieText(uiState: DiceUiState, colors: DiceThemeColors) {
   )
 }
 
-/** Lowest and highest possible totals of the selected die with the current modifier. */
+/** Lowest and highest possible totals of the selected dice with the current modifier. */
 @Composable
 private fun RangePill(uiState: DiceUiState, colors: DiceThemeColors) {
-  val min = 1 + uiState.modifier
-  val max = uiState.selectedDice.maxValue + uiState.modifier
+  val range = uiState.selectedDice.totalRange(uiState.diceCount, uiState.modifier)
   Surface(
       shape = RoundedCornerShape(6.dp),
       color = colors.panelColor,
       border = BorderStroke(1.dp, colors.panelBorder),
   ) {
     Text(
-        text = stringResource(R.string.dice_range, min, max),
+        text = stringResource(R.string.dice_range, range.first, range.last),
         color = colors.primaryText,
         fontSize = 12.sp,
         modifier =
@@ -748,7 +800,8 @@ internal val FlatDieView: DieView = { state -> FlatDie(state) }
 internal val LocalDieView = staticCompositionLocalOf { ThreeDDieView }
 
 /**
- * The big die, filling the size it is given, drawn by [dieView]. When a roll starts
+ * The big die, filling the size it is given, drawn by [dieView]; with several dice it shows the
+ * first one, with advantage or disadvantage the kept one. When a roll starts
  * ([DiceUiState.isRolling]), the die tumbles for [ROLL_ANIMATION_MILLIS] from where it rests to the
  * rolled value; only then is [onRollAnimationFinished] called and the result shown, with a short
  * bounce and glow. With system animations off, it turns to the result at once.
@@ -769,7 +822,7 @@ private fun DieImage(
   // How the die rests between rolls: on its last result, or on its highest face before any roll.
   var restingRotation by
       remember(diceType) {
-        mutableStateOf(landingRotation(diceType, result?.rawValue ?: diceType.maxValue))
+        mutableStateOf(landingRotation(diceType, result?.featuredDieValue ?: diceType.maxValue))
       }
   // The tumble being played, or null when the die rests.
   var motion by remember { mutableStateOf<RollMotion?>(null) }
@@ -783,7 +836,7 @@ private fun DieImage(
 
   LaunchedEffect(uiState.isRolling) {
     if (!uiState.isRolling) return@LaunchedEffect
-    val target = result?.let { landingRotation(diceType, it.rawValue) } ?: restingRotation
+    val target = result?.let { landingRotation(diceType, it.featuredDieValue) } ?: restingRotation
     // Read at every roll, so changing the setting applies to the next roll.
     val animated = !animationsDisabled(context)
     if (animated) {
@@ -840,7 +893,7 @@ private fun DieImage(
         DieViewState(
             diceType = diceType,
             isRolling = uiState.isRolling,
-            shownValue = result?.rawValue,
+            shownValue = result?.featuredDieValue,
             rotation = { motion?.rotation(progress.value) ?: restingRotation },
             lift = { motion?.lift(progress.value) ?: 0f },
         )
@@ -884,30 +937,46 @@ private fun FlatDie(state: DieViewState) {
   }
 }
 
-/** Color and peak opacity of the glow behind a landed [result]: brighter on a critical face. */
+/**
+ * Color and peak opacity of the glow behind a landed [result]: brighter on a critical face, which
+ * only exists when a single die decides the roll.
+ */
 private fun landingGlow(result: DiceRollResult, colors: DiceThemeColors): Color =
-    when (result.rawValue) {
-      result.diceType.maxValue -> colors.accentColor.copy(alpha = CRITICAL_GLOW_ALPHA)
-      1 -> colors.fumbleGlow.copy(alpha = CRITICAL_GLOW_ALPHA)
+    when {
+      !result.isDecidedByOneDie -> colors.accentColor.copy(alpha = LANDING_GLOW_ALPHA)
+      result.featuredDieValue == result.diceType.maxValue ->
+          colors.accentColor.copy(alpha = CRITICAL_GLOW_ALPHA)
+      result.featuredDieValue == 1 -> colors.fumbleGlow.copy(alpha = CRITICAL_GLOW_ALPHA)
       else -> colors.accentColor.copy(alpha = LANDING_GLOW_ALPHA)
     }
 
 /**
  * The computation of the current roll including the modifier, a hint before the first roll, or a
- * placeholder while rolling, so the total never shows before the die lands.
+ * placeholder while rolling, so the total never shows before the die lands. A roll of several dice
+ * also lists the value of each die above it.
  */
 @Composable
 private fun DieResultText(uiState: DiceUiState, colors: DiceThemeColors) {
   val result = uiState.displayedResult()
   val totalLabel = stringResource(R.string.dice_total)
+  val dice = diceNotation(uiState.diceCount, uiState.selectedDice)
 
   Spacer(Modifier.height(8.dp))
+  if (!uiState.isRolling && result != null && result.dieValues.size > 1) {
+    Text(
+        text = dieValuesText(result),
+        color = colors.primaryText,
+        fontSize = 15.sp,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.testTag(C.Tag.dice_offline_die_values),
+    )
+  }
   Text(
       text =
           if (uiState.isRolling) {
-            AnnotatedString(stringResource(R.string.dice_rolling, uiState.selectedDice.name))
+            AnnotatedString(stringResource(R.string.dice_rolling, dice))
           } else if (result == null) {
-            AnnotatedString(stringResource(R.string.dice_tap_to_roll, uiState.selectedDice.name))
+            AnnotatedString(stringResource(R.string.dice_tap_to_roll, dice))
           } else {
             buildAnnotatedString {
               append(totalLabel)
@@ -922,8 +991,22 @@ private fun DieResultText(uiState: DiceUiState, colors: DiceThemeColors) {
           },
       color = colors.secondaryText,
       fontSize = 15.sp,
+      textAlign = TextAlign.Center,
       modifier = Modifier.testTag(C.Tag.dice_offline_result_detail),
   )
+}
+
+/** Each die of a roll of several: "Dice: 3, 5, 2", or both dice and the kept one. */
+@Composable
+private fun dieValuesText(result: DiceRollResult): String {
+  val values = result.dieValues
+  return when (result.rollMode) {
+    RollMode.NORMAL -> stringResource(R.string.dice_values, values.joinToString(", "))
+    RollMode.ADVANTAGE ->
+        stringResource(R.string.dice_values_advantage, values[0], values[1], result.rawValue)
+    RollMode.DISADVANTAGE ->
+        stringResource(R.string.dice_values_disadvantage, values[0], values[1], result.rawValue)
+  }
 }
 
 /**
@@ -941,55 +1024,60 @@ private fun Modifier.centeredAt(fractionX: Float, fractionY: Float): Modifier =
       }
     }
 
-/** Minus/plus buttons around the current modifier (a bonus added to every roll). */
+/** Test tags of the value and buttons of a [StepperControl]. */
+private class StepperTags(val value: String, val decrease: String, val increase: String)
+
+/** Width of the value of a [StepperControl], so the buttons do not move as the value changes. */
+private val STEPPER_VALUE_WIDTH = 64.dp
+
+/**
+ * Minus/plus buttons around [valueText], with its [label] below: used for the dice count and the
+ * modifier (a bonus added to every roll). [onChange] receives -1 or +1.
+ */
 @Composable
-private fun ModifierControls(
-    modifier: Int,
-    enabled: Boolean,
+private fun StepperControl(
+    valueText: String,
+    label: String,
+    canDecrease: Boolean,
+    canIncrease: Boolean,
     colors: DiceThemeColors,
+    tags: StepperTags,
+    decreaseDescription: String,
+    increaseDescription: String,
     onChange: (Int) -> Unit,
 ) {
   Row(
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(40.dp),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     SquareIconButton(
         onClick = { onChange(-1) },
-        enabled = enabled,
+        enabled = canDecrease,
         colors = colors,
-        tag = C.Tag.dice_offline_modifier_decrease,
+        tag = tags.decrease,
     ) {
-      Icon(
-          Icons.Filled.Remove,
-          contentDescription = stringResource(R.string.dice_modifier_decrease),
-          tint = colors.primaryText,
-      )
+      Icon(Icons.Filled.Remove, contentDescription = decreaseDescription, tint = colors.primaryText)
     }
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.width(STEPPER_VALUE_WIDTH),
+    ) {
       Text(
-          text = formatModifier(modifier),
+          text = valueText,
           color = colors.primaryText,
           fontWeight = FontWeight.Bold,
           fontSize = 22.sp,
-          modifier = Modifier.testTag(C.Tag.dice_offline_modifier_value),
+          modifier = Modifier.testTag(tags.value),
       )
-      Text(
-          text = stringResource(R.string.dice_modifier_label),
-          color = colors.secondaryText,
-          fontSize = 12.sp,
-      )
+      Text(text = label, color = colors.secondaryText, fontSize = 12.sp, maxLines = 1)
     }
     SquareIconButton(
         onClick = { onChange(1) },
-        enabled = enabled,
+        enabled = canIncrease,
         colors = colors,
-        tag = C.Tag.dice_offline_modifier_increase,
+        tag = tags.increase,
     ) {
-      Icon(
-          Icons.Filled.Add,
-          contentDescription = stringResource(R.string.dice_modifier_increase),
-          tint = colors.primaryText,
-      )
+      Icon(Icons.Filled.Add, contentDescription = increaseDescription, tint = colors.primaryText)
     }
   }
 }
@@ -1071,15 +1159,7 @@ private fun DiceSelector(
             // rounding can never push the last die onto a new row.
             modifier =
                 Modifier.weight(1f)
-                    .clip(RoundedCornerShape(8.dp))
-                    .then(
-                        if (isSelected)
-                            Modifier.background(colors.selectedDiceBackground)
-                                .border(1.dp, colors.accentColor, RoundedCornerShape(8.dp))
-                        else Modifier
-                    )
-                    .clickable(enabled = enabled, role = Role.Tab) { onSelect(type) }
-                    .semantics { this.selected = isSelected }
+                    .selectableTile(isSelected, enabled, colors) { onSelect(type) }
                     .padding(vertical = dimens.scaled(10.dp))
                     .testTag(C.Tag.diceOfflineSelect(type.name)),
         ) {
@@ -1098,6 +1178,75 @@ private fun DiceSelector(
               fontSize = 12.sp,
           )
         }
+      }
+    }
+  }
+}
+
+/** A tile of a selector, as a tab: highlighted when [isSelected], [onClick] when tapped. */
+private fun Modifier.selectableTile(
+    isSelected: Boolean,
+    enabled: Boolean,
+    colors: DiceThemeColors,
+    onClick: () -> Unit,
+): Modifier =
+    clip(RoundedCornerShape(8.dp))
+        .then(
+            if (isSelected)
+                Modifier.background(colors.selectedDiceBackground)
+                    .border(1.dp, colors.accentColor, RoundedCornerShape(8.dp))
+            else Modifier
+        )
+        .clickable(enabled = enabled, role = Role.Tab, onClick = onClick)
+        .semantics { this.selected = isSelected }
+
+/** Label of each [RollMode] in the [RollModeSelector]. */
+private fun RollMode.labelRes(): Int =
+    when (this) {
+      RollMode.NORMAL -> R.string.dice_mode_normal
+      RollMode.ADVANTAGE -> R.string.dice_mode_advantage
+      RollMode.DISADVANTAGE -> R.string.dice_mode_disadvantage
+    }
+
+/**
+ * One tab per [RollMode], styled as the [DiceSelector]; the selected one is highlighted. [padding]
+ * surrounds the tabs inside their panel and [gap] separates them.
+ */
+@Composable
+private fun RollModeSelector(
+    selected: RollMode,
+    enabled: Boolean,
+    colors: DiceThemeColors,
+    padding: Dp,
+    gap: Dp,
+    onSelect: (RollMode) -> Unit,
+) {
+  Row(
+      horizontalArrangement = Arrangement.spacedBy(gap),
+      modifier =
+          Modifier.fillMaxWidth()
+              .clip(RoundedCornerShape(12.dp))
+              .background(colors.panelColor)
+              .border(1.dp, colors.panelBorder, RoundedCornerShape(12.dp))
+              .padding(padding),
+  ) {
+    RollMode.entries.forEach { mode ->
+      val isSelected = mode == selected
+      Box(
+          contentAlignment = Alignment.Center,
+          modifier =
+              Modifier.weight(1f)
+                  .heightIn(min = MIN_TOUCH_TARGET)
+                  .selectableTile(isSelected, enabled, colors) { onSelect(mode) }
+                  .testTag(C.Tag.diceOfflineMode(mode.name)),
+      ) {
+        Text(
+            text = stringResource(mode.labelRes()),
+            color = if (isSelected) colors.accentColor else colors.primaryText,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+            fontSize = 12.sp,
+            maxLines = 1,
+        )
       }
     }
   }
@@ -1166,8 +1315,24 @@ private fun ShakeToRollToggle(state: ShakeToggleState, colors: DiceThemeColors) 
   }
 }
 
+/** Text of the roll button for the next roll, e.g. "ROLL 2D6+3" or "ROLL 1D20 ADV.". */
+@Composable
+private fun rollButtonLabel(uiState: DiceUiState): String {
+  val formula = rollFormula(uiState.diceCount, uiState.selectedDice, uiState.modifier)
+  return stringResource(
+      when (uiState.rollMode) {
+        RollMode.NORMAL -> R.string.dice_roll_formula
+        RollMode.ADVANTAGE -> R.string.dice_roll_formula_advantage
+        RollMode.DISADVANTAGE -> R.string.dice_roll_formula_disadvantage
+      },
+      formula,
+  )
+}
+
+/** [label] when [enabled]; "ROLLING…" while a roll is in progress. */
 @Composable
 private fun RollButton(
+    label: String,
     enabled: Boolean,
     colors: DiceThemeColors,
     dimens: DiceDimens,
@@ -1190,7 +1355,8 @@ private fun RollButton(
         modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(colors.rollGradient)),
     ) {
       Text(
-          text = stringResource(if (enabled) R.string.dice_roll else R.string.dice_rolling_button),
+          text = if (enabled) label else stringResource(R.string.dice_rolling_button),
+          maxLines = 1,
           color = colors.rollText,
           fontFamily = FontFamily.Serif,
           fontWeight = FontWeight.SemiBold,
@@ -1252,6 +1418,14 @@ private fun regularPolygon(center: Offset, radius: Float, sides: Int, startDegre
 internal fun formatModifier(modifier: Int): String =
     if (modifier >= 0) "+$modifier" else modifier.toString()
 
+/** The dice of a roll, e.g. "D20" for one die and "2D6" for several. */
+internal fun diceNotation(diceCount: Int, diceType: DiceType): String =
+    if (diceCount == 1) diceType.name else "$diceCount${diceType.name}"
+
+/** A whole roll in dice notation, the modifier left out when it is 0: "1D20", "2D6+3", "3D8-1". */
+internal fun rollFormula(diceCount: Int, diceType: DiceType, modifier: Int): String =
+    "$diceCount${diceType.name}" + if (modifier == 0) "" else formatModifier(modifier)
+
 // /** No-op ViewModel so the previews can render without real dice logic. */
 // private object PreviewDiceViewModel : DiceInterfaceVM {
 //   override fun selectDice(diceType: DiceType) = Unit
@@ -1259,6 +1433,10 @@ internal fun formatModifier(modifier: Int): String =
 //   override fun setModifier(modifier: Int) = Unit
 //
 //   override fun increaseModifier(modifier: Int) = Unit
+//
+//   override fun increaseDiceCount(delta: Int) = Unit
+//
+//   override fun selectRollMode(rollMode: RollMode) = Unit
 //
 //   override fun rollDice() = Unit
 //
