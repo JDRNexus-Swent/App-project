@@ -639,6 +639,7 @@ private fun PlanSessionFieldError.messageId(): Int =
       PlanSessionFieldError.DATE_IN_PAST -> R.string.plan_session_error_date_in_past
       PlanSessionFieldError.PLACE_BLANK -> R.string.plan_session_error_place_blank
       PlanSessionFieldError.PLACE_NOT_FOUND -> R.string.plan_session_error_place_not_found
+      PlanSessionFieldError.PLACE_SEARCH_UNAVAILABLE -> R.string.plan_session_error_place_not_found
       PlanSessionFieldError.SEATS_MISSING -> R.string.plan_session_error_seats_missing
     }
 

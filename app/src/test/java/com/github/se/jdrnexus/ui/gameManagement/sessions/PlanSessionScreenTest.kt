@@ -181,6 +181,17 @@ class PlanSessionScreenTest {
   }
 
   @Test
+  fun anUnavailableAddressSearchPointsToTheMapPicker() {
+    viewModel.uiState.value =
+        filled.copy(fieldErrors = setOf(PlanSessionFieldError.PLACE_SEARCH_UNAVAILABLE))
+    setContent()
+
+    composeTestRule
+        .onNodeWithText("Address search isn't available on this phone. Use Pick on map.")
+        .assertIsDisplayed()
+  }
+
+  @Test
   fun placeNotFoundAndPastDateAreShownUnderTheirFields() {
     viewModel.uiState.value =
         filled.copy(

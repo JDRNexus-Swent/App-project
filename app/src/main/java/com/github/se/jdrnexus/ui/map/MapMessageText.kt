@@ -14,6 +14,7 @@ internal fun mapMessageRes(message: MapMessage): Int =
       MapMessage.NO_GAMES_MATCH_FILTERS -> R.string.map_message_no_games_match_filters
       MapMessage.PERMISSION_DENIED -> R.string.map_message_permission_denied
       MapMessage.CITY_SEARCH_FAILED -> R.string.map_message_city_search_failed
+      MapMessage.CITY_SEARCH_UNAVAILABLE -> R.string.map_message_city_search_failed
       MapMessage.GAMES_LOAD_FAILED -> R.string.map_message_games_load_failed
       MapMessage.DEVICE_LOCATION_FAILED -> R.string.map_message_device_location_failed
       MapMessage.LOCATION_PROVIDERS_DISABLED -> R.string.map_message_location_providers_disabled

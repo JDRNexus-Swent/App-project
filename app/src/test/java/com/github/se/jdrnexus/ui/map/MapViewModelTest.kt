@@ -10,6 +10,7 @@ import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.MapJoinError
 import com.github.se.jdrnexus.model.group.MapJoinException
+import com.github.se.jdrnexus.model.map.CitySearchUnavailableException
 import com.github.se.jdrnexus.model.map.DeviceLocationError
 import com.github.se.jdrnexus.model.map.DeviceLocationException
 import com.github.se.jdrnexus.model.map.MapGame
@@ -802,6 +803,24 @@ class MapViewModelTest {
     advanceUntilIdle()
 
     assertEquals(MapMessage.CITY_SEARCH_FAILED, viewModel.uiState.value.status?.message)
+  }
+
+  @Test
+  fun aDeviceWithoutAddressSearchSaysSoWithoutRetry() = runTest {
+    val viewModel =
+        createViewModel(
+            FakeMapRepository(),
+            FakeMapLocationRepository(cityFailure = CitySearchUnavailableException()),
+        )
+
+    viewModel.onCityQueryChange("Lausanne")
+    viewModel.searchCity()
+    advanceUntilIdle()
+
+    val status = viewModel.uiState.value.status
+    assertEquals(MapMessage.CITY_SEARCH_UNAVAILABLE, status?.message)
+    assertEquals(MapStatusType.ERROR, status?.type)
+    assertFalse(status!!.canRetry)
   }
 
   @Test

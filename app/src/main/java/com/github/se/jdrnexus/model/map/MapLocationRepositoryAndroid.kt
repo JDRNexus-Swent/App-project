@@ -16,11 +16,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Platform geocoding and cancellable device location, called after the screen requests permission.
+ *
+ * @param isGeocoderPresent whether the device has an address search service behind [geocoder].
  */
 class MapLocationRepositoryAndroid(
     private val geocoder: Geocoder,
     private val locationManager: LocationManager,
     private val callbackExecutor: Executor,
+    private val isGeocoderPresent: () -> Boolean = Geocoder::isPresent,
 ) : MapLocationRepository {
   @Suppress("DEPRECATION") // Supports API 28; the blocking platform call runs on the IO dispatcher.
   override suspend fun searchCity(query: String): MapLocation? {
