@@ -43,6 +43,7 @@ import com.github.se.jdrnexus.utils.RecordingInvitationVM
 import com.github.se.jdrnexus.utils.campGroup
 import com.github.se.jdrnexus.utils.campName
 import com.github.se.jdrnexus.utils.plannedSession
+import com.github.se.jdrnexus.utils.textLayout
 import com.github.se.jdrnexus.utils.twelveCampGroups
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -358,6 +359,28 @@ class GameManagementScreenTest {
     composeTestRule.mainClock.advanceTimeBy(100)
 
     composeTestRule.onNodeWithText("6/500").assertIsDisplayed()
+  }
+
+  @Test
+  fun createDialogCountsTheCharactersOfTheName() {
+    setContent(uiState = stateFor().copy(isCreateDialogOpen = true, groupName = "Campaign"))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_group_name_counter, useUnmergedTree = true)
+        .assertTextEquals("8/50")
+  }
+
+  @Test
+  // Native graphics: the default Robolectric text layout does not cut lines with an ellipsis.
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun aLongCreatedGroupNameIsCutToTwoLinesInTheMessage() {
+    val name = "A very long campaign name ".repeat(20)
+    setContent(uiState = stateFor().copy(createState = GroupActionState.Success("g1", name)))
+
+    val layout = composeTestRule.onNodeWithText("$name was created.").textLayout()
+
+    assertEquals(2, layout.lineCount)
+    assertTrue(layout.isLineEllipsized(1))
   }
 
   @Test

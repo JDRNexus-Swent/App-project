@@ -115,6 +115,7 @@ object C {
     const val game_management_create_group_confirm = "game_management_create_group_confirm"
     const val create_group_needs_connection = "create_group_needs_connection"
     const val create_group_description = "create_group_description"
+    const val create_group_name_counter = "create_group_name_counter"
     const val join_needs_connection = "join_needs_connection"
     const val invite_needs_connection = "invite_needs_connection"
     const val workspace_dialog_needs_connection = "workspace_dialog_needs_connection"

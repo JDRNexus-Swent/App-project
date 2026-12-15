@@ -26,12 +26,15 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.fieldsWithoutSentenceCapitals
+import com.github.se.jdrnexus.utils.textLayout
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Covers the group management screen with a fake ViewModel. */
 @RunWith(AndroidJUnit4::class)
@@ -95,6 +98,30 @@ class GroupManagementScreenTest {
     composeTestRule
         .onNodeWithText("Member x7Kq will lose access to the group and its workspace.")
         .assertIsDisplayed()
+  }
+
+  @Test
+  // Native graphics: the default Robolectric text layout does not cut lines with an ellipsis.
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun aLongMemberNameStaysOnOneLineAndALongGroupNameOnTwo() {
+    // Sign-up names had no limit, and a member without a profile is shown by that name.
+    val memberName = "Aragorn".repeat(40)
+    val groupName = "The Sunken Crown of the Drowned Kings ".repeat(10)
+    viewModel.uiState.value =
+        managed.copy(
+            groupName = groupName,
+            members = managed.members + GroupMember("long", memberName, "", isGameMaster = false),
+        )
+    setContent()
+
+    val member = composeTestRule.onNodeWithText(memberName).textLayout()
+    val group = composeTestRule.onNodeWithText(groupName).textLayout()
+
+    assertEquals(1, member.lineCount)
+    assertTrue(member.isLineEllipsized(0))
+    assertEquals(2, group.lineCount)
+    assertTrue(group.isLineEllipsized(1))
+    composeTestRule.onNodeWithTag(C.Tag.groupManagementRemove("long")).assertIsDisplayed()
   }
 
   @Test

@@ -60,7 +60,8 @@ class CampaignGroupWorkspaceE2ETest {
   fun userCanCreateCampaignGroupOpenWorkspaceAndAddFile() {
     val suffix = UUID.randomUUID().toString()
     val email = "campaign_group_e2e_$suffix@example.com"
-    val username = "campaign_group_e2e_$suffix"
+    // Sign-up accepts at most UserProfile.USERNAME_MAX_LENGTH characters.
+    val username = "campaign_e2e_${suffix.take(8)}"
     val groupName = "E2E campaign $suffix"
     val fileName = "E2E notes $suffix"
 
