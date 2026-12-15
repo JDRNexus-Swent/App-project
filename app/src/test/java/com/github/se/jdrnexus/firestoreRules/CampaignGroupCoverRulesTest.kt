@@ -121,15 +121,16 @@ class CampaignGroupCoverRulesTest {
 
   @Test
   fun onlyAnImageSharedAndVisibleInTheGroupIsAccepted() = runBlocking {
-    FirebaseEmulatorTestUtils.assertPermissionDenied("hidden image") { setCover(gm, hiddenImage) }
-    FirebaseEmulatorTestUtils.assertPermissionDenied("image of another group") {
-      setCover(gm, otherGroupImage)
-    }
-    FirebaseEmulatorTestUtils.assertPermissionDenied("not an image") { setCover(gm, lore) }
-    FirebaseEmulatorTestUtils.assertPermissionDenied("missing document") {
-      setCover(gm, "$run-missing")
-    }
-    FirebaseEmulatorTestUtils.assertPermissionDenied("not a string") { setCover(gm, 5) }
+    listOf(
+            "hidden image" to hiddenImage,
+            "image of another group" to otherGroupImage,
+            "not an image" to lore,
+            "missing document" to "$run-missing",
+            "not a string" to 5,
+        )
+        .forEach { (label, value) ->
+          FirebaseEmulatorTestUtils.assertPermissionDenied(label) { setCover(gm, value) }
+        }
     assertEquals(null, storedCover())
   }
 

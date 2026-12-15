@@ -50,7 +50,10 @@ private val ROW_PICTURE_HEIGHT = 48.dp
 /** Size of each image's thumbnail in the cover picker. */
 private val THUMBNAIL_SIZE = 48.dp
 
-/** Tallest the picker's list grows before it scrolls, so the buttons stay on screen. */
+/**
+ * Tallest the picker's list grows before it scrolls. On a short window, such as a phone in
+ * landscape, it gets less: only the height left once the hint and the remove button are placed.
+ */
 private val LIST_MAX_HEIGHT = 320.dp
 
 private val PICTURE_SHAPE = RoundedCornerShape(8.dp)
@@ -149,7 +152,7 @@ fun GroupCoverDialog(
           )
       else ->
           LazyColumn(
-              modifier = Modifier.heightIn(max = LIST_MAX_HEIGHT),
+              modifier = Modifier.weight(1f, fill = false).heightIn(max = LIST_MAX_HEIGHT),
               verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             items(images, key = { it.fileId }) { image ->

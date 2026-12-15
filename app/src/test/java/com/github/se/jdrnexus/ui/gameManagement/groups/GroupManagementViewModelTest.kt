@@ -968,6 +968,48 @@ class GroupManagementViewModelTest {
     assertEquals(coverOf(alpha), viewModel.state.currentCover)
   }
 
+  @Test
+  fun aCoverNotSavedOnTheDeviceWhenTheConnectionDropsSaysTheConnectionWasLost() = runTest {
+    val viewModel = dropTheConnectionDuring {
+      openCoverPicker()
+      chooseCover("alpha")
+    }
+    advanceUntilIdle()
+
+    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
+    assertNull(viewModel.state.currentCover)
+  }
+
+  @Test
+  fun choosingBeforeTheImagesArriveIsIgnored() = runTest {
+    workspace.files.value = null
+    val viewModel = viewModel()
+    advanceUntilIdle()
+    viewModel.openCoverPicker()
+    assertNull(viewModel.state.coverImages)
+
+    viewModel.chooseCover("alpha")
+    advanceUntilIdle()
+
+    assertTrue(groups.covers.isEmpty())
+    assertTrue(viewModel.state.isCoverPickerOpen)
+  }
+
+  @Test
+  fun aLinkBeingReadIsNotReadAgainWhenTheFilesChange() = runTest {
+    images.downloadGate = CompletableDeferred()
+    val viewModel = viewModel()
+    advanceUntilIdle()
+
+    workspace.files.value = listOf(beta, alpha, lore)
+    advanceUntilIdle()
+    images.downloadGate?.complete(Unit)
+    advanceUntilIdle()
+
+    assertEquals(listOf("alpha", "beta"), images.downloadRequests.map { it.id }.sorted())
+    assertEquals(listOf(coverOf(alpha), coverOf(beta)), viewModel.state.coverImages)
+  }
+
   /**
    * Holds one group in memory and changes it like Firestore does: a removal, a deletion, an update
    * or a cover change that succeeds changes [group], and an update, like

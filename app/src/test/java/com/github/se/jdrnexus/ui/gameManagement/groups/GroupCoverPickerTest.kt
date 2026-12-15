@@ -1,9 +1,12 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.groups
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -17,10 +20,14 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.LandscapeTestSizes
+import com.github.se.jdrnexus.utils.bounds
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 /** Covers [GroupCoverRow] and [GroupCoverDialog] on their own. */
 @RunWith(AndroidJUnit4::class)
@@ -72,7 +79,7 @@ class GroupCoverPickerTest {
   }
 
   @Test
-  fun anImageWithALinkDrawsItsPictureAndOneWithoutKeepsTheDefaultIcon() {
+  fun onlyAnImageWithALinkGetsAPicture() {
     setDialog()
 
     composeTestRule
@@ -81,6 +88,31 @@ class GroupCoverPickerTest {
     composeTestRule
         .onAllNodesWithTag(C.Tag.groupCoverImagePicture("beta"), useUnmergedTree = true)
         .assertCountEquals(0)
+  }
+
+  @Test
+  @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
+  fun inLandscapeTheRemoveButtonStaysOnScreen() {
+    val size = LandscapeTestSizes.SMALL_PHONE
+    val many = (1..5).map { CoverImage("image$it", "Image $it", null) }
+    composeTestRule.setContent {
+      SampleAppTheme(darkTheme = false) {
+        Box(Modifier.size(size)) {
+          GroupCoverDialog(
+              images = many,
+              current = many.first(),
+              isOnline = true,
+              renderAsWindow = false,
+              onChoose = {},
+              onRemove = {},
+              onDismiss = {},
+          )
+        }
+      }
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.group_cover_remove).assertIsDisplayed()
+    assertTrue(composeTestRule.bounds(C.Tag.group_cover_remove).bottom <= size.height)
   }
 
   @Test

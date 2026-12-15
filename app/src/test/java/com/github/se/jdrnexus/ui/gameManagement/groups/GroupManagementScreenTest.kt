@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -28,6 +31,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 /** Covers the group management screen with a fake ViewModel. */
 @RunWith(AndroidJUnit4::class)
@@ -63,6 +67,19 @@ class GroupManagementScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.groupManagementRemove("p1")).assertIsDisplayed()
     composeTestRule.onAllNodesWithTag(C.Tag.groupManagementRemove("gm")).assertCountEquals(0)
     composeTestRule.onNodeWithTag(C.Tag.group_management_delete).assertIsDisplayed()
+  }
+
+  @Test
+  @Config(qualifiers = "w800dp-h360dp-land")
+  fun inLandscapeEveryMemberCanBeReached() {
+    val players = (1..5).map { GroupMember("p$it", "Player $it", "", isGameMaster = false) }
+    viewModel.uiState.value = managed.copy(members = managed.members.take(1) + players)
+    setContent()
+
+    composeTestRule
+        .onNode(hasScrollToNodeAction())
+        .performScrollToNode(hasTestTag(C.Tag.groupManagementMember("p5")))
+    composeTestRule.onNodeWithTag(C.Tag.groupManagementMember("p5")).assertIsDisplayed()
   }
 
   @Test

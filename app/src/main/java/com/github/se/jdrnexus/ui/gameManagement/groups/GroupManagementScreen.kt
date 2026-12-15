@@ -114,103 +114,106 @@ fun GroupManagementScreen(
         )
       },
   ) { padding ->
-    // The header stays in place; only the member list scrolls.
-    Column(
+    // The header scrolls with the members, so on a short screen (a phone in landscape) every
+    // member can still be reached.
+    LazyColumn(
         modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Row(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Column(Modifier.weight(1f)) {
-          Text(state.groupName, style = MaterialTheme.typography.titleLarge)
-          // A group always has its Game Master: no members means they are not known yet.
-          if (state.members.isNotEmpty()) {
-            val count = state.members.size
-            Text(pluralStringResource(R.plurals.group_management_member_count, count, count))
-          }
-        }
-        if (state.isWorking) {
-          CircularProgressIndicator(
-              Modifier.size(18.dp).testTag(C.Tag.group_management_working),
-              strokeWidth = 2.dp,
-          )
-        }
-        if (state.canManage) {
-          DestructiveButton(
-              label = stringResource(R.string.group_management_delete),
-              enabled = actionsEnabled,
-              tag = C.Tag.group_management_delete,
-              onClick = { confirmDelete = true },
-          )
-        } else if (state.canLeave) {
-          DestructiveButton(
-              label = stringResource(R.string.group_management_leave),
-              enabled = actionsEnabled,
-              tag = C.Tag.group_management_leave,
-              onClick = { confirmLeave = true },
-          )
-        }
-      }
-      if (state.canManage || state.canLeave) {
-        NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.group_management_needs_connection)
-      }
-      if (state.canManage) {
-        OutlinedButton(
-            onClick = viewModel::openDescriptionEditor,
-            enabled = actionsEnabled,
-            modifier = Modifier.testTag(C.Tag.group_management_edit_description),
-        ) {
-          Text(stringResource(R.string.group_management_edit_description))
-        }
-        GroupCoverRow(
-            groupId = state.groupId,
-            cover = state.currentCover,
-            enabled = actionsEnabled,
-            onChoose = viewModel::openCoverPicker,
-        )
-      }
-      // A failed save is shown in the edit dialog, which stays open. Offline, the hint above
-      // already says the connection is missing.
-      state.error
-          ?.takeIf { it != GroupManagementError.EDIT_FAILED }
-          ?.takeUnless { it == GroupManagementError.NEEDS_CONNECTION && !isOnline }
-          ?.let { error ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Text(
-                  stringResource(error.messageId()),
-                  // A change that finishes once back online is news, not a failure.
-                  color =
-                      if (error == GroupManagementError.FINISHES_ONLINE) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                      } else {
-                        MaterialTheme.colorScheme.error
-                      },
-                  modifier = Modifier.weight(1f).testTag(C.Tag.group_management_error),
-              )
-              if (error == GroupManagementError.LOAD_FAILED) {
-                TextButton(
-                    onClick = viewModel::retry,
-                    modifier = Modifier.testTag(C.Tag.group_management_retry),
-                ) {
-                  Text(stringResource(R.string.group_management_retry))
-                }
+      item {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Row(
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Column(Modifier.weight(1f)) {
+              Text(state.groupName, style = MaterialTheme.typography.titleLarge)
+              // A group always has its Game Master: no members means they are not known yet.
+              if (state.members.isNotEmpty()) {
+                val count = state.members.size
+                Text(pluralStringResource(R.plurals.group_management_member_count, count, count))
               }
             }
+            if (state.isWorking) {
+              CircularProgressIndicator(
+                  Modifier.size(18.dp).testTag(C.Tag.group_management_working),
+                  strokeWidth = 2.dp,
+              )
+            }
+            if (state.canManage) {
+              DestructiveButton(
+                  label = stringResource(R.string.group_management_delete),
+                  enabled = actionsEnabled,
+                  tag = C.Tag.group_management_delete,
+                  onClick = { confirmDelete = true },
+              )
+            } else if (state.canLeave) {
+              DestructiveButton(
+                  label = stringResource(R.string.group_management_leave),
+                  enabled = actionsEnabled,
+                  tag = C.Tag.group_management_leave,
+                  onClick = { confirmLeave = true },
+              )
+            }
           }
-      if (state.isLoading) {
-        CircularProgressIndicator(Modifier.testTag(C.Tag.group_management_loading))
-      } else {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          items(state.members, key = { it.uid }) { member ->
-            MemberCard(
-                member = member,
-                canRemove = state.canManage && !member.isGameMaster,
+          if (state.canManage || state.canLeave) {
+            NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.group_management_needs_connection)
+          }
+          if (state.canManage) {
+            OutlinedButton(
+                onClick = viewModel::openDescriptionEditor,
                 enabled = actionsEnabled,
-                onRemove = { playerToRemove = member.uid },
+                modifier = Modifier.testTag(C.Tag.group_management_edit_description),
+            ) {
+              Text(stringResource(R.string.group_management_edit_description))
+            }
+            GroupCoverRow(
+                groupId = state.groupId,
+                cover = state.currentCover,
+                enabled = actionsEnabled,
+                onChoose = viewModel::openCoverPicker,
             )
           }
+          // A failed save is shown in the edit dialog, which stays open. Offline, the hint above
+          // already says the connection is missing.
+          state.error
+              ?.takeIf { it != GroupManagementError.EDIT_FAILED }
+              ?.takeUnless { it == GroupManagementError.NEEDS_CONNECTION && !isOnline }
+              ?.let { error ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  Text(
+                      stringResource(error.messageId()),
+                      // A change that finishes once back online is news, not a failure.
+                      color =
+                          if (error == GroupManagementError.FINISHES_ONLINE) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                          } else {
+                            MaterialTheme.colorScheme.error
+                          },
+                      modifier = Modifier.weight(1f).testTag(C.Tag.group_management_error),
+                  )
+                  if (error == GroupManagementError.LOAD_FAILED) {
+                    TextButton(
+                        onClick = viewModel::retry,
+                        modifier = Modifier.testTag(C.Tag.group_management_retry),
+                    ) {
+                      Text(stringResource(R.string.group_management_retry))
+                    }
+                  }
+                }
+              }
+        }
+      }
+      if (state.isLoading) {
+        item { CircularProgressIndicator(Modifier.testTag(C.Tag.group_management_loading)) }
+      } else {
+        items(state.members, key = { it.uid }) { member ->
+          MemberCard(
+              member = member,
+              canRemove = state.canManage && !member.isGameMaster,
+              enabled = actionsEnabled,
+              onRemove = { playerToRemove = member.uid },
+          )
         }
       }
     }
