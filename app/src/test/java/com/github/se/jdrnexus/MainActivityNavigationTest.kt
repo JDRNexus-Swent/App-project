@@ -110,6 +110,7 @@ import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeProfileRepository
 import com.github.se.jdrnexus.utils.FakeRecentGroupsRepository
 import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
+import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.LOADED_PROFILE
 import com.github.se.jdrnexus.utils.LOADED_PROFILE_STATE
 import com.github.se.jdrnexus.utils.NavigationGameSessionRepository
@@ -1563,6 +1564,8 @@ class MainActivityNavigationTest {
             FakeNotificationRepository(),
             FakeProfileRepository(),
             FakeRecentGroupsRepository(),
+            GroupFilesWorkspaceRepository(),
+            FakeImageRepository(),
         )
     val personalSpaceViewModel =
         PersonalSpaceViewModel(
@@ -2789,6 +2792,8 @@ class MainActivityNavigationTest {
             FakeNotificationRepository(),
             FakeProfileRepository(),
             FakeRecentGroupsRepository(),
+            GroupFilesWorkspaceRepository(),
+            FakeImageRepository(),
         )
     val editFileViewModel =
         EditFileViewModel(workspaceRepository, FakeUserGroupsRepository(), FakeAuthRepository())

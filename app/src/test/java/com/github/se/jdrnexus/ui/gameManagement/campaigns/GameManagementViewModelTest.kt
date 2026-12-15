@@ -13,19 +13,25 @@ import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.InvitationError
 import com.github.se.jdrnexus.model.group.InvitationException
 import com.github.se.jdrnexus.model.group.RecentGroupsRepository
+import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.model.notification.NotificationType
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionError
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.model.profile.UserProfile
+import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.ui.home.UpcomingSessionsState
 import com.github.se.jdrnexus.ui.home.toUpcomingSessionsState
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
+import com.github.se.jdrnexus.utils.FakeImageRepository
 import com.github.se.jdrnexus.utils.FakeNotificationRepository
 import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeProfileRepository
 import com.github.se.jdrnexus.utils.FakeRecentGroupsRepository
+import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
+import com.github.se.jdrnexus.utils.downloadUrlOf
+import com.github.se.jdrnexus.utils.groupFile
 import com.github.se.jdrnexus.utils.plannedSession
 import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
@@ -63,6 +69,8 @@ class GameManagementViewModelTest {
       notifications: FakeNotificationRepository = FakeNotificationRepository(),
       profiles: FakeProfileRepository = FakeProfileRepository(savedProfile = NO_PROFILE),
       recent: RecentGroupsRepository = FakeRecentGroupsRepository(),
+      workspace: GroupFilesWorkspaceRepository = GroupFilesWorkspaceRepository(),
+      images: FakeImageRepository = FakeImageRepository(),
   ) =
       GameManagementViewModel(
           groupRepository,
@@ -72,9 +80,164 @@ class GameManagementViewModelTest {
           notifications,
           profiles,
           recent,
+          workspace,
+          images,
       )
 
   // ===================================
+  // ==========================================
+  // COVERS
+  // ==========================================
+
+  private fun image(id: String, groupId: String = "a", isHidden: Boolean = false) =
+      groupFile(
+          id,
+          groupId,
+          type = DocumentType.IMAGE,
+          isHidden = isHidden,
+          content = "images/owner/$id",
+      )
+
+  private fun coveredGroup(id: String = "a", cover: String = "img") =
+      CampaignGroup(id = id, gameMasterId = GM.uid, coverImageId = cover)
+
+  @Test
+  fun aGroupWhoseCoverIsVisibleGetsItsLink() = runTest {
+    val workspace = GroupFilesWorkspaceRepository(listOf(image("img")))
+    val viewModel =
+        createViewModel(
+            FakeGroupRepository { flowOf(listOf(coveredGroup())) },
+            FakeAuthRepository(GM),
+            workspace = workspace,
+        )
+    advanceUntilIdle()
+
+    assertEquals(mapOf("a" to downloadUrlOf(image("img"))), viewModel.uiState.value.coverUrls)
+  }
+
+  @Test
+  fun aCoverThatIsNotAnImageShowsNothing() = runTest {
+    val images = FakeImageRepository()
+    val lore = groupFile("img", "a", type = DocumentType.TEXT)
+    val viewModel =
+        createViewModel(
+            FakeGroupRepository { flowOf(listOf(coveredGroup())) },
+            FakeAuthRepository(GM),
+            workspace = GroupFilesWorkspaceRepository(listOf(lore)),
+            images = images,
+        )
+    advanceUntilIdle()
+
+    assertEquals(emptyMap<String, String>(), viewModel.uiState.value.coverUrls)
+    assertTrue(images.downloadRequests.isEmpty())
+  }
+
+  @Test
+  fun aGroupWithoutCoverHasNoLinkAndNothingIsRead() = runTest {
+    val images = FakeImageRepository()
+    val viewModel =
+        createViewModel(
+            FakeGroupRepository { flowOf(listOf(CampaignGroup(id = "a", gameMasterId = GM.uid))) },
+            FakeAuthRepository(GM),
+            images = images,
+        )
+    advanceUntilIdle()
+
+    assertEquals(emptyMap<String, String>(), viewModel.uiState.value.coverUrls)
+    assertTrue(images.downloadRequests.isEmpty())
+  }
+
+  @Test
+  fun aCoverHiddenRemovedOrDeletedWhileFollowedDisappears() = runTest {
+    val workspace = GroupFilesWorkspaceRepository(listOf(image("img")))
+    val viewModel =
+        createViewModel(
+            FakeGroupRepository { flowOf(listOf(coveredGroup())) },
+            FakeAuthRepository(GM),
+            workspace = workspace,
+        )
+    advanceUntilIdle()
+    assertEquals(setOf("a"), viewModel.uiState.value.coverUrls.keys)
+
+    workspace.files.value = listOf(image("img", isHidden = true))
+    advanceUntilIdle()
+    assertEquals(emptyMap<String, String>(), viewModel.uiState.value.coverUrls)
+
+    workspace.files.value = listOf(image("img"))
+    advanceUntilIdle()
+    assertEquals(setOf("a"), viewModel.uiState.value.coverUrls.keys)
+
+    // Removed from the group: it is now only in another group.
+    workspace.files.value = listOf(image("img", groupId = "b"))
+    advanceUntilIdle()
+    assertEquals(emptyMap<String, String>(), viewModel.uiState.value.coverUrls)
+
+    workspace.files.value = listOf(image("img"))
+    advanceUntilIdle()
+    workspace.files.value = emptyList()
+    advanceUntilIdle()
+    assertEquals(emptyMap<String, String>(), viewModel.uiState.value.coverUrls)
+  }
+
+  @Test
+  fun aRefusedReadShowsNoCoverAndTheGroupsStillLoad() = runTest {
+    val workspace = GroupFilesWorkspaceRepository(listOf(image("img")))
+    workspace.failure = IllegalStateException("PERMISSION_DENIED")
+    val viewModel =
+        createViewModel(
+            FakeGroupRepository { flowOf(listOf(coveredGroup())) },
+            FakeAuthRepository(GM),
+            workspace = workspace,
+        )
+    advanceUntilIdle()
+
+    assertEquals(emptyMap<String, String>(), viewModel.uiState.value.coverUrls)
+    assertEquals(GroupLoadState.Success, viewModel.uiState.value.loadState)
+  }
+
+  @Test
+  fun aLinkThatFailsShowsNoCover() = runTest {
+    val workspace = GroupFilesWorkspaceRepository(listOf(image("img")))
+    val images = FakeImageRepository(downloadFailure = ImageError.NETWORK)
+    val viewModel =
+        createViewModel(
+            FakeGroupRepository { flowOf(listOf(coveredGroup())) },
+            FakeAuthRepository(GM),
+            workspace = workspace,
+            images = images,
+        )
+    advanceUntilIdle()
+    assertEquals(emptyMap<String, String>(), viewModel.uiState.value.coverUrls)
+  }
+
+  @Test
+  fun changingOrRemovingTheCoverUpdatesTheLinkAtOnce() = runTest {
+    val groups = MutableStateFlow(listOf(coveredGroup(cover = "img")))
+    val workspace = GroupFilesWorkspaceRepository(listOf(image("img"), image("other")))
+    val images = FakeImageRepository()
+    val viewModel =
+        createViewModel(
+            FakeGroupRepository { groups },
+            FakeAuthRepository(GM),
+            workspace = workspace,
+            images = images,
+        )
+    advanceUntilIdle()
+
+    // While the new cover's link is read, the old one is no longer shown.
+    images.downloadGate = CompletableDeferred()
+    groups.value = listOf(coveredGroup(cover = "other"))
+    runCurrent()
+    assertEquals(emptyMap<String, String>(), viewModel.uiState.value.coverUrls)
+    images.downloadGate?.complete(Unit)
+    advanceUntilIdle()
+    assertEquals(mapOf("a" to downloadUrlOf(image("other"))), viewModel.uiState.value.coverUrls)
+
+    groups.value = listOf(coveredGroup(cover = ""))
+    advanceUntilIdle()
+    assertEquals(emptyMap<String, String>(), viewModel.uiState.value.coverUrls)
+  }
+
   // ==========================================
   // NEXT SESSIONS
   // ==========================================

@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <codex@openai.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.home
 
 import androidx.compose.animation.core.animateDpAsState
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementColors
@@ -121,7 +123,11 @@ private fun SessionPager(
   }
 }
 
-/** One card: the group's picture with its role, then its name, the date and time, and the place. */
+/**
+ * One card: the group's picture with its role, then its name, the date and time, and the place. The
+ * picture is the group's default one, covered by its cover once that has loaded, so the default
+ * stays while the cover loads and when it fails.
+ */
 @Composable
 private fun SessionCard(
     session: UpcomingSession,
@@ -137,6 +143,14 @@ private fun SessionCard(
           contentScale = ContentScale.Crop,
           modifier = Modifier.matchParentSize().testTag(C.Tag.home_upcoming_image),
       )
+      session.coverUrl?.let { url ->
+        AsyncImage(
+            model = url,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize().testTag(C.Tag.home_upcoming_cover),
+        )
+      }
       RoleBadge(
           isGameMaster = session.isGameMaster,
           colors = colors,

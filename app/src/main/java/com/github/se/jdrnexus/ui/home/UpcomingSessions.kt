@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <codex@openai.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.home
 
 import androidx.annotation.DrawableRes
@@ -31,7 +32,9 @@ sealed interface UpcomingSessionsState {
  * @property isGameMaster Whether the user is the group's Game Master; false for a player.
  * @property dateTime Start of the planned session.
  * @property placeName Where the session takes place.
- * @property imageRes The drawable shown on the card.
+ * @property imageRes The group's default picture, shown while it has no cover, while the cover
+ *   loads, and when the cover fails to load.
+ * @property coverUrl A download link to the group's cover, or null when it has none to show.
  */
 data class UpcomingSession(
     val groupId: String,
@@ -40,6 +43,7 @@ data class UpcomingSession(
     val dateTime: LocalDateTime,
     val placeName: String,
     @DrawableRes val imageRes: Int,
+    val coverUrl: String? = null,
 )
 
 /** Number of cards the section shows at most. */
@@ -52,9 +56,10 @@ const val MAX_UPCOMING_SESSIONS = 3
  * sessions failed to load. Otherwise each listed group's next session is joined with its group,
  * soonest first, at most [MAX_UPCOMING_SESSIONS], or [UpcomingSessionsState.Empty] when none is
  * left. The name and the role come from the group, because the name stored on the session can be
- * blank. A session whose group is no longer listed is dropped. After a group-load failure the
- * result is [UpcomingSessionsState.Empty] (or Loading until the sessions answer), but the layout
- * replaces the section with its error card, so it is not shown.
+ * blank, and the cover from [GameManagementUiState.coverUrls]. A session whose group is no longer
+ * listed is dropped. After a group-load failure the result is [UpcomingSessionsState.Empty] (or
+ * Loading until the sessions answer), but the layout replaces the section with its error card, so
+ * it is not shown.
  */
 fun GameManagementUiState.toUpcomingSessionsState(): UpcomingSessionsState {
   if (
@@ -75,6 +80,7 @@ fun GameManagementUiState.toUpcomingSessionsState(): UpcomingSessionsState {
                   dateTime = session.dateTime,
                   placeName = session.placeName,
                   imageRes = defaultSessionImage(userGroup.group.id),
+                  coverUrl = coverUrls[userGroup.group.id],
               )
             }
           }
