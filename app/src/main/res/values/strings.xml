@@ -476,6 +476,10 @@
     <string name="campaign_help_roles_body">The badge shows your role in the group. The GameMaster sees every shared file and can hide or remove any of them; players can hide or remove only their own. As GameMaster, tap \"Invite\" to get the code to send to your players.</string>
     <string name="campaign_help_workspace_title">Workspace and play</string>
     <string name="campaign_help_workspace_body">\"Enter workspace\" opens the group\'s shared files: your personal files (Files tab) stay private until you share them, and a hidden file is seen only by its owner and the GameMaster. \"Play\" opens the game: the session screen for the GameMaster, their character for players.</string>
+    <string name="campaign_help_manage_title">Manage the group</string>
+    <string name="campaign_help_manage_body">As GameMaster, \"Manage group\" lists the members: remove a player, edit the description, choose the group\'s cover shown on Home, or delete the group. Players tap \"See group members\" to see who plays with them, and can leave the group from there.</string>
+    <string name="campaign_help_session_title">Plan the next session</string>
+    <string name="campaign_help_session_body">As GameMaster, \"Plan session\" sets the date, time, place and free seats of the next session. Every member sees it on the group\'s card and on Home, and gets a reminder on their phone before it starts. Turn on \"Show on the map\" so other players can find the session and join the group.</string>
     <string name="campaign_help_example_name">The Sunken Crown</string>
     <string name="image_type">IMAGE</string>
     <string name="image_default_name">Image</string>
@@ -739,7 +743,6 @@
     <string name="common_create">Create</string>
     <string name="workspace_signed_out">Sign in to view this workspace.</string>
     <string name="groups_signed_out">Sign in to manage campaigns.</string>
-    <string name="groups_creation_footnote">Group creation starts a new party. Management and invitations belong only to that group\'s GameMaster.</string>
     <string name="groups_heading">Your groups</string>
     <string name="groups_loading_title">Loading your groups…</string>
     <string name="groups_loading_hint">Gathering your parties and memberships.</string>

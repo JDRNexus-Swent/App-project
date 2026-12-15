@@ -403,15 +403,6 @@ internal fun GameManagementScreenContent(
               }
             }
       }
-      item {
-        Text(
-            text = stringResource(R.string.groups_creation_footnote),
-            color = colors.secondaryText,
-            fontSize = 10.sp,
-            lineHeight = 15.sp,
-            modifier = Modifier.padding(top = 2.dp),
-        )
-      }
     }
   }
 
@@ -905,7 +896,11 @@ internal fun CampaignGroupCard(
             onClick = onManageGroup,
             contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
             modifier =
-                Modifier.campaignCardHighlight(null, highlighted, colors)
+                Modifier.campaignCardHighlight(
+                        CampaignCardElement.MANAGE_GROUP,
+                        highlighted,
+                        colors,
+                    )
                     .testTag(C.Tag.group_members_button),
         ) {
           Icon(
@@ -962,7 +957,11 @@ internal fun CampaignGroupCard(
               onClick = onPlanSession,
               contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
               modifier =
-                  Modifier.campaignCardHighlight(null, highlighted, colors)
+                  Modifier.campaignCardHighlight(
+                          CampaignCardElement.PLAN_SESSION,
+                          highlighted,
+                          colors,
+                      )
                       .testTag(C.Tag.plan_session_button),
           ) {
             Icon(

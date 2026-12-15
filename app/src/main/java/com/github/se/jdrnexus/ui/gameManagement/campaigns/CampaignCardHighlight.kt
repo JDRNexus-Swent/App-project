@@ -18,6 +18,10 @@ internal enum class CampaignCardElement {
   ENTER_WORKSPACE,
   /** The GameMaster's "Invite" button. */
   INVITE,
+  /** The "Manage group" button, "See group members" for a player. */
+  MANAGE_GROUP,
+  /** The GameMaster's "Plan session" button, "Edit session" once a session is planned. */
+  PLAN_SESSION,
 }
 
 /** How one part of a campaign card is drawn. */
@@ -34,7 +38,7 @@ internal enum class CardHighlight {
  * Decides how a part of a campaign card is drawn.
  *
  * @param element the part, or `null` for a part the help never points at (banner, name, details,
- *   "Manage group"), which is faded whenever the help points at something.
+ *   next session), which is faded whenever the help points at something.
  * @param highlighted the parts the help points at; empty on the Campaigns screen itself.
  */
 internal fun cardHighlight(
