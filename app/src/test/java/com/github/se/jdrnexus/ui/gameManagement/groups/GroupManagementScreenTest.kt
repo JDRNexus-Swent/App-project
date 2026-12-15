@@ -584,6 +584,20 @@ class GroupManagementScreenTest {
   }
 
   @Test
+  fun theOpenPickerShowsTheImagesOnceTheyArrive() {
+    viewModel.uiState.value = managed.copy(isCoverPickerOpen = true)
+    setContent()
+    composeTestRule.onNodeWithTag(C.Tag.group_cover_loading).assertIsDisplayed()
+
+    viewModel.uiState.value =
+        managed.copy(isCoverPickerOpen = true, coverImages = listOf(alphaCover, betaCover))
+
+    composeTestRule.onAllNodesWithTag(C.Tag.group_cover_loading).assertCountEquals(0)
+    composeTestRule.onNodeWithTag(C.Tag.groupCoverImage("alpha")).performClick()
+    assertEquals(listOf("alpha"), viewModel.chosenCovers)
+  }
+
+  @Test
   fun aFailedCoverSaveIsShownOnTheScreen() {
     viewModel.uiState.value = managed.copy(error = GroupManagementError.COVER_FAILED)
     setContent()
