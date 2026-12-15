@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
+import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -110,6 +111,8 @@ private val EFFECT_TILE_SPACING = 8.dp
  * @param soundboardId The soundboard to play, or null for the user's first saved soundboard.
  * @param onBack Leaves the screen.
  * @param onEdit Opens the editor on the given soundboard, or on a new one when it is null.
+ * @param onOpenList Opens the list of the user's soundboards, from the top bar, whatever the load
+ *   state.
  * @param onTabSelected Receives the shared bottom bar's tab selections.
  */
 @Composable
@@ -118,6 +121,7 @@ fun SoundboardScreen(
     soundboardId: String?,
     onBack: () -> Unit,
     onEdit: (soundboardId: String?) -> Unit,
+    onOpenList: () -> Unit,
     onTabSelected: (String) -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsState()
@@ -134,6 +138,17 @@ fun SoundboardScreen(
               )
             },
             onBack = onBack,
+            trailingContent = {
+              IconButton(
+                  onClick = onOpenList,
+                  modifier = Modifier.testTag(C.Tag.soundboard_open_list),
+              ) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.QueueMusic,
+                    contentDescription = stringResource(R.string.soundboard_open_list_cd),
+                )
+              }
+            },
         )
       },
       bottomBar = { ScreenBottomBar(selectedTab = "Campaigns", onTabSelected = onTabSelected) },

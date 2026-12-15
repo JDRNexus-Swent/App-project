@@ -151,7 +151,8 @@ class MainActivityNavigationTest {
   /** The image repository of the last [showAuthenticatedApp]. */
   private lateinit var authenticatedImageRepository: FakeImageRepository
 
-  // Every app built by showApp gets this factory; only the soundboard tests open that route.
+  // Every app built by showApp gets this factory; only Home's Soundboard button and the playback
+  // route build its ViewModel.
   private val soundboardViewModels = mutableListOf<LifetimeSoundboardViewModel>()
   private val soundboardFactory = viewModelFactory {
     initializer<ViewModel> { LifetimeSoundboardViewModel().also { soundboardViewModels += it } }
@@ -1918,16 +1919,111 @@ class MainActivityNavigationTest {
   }
 
   @Test
+  fun gameMasterSoundboardIconOpensTheListWhenNoBoardIsLoaded() {
+    openGameFromPlay(gameMasterId = "user-1")
+    waitForTag(C.Tag.game_gm_soundboard)
+
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_soundboard).performClick()
+
+    waitForTag(C.Tag.soundboard_list_empty)
+    composeTestRule.onAllNodesWithTag(C.Tag.game_gm_dice).assertCountEquals(0)
+    Espresso.pressBack()
+    waitForTag(C.Tag.game_gm_dice)
+    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_list_empty).assertCountEquals(0)
+  }
+
+  @Test
+  fun gameMasterSoundboardIconResumesTheLoadedBoard() {
+    playTavernThenReturnHome(gameMasterId = "user-1")
+    composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
+    waitForTag(C.Tag.play_button)
+    composeTestRule.onNodeWithTag(C.Tag.play_button).performClick()
+    waitForTag(C.Tag.game_gm_soundboard)
+
+    composeTestRule.onNodeWithTag(C.Tag.game_gm_soundboard).performClick()
+
+    waitForTag(C.Tag.soundboard_content)
+    scrollToTag(C.Tag.soundboard_content, C.Tag.soundboardEffect("bell"))
+    composeTestRule.onNodeWithTag(C.Tag.soundboardEffect("bell")).assertIsDisplayed()
+    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_list_content).assertCountEquals(0)
+    Espresso.pressBack()
+    waitForTag(C.Tag.game_gm_dice)
+    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_content).assertCountEquals(0)
+  }
+
+  @Test
   fun homeMicOpensTheSoundboardListAndBackReturnsHome() {
     showApp()
     signIn()
 
     composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
     waitForTag(C.Tag.soundboard_list_empty)
+    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_open_list).assertCountEquals(0)
     Espresso.pressBack()
 
     waitForTag(C.Tag.home_title)
     composeTestRule.onAllNodesWithTag(C.Tag.soundboard_list_empty).assertCountEquals(0)
+  }
+
+  @Test
+  fun homeClickResumesTheOpenedBoardAndBackReturnsHome() {
+    playTavernThenReturnHome()
+
+    composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
+    waitForTag(C.Tag.soundboard_content)
+    scrollToTag(C.Tag.soundboard_content, C.Tag.soundboardEffect("bell"))
+    composeTestRule.onNodeWithTag(C.Tag.soundboardEffect("bell")).assertIsDisplayed()
+    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_list_content).assertCountEquals(0)
+    Espresso.pressBack()
+
+    waitForTag(C.Tag.home_title)
+    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_content).assertCountEquals(0)
+  }
+
+  @Test
+  fun homeClickOpensTheListWhenTheCurrentBoardWasDeleted() {
+    val repository = playTavernThenReturnHome()
+    // Home's playback ViewModel still observes the board: it forgets it once it is deleted.
+    composeTestRule.runOnIdle { repository.boards.value = listOf(dungeon) }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
+
+    waitForTag(C.Tag.soundboardListItem(dungeon.id))
+    composeTestRule.onAllNodesWithTag(C.Tag.soundboardListItem(tavern.id)).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_open_list).assertCountEquals(0)
+  }
+
+  @Test
+  fun listIconFromListOpenedPlaybackReturnsToThatList() {
+    openSoundboardList(tavern, dungeon)
+    openBoardFromList(dungeon.id)
+    waitForTag(C.Tag.soundboard_content)
+
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_open_list).performClick()
+    waitForTag(C.Tag.soundboard_list_content)
+    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_content).assertCountEquals(0)
+    // Back leaves Home's only list entry: a second list pushed over the playback would return
+    // to the playback instead.
+    Espresso.pressBack()
+
+    waitForTag(C.Tag.home_title)
+    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_list_content).assertCountEquals(0)
+  }
+
+  @Test
+  fun listIconFromResumedPlaybackReplacesItAndBackReturnsHome() {
+    playTavernThenReturnHome()
+    composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
+    waitForTag(C.Tag.soundboard_content)
+
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_open_list).performClick()
+    waitForTag(C.Tag.soundboardListItem(tavern.id))
+    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_content).assertCountEquals(0)
+    Espresso.pressBack()
+
+    waitForTag(C.Tag.home_title)
+    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_content).assertCountEquals(0)
   }
 
   @Test
@@ -2708,11 +2804,13 @@ class MainActivityNavigationTest {
 
   /**
    * Opens the soundboard list over a test-owned copy of the account's saved boards. The playback
-   * screen uses [playbackFactory], or a real ViewModel over the same boards when it is null.
+   * screen uses [playbackFactory], or a real ViewModel over the same boards when it is null. With a
+   * [gameMasterId], the account also has the game group led by them, as in [showGameApp].
    */
   private fun openSoundboardList(
       vararg boards: Soundboard,
       playbackFactory: ViewModelProvider.Factory? = null,
+      gameMasterId: String? = null,
   ): NavigationSoundboardRepository {
     val auth = FakeAuthRepository()
     val repository = NavigationSoundboardRepository(boards.toList())
@@ -2725,6 +2823,8 @@ class MainActivityNavigationTest {
         }
     showApp(
         repository = auth,
+        groupRepository = gameMasterId?.let { groupRepository(it) },
+        gameSessionRepository = gameMasterId?.let { NavigationGameSessionRepository() },
         soundboardViewModelFactory =
             playbackFactory
                 ?: viewModelFactory {
@@ -2754,6 +2854,21 @@ class MainActivityNavigationTest {
     waitForTag(C.Tag.soundboard_list_content)
     Espresso.pressBack()
     waitForTag(C.Tag.home_title)
+  }
+
+  /**
+   * Plays [tavern] from a list that also holds [dungeon], over a real playback ViewModel, then
+   * returns Home, whose Soundboard button now resumes [tavern]. [gameMasterId] is passed to
+   * [openSoundboardList].
+   */
+  private fun playTavernThenReturnHome(
+      gameMasterId: String? = null
+  ): NavigationSoundboardRepository {
+    val repository = openSoundboardList(tavern, dungeon, gameMasterId = gameMasterId)
+    openBoardFromList(tavern.id)
+    waitForTag(C.Tag.soundboard_content)
+    backFromPlaybackToHome()
+    return repository
   }
 
   /** Opens the playback screen of the first of [boards] from the soundboard list. */

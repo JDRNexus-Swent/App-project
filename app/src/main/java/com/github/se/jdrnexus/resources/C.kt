@@ -472,6 +472,7 @@ object C {
     const val game_gm_next_turn = "game_gm_next_turn"
     const val game_gm_end_combat = "game_gm_end_combat"
     const val game_gm_dice = "game_gm_dice"
+    const val game_gm_soundboard = "game_gm_soundboard"
     const val game_gm_hidden_sections = "game_gm_hidden_sections"
 
     fun gameGmCombatant(id: String) = "game_gm_combatant_$id"
@@ -579,6 +580,7 @@ object C {
     const val soundboard_empty = "soundboard_empty"
     const val soundboard_edit = "soundboard_edit"
     const val soundboard_content = "soundboard_content"
+    const val soundboard_open_list = "soundboard_open_list"
     const val soundboard_ambience_volume = "soundboard_ambience_volume"
     const val soundboard_ambience_mute = "soundboard_ambience_mute"
     const val soundboard_effects_volume = "soundboard_effects_volume"
