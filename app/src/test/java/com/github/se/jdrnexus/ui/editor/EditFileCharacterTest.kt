@@ -9,11 +9,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -82,19 +85,84 @@ class EditFileCharacterTest {
   }
 
   @Test
-  fun addButtonsDescribeConfirmingNewEntries() {
+  fun addButtonsSayWhatTheyAdd() {
     showLoadedEditor()
     val list = composeTestRule.onNodeWithTag(C.Tag.edit_character_list)
 
     list.performScrollToKey("add-stat")
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_confirm_add_stat)
-        .assert(hasText("Confirm new stat"))
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_stat).assert(hasText("Add stat"))
 
     list.performScrollToKey("add-action")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_action).assert(hasText("Add action"))
+  }
+
+  @Test
+  fun tappingAddStatShowsOneEmptyRowWithItsNameFocused() {
+    val viewModel = showLoadedEditor()
+    val list = composeTestRule.onNodeWithTag(C.Tag.edit_character_list)
+
+    list.performScrollToKey("add-stat")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_stat).performClick()
+    list.performScrollToKey("add-stat")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_stat).performClick()
+
+    val stats = composeTestRule.runOnIdle { viewModel.uiState.value.character!!.stats }
+    assertEquals(STAT_COUNT + 1, stats.size)
+    val statID = stats.last().statID
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatName(statID)).assertIsFocused()
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue(statID)).assert(hasText(""))
+    composeTestRule.onNodeWithText(STAT_NAME_ERROR).assertDoesNotExist()
+  }
+
+  @Test
+  fun tappingAddActionShowsOneEmptyRowWithItsNameFocused() {
+    val viewModel = showLoadedEditor()
+    val list = composeTestRule.onNodeWithTag(C.Tag.edit_character_list)
+
+    list.performScrollToKey("add-action")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_action).performClick()
+    list.performScrollToKey("add-action")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_action).performClick()
+
+    val actions = composeTestRule.runOnIdle { viewModel.uiState.value.character!!.actions }
+    assertEquals(1, actions.size)
     composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_confirm_add_action)
-        .assert(hasText("Confirm new action"))
+        .onNodeWithTag(C.Tag.editCharacterActionName(actions.single().actionID))
+        .assertIsFocused()
+    composeTestRule.onNodeWithText(ACTION_NAME_ERROR).assertDoesNotExist()
+  }
+
+  @Test
+  fun clearingANewStatsNameShowsItsErrorWhileTheFieldIsFocused() {
+    val viewModel = showLoadedEditor()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-stat")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_stat).performClick()
+    val statID = composeTestRule.runOnIdle {
+      viewModel.uiState.value.character!!.stats.last().statID
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatName(statID)).performTextInput("L")
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatName(statID)).performTextReplacement("")
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.editCharacterStatName(statID))
+        .assertIsFocused()
+        .assert(hasText(STAT_NAME_ERROR))
+  }
+
+  @Test
+  fun aStatValueThatIsNotANumberShowsItsErrorWhileTheFieldIsFocused() {
+    showLoadedEditor()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.editCharacterStatValue("s1"))
+        .performClick()
+        .performTextReplacement("-")
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.editCharacterStatValue("s1"))
+        .assertIsFocused()
+        .assert(hasText(STAT_VALUE_ERROR))
   }
 
   @Test
@@ -153,6 +221,45 @@ class EditFileCharacterTest {
 
     composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue("s1")).assert(hasText("1.0"))
     composeTestRule.runOnIdle { assertTrue(viewModel.uiState.value.fieldErrors.isEmpty()) }
+  }
+
+  @Test
+  fun anAddedStatsValueErrorClearsAfterLeavingTheEmptiedField() {
+    val viewModel = showLoadedEditor()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-stat")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_stat).performClick()
+    val statID = composeTestRule.runOnIdle {
+      viewModel.uiState.value.character!!.stats.last().statID
+    }
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatName(statID)).performTextInput("Str")
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.editCharacterStatValue(statID))
+        .performClick()
+        .performTextInput("-")
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue(statID)).performTextReplacement("")
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatName(statID)).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue(statID)).assert(hasText(""))
+    composeTestRule.onNodeWithText(STAT_VALUE_ERROR).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertTrue(viewModel.uiState.value.fieldErrors.isEmpty()) }
+  }
+
+  @Test
+  fun leavingAValidStatValueKeepsTheSheetsError() {
+    val viewModel = showLoadedEditor()
+    composeTestRule
+        .onNodeWithTag(C.Tag.editCharacterStatValue("s1"))
+        .performClick()
+        .performTextReplacement("2")
+    // An error that is not about the field, as a failed save leaves one.
+    composeTestRule.runOnIdle { viewModel.updateCharacterStatValue("missing", 1.0) }
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_current_hp).performClick()
+
+    composeTestRule.runOnIdle {
+      assertEquals(EditFileError.STAT_NOT_FOUND_ERROR, viewModel.uiState.value.error)
+    }
   }
 
   @Test
@@ -226,18 +333,25 @@ class EditFileCharacterTest {
                     """"actions":[{"actionID":"a1","name":"Strike","description":"Hits"}],""" +
                     """"hp":{"current":10,"max":10}}}"""
         )
-    showLoadedEditor(character)
+    val viewModel = showLoadedEditor(character)
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_stat).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_action).performClick()
+    val (newStatID, newActionID) =
+        composeTestRule.runOnIdle {
+          val added = viewModel.uiState.value.character!!
+          added.stats.last().statID to added.actions.last().actionID
+        }
 
     assertEquals(
         emptyList<String>(),
         composeTestRule.fieldsWithoutSentenceCapitals(
             C.Tag.edit_character_name,
             C.Tag.editCharacterStatName("s1"),
-            C.Tag.edit_character_new_stat_name,
+            C.Tag.editCharacterStatName(newStatID),
             C.Tag.editCharacterActionName("a1"),
             C.Tag.editCharacterActionDescription("a1"),
-            C.Tag.edit_character_new_action_name,
-            C.Tag.edit_character_new_action_description,
+            C.Tag.editCharacterActionName(newActionID),
+            C.Tag.editCharacterActionDescription(newActionID),
         ),
     )
   }
@@ -266,5 +380,8 @@ class EditFileCharacterTest {
     const val EDITED_NAME = "Ilyra the Bold"
     const val STAT_COUNT = 12
     const val TIMEOUT_MILLIS = 2_000L
+    const val STAT_NAME_ERROR = "Stat name cannot be empty."
+    const val STAT_VALUE_ERROR = "Stat value must be a finite number."
+    const val ACTION_NAME_ERROR = "Action name cannot be empty."
   }
 }

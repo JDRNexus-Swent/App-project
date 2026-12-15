@@ -240,10 +240,6 @@ class EditFileViewModelTest {
     val edits: Map<String, (EditFileViewModel) -> Unit> =
         mapOf(
             "updateCharacterName" to { it.updateCharacterName("Changed") },
-            "onAddStatNameChange" to { it.onAddStatNameChange("Luck") },
-            "onAddStatValueChange" to { it.onAddStatValueChange("3.0") },
-            "onAddActionNameChange" to { it.onAddActionNameChange("Dodge") },
-            "onAddActionDescriptionChange" to { it.onAddActionDescriptionChange("Evade") },
             "updateCharacterCurrentHp" to { it.updateCharacterCurrentHp(5) },
             "updateCharacterMaxHp" to { it.updateCharacterMaxHp(30) },
             "addCharacterStat" to { it.addCharacterStat() },
@@ -378,15 +374,11 @@ class EditFileViewModelTest {
         )
 
     viewModel.updateCharacterName("New Hero")
-    viewModel.onAddStatNameChange("Willpower")
-    viewModel.onAddStatValueChange("17.5")
-    viewModel.addCharacterStat()
+    fillNewStat(viewModel, "Willpower", 17.5)
     viewModel.updateCharacterStatName("strength", "Might")
     viewModel.updateCharacterStatValue("strength", 18.0)
     viewModel.removeCharacterStat("dexterity")
-    viewModel.onAddActionNameChange("Healing")
-    viewModel.onAddActionDescriptionChange("Restore health")
-    viewModel.addCharacterAction()
+    fillNewAction(viewModel, "Healing", "Restore health")
     viewModel.updateCharacterActionName("sword_attack", "Slash")
     viewModel.updateCharacterActionDescription("sword_attack", "A precise cut")
     viewModel.removeCharacterAction("heavy_strike")
@@ -419,24 +411,7 @@ class EditFileViewModelTest {
         loadedViewModel(
             JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
         )
-    val initial = viewModel.uiState.value.character
 
-    viewModel.onAddStatNameChange("Luck")
-    viewModel.onAddStatValueChange("NaN")
-    viewModel.addCharacterStat()
-    assertEquals(initial, viewModel.uiState.value.character)
-    assertEquals(
-        EditFileError.STAT_VALUE_ERROR,
-        viewModel.uiState.value.fieldErrors[EditFileField.NewCharacterStatValue],
-    )
-
-    viewModel.onAddStatNameChange(" ")
-    viewModel.onAddStatValueChange("1.0")
-    viewModel.addCharacterStat()
-    assertEquals(
-        EditFileError.STAT_NAME_ERROR,
-        viewModel.uiState.value.fieldErrors[EditFileField.NewCharacterStatName],
-    )
     viewModel.updateCharacterStatName("strength", "")
     assertEquals(
         EditFileError.STAT_NAME_ERROR,
@@ -455,13 +430,6 @@ class EditFileViewModelTest {
         viewModel.uiState.value.fieldErrors[EditFileField.CharacterStatValue("strength")],
     )
 
-    viewModel.onAddActionNameChange(" ")
-    viewModel.onAddActionDescriptionChange("Description")
-    viewModel.addCharacterAction()
-    assertEquals(
-        EditFileError.ACTION_NAME_ERROR,
-        viewModel.uiState.value.fieldErrors[EditFileField.NewCharacterActionName],
-    )
     viewModel.updateCharacterActionName("sword_attack", "")
     assertEquals(
         EditFileError.ACTION_NAME_ERROR,
@@ -504,47 +472,204 @@ class EditFileViewModelTest {
   }
 
   @Test
-  fun newEntryDraftValidationTracksEachFieldAsItChanges() = runTest {
+  fun addingAStatOrAnActionAppendsAnEmptyRowWithoutAnError() = runTest {
     val viewModel =
         loadedViewModel(
             JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
         )
 
-    viewModel.onAddStatNameChange("")
-    viewModel.onAddStatValueChange("")
+    viewModel.addCharacterStat()
+    viewModel.addCharacterAction()
 
+    val state = viewModel.uiState.value
+    val stat = state.character!!.stats.last()
+    val action = state.character.actions.last()
+    assertEquals(3, state.character.stats.size)
+    assertEquals(3, state.character.actions.size)
+    assertTrue(stat.statID.isNotBlank())
+    assertEquals(CharacterStat(stat.statID, "", 0.0), stat)
+    assertTrue(action.actionID.isNotBlank())
+    assertEquals(CharacterAction(action.actionID, "", ""), action)
+    assertTrue(state.fieldErrors.isEmpty())
+    assertNull(state.error)
+  }
+
+  @Test
+  fun addingAgainWhileTheLastRowIsEmptyAddsNoSecondRow() = runTest {
+    val viewModel =
+        loadedViewModel(
+            JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+        )
+
+    viewModel.addCharacterStat()
+    viewModel.addCharacterStat()
+    viewModel.addCharacterAction()
+    viewModel.addCharacterAction()
+    assertEquals(3, viewModel.uiState.value.character!!.stats.size)
+    assertEquals(3, viewModel.uiState.value.character!!.actions.size)
+
+    fillNewStat(viewModel, "Luck", 2.0)
+    fillNewAction(viewModel, "Dodge", "")
+    viewModel.addCharacterStat()
+    viewModel.addCharacterAction()
+    assertEquals(4, viewModel.uiState.value.character!!.stats.size)
+    assertEquals(4, viewModel.uiState.value.character!!.actions.size)
+  }
+
+  @Test
+  fun clearingTheNameOfANewRowShowsItsErrorAtOnceAndBlocksSave() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val repository = FakeRepository(file)
+    val viewModel = loadedViewModel(file, repository)
+    viewModel.addCharacterStat()
+    viewModel.addCharacterAction()
+    val statID = viewModel.uiState.value.character!!.stats.last().statID
+    val actionID = viewModel.uiState.value.character!!.actions.last().actionID
+
+    viewModel.updateCharacterStatName(statID, "L")
+    viewModel.updateCharacterStatName(statID, "")
+    viewModel.updateCharacterActionName(actionID, "D")
+    viewModel.updateCharacterActionName(actionID, "")
+
+    val expected =
+        mapOf(
+            EditFileField.CharacterStatName(statID) to EditFileError.STAT_NAME_ERROR,
+            EditFileField.CharacterActionName(actionID) to EditFileError.ACTION_NAME_ERROR,
+        )
+    assertEquals(expected, viewModel.uiState.value.fieldErrors)
+
+    viewModel.saveJDRfile()
+    runCurrent()
+
+    assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
+    assertEquals(expected, viewModel.uiState.value.fieldErrors)
+  }
+
+  @Test
+  fun aNewStatWithAValueButNoNameShowsANameErrorAndBlocksSave() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val repository = FakeRepository(file)
+    val viewModel = loadedViewModel(file, repository)
+    viewModel.addCharacterStat()
+    viewModel.addCharacterAction()
+    val statID = viewModel.uiState.value.character!!.stats.last().statID
+    val actionID = viewModel.uiState.value.character!!.actions.last().actionID
+
+    viewModel.updateCharacterStatValue(statID, 4.0)
+    viewModel.updateCharacterActionDescription(actionID, "Leaps aside")
+    viewModel.saveJDRfile()
+    runCurrent()
+
+    assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
     assertEquals(
         mapOf(
-            EditFileField.NewCharacterStatName to EditFileError.STAT_NAME_ERROR,
-            EditFileField.NewCharacterStatValue to EditFileError.STAT_VALUE_ERROR,
+            EditFileField.CharacterStatName(statID) to EditFileError.STAT_NAME_ERROR,
+            EditFileField.CharacterActionName(actionID) to EditFileError.ACTION_NAME_ERROR,
         ),
         viewModel.uiState.value.fieldErrors,
     )
+  }
 
-    viewModel.onAddStatNameChange("Stealth")
+  @Test
+  fun anInvalidValueInANewStatShowsItsErrorAtOnceAndBlocksSaveUntilFixed() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val repository = FakeRepository(file)
+    val viewModel = loadedViewModel(file, repository)
+    fillNewStat(viewModel, "Luck", 3.0)
+    val statID = viewModel.uiState.value.character!!.stats.last().statID
 
+    viewModel.updateCharacterStatValue(statID, Double.NaN)
     assertEquals(
-        mapOf(EditFileField.NewCharacterStatValue to EditFileError.STAT_VALUE_ERROR),
+        mapOf(EditFileField.CharacterStatValue(statID) to EditFileError.STAT_VALUE_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
+    viewModel.saveJDRfile()
+    runCurrent()
+    assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
 
-    viewModel.onAddStatValueChange("invalid")
-    assertEquals(
-        mapOf(EditFileField.NewCharacterStatValue to EditFileError.STAT_VALUE_ERROR),
-        viewModel.uiState.value.fieldErrors,
-    )
+    viewModel.updateCharacterStatValue(statID, 3.0)
+    viewModel.saveJDRfile()
+    runCurrent()
 
-    viewModel.onAddStatValueChange("2.5")
     assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
+    assertEquals(1, repository.updatedFiles.size)
+  }
 
-    viewModel.onAddActionNameChange("")
-    assertEquals(
-        mapOf(EditFileField.NewCharacterActionName to EditFileError.ACTION_NAME_ERROR),
-        viewModel.uiState.value.fieldErrors,
-    )
+  @Test
+  fun emptyRowsAreNotUnsavedChangesAndAreDroppedOnSave() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val repository = FakeRepository(file)
+    val viewModel = loadedViewModel(file, repository)
+    val loaded = viewModel.uiState.value.character
 
-    viewModel.onAddActionNameChange("Guard")
+    viewModel.addCharacterStat()
+    viewModel.addCharacterAction()
+    assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+    viewModel.requestLeave()
+    assertTrue(viewModel.uiState.value.isDiscarded)
+
+    val reopened = loadedViewModel(file, repository)
+    reopened.addCharacterStat()
+    reopened.addCharacterAction()
+    reopened.updateCharacterName("Renamed")
+    val saved = saveAndReopen(reopened, repository)
+
+    assertEquals(loaded!!.copy(name = "Renamed"), saved.uiState.value.character)
+    assertEquals(loaded.copy(name = "Renamed"), reopened.uiState.value.character)
+    assertTrue(reopened.uiState.value.isSaved)
+  }
+
+  @Test
+  fun aRowEmptiedAgainLosesItsErrorAndDoesNotBlockSave() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val repository = FakeRepository(file)
+    val viewModel = loadedViewModel(file, repository)
+    viewModel.addCharacterStat()
+    viewModel.addCharacterAction()
+    val statID = viewModel.uiState.value.character!!.stats.last().statID
+    val actionID = viewModel.uiState.value.character!!.actions.last().actionID
+    viewModel.updateCharacterStatValue(statID, 4.0)
+    viewModel.updateCharacterActionDescription(actionID, "Leaps aside")
+
+    viewModel.updateCharacterStatValue(statID, 0.0)
+    viewModel.updateCharacterActionDescription(actionID, "")
     assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
+    viewModel.saveJDRfile()
+    runCurrent()
+
+    assertEquals(1, repository.updatedFiles.size)
+    assertTrue(viewModel.uiState.value.isSaved)
+  }
+
+  @Test
+  fun anEmptyRowsValueErrorIsDroppedWithTheRowOnSave() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val repository = FakeRepository(file)
+    val viewModel = loadedViewModel(file, repository)
+    viewModel.addCharacterStat()
+    val statID = viewModel.uiState.value.character!!.stats.last().statID
+    viewModel.updateCharacterStatValue(statID, Double.NaN)
+
+    viewModel.saveJDRfile()
+    runCurrent()
+
+    assertEquals(1, repository.updatedFiles.size)
+    assertTrue(viewModel.uiState.value.isSaved)
+    assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
+  }
+
+  @Test
+  fun fillingAnEmptyRowMakesItAnUnsavedChange() = runTest {
+    val viewModel =
+        loadedViewModel(
+            JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+        )
+    viewModel.addCharacterAction()
+    val actionID = viewModel.uiState.value.character!!.actions.last().actionID
+
+    viewModel.updateCharacterActionDescription(actionID, "Leaps aside")
+
+    assertTrue(viewModel.uiState.value.hasUnsavedChanges)
   }
 
   @Test
@@ -845,12 +970,8 @@ class EditFileViewModelTest {
     viewModel.loadFile(file.id)
     runCurrent()
     viewModel.updateCharacterName("Saved Hero")
-    viewModel.onAddStatNameChange("Willpower")
-    viewModel.onAddStatValueChange("17.0")
-    viewModel.addCharacterStat()
-    viewModel.onAddActionNameChange("Healing")
-    viewModel.onAddActionDescriptionChange("Restore health")
-    viewModel.addCharacterAction()
+    fillNewStat(viewModel, "Willpower", 17.0)
+    fillNewAction(viewModel, "Healing", "Restore health")
 
     viewModel.saveJDRfile()
     runCurrent()
@@ -893,27 +1014,20 @@ class EditFileViewModelTest {
   }
 
   @Test
-  fun characterDraftWarningsRemainVisibleWhenAnInvalidFieldBlocksSave() = runTest {
+  fun emptyRowsShowNoErrorWhenAnotherInvalidFieldBlocksSave() = runTest {
     val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
     val repository = FakeRepository(file)
     val viewModel = loadedViewModel(file, repository)
     viewModel.addCharacterStat()
     viewModel.addCharacterAction()
     viewModel.updateCharacterCurrentHp(25)
-    val draftWarnings =
-        mapOf<EditFileField, EditFileError>(
-            EditFileField.NewCharacterStatName to EditFileError.STAT_NAME_ERROR,
-            EditFileField.NewCharacterStatValue to EditFileError.STAT_VALUE_ERROR,
-            EditFileField.NewCharacterActionName to EditFileError.ACTION_NAME_ERROR,
-        )
 
     viewModel.saveJDRfile()
     runCurrent()
 
     assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
     assertEquals(
-        draftWarnings +
-            (EditFileField.CharacterCurrentHp to EditFileError.CURRENT_HP_EXCEEDS_MAX_ERROR),
+        mapOf(EditFileField.CharacterCurrentHp to EditFileError.CURRENT_HP_EXCEEDS_MAX_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
 
@@ -923,7 +1037,7 @@ class EditFileViewModelTest {
 
     assertEquals(1, repository.updatedFiles.size)
     assertTrue(viewModel.uiState.value.isSaved)
-    assertEquals(draftWarnings, viewModel.uiState.value.fieldErrors)
+    assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
   }
 
   @Test
@@ -1106,129 +1220,16 @@ class EditFileViewModelTest {
   }
 
   @Test
-  fun invalidStatDraftRetainsInputsAndDoesNotAddStat() = runTest {
-    val viewModel =
-        loadedViewModel(
-            JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
-        )
-    val initial = viewModel.uiState.value.character
-
-    for (value in listOf("", "invalid", "NaN", "Infinity")) {
-      viewModel.onAddStatNameChange(" Luck ")
-      viewModel.onAddStatValueChange(value)
-      viewModel.addCharacterStat()
-
-      val state = viewModel.uiState.value
-      assertEquals(" Luck ", state.newStatName)
-      assertEquals(value, state.newStatValue)
-      assertEquals(initial, state.character)
-      assertEquals(
-          mapOf(EditFileField.NewCharacterStatValue to EditFileError.STAT_VALUE_ERROR),
-          state.fieldErrors,
-      )
-    }
-  }
-
-  @Test
-  fun addingStatTrimsNameAndClearsOnlyStatDraftAndErrors() = runTest {
-    val viewModel =
-        loadedViewModel(
-            JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
-        )
-    viewModel.onAddStatNameChange("")
-    viewModel.onAddStatValueChange("invalid")
-    viewModel.onAddActionNameChange(" ")
-    viewModel.onAddActionDescriptionChange("Keep this description")
-    viewModel.onAddStatNameChange(" Luck ")
-    viewModel.onAddStatValueChange("2.5")
-
-    viewModel.addCharacterStat()
-
-    val state = viewModel.uiState.value
-    assertEquals(listOf("Strength", "Dexterity", "Luck"), state.character?.stats?.map { it.name })
-    assertEquals(listOf(16.0, 12.0, 2.5), state.character?.stats?.map { it.value })
-    assertEquals("", state.newStatName)
-    assertEquals("", state.newStatValue)
-    assertEquals(" ", state.newActionName)
-    assertEquals("Keep this description", state.newActionDescription)
-    assertEquals(
-        mapOf(EditFileField.NewCharacterActionName to EditFileError.ACTION_NAME_ERROR),
-        state.fieldErrors,
-    )
-  }
-
-  @Test
-  fun invalidActionDraftRetainsInputsAndDoesNotAddAction() = runTest {
-    val viewModel =
-        loadedViewModel(
-            JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
-        )
-    val initial = viewModel.uiState.value.character
-    viewModel.onAddActionNameChange(" ")
-    viewModel.onAddActionDescriptionChange("Restore health")
-
-    viewModel.addCharacterAction()
-
-    val state = viewModel.uiState.value
-    assertEquals(" ", state.newActionName)
-    assertEquals("Restore health", state.newActionDescription)
-    assertEquals(initial, state.character)
-    assertEquals(
-        mapOf(EditFileField.NewCharacterActionName to EditFileError.ACTION_NAME_ERROR),
-        state.fieldErrors,
-    )
-  }
-
-  @Test
-  fun addingActionTrimsNameAndClearsOnlyActionDraftAndErrors() = runTest {
-    val viewModel =
-        loadedViewModel(
-            JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
-        )
-    viewModel.onAddActionNameChange("")
-    viewModel.onAddActionDescriptionChange(" Restore health ")
-    viewModel.onAddStatNameChange("Luck")
-    viewModel.onAddStatValueChange("invalid")
-    viewModel.onAddActionNameChange(" Healing ")
-
-    viewModel.addCharacterAction()
-
-    val state = viewModel.uiState.value
-    assertEquals(
-        listOf("Sword Attack", "Heavy Strike", "Healing"),
-        state.character?.actions?.map { it.name },
-    )
-    assertEquals(
-        listOf("Attack", "Strike", " Restore health "),
-        state.character?.actions?.map { it.description },
-    )
-    assertEquals("", state.newActionName)
-    assertEquals("", state.newActionDescription)
-    assertEquals("Luck", state.newStatName)
-    assertEquals("invalid", state.newStatValue)
-    assertEquals(
-        mapOf(EditFileField.NewCharacterStatValue to EditFileError.STAT_VALUE_ERROR),
-        state.fieldErrors,
-    )
-  }
-
-  @Test
-  fun loadingAnotherFileClearsAllDraftInputsAndErrors() = runTest {
+  fun loadingAnotherFileClearsFieldErrors() = runTest {
     val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
     val viewModel = loadedViewModel(file)
-    viewModel.onAddStatNameChange("Luck")
-    viewModel.onAddStatValueChange("invalid")
-    viewModel.onAddActionNameChange(" ")
-    viewModel.onAddActionDescriptionChange("Restore health")
+    viewModel.updateCharacterStatName("strength", "")
+    viewModel.updateCharacterActionName("sword_attack", " ")
 
     viewModel.loadFile("missing")
     runCurrent()
 
     val state = viewModel.uiState.value
-    assertEquals("", state.newStatName)
-    assertEquals("", state.newStatValue)
-    assertEquals("", state.newActionName)
-    assertEquals("", state.newActionDescription)
     assertEquals(emptyMap<EditFileField, EditFileError>(), state.fieldErrors)
     assertEquals(EditFileError.FILE_NOT_FOUND, state.error)
   }
@@ -1404,15 +1405,9 @@ class EditFileViewModelTest {
   }
 
   @Test
-  fun textInANewEntryInputIsUnsavedButBlankTextIsNot() = runTest {
-    val character =
-        JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+  fun textInANewLoreSectionInputIsUnsavedButBlankTextIsNot() = runTest {
     val drafts =
         mapOf<String, Pair<JDRFile, (EditFileViewModel, String) -> Unit>>(
-            "stat name" to (character to EditFileViewModel::onAddStatNameChange),
-            "stat value" to (character to EditFileViewModel::onAddStatValueChange),
-            "action name" to (character to EditFileViewModel::onAddActionNameChange),
-            "action description" to (character to EditFileViewModel::onAddActionDescriptionChange),
             "section title" to (loreFile to EditFileViewModel::onAddLoreSectionTitleChange),
             "section description" to
                 (loreFile to EditFileViewModel::onAddLoreSectionDescriptionChange),
@@ -1629,43 +1624,6 @@ class EditFileViewModelTest {
   }
 
   @Test
-  fun changingAnyCharacterDraftFieldDuringSaveKeepsTheEditorUnsaved() = runTest {
-    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
-    val edits =
-        mapOf<String, (EditFileViewModel) -> Unit>(
-            "Perception" to { it.onAddStatNameChange("Perception") },
-            "7" to { it.onAddStatValueChange("7") },
-            "Dodge" to { it.onAddActionNameChange("Dodge") },
-            "Step aside" to { it.onAddActionDescriptionChange("Step aside") },
-        )
-
-    edits.forEach { (input, edit) ->
-      val saveGate = CompletableDeferred<Unit>()
-      val repository = FakeRepository(file, updateFileGate = saveGate)
-      val viewModel = loadedViewModel(file, repository)
-      viewModel.updateCharacterName("Portrait")
-
-      editDuringSave(viewModel, saveGate, edit)
-
-      val state = viewModel.uiState.value
-      assertFalse(state.isSaving)
-      assertFalse("Should keep the editor open after typing '$input'", state.isSaved)
-      assertEquals(
-          listOf(input),
-          listOf(
-                  state.newStatName,
-                  state.newStatValue,
-                  state.newActionName,
-                  state.newActionDescription,
-              )
-              .filter(String::isNotEmpty),
-      )
-      assertEquals("Portrait", repository.updatedFiles.single().name)
-      assertEquals(repository.updatedFiles.single(), state.file)
-    }
-  }
-
-  @Test
   fun editingTheWrongFileTypeReportsAnError() = runTest {
     val characterFile =
         JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
@@ -1788,31 +1746,21 @@ class EditFileViewModelTest {
   }
 
   @Test
-  fun addingAStatToALoreFileReportsCharacterRequiredAndKeepsTheDraft() = runTest {
-    val viewModel = loadedViewModel(loreFile)
-    viewModel.onAddStatNameChange("Luck")
-    viewModel.onAddStatValueChange("5")
+  fun addingAStatOrAnActionToALoreFileReportsCharacterRequired() = runTest {
+    val adds =
+        mapOf<String, (EditFileViewModel) -> Unit>(
+            "stat" to { it.addCharacterStat() },
+            "action" to { it.addCharacterAction() },
+        )
 
-    viewModel.addCharacterStat()
+    adds.forEach { (entry, add) ->
+      val viewModel = loadedViewModel(loreFile)
 
-    assertEquals(EditFileError.CHARACTER_REQUIRED_ERROR, viewModel.uiState.value.error)
-    assertNull(viewModel.uiState.value.character)
-    assertEquals("Luck", viewModel.uiState.value.newStatName)
-    assertEquals("5", viewModel.uiState.value.newStatValue)
-  }
+      add(viewModel)
 
-  @Test
-  fun addingAnActionToALoreFileReportsCharacterRequiredAndKeepsTheDraft() = runTest {
-    val viewModel = loadedViewModel(loreFile)
-    viewModel.onAddActionNameChange("Slash")
-    viewModel.onAddActionDescriptionChange("A quick cut")
-
-    viewModel.addCharacterAction()
-
-    assertEquals(EditFileError.CHARACTER_REQUIRED_ERROR, viewModel.uiState.value.error)
-    assertNull(viewModel.uiState.value.character)
-    assertEquals("Slash", viewModel.uiState.value.newActionName)
-    assertEquals("A quick cut", viewModel.uiState.value.newActionDescription)
+      assertEquals(entry, EditFileError.CHARACTER_REQUIRED_ERROR, viewModel.uiState.value.error)
+      assertNull(entry, viewModel.uiState.value.character)
+    }
   }
 
   @Test
@@ -1830,6 +1778,22 @@ class EditFileViewModelTest {
     assertNull(viewModel.uiState.value.lore)
     assertEquals("Chapter", viewModel.uiState.value.newSectionTitle)
     assertEquals("Once upon a time", viewModel.uiState.value.newSectionDescription)
+  }
+
+  /** Adds a stat row to [viewModel]'s character and fills it with [name] and [value]. */
+  private fun fillNewStat(viewModel: EditFileViewModel, name: String, value: Double) {
+    viewModel.addCharacterStat()
+    val statID = viewModel.uiState.value.character!!.stats.last().statID
+    viewModel.updateCharacterStatName(statID, name)
+    viewModel.updateCharacterStatValue(statID, value)
+  }
+
+  /** Adds an action row to [viewModel]'s character and fills it with [name] and [description]. */
+  private fun fillNewAction(viewModel: EditFileViewModel, name: String, description: String) {
+    viewModel.addCharacterAction()
+    val actionID = viewModel.uiState.value.character!!.actions.last().actionID
+    viewModel.updateCharacterActionName(actionID, name)
+    viewModel.updateCharacterActionDescription(actionID, description)
   }
 
   /** Applies [edit] to [viewModel] while its repository write is held by [saveGate]. */
