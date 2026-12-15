@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -27,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -170,16 +172,42 @@ internal fun EditFileAddPanel(
           color = MaterialTheme.colorScheme.primary,
       )
       content()
-      OutlinedButton(
-          onClick = onConfirm,
+      EditFileAddButton(
+          label = confirmLabel,
+          testTag = confirmTestTag,
           enabled = enabled,
-          modifier = Modifier.fillMaxWidth().testTag(confirmTestTag),
-          shape = RoundedCornerShape(8.dp),
-      ) {
-        Icon(Icons.Default.Check, contentDescription = null)
-        Text(confirmLabel, modifier = Modifier.padding(start = 6.dp))
-      }
+          onClick = onConfirm,
+          icon = Icons.Default.Check,
+      )
     }
+  }
+}
+
+/**
+ * Displays a full-width outlined button that adds an entry to an edit screen.
+ *
+ * @param label text on the button.
+ * @param testTag test tag applied to the button.
+ * @param enabled whether the button can be pressed.
+ * @param onClick called when the button is pressed.
+ * @param icon icon shown before [label].
+ */
+@Composable
+internal fun EditFileAddButton(
+    label: String,
+    testTag: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector = Icons.Default.Add,
+) {
+  OutlinedButton(
+      onClick = onClick,
+      enabled = enabled,
+      modifier = Modifier.fillMaxWidth().testTag(testTag),
+      shape = RoundedCornerShape(8.dp),
+  ) {
+    Icon(icon, contentDescription = null)
+    Text(label, modifier = Modifier.padding(start = 6.dp))
   }
 }
 
