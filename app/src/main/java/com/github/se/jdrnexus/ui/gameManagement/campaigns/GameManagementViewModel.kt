@@ -489,7 +489,8 @@ class GameManagementViewModel(
     workspaceRepository
         .getFileFlow(fileId)
         .map { file -> file?.takeIf { it.isVisibleImageIn(groupId) } }
-        // A refused read (for example a player after the image was hidden) shows no cover.
+        // A refused read (for example a player after the image was removed from the group) shows
+        // no cover.
         .catch { emit(null) }
         .collect { image ->
           val url = image?.let { imageRepository.getDownloadUrl(it).getOrNull() }

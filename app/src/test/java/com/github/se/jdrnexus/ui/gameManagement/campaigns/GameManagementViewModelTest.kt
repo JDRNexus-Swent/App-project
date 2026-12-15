@@ -116,6 +116,23 @@ class GameManagementViewModelTest {
   }
 
   @Test
+  fun aCoverThatIsNotAnImageShowsNothing() = runTest {
+    val images = FakeImageRepository()
+    val lore = groupFile("img", "a", type = DocumentType.TEXT)
+    val viewModel =
+        createViewModel(
+            FakeGroupRepository { flowOf(listOf(coveredGroup())) },
+            FakeAuthRepository(GM),
+            workspace = GroupFilesWorkspaceRepository(listOf(lore)),
+            images = images,
+        )
+    advanceUntilIdle()
+
+    assertEquals(emptyMap<String, String>(), viewModel.uiState.value.coverUrls)
+    assertTrue(images.downloadRequests.isEmpty())
+  }
+
+  @Test
   fun aGroupWithoutCoverHasNoLinkAndNothingIsRead() = runTest {
     val images = FakeImageRepository()
     val viewModel =
