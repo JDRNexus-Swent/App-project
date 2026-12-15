@@ -15,13 +15,18 @@ data class CampaignGroup(
     val description: String = "",
     val gameMasterId: String = "",
     val participantIds: List<String> = emptyList(),
-
-    // might be interesting to add longitude latitude here when we will do the map
+    /**
+     * Id of the image file (`documents/{id}`, type IMAGE) the Game Master chose as the group's
+     * cover, or "" for none. Written only by [GroupRepository.setCoverImage]. The image may since
+     * have been deleted, hidden or removed from the group: readers check it before showing it.
+     */
+    val coverImageId: String = "",
 ) {
   /**
    * The fields the Game Master may update: its name and description, as a Map for Firestore. The
-   * [id] (the document's key), [gameMasterId] and [participantIds] are left out, so an update never
-   * overwrites a member added or removed since the group was read.
+   * [id] (the document's key), [gameMasterId], [participantIds] and [coverImageId] are left out, so
+   * an update never overwrites a member added or removed, or a cover chosen, since the group was
+   * read.
    *
    * @return A map containing the updatable fields of the campaign group.
    */

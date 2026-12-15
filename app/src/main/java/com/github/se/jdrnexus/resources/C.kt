@@ -507,6 +507,24 @@ object C {
     const val group_management_needs_connection = "group_management_needs_connection"
     const val group_management_description_needs_connection =
         "group_management_description_needs_connection"
+    const val group_management_cover = "group_management_cover"
+    const val group_management_cover_picture = "group_management_cover_picture"
+    const val group_management_choose_cover = "group_management_choose_cover"
+    const val group_cover_dialog = "group_cover_dialog"
+    const val group_cover_close = "group_cover_close"
+    const val group_cover_loading = "group_cover_loading"
+    const val group_cover_empty = "group_cover_empty"
+    const val group_cover_remove = "group_cover_remove"
+    const val group_cover_needs_connection = "group_cover_needs_connection"
+
+    /** One image of the cover picker. */
+    fun groupCoverImage(fileId: String) = "group_cover_image_$fileId"
+
+    /** The picture of one image of the cover picker, drawn over its default icon once loaded. */
+    fun groupCoverImagePicture(fileId: String) = "group_cover_image_picture_$fileId"
+
+    /** The check mark on the image of the cover picker that is the current cover. */
+    fun groupCoverImageSelected(fileId: String) = "group_cover_image_selected_$fileId"
 
     /** Tag of the row of the group member [uid] on the group management screen. */
     fun groupManagementMember(uid: String) = "group_management_member_$uid"

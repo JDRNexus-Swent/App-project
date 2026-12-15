@@ -151,6 +151,53 @@ class GroupRepositoryFirestoreTest {
     )
   }
 
+  /** An image of [groupId] owned by the GM, written bypassing the rules; hidden there if asked. */
+  private suspend fun writeGroupImage(groupId: String, id: String, isHidden: Boolean = false) =
+      FirebaseEmulatorTestUtils.writeBypassingRules(
+          firestore,
+          "documents/$id",
+          JDRFile(
+              id = id,
+              name = id,
+              ownerId = GM_ID,
+              sharedGroupsIds = listOf(groupId),
+              placements = mapOf(groupId to Placement(groupId, isHidden)),
+              type = DocumentType.IMAGE,
+              content = "images/$GM_ID/$id",
+          ),
+      )
+
+  /** The GM sets the cover, keeps it through a description edit, then removes it. */
+  @Test
+  fun setCoverImageSetsKeepsAndRemovesTheCover() = runBlocking {
+    val group = gmGroup()
+    repository.createGroup(group)
+    val imageId = "${group.id}-image"
+    writeGroupImage(group.id, imageId)
+
+    assertTrue(repository.setCoverImage(group.id, imageId).isSuccess)
+    assertEquals(imageId, repository.getGroup(group.id).getOrThrow().coverImageId)
+
+    // Editing the description writes only the name and the description.
+    assertTrue(repository.updateGroup(group.copy(description = "New Desc")).isSuccess)
+    assertEquals(imageId, repository.getGroup(group.id).getOrThrow().coverImageId)
+
+    assertTrue(repository.setCoverImage(group.id, "").isSuccess)
+    assertEquals("", repository.getGroup(group.id).getOrThrow().coverImageId)
+  }
+
+  /** A hidden image is refused by the rules: the call fails and the group keeps no cover. */
+  @Test
+  fun setCoverImageFailsForAHiddenImage() = runBlocking {
+    val group = gmGroup()
+    repository.createGroup(group)
+    val imageId = "${group.id}-hidden"
+    writeGroupImage(group.id, imageId, isHidden = true)
+
+    assertTrue(repository.setCoverImage(group.id, imageId).isFailure)
+    assertEquals("", repository.getGroup(group.id).getOrThrow().coverImageId)
+  }
+
   /** Creating a group also creates its root folder. */
   @Test
   fun testCreateGroup_alsoCreatesItsRootFile() = runBlocking {

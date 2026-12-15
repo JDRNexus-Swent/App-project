@@ -868,6 +868,8 @@ fun JDRNexusApp(
                               activeAuthRepository,
                               profileRepository ?: ProfileRepositoryProvider.repository,
                               activeConnectivityRepository,
+                              activeWorkspaceRepository,
+                              imageRepository ?: ImageRepositoryProvider.repository,
                           )
                         }
                       }

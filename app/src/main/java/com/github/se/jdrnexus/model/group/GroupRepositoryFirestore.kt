@@ -47,6 +47,7 @@ class GroupRepositoryFirestore(private val firestore: FirebaseFirestore) : Group
     private const val MAX_CODE_ATTEMPTS = 5
     private const val GROUP_IDS_FIELD = "groupIds"
     private const val PARTICIPANT_IDS_FIELD = "participantIds"
+    private const val COVER_IMAGE_ID_FIELD = "coverImageId"
   }
 
   private val groupsCollection = firestore.collection(GROUPS_COLLECTION_PATH)
@@ -107,6 +108,11 @@ class GroupRepositoryFirestore(private val firestore: FirebaseFirestore) : Group
         }
         .await()
   }
+
+  override suspend fun setCoverImage(groupId: String, fileId: String): Result<Unit> =
+      safeFirestoreRequest {
+        groupsCollection.document(groupId).update(COVER_IMAGE_ID_FIELD, fileId).await()
+      }
 
   override suspend fun deleteGroup(groupId: String): Result<Unit> = safeFirestoreRequest {
     val snapshot = groupsCollection.document(groupId).get().await()

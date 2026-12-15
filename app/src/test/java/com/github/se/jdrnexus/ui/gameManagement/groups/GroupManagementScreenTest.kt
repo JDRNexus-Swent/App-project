@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -28,6 +31,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 /** Covers the group management screen with a fake ViewModel. */
 @RunWith(AndroidJUnit4::class)
@@ -63,6 +67,19 @@ class GroupManagementScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.groupManagementRemove("p1")).assertIsDisplayed()
     composeTestRule.onAllNodesWithTag(C.Tag.groupManagementRemove("gm")).assertCountEquals(0)
     composeTestRule.onNodeWithTag(C.Tag.group_management_delete).assertIsDisplayed()
+  }
+
+  @Test
+  @Config(qualifiers = "w800dp-h360dp-land")
+  fun inLandscapeEveryMemberCanBeReached() {
+    val players = (1..5).map { GroupMember("p$it", "Player $it", "", isGameMaster = false) }
+    viewModel.uiState.value = managed.copy(members = managed.members.take(1) + players)
+    setContent()
+
+    composeTestRule
+        .onNode(hasScrollToNodeAction())
+        .performScrollToNode(hasTestTag(C.Tag.groupManagementMember("p5")))
+    composeTestRule.onNodeWithTag(C.Tag.groupManagementMember("p5")).assertIsDisplayed()
   }
 
   @Test
@@ -498,6 +515,96 @@ class GroupManagementScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.group_management_description_cancel).assertIsEnabled()
   }
 
+  // ------------------------------------------------------------------ cover
+
+  private val alphaCover = CoverImage("alpha", "Alpha", null)
+  private val betaCover = CoverImage("beta", "Beta", null)
+
+  @Test
+  fun theGameMasterSeesTheCoverLineWhichOpensThePicker() {
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_cover).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText("No cover yet: the default picture is shown.")
+        .assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.group_management_choose_cover).performClick()
+
+    assertEquals(1, viewModel.coverPickerOpenings)
+  }
+
+  @Test
+  fun theCoverLineNamesTheCurrentCover() {
+    viewModel.uiState.value = managed.copy(currentCover = betaCover)
+    setContent()
+
+    composeTestRule.onNodeWithText("Beta").assertIsDisplayed()
+  }
+
+  @Test
+  fun aPlayerHasNoCoverLineAndNeverSeesThePicker() {
+    viewModel.uiState.value =
+        managed.copy(canManage = false, canLeave = true, isCoverPickerOpen = true)
+    setContent()
+
+    composeTestRule.onAllNodesWithTag(C.Tag.group_management_cover).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.group_cover_dialog).assertCountEquals(0)
+  }
+
+  @Test
+  fun offlineTheCoverCannotBeChosen() {
+    val offline = FakeGroupManagementVM(managed, isOnline = false)
+    composeTestRule.setContent {
+      SampleAppTheme(darkTheme = false) {
+        GroupManagementScreen(offline, {}, {}, {}, renderDialogsAsWindow = false)
+      }
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.group_management_choose_cover).assertIsNotEnabled()
+  }
+
+  @Test
+  fun theOpenPickerSendsEachChoiceToTheViewModel() {
+    viewModel.uiState.value =
+        managed.copy(
+            isCoverPickerOpen = true,
+            coverImages = listOf(alphaCover, betaCover),
+            currentCover = betaCover,
+        )
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.group_cover_dialog).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.groupCoverImage("alpha")).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.group_cover_remove).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.group_cover_close).performClick()
+
+    assertEquals(listOf("alpha"), viewModel.chosenCovers)
+    assertEquals(1, viewModel.coverRemovals)
+    assertEquals(1, viewModel.coverPickerClosings)
+  }
+
+  @Test
+  fun theOpenPickerShowsTheImagesOnceTheyArrive() {
+    viewModel.uiState.value = managed.copy(isCoverPickerOpen = true)
+    setContent()
+    composeTestRule.onNodeWithTag(C.Tag.group_cover_loading).assertIsDisplayed()
+
+    viewModel.uiState.value =
+        managed.copy(isCoverPickerOpen = true, coverImages = listOf(alphaCover, betaCover))
+
+    composeTestRule.onAllNodesWithTag(C.Tag.group_cover_loading).assertCountEquals(0)
+    composeTestRule.onNodeWithTag(C.Tag.groupCoverImage("alpha")).performClick()
+    assertEquals(listOf("alpha"), viewModel.chosenCovers)
+  }
+
+  @Test
+  fun aFailedCoverSaveIsShownOnTheScreen() {
+    viewModel.uiState.value = managed.copy(error = GroupManagementError.COVER_FAILED)
+    setContent()
+
+    composeTestRule.onNodeWithText("Couldn't save the cover. Try again.").assertIsDisplayed()
+  }
+
   private fun setContent() = composeTestRule.setContent { Screen() }
 
   @Composable
@@ -561,6 +668,27 @@ class GroupManagementScreenTest {
 
     override fun saveDescription() {
       saves++
+    }
+
+    var coverPickerOpenings = 0
+    var coverPickerClosings = 0
+    val chosenCovers = mutableListOf<String>()
+    var coverRemovals = 0
+
+    override fun openCoverPicker() {
+      coverPickerOpenings++
+    }
+
+    override fun closeCoverPicker() {
+      coverPickerClosings++
+    }
+
+    override fun chooseCover(fileId: String) {
+      chosenCovers += fileId
+    }
+
+    override fun removeCover() {
+      coverRemovals++
     }
   }
 }

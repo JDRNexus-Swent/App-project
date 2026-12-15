@@ -7,11 +7,18 @@ import com.github.se.jdrnexus.model.authentication.AuthUser
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.TooManyDocumentsException
+import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.model.profile.UserProfile
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
+import com.github.se.jdrnexus.utils.FakeImageRepository
 import com.github.se.jdrnexus.utils.FakeProfileRepository
+import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
+import com.github.se.jdrnexus.utils.downloadUrlOf
+import com.github.se.jdrnexus.utils.groupFile
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -44,11 +51,28 @@ class GroupManagementViewModelTest {
   private val groups = FakeGroupRepository(group)
   // No member has a saved profile unless a test adds one.
   private val profiles = FakeProfileRepository()
+  // The group's files, for the cover picker: two images players see, a hidden one and a lore.
+  private val beta = groupFile("beta", group.id, type = DocumentType.IMAGE, name = "Beta")
+  private val alpha = groupFile("alpha", group.id, type = DocumentType.IMAGE, name = "alpha")
+  private val hidden =
+      groupFile("hidden", group.id, type = DocumentType.IMAGE, name = "Secret", isHidden = true)
+  private val lore = groupFile("lore", group.id, type = DocumentType.TEXT, name = "Lore")
+  private val workspace = GroupFilesWorkspaceRepository(listOf(beta, hidden, lore, alpha))
+  private val images = FakeImageRepository()
 
   private fun viewModel(
       user: AuthUser? = gameMaster,
       connectivity: FakeConnectivityRepository = FakeConnectivityRepository(),
-  ) = GroupManagementViewModel(group.id, groups, FakeAuthRepository(user), profiles, connectivity)
+  ) =
+      GroupManagementViewModel(
+          group.id,
+          groups,
+          FakeAuthRepository(user),
+          profiles,
+          connectivity,
+          workspace,
+          images,
+      )
 
   private fun profile(uid: String, username: String, pictureUrl: String = "") =
       UserProfile(userId = uid, username = username, pictureUrl = pictureUrl)
@@ -734,11 +758,263 @@ class GroupManagementViewModelTest {
     assertEquals(emptyList<CampaignGroup>(), groups.updated)
   }
 
+  // ------------------------------------------------------------------ cover
+
+  private fun coverOf(file: JDRFile) = CoverImage(file.id, file.name, downloadUrlOf(file))
+
+  @Test
+  fun theGameMasterGetsTheImagesPlayersSeeSortedByNameWithTheirLinks() = runTest {
+    val viewModel = viewModel()
+    advanceUntilIdle()
+
+    assertEquals(listOf(coverOf(alpha), coverOf(beta)), viewModel.state.coverImages)
+    assertNull(viewModel.state.currentCover)
+    assertEquals(group.id, viewModel.state.groupId)
+  }
+
+  @Test
+  fun aPlayerGetsNoImagesAndCannotOpenThePicker() = runTest {
+    val viewModel = viewModel(AuthUser("p1", null, "Bob"))
+    advanceUntilIdle()
+
+    viewModel.openCoverPicker()
+
+    assertNull(viewModel.state.coverImages)
+    assertTrue(images.downloadRequests.isEmpty())
+    assertFalse(viewModel.state.isCoverPickerOpen)
+  }
+
+  @Test
+  fun theCurrentCoverIsTheGroupsImageWhilePlayersSeeIt() = runTest {
+    groups.group.value = group.copy(coverImageId = "beta")
+    val viewModel = viewModel()
+    advanceUntilIdle()
+    assertEquals(coverOf(beta), viewModel.state.currentCover)
+
+    // Hidden since it was chosen: the group shows no cover.
+    workspace.files.value = listOf(beta.copy(placements = hidden.placements), alpha)
+    advanceUntilIdle()
+    assertNull(viewModel.state.currentCover)
+  }
+
+  @Test
+  fun aCoverWhoseImageIsHiddenIsNoCurrentCover() = runTest {
+    groups.group.value = group.copy(coverImageId = "hidden")
+    val viewModel = viewModel()
+    advanceUntilIdle()
+
+    assertNull(viewModel.state.currentCover)
+  }
+
+  @Test
+  fun aLinkThatFailsStaysUnknownAndIsReadAgainAtTheNextChange() = runTest {
+    images.downloadFailure = ImageError.NETWORK
+    val viewModel = viewModel()
+    advanceUntilIdle()
+    assertEquals(listOf(null, null), viewModel.state.coverImages?.map { it.url })
+
+    images.downloadFailure = null
+    workspace.files.value = listOf(beta, alpha)
+    advanceUntilIdle()
+    assertEquals(listOf(coverOf(alpha), coverOf(beta)), viewModel.state.coverImages)
+  }
+
+  @Test
+  fun aLinkReadOnceIsNotReadAgain() = runTest {
+    viewModel()
+    advanceUntilIdle()
+    workspace.files.value = listOf(beta, alpha, lore)
+    advanceUntilIdle()
+
+    assertEquals(listOf("alpha", "beta"), images.downloadRequests.map { it.id }.sorted())
+  }
+
+  @Test
+  fun imagesThatCannotBeReadOfferNone() = runTest {
+    workspace.failure = IllegalStateException("denied")
+    val viewModel = viewModel()
+    advanceUntilIdle()
+
+    assertEquals(emptyList<CoverImage>(), viewModel.state.coverImages)
+  }
+
+  @Test
+  fun choosingAnImageSavesItAndClosesThePicker() = runTest {
+    val viewModel = viewModel()
+    advanceUntilIdle()
+    viewModel.openCoverPicker()
+
+    viewModel.chooseCover("beta")
+    advanceUntilIdle()
+
+    assertEquals(listOf("beta"), groups.covers)
+    assertFalse(viewModel.state.isCoverPickerOpen)
+    assertEquals(coverOf(beta), viewModel.state.currentCover)
+    assertNull(viewModel.state.error)
+  }
+
+  @Test
+  fun choosingTheCurrentCoverOnlyClosesThePicker() = runTest {
+    groups.group.value = group.copy(coverImageId = "beta")
+    val viewModel = viewModel()
+    advanceUntilIdle()
+    viewModel.openCoverPicker()
+
+    viewModel.chooseCover("beta")
+    advanceUntilIdle()
+
+    assertTrue(groups.covers.isEmpty())
+    assertFalse(viewModel.state.isCoverPickerOpen)
+  }
+
+  @Test
+  fun anImageThatIsNotOfferedIsIgnored() = runTest {
+    val viewModel = viewModel()
+    advanceUntilIdle()
+    viewModel.openCoverPicker()
+
+    viewModel.chooseCover("hidden")
+    viewModel.chooseCover("lore")
+    advanceUntilIdle()
+
+    assertTrue(groups.covers.isEmpty())
+    assertTrue(viewModel.state.isCoverPickerOpen)
+  }
+
+  @Test
+  fun removingTheCoverSavesNoneAndClosesThePicker() = runTest {
+    groups.group.value = group.copy(coverImageId = "alpha")
+    val viewModel = viewModel()
+    advanceUntilIdle()
+    viewModel.openCoverPicker()
+
+    viewModel.removeCover()
+    advanceUntilIdle()
+
+    assertEquals(listOf(""), groups.covers)
+    assertFalse(viewModel.state.isCoverPickerOpen)
+    assertNull(viewModel.state.currentCover)
+  }
+
+  @Test
+  fun removingIsIgnoredWithoutACurrentCover() = runTest {
+    groups.group.value = group.copy(coverImageId = "hidden")
+    val viewModel = viewModel()
+    advanceUntilIdle()
+
+    viewModel.removeCover()
+    advanceUntilIdle()
+
+    assertTrue(groups.covers.isEmpty())
+  }
+
+  @Test
+  fun aFailedSaveIsReported() = runTest {
+    groups.nextResult = Result.failure(IllegalStateException("denied"))
+    val viewModel = viewModel()
+    advanceUntilIdle()
+    viewModel.openCoverPicker()
+
+    viewModel.chooseCover("alpha")
+    advanceUntilIdle()
+
+    assertFalse(viewModel.state.isCoverPickerOpen)
+    assertEquals(GroupManagementError.COVER_FAILED, viewModel.state.error)
+    assertNull(viewModel.state.currentCover)
+  }
+
+  @Test
+  fun offlineTheCoverIsNotSaved() = runTest {
+    val viewModel = viewModel(connectivity = FakeConnectivityRepository(isOnline = false))
+    advanceUntilIdle()
+    viewModel.openCoverPicker()
+
+    viewModel.chooseCover("alpha")
+    advanceUntilIdle()
+
+    assertTrue(groups.covers.isEmpty())
+    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
+  }
+
+  @Test
+  fun whileTheCoverIsSavedAnotherChoiceAndReopeningAreIgnored() = runTest {
+    val viewModel = viewModel()
+    advanceUntilIdle()
+    viewModel.openCoverPicker()
+    groups.gate = CompletableDeferred()
+
+    viewModel.chooseCover("alpha")
+    viewModel.chooseCover("beta")
+    viewModel.openCoverPicker()
+    runCurrent()
+    assertTrue(viewModel.state.isWorking)
+    assertFalse(viewModel.state.isCoverPickerOpen)
+
+    groups.gate?.complete(Unit)
+    advanceUntilIdle()
+    assertEquals(listOf("alpha"), groups.covers)
+  }
+
+  @Test
+  fun aCoverSavedOnTheDeviceWhenTheConnectionDropsFinishesOnline() = runTest {
+    val viewModel =
+        dropTheConnectionDuring(savesOnDeviceFirst = true) {
+          openCoverPicker()
+          chooseCover("alpha")
+        }
+    advanceUntilIdle()
+
+    assertEquals(GroupManagementError.FINISHES_ONLINE, viewModel.state.error)
+    assertEquals(coverOf(alpha), viewModel.state.currentCover)
+  }
+
+  @Test
+  fun aCoverNotSavedOnTheDeviceWhenTheConnectionDropsSaysTheConnectionWasLost() = runTest {
+    val viewModel = dropTheConnectionDuring {
+      openCoverPicker()
+      chooseCover("alpha")
+    }
+    advanceUntilIdle()
+
+    assertEquals(GroupManagementError.NEEDS_CONNECTION, viewModel.state.error)
+    assertNull(viewModel.state.currentCover)
+  }
+
+  @Test
+  fun choosingBeforeTheImagesArriveIsIgnored() = runTest {
+    workspace.files.value = null
+    val viewModel = viewModel()
+    advanceUntilIdle()
+    viewModel.openCoverPicker()
+    assertNull(viewModel.state.coverImages)
+
+    viewModel.chooseCover("alpha")
+    advanceUntilIdle()
+
+    assertTrue(groups.covers.isEmpty())
+    assertTrue(viewModel.state.isCoverPickerOpen)
+  }
+
+  @Test
+  fun aLinkBeingReadIsNotReadAgainWhenTheFilesChange() = runTest {
+    images.downloadGate = CompletableDeferred()
+    val viewModel = viewModel()
+    advanceUntilIdle()
+
+    workspace.files.value = listOf(beta, alpha, lore)
+    advanceUntilIdle()
+    images.downloadGate?.complete(Unit)
+    advanceUntilIdle()
+
+    assertEquals(listOf("alpha", "beta"), images.downloadRequests.map { it.id }.sorted())
+    assertEquals(listOf(coverOf(alpha), coverOf(beta)), viewModel.state.coverImages)
+  }
+
   /**
-   * Holds one group in memory and changes it like Firestore does: a removal, a deletion or an
-   * update that succeeds changes [group], and an update, like `GroupRepositoryFirestore`, writes
-   * only the name and description. Methods the screen does not use are delegated to the shared
-   * fake.
+   * Holds one group in memory and changes it like Firestore does: a removal, a deletion, an update
+   * or a cover change that succeeds changes [group], and an update, like
+   * `GroupRepositoryFirestore`, writes only the name and description. Methods the screen does not
+   * use are delegated to the shared fake.
    */
   private class FakeGroupRepository(initial: CampaignGroup) :
       GroupRepository by NavigationGroupRepository(initial) {
@@ -751,8 +1027,8 @@ class GroupManagementViewModelTest {
     /** When set, each removal, deletion or update waits for it before returning. */
     var gate: CompletableDeferred<Unit>? = null
     /**
-     * When true, a removal changes [group] before waiting for [gate], as a Firestore batch is
-     * applied on the device before the server answers.
+     * When true, a removal or a cover change changes [group] before waiting for [gate], as a
+     * Firestore batch or update is applied on the device before the server answers.
      */
     var savesOnDeviceFirst = false
 
@@ -782,6 +1058,16 @@ class GroupManagementViewModelTest {
     override suspend fun deleteGroup(groupId: String): Result<Unit> {
       deleteCalls++
       return finish { group.value = null }
+    }
+
+    /** The file id of each cover written, in order ("" for a removal). */
+    val covers = mutableListOf<String>()
+
+    override suspend fun setCoverImage(groupId: String, fileId: String): Result<Unit> {
+      covers += fileId
+      return finish(savedOnDeviceFirst = savesOnDeviceFirst) {
+        group.value = group.value?.copy(coverImageId = fileId)
+      }
     }
 
     private suspend fun finish(

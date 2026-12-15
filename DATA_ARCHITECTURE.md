@@ -150,6 +150,14 @@ A Game Master plans the group's next session (one evening of play). A group has 
 - **Security rules:** members read the session; only the group's GM writes the session and the listing (`isGm`); any signed-in user reads listings; other ids under `sessions` are denied. The rules also check the listing's fields, because every signed-in user downloads it: exactly the fields in the table, `coordinates` a GeoPoint, `dateTime` a Timestamp, `availableSeats` a whole number at 0 or more, and at most 100 characters for `title` and `gameMasterName`, 500 for `description`, 200 for `placeName` and 12 for `geohash`; deleting it needs only the Game Master check. The app keeps to these limits: `PlannedSession.validate` rejects a place above 200 characters, `saveNextSession` cuts the copied names to 100 and the copied description to 500, and GeoFire's geohash has 10 characters. The session's fields are not checked: only the GM writes it, for their own group's members, like `gm_data`. The one exception is the seat taken by a user joining from the Map, below.
 - **Joining from the Map:** `GroupRepository.joinGroupFromMap` lets a signed-in user join a group from its listing, without a code, while the listing has a free seat and its session has not started. In one transaction it reads the listing and the user's `users` document, then adds the user to `participantIds`, adds the group to their `groupIds`, sets the listing's `availableSeats` one lower and lowers the session's `freeSeats` by one. If another user takes a seat meanwhile, Firestore runs it again with the new count, so the last seat is never given twice. It fails with `FULL` (no seat left), `UNAVAILABLE` (no listing, or the session has started), `NOT_SIGNED_IN` or `NETWORK`; a user already in the group succeeds and takes no seat. The rules (`isMapJoin`, `isSeatTakenByJoiner`) accept the write only when the caller adds only themselves, was not a member before, the listing existed with a seat and a future date, and the listing and the session each lose exactly one seat in the same write. A player who leaves does not give the seat back; the Game Master sets the free seats again at the next save. A player the Game Master removed can join again the same way while the game is listed with a free seat: turning off "Show on Map" is the Game Master's way to close the door, as regenerating the code is for invitations (1.7).
 
+### 1.11 Group cover (`campaign_groups/{groupId}.coverImageId`)
+
+The Game Master may choose one of the group's images as its cover, shown on Home's upcoming session cards.
+
+- **What is stored:** `coverImageId`, the id of an `IMAGE` document (1.9), or `""` (or no field, for groups created before it) for none. The id is stored rather than a download URL, so the rules can check it and a reader can check it again (a URL keeps loading the picture after the image leaves the group, 1.9).
+- **Who writes it:** only the Game Master, through `GroupRepository.setCoverImage`, alone in its write. The rules (`isCoverEdit`) accept `""`, or the id of an `IMAGE` document shared in the group whose placement there is not hidden, so every member may read it. A new group may only have `""`.
+- **It can go stale:** deleting, hiding or unsharing the image does not change the group (the image's owner may be a player, who cannot write the group). Readers show a cover only while its image is still shared and visible in the group, and show the default picture otherwise.
+
 ---
 
 ## 2. Group root (pseudo-root)
@@ -346,6 +354,7 @@ Concurrent writes (a player placing a document in a folder at the moment it leav
 | Read the planned session (`sessions/next`, 1.10) | n/a | yes | yes | no |
 | Write the planned session and its listing (`map_sessions/{groupId}`); editing the group's name or description also updates the listing | n/a | yes | no | no |
 | Read a listing (`map_sessions`) | n/a | yes | yes | yes (signed in) |
+| Set or remove the group's cover (1.11) | n/a | yes, a visible image of the group | no | no |
 
 A `get` of an id that does not exist (in `documents` or `campaign_groups`), and an `update` of a missing id in `documents`, are allowed to any signed-in user, so the app receives "not found" instead of a denial. It only tells that the id does not exist, and an update never creates a document.
 
