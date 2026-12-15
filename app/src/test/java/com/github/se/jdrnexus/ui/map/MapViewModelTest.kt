@@ -806,12 +806,16 @@ class MapViewModelTest {
   }
 
   @Test
-  fun aDeviceWithoutAddressSearchSaysSoWithoutRetry() = runTest {
+  fun aDeviceWithoutAddressSearchSaysSoAndLoadsEverySession() = runTest {
+    val repository = FakeMapRepository()
     val viewModel =
         createViewModel(
-            FakeMapRepository(),
+            repository,
             FakeMapLocationRepository(cityFailure = CitySearchUnavailableException()),
         )
+    advanceUntilIdle()
+    val loadsBefore = repository.requestedLocations.size
+    val cameraBefore = viewModel.uiState.value.camera
 
     viewModel.onCityQueryChange("Lausanne")
     viewModel.searchCity()
@@ -821,6 +825,10 @@ class MapViewModelTest {
     assertEquals(MapMessage.CITY_SEARCH_UNAVAILABLE, status?.message)
     assertEquals(MapStatusType.ERROR, status?.type)
     assertFalse(status!!.canRetry)
+    // Every session, not only those near the device, so moving the map finds games anywhere.
+    assertEquals(loadsBefore + 1, repository.requestedLocations.size)
+    assertNull(repository.requestedLocations.last())
+    assertEquals(cameraBefore, viewModel.uiState.value.camera)
   }
 
   @Test

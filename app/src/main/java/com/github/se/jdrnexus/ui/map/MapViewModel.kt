@@ -134,6 +134,8 @@ class MapViewModel(
                         MapMessage.CITY_SEARCH_UNAVAILABLE,
                     ),
                 )
+                // Without search, only moving the map reaches other places: show every session.
+                loadGamesNear(null)
                 return@launchOperation
               }
           currentCoroutineContext().ensureActive()

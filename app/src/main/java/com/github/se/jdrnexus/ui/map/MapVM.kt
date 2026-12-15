@@ -190,7 +190,10 @@ interface MapVM {
   /** Stores [query] as the city text and clears a pending city search status message. */
   fun onCityQueryChange(query: String)
 
-  /** Searches the city currently stored in [MapUiState.cityQuery]. */
+  /**
+   * Searches the city currently stored in [MapUiState.cityQuery]. On a device that cannot search
+   * addresses, says so and loads every session instead, so moving the map finds games anywhere.
+   */
   fun searchCity()
 
   /**
