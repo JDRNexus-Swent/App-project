@@ -12,6 +12,7 @@ import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -632,6 +633,20 @@ class PlanSessionViewModelTest {
   }
 
   @Test
+  fun aCancelledDeviceLocationRequestChangesNothing() = runTest {
+    val locations =
+        FakeMapLocationRepository(deviceLocationFailure = CancellationException("Screen left"))
+    val viewModel = loadedViewModel(locations).apply { onPlaceNameChange("Lausanne gare") }
+
+    viewModel.openLocationPicker(canUseDeviceLocation = true)
+    runCurrent()
+
+    assertNull(viewModel.uiState.value.deviceLocation)
+    assertNull(viewModel.uiState.value.requestError)
+    assertEquals(PlanSessionDialog.LOCATION, viewModel.uiState.value.openDialog)
+  }
+
+  @Test
   fun pickingIsIgnoredWhileSaving() = runTest {
     val search = CompletableDeferred<MapLocation?>()
     val viewModel =
@@ -640,9 +655,11 @@ class PlanSessionViewModelTest {
     runCurrent()
 
     viewModel.onLocationPicked(PICKED)
+    viewModel.openLocationPicker(canUseDeviceLocation = false)
     search.complete(LAUSANNE)
     runCurrent()
 
+    assertNull(viewModel.uiState.value.openDialog)
     assertNull(viewModel.uiState.value.pickedLocation)
     assertEquals(LAUSANNE.latitude, storedSession()?.latitude)
   }

@@ -200,7 +200,7 @@ private fun PlanSessionForm(
         isPicked = state.pickedLocation != null,
         hasName = state.placeName.isNotBlank(),
         enabled = enabled,
-        onPick = viewModel::openLocationPicker,
+        onPick = { viewModel.openLocationPicker(it) },
     )
     FormTextField(
         label = stringResource(R.string.plan_session_seats_label),
@@ -530,9 +530,9 @@ private const val PICKER_PLACE_ZOOM = 15f
 /**
  * Whether the picker still shows [PICKER_DEFAULT_CAMERA]. Loosely compared: once the map has
  * loaded, Google writes its own camera position back, which can differ by a rounding error. A map
- * the Game Master moved is further away.
+ * the Game Master moved is further away. Internal for the tests: Robolectric never moves the map.
  */
-private fun CameraPosition.isOnTheDefaultView(): Boolean =
+internal fun CameraPosition.isOnTheDefaultView(): Boolean =
     abs(zoom - PICKER_DEFAULT_CAMERA.zoom) < 0.1f &&
         abs(target.latitude - PICKER_DEFAULT_CAMERA.target.latitude) < 0.01 &&
         abs(target.longitude - PICKER_DEFAULT_CAMERA.target.longitude) < 0.01
@@ -566,7 +566,7 @@ private fun PlaceOnMapPicker(state: PlanSessionUiState, viewModel: PlanSessionVM
     }
   }
   Dialog(
-      onDismissRequest = viewModel::closeDialog,
+      onDismissRequest = { viewModel.closeDialog() },
       properties = DialogProperties(usePlatformDefaultWidth = false),
   ) {
     Scaffold(

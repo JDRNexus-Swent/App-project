@@ -29,6 +29,8 @@ import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.fieldsWithoutSentenceCapitals
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -470,6 +472,26 @@ class PlanSessionScreenTest {
   }
 
   @Test
+  fun thePickerAlsoOpensInTheDarkTheme() {
+    viewModel.uiState.value = filled.copy(openDialog = PlanSessionDialog.LOCATION)
+    composeTestRule.setContent { Screen(darkTheme = true) }
+
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_picker_pin).assertIsDisplayed()
+  }
+
+  @Test
+  fun onlyAnUnmovedMapCountsAsTheDefaultView() {
+    val start = CameraPosition.fromLatLngZoom(LatLng(46.8, 8.2), 7f)
+
+    assertTrue(start.isOnTheDefaultView())
+    // Google's own write-back can differ by a rounding error.
+    assertTrue(CameraPosition.fromLatLngZoom(LatLng(46.800001, 8.200001), 7f).isOnTheDefaultView())
+    assertFalse(CameraPosition.fromLatLngZoom(LatLng(46.8, 8.2), 9f).isOnTheDefaultView())
+    assertFalse(CameraPosition.fromLatLngZoom(LatLng(46.5, 8.2), 7f).isOnTheDefaultView())
+    assertFalse(CameraPosition.fromLatLngZoom(LatLng(46.8, 6.6), 7f).isOnTheDefaultView())
+  }
+
+  @Test
   fun cancelAndTheBackArrowCloseThePicker() {
     viewModel.uiState.value = filled.copy(openDialog = PlanSessionDialog.LOCATION)
     setContent()
@@ -509,8 +531,8 @@ class PlanSessionScreenTest {
   private fun setContent() = composeTestRule.setContent { Screen() }
 
   @Composable
-  private fun Screen() {
-    SampleAppTheme(darkTheme = false) {
+  private fun Screen(darkTheme: Boolean = false) {
+    SampleAppTheme(darkTheme = darkTheme) {
       PlanSessionScreen(
           viewModel = viewModel,
           onBack = { backs++ },
