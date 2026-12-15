@@ -314,7 +314,8 @@ class EditFileCharacterTests {
       EditFileCharacter(viewModel = viewModel, onBack = {}, onSaved = {})
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_stat).performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-stat")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_stat).performClick()
     val statID = viewModel.uiState.value.character!!.stats.single().statID
     composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue(statID)).performTextInput("14")
     composeTestRule.onNodeWithText("Stat name cannot be empty.").assertIsDisplayed()
@@ -329,7 +330,8 @@ class EditFileCharacterTests {
         viewModel.uiState.value.character!!.stats.map { it.name to it.value },
     )
 
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_action).performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-action")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_action).performClick()
     val actionID = viewModel.uiState.value.character!!.actions.single().actionID
     composeTestRule.onNodeWithTag(C.Tag.editCharacterActionName(actionID)).performTextInput("G")
     composeTestRule.onNodeWithTag(C.Tag.editCharacterActionName(actionID)).performTextClearance()
@@ -359,14 +361,17 @@ class EditFileCharacterTests {
     composeTestRule.setContent {
       EditFileCharacter(viewModel = viewModel, onBack = {}, onSaved = {})
     }
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_stat).performScrollTo().performClick()
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_action).performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-stat")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_stat).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-action")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_action).performClick()
 
     composeTestRule.onNodeWithText("Stat name cannot be empty.").assertDoesNotExist()
     composeTestRule.onNodeWithText("Stat value must be a finite number.").assertDoesNotExist()
     composeTestRule.onNodeWithText("Action name cannot be empty.").assertDoesNotExist()
 
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_save).performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_save).performClick()
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) { viewModel.uiState.value.isSaved }
     assertEquals(emptyList<String>(), viewModel.uiState.value.character!!.stats.map { it.name })
     assertEquals(emptyList<String>(), viewModel.uiState.value.character!!.actions.map { it.name })
