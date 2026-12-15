@@ -29,6 +29,8 @@ class MapLocationRepositoryAndroid(
   override suspend fun searchCity(query: String): MapLocation? {
     val city = query.trim()
     if (city.isEmpty()) return null
+    // Without a service behind it, the geocoder answers every query with no result.
+    if (!isGeocoderPresent()) throw CitySearchUnavailableException()
     return withContext(Dispatchers.IO) {
       // Reading the coordinates of an Address that has none throws, so such results are skipped.
       geocoder

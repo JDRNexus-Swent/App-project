@@ -311,6 +311,7 @@
     <string name="map_message_no_games_match_filters">No games match your filters.</string>
     <string name="map_message_permission_denied">Location permission was denied.</string>
     <string name="map_message_city_search_failed">Unable to search for this city. Check your connection and try again.</string>
+    <string name="map_message_city_search_unavailable">Address search isn\'t available on this phone. Move the map to the place instead.</string>
     <string name="map_message_games_load_failed">Unable to load games. Check your connection and try again.</string>
     <string name="map_message_device_location_failed">Unable to get your location. Try again.</string>
     <string name="map_message_location_providers_disabled">Enable device location to find nearby games.</string>
@@ -524,6 +525,7 @@
     <string name="plan_session_cancel_keep">Keep it</string>
     <string name="plan_session_dialog_ok">OK</string>
     <string name="plan_session_dialog_dismiss">Cancel</string>
+    <string name="plan_session_error_place_search_unavailable">Address search isn\'t available on this phone. Use Pick on map.</string>
     <string name="plan_session_pick_on_map">Pick on map</string>
     <string name="plan_session_change_on_map">Change on map</string>
     <string name="plan_session_place_picked">Placed on the map</string>
