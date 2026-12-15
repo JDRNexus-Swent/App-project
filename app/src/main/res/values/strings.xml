@@ -623,6 +623,31 @@
     <string name="soundboard_error_soundboard_not_found">This soundboard no longer exists.</string>
     <string name="soundboard_error_unknown">Something went wrong. Try again.</string>
 
+    <!-- Soundboard list -->
+    <string name="soundboard_list_title">Soundboards</string>
+    <plurals name="soundboard_list_count">
+        <item quantity="one">%d soundboard</item>
+        <item quantity="other">%d soundboards</item>
+    </plurals>
+    <string name="soundboard_list_label">SOUNDBOARD</string>
+    <plurals name="soundboard_list_playlists">
+        <item quantity="one">%d playlist</item>
+        <item quantity="other">%d playlists</item>
+    </plurals>
+    <plurals name="soundboard_list_effects">
+        <item quantity="one">%d sound effect</item>
+        <item quantity="other">%d sound effects</item>
+    </plurals>
+    <string name="soundboard_list_summary">%1$s · %2$s</string>
+    <string name="soundboard_list_empty">No soundboard yet. Create one for each campaign or setting.</string>
+    <string name="soundboard_list_new">New soundboard</string>
+    <string name="soundboard_list_open_cd">Open %1$s</string>
+    <string name="soundboard_list_edit_cd">Edit %1$s</string>
+    <string name="soundboard_list_delete_cd">Delete %1$s</string>
+    <string name="soundboard_list_delete_title">Delete soundboard?</string>
+    <string name="soundboard_list_delete_message">“%1$s” and its sounds will be deleted from this device.</string>
+    <string name="soundboard_list_delete_confirm">Delete</string>
+
     <!-- Soundboard editor -->
     <string name="soundboard_edit_title">Edit Soundboard</string>
     <string name="soundboard_edit_header_label">Campaign · Sound Library</string>
