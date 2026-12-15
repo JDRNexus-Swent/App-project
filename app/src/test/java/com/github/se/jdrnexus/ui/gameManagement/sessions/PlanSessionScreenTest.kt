@@ -1,6 +1,8 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.sessions
 
+import android.Manifest
+import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsActions
@@ -10,6 +12,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -19,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.resources.C
@@ -35,6 +40,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 
 /** Covers the session planning screen with a fake ViewModel. */
 @RunWith(AndroidJUnit4::class)
@@ -375,6 +381,112 @@ class PlanSessionScreenTest {
   }
 
   // ==========================================
+  // PLACE PICKED ON THE MAP
+  // ==========================================
+
+  @Test
+  fun pickOnMapSaysWhetherTheLocationIsAllowed() {
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_pick_on_map).assertTextContains("Pick on map")
+    composeTestRule.onAllNodesWithTag(C.Tag.plan_session_place_picked).assertCountEquals(0)
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_pick_on_map).performClick()
+    shadowOf(ApplicationProvider.getApplicationContext<Application>())
+        .grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_pick_on_map).performClick()
+
+    assertEquals(
+        listOf("openLocationPicker(false)", "openLocationPicker(true)"),
+        viewModel.calls,
+    )
+  }
+
+  @Test
+  fun aPickedPlaceIsShownAndCanBeChanged() {
+    viewModel.uiState.value = filled.copy(pickedLocation = PICKED)
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_place_picked).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.plan_session_pick_on_map)
+        .assertTextContains("Change on map")
+  }
+
+  @Test
+  fun pickOnMapNeedsAPlaceNameFirst() {
+    viewModel.uiState.value = filled.copy(placeName = "")
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_pick_on_map).assertIsNotEnabled()
+    composeTestRule.onNodeWithText("Type the place's name first.").assertIsDisplayed()
+  }
+
+  @Test
+  fun pickOnMapIsDisabledWhileSaving() {
+    viewModel.uiState.value = filled.copy(isSaving = true)
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_pick_on_map).assertIsNotEnabled()
+  }
+
+  @Test
+  fun thePickerUsesThePlaceUnderItsPin() {
+    viewModel.uiState.value =
+        filled.copy(openDialog = PlanSessionDialog.LOCATION, pickedLocation = PICKED)
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_picker_pin).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Move the map to put the pin on the place.").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_picker_confirm).performClick()
+
+    assertEquals(listOf("picked(46.53, 6.58)"), viewModel.calls)
+  }
+
+  @Test
+  fun thePickerMovesToTheDeviceWhenItArrives() {
+    viewModel.uiState.value = filled.copy(openDialog = PlanSessionDialog.LOCATION)
+    setContent()
+
+    viewModel.uiState.value = viewModel.uiState.value.copy(deviceLocation = DEVICE)
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_picker_confirm).performClick()
+
+    assertEquals(listOf("picked(46.2, 6.1)"), viewModel.calls)
+  }
+
+  @Test
+  fun theDeviceLocationDoesNotMoveThePickerOffAPickedPlace() {
+    viewModel.uiState.value =
+        filled.copy(
+            openDialog = PlanSessionDialog.LOCATION,
+            pickedLocation = PICKED,
+            deviceLocation = DEVICE,
+        )
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_picker_confirm).performClick()
+
+    assertEquals(listOf("picked(46.53, 6.58)"), viewModel.calls)
+  }
+
+  @Test
+  fun cancelAndTheBackArrowCloseThePicker() {
+    viewModel.uiState.value = filled.copy(openDialog = PlanSessionDialog.LOCATION)
+    setContent()
+
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_picker_cancel).performClick()
+    composeTestRule
+        .onNode(
+            hasTestTag(C.Tag.shared_back_button) and
+                hasAnyAncestor(hasTestTag(C.Tag.plan_session_picker))
+        )
+        .performClick()
+
+    assertEquals(listOf("closeDialog", "closeDialog"), viewModel.calls)
+    assertEquals(0, backs)
+  }
+
+  // ==========================================
   // ROTATION
   // ==========================================
 
@@ -387,6 +499,11 @@ class PlanSessionScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.plan_session_place).assertTextContains("Lausanne gare")
     composeTestRule.onNodeWithTag(C.Tag.plan_session_seats).assertTextContains("3")
+  }
+
+  private companion object {
+    val PICKED = MapLocation(46.53, 6.58)
+    val DEVICE = MapLocation(46.2, 6.1)
   }
 
   private fun setContent() = composeTestRule.setContent { Screen() }

@@ -524,6 +524,13 @@
     <string name="plan_session_cancel_keep">Keep it</string>
     <string name="plan_session_dialog_ok">OK</string>
     <string name="plan_session_dialog_dismiss">Cancel</string>
+    <string name="plan_session_pick_on_map">Pick on map</string>
+    <string name="plan_session_change_on_map">Change on map</string>
+    <string name="plan_session_place_picked">Placed on the map</string>
+    <string name="plan_session_pick_needs_name">Type the place\'s name first.</string>
+    <string name="plan_session_picker_title">Pick the place</string>
+    <string name="plan_session_picker_hint">Move the map to put the pin on the place.</string>
+    <string name="plan_session_picker_confirm">Use this place</string>
     <string name="plan_session_retry">Retry</string>
     <string name="plan_session_error_date_missing">Choose a date.</string>
     <string name="plan_session_error_time_missing">Choose a time.</string>

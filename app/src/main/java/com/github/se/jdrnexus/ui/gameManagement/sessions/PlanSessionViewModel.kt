@@ -75,7 +75,8 @@ class PlanSessionViewModel(
 
   override fun openLocationPicker(canUseDeviceLocation: Boolean) {
     val state = _uiState.value
-    if (!state.isFormUsable) return
+    // A pin belongs to the name typed before it, so the name comes first.
+    if (!state.isFormUsable || state.placeName.isBlank()) return
     _uiState.update { it.copy(openDialog = PlanSessionDialog.LOCATION) }
     if (state.pickedLocation != null || !canUseDeviceLocation) return
     viewModelScope.launch {

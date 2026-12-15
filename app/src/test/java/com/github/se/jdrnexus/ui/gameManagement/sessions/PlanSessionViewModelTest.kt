@@ -538,6 +538,35 @@ class PlanSessionViewModelTest {
   }
 
   @Test
+  fun theSameNameKeepsThePickedPlace() = runTest {
+    sessions.saveNextSession(EXISTING)
+    val locations = FakeMapLocationRepository(city = LAUSANNE)
+    val viewModel = loadedViewModel(locations)
+
+    // The keyboard may add a space: still the same place.
+    viewModel.onPlaceNameChange(EXISTING.placeName + " ")
+    viewModel.save()
+    runCurrent()
+
+    assertEquals(emptyList<String>(), locations.searchQueries)
+    assertEquals(EXISTING.latitude, storedSession()?.latitude)
+  }
+
+  @Test
+  fun thePickerNeedsAPlaceNameFirst() = runTest {
+    val locations = FakeMapLocationRepository(city = LAUSANNE)
+    val viewModel = loadedViewModel(locations)
+
+    viewModel.openLocationPicker(canUseDeviceLocation = true)
+    viewModel.onPlaceNameChange("   ")
+    viewModel.openLocationPicker(canUseDeviceLocation = true)
+    runCurrent()
+
+    assertNull(viewModel.uiState.value.openDialog)
+    assertEquals(0, locations.deviceLocationRequests)
+  }
+
+  @Test
   fun theLoadedSessionKeepsItsPlace() = runTest {
     sessions.saveNextSession(EXISTING)
 
@@ -552,7 +581,7 @@ class PlanSessionViewModelTest {
   @Test
   fun pickingAPlaceClosesThePickerAndCancellingKeepsThePreviousOne() = runTest {
     val locations = FakeMapLocationRepository(city = LAUSANNE)
-    val viewModel = loadedViewModel(locations)
+    val viewModel = loadedViewModel(locations).apply { onPlaceNameChange("Lausanne gare") }
 
     viewModel.openLocationPicker(canUseDeviceLocation = false)
     assertEquals(PlanSessionDialog.LOCATION, viewModel.uiState.value.openDialog)
@@ -571,7 +600,7 @@ class PlanSessionViewModelTest {
   fun thePickerAsksForTheDeviceLocationOnlyWithPermissionAndNoSpot() = runTest {
     val device = MapLocation(46.2, 6.1)
     val locations = FakeMapLocationRepository(deviceLocation = device)
-    val viewModel = loadedViewModel(locations)
+    val viewModel = loadedViewModel(locations).apply { onPlaceNameChange("Lausanne gare") }
 
     viewModel.openLocationPicker(canUseDeviceLocation = false)
     runCurrent()
@@ -591,7 +620,7 @@ class PlanSessionViewModelTest {
   @Test
   fun aDeviceLocationFailureLeavesThePickerOnItsDefaultView() = runTest {
     val locations = FakeMapLocationRepository(deviceLocationFailure = IOException("No fix"))
-    val viewModel = loadedViewModel(locations)
+    val viewModel = loadedViewModel(locations).apply { onPlaceNameChange("Lausanne gare") }
 
     viewModel.openLocationPicker(canUseDeviceLocation = true)
     runCurrent()

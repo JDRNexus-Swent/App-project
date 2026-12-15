@@ -107,9 +107,10 @@ interface PlanSessionVM {
   fun onShowOnMapChange(show: Boolean)
 
   /**
-   * Opens the map picker. With no [PlanSessionUiState.pickedLocation] and [canUseDeviceLocation]
-   * (the location permission is granted), also fetches the device location for the picker to start
-   * at; a failure leaves the picker on its default view.
+   * Opens the map picker; ignored while [PlanSessionUiState.placeName] is blank. With no
+   * [PlanSessionUiState.pickedLocation] and [canUseDeviceLocation] (the location permission is
+   * granted), also fetches the device location for the picker to start at; a failure leaves the
+   * picker on its default view.
    */
   fun openLocationPicker(canUseDeviceLocation: Boolean)
 
