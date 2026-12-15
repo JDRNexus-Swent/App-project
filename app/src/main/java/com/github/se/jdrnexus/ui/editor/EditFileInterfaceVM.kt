@@ -104,7 +104,7 @@ interface EditFileInterfaceVM {
    */
   fun loadFile(fileId: String, groupId: String? = null)
 
-  /** Replaces the character's display name. */
+  /** Replaces the character's display name, cut to [JDRFile.MAX_NAME_LENGTH] characters. */
   fun updateCharacterName(name: String)
 
   /**

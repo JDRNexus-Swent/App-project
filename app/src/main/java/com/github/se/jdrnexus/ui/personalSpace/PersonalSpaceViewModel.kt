@@ -302,12 +302,14 @@ class PersonalSpaceViewModel(
   }
 
   /**
-   * Call from the folder-name field's text-change callback. The latest name is exposed in
-   * [PersonalSpaceUiState.newFolderName]; editing also clears the previous validation or creation
-   * error.
+   * Call from the folder-name field's text-change callback. The latest name, cut to
+   * [JDRFile.MAX_NAME_LENGTH] characters, is exposed in [PersonalSpaceUiState.newFolderName];
+   * editing also clears the previous validation or creation error.
    */
   fun onNewFolderNameChanged(name: String) {
-    _uiState.update { it.copy(newFolderName = name, newFolderError = null) }
+    _uiState.update {
+      it.copy(newFolderName = name.take(JDRFile.MAX_NAME_LENGTH), newFolderError = null)
+    }
   }
 
   /**

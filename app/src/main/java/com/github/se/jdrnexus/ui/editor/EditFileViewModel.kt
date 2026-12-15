@@ -98,7 +98,8 @@ class EditFileViewModel(
 
   override fun updateCharacterName(name: String) {
     if (!ensureEditable()) return
-    mutateCharacter { it.copy(name = name) }
+    // The sheet name becomes the file's name when saved, so it follows the file name limit.
+    mutateCharacter { it.copy(name = name.take(JDRFile.MAX_NAME_LENGTH)) }
   }
 
   // The HP fields store every number typed, even out of bounds: the field then shows exactly what

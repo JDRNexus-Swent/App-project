@@ -29,6 +29,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.model.soundboard.FakeAudioProvider
+import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.utils.RecordingPickerOwner
 import com.github.se.jdrnexus.utils.answerLastPick
@@ -126,7 +127,7 @@ class ImageUploadTest {
     pickPicture()
     // The picker gives no name here, so the field starts empty.
     composeTestRule.onNodeWithTag(C.Tag.image_name_dialog).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.image_name_input).assertTextEquals(nameLabel, "")
+    composeTestRule.onNodeWithTag(C.Tag.image_name_input).assertTextEquals(nameLabel, "0/50", "")
     assertEquals(emptyList<Pair<Uri, String>>(), picked)
 
     composeTestRule.onNodeWithTag(C.Tag.image_name_input).performTextInput("  Harbour map ")
@@ -146,9 +147,43 @@ class ImageUploadTest {
     composeTestRule.onNodeWithTag(PICK).performClick()
     composeTestRule.runOnIdle { filePicker.answerLastPick(named) }
 
-    composeTestRule.onNodeWithTag(C.Tag.image_name_input).assertTextEquals(nameLabel, "Harbour map")
+    composeTestRule
+        .onNodeWithTag(C.Tag.image_name_input)
+        .assertTextEquals(nameLabel, "11/50", "Harbour map")
     composeTestRule.onNodeWithTag(C.Tag.image_name_upload).performClick()
     assertEquals(listOf(named to "Harbour map"), picked)
+  }
+
+  @Test
+  fun aTypedNameIsCutToTheMaximumLength() {
+    val picked = showFilePicker()
+
+    pickPicture()
+    composeTestRule
+        .onNodeWithTag(C.Tag.image_name_input)
+        .performTextInput("a".repeat(JDRFile.MAX_NAME_LENGTH + 10))
+    composeTestRule.onNodeWithTag(C.Tag.image_name_upload).performClick()
+
+    assertEquals(listOf(PICTURE to "a".repeat(JDRFile.MAX_NAME_LENGTH)), picked)
+  }
+
+  @Test
+  fun aLongPictureNameIsCutToTheMaximumLength() {
+    val provider = Robolectric.setupContentProvider(FakeAudioProvider::class.java, NAMED_AUTHORITY)
+    provider.files["8"] =
+        FakeAudioProvider.Served(
+            "b".repeat(JDRFile.MAX_NAME_LENGTH + 10) + ".png",
+            "image/png",
+            ByteArray(1),
+        )
+    val named = Uri.parse("content://$NAMED_AUTHORITY/8")
+    val picked = showFilePicker()
+
+    composeTestRule.onNodeWithTag(PICK).performClick()
+    composeTestRule.runOnIdle { filePicker.answerLastPick(named) }
+    composeTestRule.onNodeWithTag(C.Tag.image_name_upload).performClick()
+
+    assertEquals(listOf(named to "b".repeat(JDRFile.MAX_NAME_LENGTH)), picked)
   }
 
   @Test
@@ -184,7 +219,7 @@ class ImageUploadTest {
 
     restoration.emulateSavedInstanceStateRestore()
 
-    composeTestRule.onNodeWithTag(C.Tag.image_name_input).assertTextEquals(nameLabel, "Map")
+    composeTestRule.onNodeWithTag(C.Tag.image_name_input).assertTextEquals(nameLabel, "3/50", "Map")
     composeTestRule.onNodeWithTag(C.Tag.image_name_upload).performClick()
     assertEquals(listOf(PICTURE to "Map"), picked)
   }

@@ -116,6 +116,7 @@ object C {
     const val create_group_needs_connection = "create_group_needs_connection"
     const val create_group_description = "create_group_description"
     const val create_group_name_counter = "create_group_name_counter"
+    const val file_name_counter = "file_name_counter"
     const val join_needs_connection = "join_needs_connection"
     const val invite_needs_connection = "invite_needs_connection"
     const val workspace_dialog_needs_connection = "workspace_dialog_needs_connection"
