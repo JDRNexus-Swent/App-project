@@ -1035,6 +1035,7 @@ class MainActivityNavigationTest {
     composeTestRule.onNodeWithTag(C.Tag.edit_character_list).assertIsDisplayed()
     val created = workspaceRepository.createdFiles.single()
     assertEquals(DocumentType.CHARACTER, created.type)
+    assertEquals("New character", created.name)
     assertEquals(Placement("group-1", false), created.placements["group-1"])
 
     composeTestRule.onNodeWithTag(C.Tag.edit_character_back).performClick()
@@ -1101,6 +1102,7 @@ class MainActivityNavigationTest {
     waitForTag(C.Tag.edit_lore_list)
     val created = workspaceRepository.createdFiles.single()
     assertEquals(DocumentType.TEXT, created.type)
+    assertEquals("New lore", created.name)
     assertEquals(folder.id, created.personalParentId)
 
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_back).performClick()

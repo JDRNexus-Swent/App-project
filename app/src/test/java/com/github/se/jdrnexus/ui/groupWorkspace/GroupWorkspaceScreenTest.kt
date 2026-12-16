@@ -204,6 +204,8 @@ class GroupWorkspaceScreenTest {
 
     assertEquals(repository.createdFiles, created)
     assertEquals(DocumentType.TEXT, created.single().type)
+    // The name comes from strings.xml.
+    assertEquals("New lore", created.single().name)
     composeTestRule.onAllNodesWithTag(C.Tag.workspace_create_item_dialog).assertCountEquals(0)
   }
 

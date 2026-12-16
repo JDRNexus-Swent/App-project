@@ -1206,7 +1206,7 @@ class GroupWorkspaceViewModelTest {
     player.loadWorkspace(parent.id)
     runCurrent()
 
-    player.createSheet(DocumentType.CHARACTER) {}
+    player.createSheet(DocumentType.CHARACTER, CHARACTER_NAME) {}
     runCurrent()
 
     assertEquals(
@@ -1237,7 +1237,7 @@ class GroupWorkspaceViewModelTest {
     assertEquals(WorkspaceError.FOLDER_FORBIDDEN, player.uiState.value.errorMessage)
 
     player.clearError()
-    player.createSheet(DocumentType.CHARACTER) { createdIds += it.id }
+    player.createSheet(DocumentType.CHARACTER, CHARACTER_NAME) { createdIds += it.id }
     runCurrent()
     assertEquals(WorkspaceError.FOLDER_FORBIDDEN, player.uiState.value.errorMessage)
     assertEquals(emptyList<String>(), createdIds)
@@ -1864,12 +1864,12 @@ class GroupWorkspaceViewModelTest {
     val createdIds = mutableListOf<String>()
     runCurrent()
 
-    player.createSheet(DocumentType.CHARACTER) { createdIds += it.id }
+    player.createSheet(DocumentType.CHARACTER, CHARACTER_NAME) { createdIds += it.id }
     runCurrent()
 
     val created = repository.files.getValue("new-folder-1")
     assertEquals(listOf("new-folder-1"), createdIds)
-    assertEquals("New character", created.name)
+    assertEquals(CHARACTER_NAME, created.name)
     assertEquals(DocumentType.CHARACTER, created.type)
     assertEquals(OWNER_ID, created.ownerId)
     assertEquals(JDRFileJsonCodec.serializeCharacter(null), created.content)
@@ -1888,7 +1888,7 @@ class GroupWorkspaceViewModelTest {
     gm.loadWorkspace(hiddenParent.id)
     runCurrent()
 
-    gm.createSheet(DocumentType.CHARACTER) {}
+    gm.createSheet(DocumentType.CHARACTER, CHARACTER_NAME) {}
     runCurrent()
 
     assertEquals(
@@ -1905,7 +1905,7 @@ class GroupWorkspaceViewModelTest {
     val createdIds = mutableListOf<String>()
     runCurrent()
 
-    gm.createSheet(DocumentType.CHARACTER) { createdIds += it.id }
+    gm.createSheet(DocumentType.CHARACTER, CHARACTER_NAME) { createdIds += it.id }
     runCurrent()
 
     assertEquals(emptyList<String>(), createdIds)
@@ -2085,12 +2085,12 @@ class GroupWorkspaceViewModelTest {
     player.loadWorkspace(folder.id)
     runCurrent()
 
-    player.createSheet(DocumentType.TEXT) { created += it }
+    player.createSheet(DocumentType.TEXT, LORE_NAME) { created += it }
     runCurrent()
 
     val stored = repository.files.getValue("new-folder-1")
     assertEquals(listOf(stored), created)
-    assertEquals("New lore", stored.name)
+    assertEquals(LORE_NAME, stored.name)
     assertEquals(DocumentType.TEXT, stored.type)
     assertEquals(OWNER_ID, stored.ownerId)
     assertEquals(LORE_TEMPLATE, stored.content)
@@ -2106,8 +2106,8 @@ class GroupWorkspaceViewModelTest {
     val created = mutableListOf<JDRFile>()
     runCurrent()
 
-    gm.createSheet(DocumentType.TEXT) { created += it }
-    assertEquals(null, gm.createSheet(DocumentType.CHARACTER) { created += it })
+    gm.createSheet(DocumentType.TEXT, LORE_NAME) { created += it }
+    assertEquals(null, gm.createSheet(DocumentType.CHARACTER, CHARACTER_NAME) { created += it })
     runCurrent()
     repository.createGate?.complete(Unit)
     runCurrent()
@@ -2123,12 +2123,12 @@ class GroupWorkspaceViewModelTest {
     val gm = viewModel(repository, GroupWorkspaceRole.GAME_MASTER)
     val created = mutableListOf<JDRFile>()
     runCurrent()
-    gm.createSheet(DocumentType.TEXT) { created += it }
+    gm.createSheet(DocumentType.TEXT, LORE_NAME) { created += it }
     runCurrent()
 
     repository.createFailure = null
     gm.clearError()
-    gm.createSheet(DocumentType.TEXT) { created += it }
+    gm.createSheet(DocumentType.TEXT, LORE_NAME) { created += it }
     runCurrent()
 
     assertEquals(listOf(DocumentType.TEXT), created.map { it.type })
@@ -2142,7 +2142,7 @@ class GroupWorkspaceViewModelTest {
     val gm = viewModel(repository, GroupWorkspaceRole.GAME_MASTER)
     runCurrent()
 
-    assertThrows(IllegalArgumentException::class.java) { gm.createSheet(DocumentType.FOLDER) {} }
+    assertThrows(IllegalArgumentException::class.java) { gm.createSheet(DocumentType.FOLDER, CHARACTER_NAME) {} }
     runCurrent()
 
     assertEquals(emptyMap<String, JDRFile>(), repository.files.toMap())
@@ -2649,7 +2649,7 @@ class GroupWorkspaceViewModelTest {
     val operations =
         listOf<() -> Unit>(
             { gm.createFolder("Maps") },
-            { gm.createSheet(DocumentType.CHARACTER) {} },
+            { gm.createSheet(DocumentType.CHARACTER, CHARACTER_NAME) {} },
             { gm.shareItem(personal.id) },
             { gm.setItemHidden(item, isHidden = true) },
             { gm.removeItem(item) },
@@ -3103,6 +3103,10 @@ class GroupWorkspaceViewModelTest {
     const val OTHER_GROUP_ID = "group-8"
     const val OWNER_ID = "authenticated-user-42"
     const val OTHER_USER_ID = "another-user"
+    // Default sheet names the screen would read from strings.xml, unlike the English ones, so a
+    // test fails if the ViewModel names the sheet itself.
+    const val CHARACTER_NAME = "Nouveau personnage"
+    const val LORE_NAME = "Nouveau lore"
     // The codec's empty lore: its key order depends on the JSON library, so it is not written out.
     val LORE_TEMPLATE = JDRFileJsonCodec.serializeLore(null)
     const val LORE_SHEET_JSON =
