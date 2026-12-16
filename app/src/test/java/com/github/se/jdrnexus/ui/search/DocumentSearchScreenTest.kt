@@ -5,13 +5,19 @@ package com.github.se.jdrnexus.ui.search
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import com.github.se.jdrnexus.model.sheet.CharacterFile
+import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
+import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
@@ -51,7 +57,7 @@ class DocumentSearchScreenTest {
         )
     setScreen(viewModel)
 
-    composeTestRule.onNodeWithTag(C.Tag.searchResult(result.file.id)).assertIsDisplayed()
+    resultCard(result).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.search_clear).performClick()
 
     assertEquals("", viewModel.uiState.value.query)
@@ -74,7 +80,7 @@ class DocumentSearchScreenTest {
     setScreen(viewModel, onDocumentClicked = { openedFile = it })
 
     composeTestRule.onNodeWithText("Campaign").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.searchResult(result.file.id)).performClick()
+    resultCard(result).performClick()
 
     assertEquals(result.file, openedFile)
   }
@@ -91,10 +97,8 @@ class DocumentSearchScreenTest {
         )
     setScreen(viewModel, rootPathLabel = "The Sunken Crown")
 
-    composeTestRule
-        .onNodeWithTag(C.Tag.searchResult(rootResult.file.id))
-        .assertTextContains("The Sunken Crown")
-    composeTestRule.onNodeWithTag(C.Tag.searchResult(result.file.id)).assertTextContains("Campaign")
+    resultCard(rootResult).assertTextContains("The Sunken Crown")
+    resultCard(result).assertTextContains("Campaign")
     composeTestRule.onAllNodesWithText("The Sunken Crown").assertCountEquals(1)
     composeTestRule.onAllNodesWithText("Personal Space").assertCountEquals(0)
   }
@@ -117,7 +121,7 @@ class DocumentSearchScreenTest {
         onFolderClicked = { openedFolder = it },
     )
 
-    composeTestRule.onNodeWithTag(C.Tag.searchResult(folderResult.file.id)).performClick()
+    resultCard(folderResult).performClick()
 
     assertEquals(folderResult, openedFolder)
     assertEquals(null, openedFile)
@@ -141,10 +145,73 @@ class DocumentSearchScreenTest {
         onFolderClicked = { openedFolder = it },
     )
 
-    composeTestRule.onNodeWithTag(C.Tag.searchResult(result.file.id)).performClick()
+    resultCard(result).performClick()
 
     assertEquals(result.file, openedFile)
     assertEquals(null, openedFolder)
+  }
+
+  @Test
+  fun everyResultShowsTheWorkspaceCardTypeLabelAndItsPathAsDescription() {
+    val results = listOf(folderResult, result, rootResult, characterResult, imageResult)
+    setScreen(
+        FakeDocumentSearchViewModel(
+            DocumentSearchUiState(
+                query = "Dragon",
+                results = results,
+                status = DocumentSearchStatus.Results,
+            )
+        )
+    )
+
+    val expected =
+        listOf(
+            "FOLDER" to "Campaign",
+            "TEXT" to "Campaign",
+            "TEXT" to "Personal Space",
+            "CHARACTER" to "Campaign / Heroes",
+            "IMAGE" to "Campaign",
+        )
+    results.zip(expected).forEach { (shown, labelAndPath) ->
+      val (typeLabel, path) = labelAndPath
+      resultCard(shown).assertTextContains(typeLabel)
+      composeTestRule
+          .onNodeWithTag(C.Tag.workspaceItemDescription(shown.file.id), useUnmergedTree = true)
+          .assertTextEquals(path)
+    }
+    // A character's title is the name in its sheet, as in the workspaces.
+    resultCard(characterResult).assertTextContains("Dragon slayer")
+  }
+
+  @Test
+  fun folderResultShowsTheOpenArrowAndNoResultOffersAnAction() {
+    val results = listOf(folderResult, result)
+    setScreen(
+        FakeDocumentSearchViewModel(
+            DocumentSearchUiState(
+                query = "Dragon",
+                results = results,
+                status = DocumentSearchStatus.Results,
+            )
+        )
+    )
+
+    composeTestRule
+        .onNodeWithContentDescription("Open Maps", useUnmergedTree = true)
+        .assertIsDisplayed()
+    composeTestRule
+        .onAllNodesWithContentDescription("Open Dragon", useUnmergedTree = true)
+        .assertCountEquals(0)
+    results.forEach {
+      listOf(
+              C.Tag.workspaceEdit(it.file.id),
+              C.Tag.workspaceRemove(it.file.id),
+              C.Tag.workspaceVisibility(it.file.id),
+          )
+          .forEach { tag ->
+            composeTestRule.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(0)
+          }
+    }
   }
 
   @Test
@@ -204,6 +271,9 @@ class DocumentSearchScreenTest {
         .onNodeWithText("Search could not be completed. Please try again.")
         .assertIsDisplayed()
   }
+
+  private fun resultCard(shown: DocumentSearchResult) =
+      composeTestRule.onNodeWithTag(C.Tag.searchResult(shown.file.id))
 
   private fun setScreen(
       viewModel: FakeDocumentSearchViewModel,
@@ -270,6 +340,35 @@ class DocumentSearchScreenTest {
     val folderResult =
         DocumentSearchResult(
             file = JDRFile(id = "maps", name = "Maps", type = DocumentType.FOLDER),
+            folders = listOf(campaignFolder),
+        )
+    val characterResult =
+        DocumentSearchResult(
+            file =
+                JDRFile(
+                    id = "dragon-slayer",
+                    name = "Slayer",
+                    type = DocumentType.CHARACTER,
+                    content =
+                        JDRFileJsonCodec.serializeCharacter(
+                            CharacterFile(
+                                name = "Dragon slayer",
+                                stats = emptyList(),
+                                actions = emptyList(),
+                                hp = CharacterHealthPoints(current = 7, max = 12),
+                            )
+                        ),
+                ),
+            folders =
+                listOf(
+                    campaignFolder,
+                    JDRFile(id = "heroes", name = "Heroes", type = DocumentType.FOLDER),
+                ),
+        )
+    val imageResult =
+        DocumentSearchResult(
+            file =
+                JDRFile(id = "dragon-picture", name = "Dragon picture", type = DocumentType.IMAGE),
             folders = listOf(campaignFolder),
         )
   }
