@@ -2,6 +2,7 @@
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
 package com.github.se.jdrnexus.ui.editor
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -32,7 +33,10 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.sheet.LoreFile
 import com.github.se.jdrnexus.model.sheet.LoreSection
 import com.github.se.jdrnexus.model.workspace.DocumentType
@@ -45,6 +49,7 @@ import com.github.se.jdrnexus.utils.FakeAuthRepository
 import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.fieldsWithoutSentenceCapitals
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -58,6 +63,8 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(AndroidJUnit4::class)
 class EditFileLoreTest {
   @get:Rule val composeTestRule = createComposeRule()
+
+  private val context = ApplicationProvider.getApplicationContext<Context>()
 
   /** A lore note long enough that its save button is far below the header. */
   private val longLore =
@@ -88,6 +95,86 @@ class EditFileLoreTest {
     composeTestRule.runOnIdle { isOnline = true }
 
     composeTestRule.onNodeWithTag(C.Tag.offline_banner, useUnmergedTree = true).assertDoesNotExist()
+  }
+
+  @Test
+  fun backWithoutChangesLeavesAtOnce() {
+    var leaves = 0
+    val viewModel = loadLore(longLore)
+    composeTestRule.setContent { ThemedLoreEditor(viewModel, onBack = { leaves++ }) }
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_back).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals(1, leaves) }
+  }
+
+  @Test
+  fun backWithAnEditedSectionAsksFirstAndKeepEditingStaysOnTheNote() {
+    var leaves = 0
+    val viewModel = loadLore(longLore)
+    composeTestRule.setContent { ThemedLoreEditor(viewModel, onBack = { leaves++ }) }
+    val description =
+        composeTestRule.onNodeWithTag(C.Tag.editLoreSectionDescription(FIRST_SECTION_ID))
+    description.performTextReplacement(EDITED_SECTION_TEXT)
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_back).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.edit_lore_discard_body))
+        .assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_cancel).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertDoesNotExist()
+    description.assertTextContains(EDITED_SECTION_TEXT)
+    composeTestRule.runOnIdle { assertEquals(0, leaves) }
+  }
+
+  @Test
+  fun systemBackWithATypedNewSectionAsksFirstAndDiscardLeaves() {
+    var leaves = 0
+    val repository = NavigationWorkspaceRepository(listOf(longLore))
+    val viewModel = loadLore(longLore, repository)
+    composeTestRule.setContent { ThemedLoreEditor(viewModel, onBack = { leaves++ }) }
+    // Typed through the view model: a focused text field would take the first Back to drop focus.
+    composeTestRule.runOnIdle { viewModel.onAddLoreSectionTitleChange(NEW_SECTION_TITLE) }
+
+    Espresso.pressBack()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_confirm).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertDoesNotExist()
+    composeTestRule.runOnIdle {
+      assertEquals(1, leaves)
+      assertEquals(0, repository.fileUpdates)
+    }
+  }
+
+  @Test
+  fun backDuringASaveIsIgnoredAndTheSaveClosesTheEditor() {
+    var leaves = 0
+    var saves = 0
+    val saveGate = CompletableDeferred<Unit>()
+    val repository = NavigationWorkspaceRepository(listOf(longLore)).apply { updateGate = saveGate }
+    val viewModel = loadLore(longLore, repository)
+    composeTestRule.setContent {
+      ThemedLoreEditor(viewModel, onBack = { leaves++ }, onSaved = { saves++ })
+    }
+    composeTestRule.runOnIdle {
+      viewModel.updateLoreTitle(EDITED_TITLE)
+      viewModel.saveJDRfile()
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_back).performClick()
+    Espresso.pressBack()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals(0, leaves) }
+    saveGate.complete(Unit)
+    composeTestRule.waitUntil(TIMEOUT_MILLIS) { saves == 1 }
+    composeTestRule.runOnIdle { assertEquals(0, leaves) }
   }
 
   @Test
@@ -272,11 +359,12 @@ class EditFileLoreTest {
   private fun ThemedLoreEditor(
       viewModel: EditFileInterfaceVM,
       isOnline: Boolean = true,
+      onBack: () -> Unit = {},
       onSaved: () -> Unit = {},
   ) {
     SampleAppTheme(darkTheme = false) {
       CompositionLocalProvider(LocalIsOnline provides isOnline) {
-        EditFileLore(viewModel = viewModel, onBack = {}, onSaved = onSaved)
+        EditFileLore(viewModel = viewModel, onBack = onBack, onSaved = onSaved)
       }
     }
   }
@@ -297,11 +385,14 @@ class EditFileLoreTest {
         .performTextReplacement(description)
   }
 
-  /** Loads [file] from an in-memory repository and waits for editable content. */
-  private fun loadLore(file: JDRFile): EditFileViewModel {
+  /** Loads [file] from [repository] and waits for editable content. */
+  private fun loadLore(
+      file: JDRFile,
+      repository: NavigationWorkspaceRepository = NavigationWorkspaceRepository(listOf(file)),
+  ): EditFileViewModel {
     val viewModel =
         EditFileViewModel(
-            NavigationWorkspaceRepository(listOf(file)),
+            repository,
             FakeUserGroupsRepository(),
             FakeAuthRepository(),
         )
@@ -355,5 +446,11 @@ class EditFileLoreTest {
     const val SECTION_COUNT = 12
     const val SECTION_TITLE_ERROR = "Section title cannot be empty."
     const val TIMEOUT_MILLIS = 2_000L
+
+    /** The section shown first in [longLore], so it is on screen without scrolling. */
+    const val FIRST_SECTION_ID = "s1"
+    const val EDITED_SECTION_TEXT = "The chapter, rewritten."
+    const val NEW_SECTION_TITLE = "Geography"
+    const val EDITED_TITLE = "The Empire"
   }
 }

@@ -11,6 +11,7 @@ import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileEdit
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -100,6 +101,11 @@ class NavigationWorkspaceRepository(
 ) : WorkspaceRepository {
   var groupRootLoads = 0
   val createdFiles = mutableListOf<JDRFile>()
+  var fileUpdates = 0
+    private set
+
+  /** When set, [updateFile] waits for it before writing, so a test can act while a save runs. */
+  var updateGate: CompletableDeferred<Unit>? = null
 
   override fun getNewUid(): String = "created-${createdFiles.size + 1}"
 
@@ -111,6 +117,8 @@ class NavigationWorkspaceRepository(
 
   /** Applies [edit] like the real repository, so a saved file is found by its new name. */
   override suspend fun updateFile(edit: FileEdit, waitForServer: Boolean): Result<Unit> {
+    fileUpdates++
+    updateGate?.await()
     if (files.none { it.id == edit.id }) {
       return Result.failure(IllegalStateException("Document not found"))
     }
