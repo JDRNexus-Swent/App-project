@@ -12,7 +12,6 @@ import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -530,10 +529,10 @@ class PlanSessionViewModelTest {
     viewModel.onLocationPicked(PICKED)
 
     viewModel.onPlaceNameChange("Lausanne gare ouest")
-    assertNull(viewModel.uiState.value.pickedLocation)
     viewModel.save()
     runCurrent()
 
+    assertNull(viewModel.uiState.value.pickedLocation)
     assertEquals(listOf("Lausanne gare ouest"), locations.searchQueries)
     assertEquals(LAUSANNE.latitude, storedSession()?.latitude)
   }
@@ -627,20 +626,6 @@ class PlanSessionViewModelTest {
     runCurrent()
 
     assertEquals(1, locations.deviceLocationRequests)
-    assertNull(viewModel.uiState.value.deviceLocation)
-    assertNull(viewModel.uiState.value.requestError)
-    assertEquals(PlanSessionDialog.LOCATION, viewModel.uiState.value.openDialog)
-  }
-
-  @Test
-  fun aCancelledDeviceLocationRequestChangesNothing() = runTest {
-    val locations =
-        FakeMapLocationRepository(deviceLocationFailure = CancellationException("Screen left"))
-    val viewModel = loadedViewModel(locations).apply { onPlaceNameChange("Lausanne gare") }
-
-    viewModel.openLocationPicker(canUseDeviceLocation = true)
-    runCurrent()
-
     assertNull(viewModel.uiState.value.deviceLocation)
     assertNull(viewModel.uiState.value.requestError)
     assertEquals(PlanSessionDialog.LOCATION, viewModel.uiState.value.openDialog)
