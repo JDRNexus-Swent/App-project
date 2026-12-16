@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -40,8 +41,11 @@ import org.robolectric.annotation.Config
 class EditFileCharacterTest {
   @get:Rule val composeTestRule = createComposeRule()
 
-  /** A character sheet long enough that its save button is far below the header. */
-  private val longCharacter =
+  /**
+   * A character sheet long enough that its save button is far below the header, with [actionCount]
+   * actions below its stats.
+   */
+  private fun longCharacter(actionCount: Int = 0) =
       JDRFile(
           id = CHARACTER_ID,
           name = "Ilyra Vane",
@@ -51,14 +55,18 @@ class EditFileCharacterTest {
                   (1..STAT_COUNT).joinToString(",") {
                     """{"statID":"s$it","name":"Stat $it","value":$it}"""
                   } +
-                  """],"actions":[],"hp":{"current":10,"max":10}}}""",
+                  """],"actions":[""" +
+                  (1..actionCount).joinToString(",") {
+                    """{"actionID":"a$it","name":"Action $it","description":"Does $it"}"""
+                  } +
+                  """],"hp":{"current":10,"max":10}}}""",
       )
 
   @Test
   fun offlineBannerShowsWhileScrolledToTheBottomAndHidesOnReconnect() {
     val viewModel =
         EditFileViewModel(
-            NavigationWorkspaceRepository(listOf(longCharacter)),
+            NavigationWorkspaceRepository(listOf(longCharacter())),
             FakeUserGroupsRepository(),
             FakeAuthRepository(),
         )
@@ -130,6 +138,27 @@ class EditFileCharacterTest {
         .onNodeWithTag(C.Tag.editCharacterActionName(actions.single().actionID))
         .assertIsFocused()
     composeTestRule.onNodeWithText(ACTION_NAME_ERROR).assertDoesNotExist()
+  }
+
+  @Test
+  fun tappingAddStatAtTheTopOfTheListScrollsBackToTheNewRowAndFocusesIt() {
+    val viewModel = showLoadedEditor(longCharacter(actionCount = STAT_COUNT))
+    // With actions below, the add button scrolls to the top of the list and the last stat is
+    // above the screen.
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-stat")
+    composeTestRule
+        .onNodeWithTag(C.Tag.editCharacterStatName("s$STAT_COUNT"))
+        .assertIsNotDisplayed()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_stat).performClick()
+
+    val statID = composeTestRule.runOnIdle {
+      viewModel.uiState.value.character!!.stats.last().statID
+    }
+    composeTestRule
+        .onNodeWithTag(C.Tag.editCharacterStatName(statID))
+        .assertIsDisplayed()
+        .assertIsFocused()
   }
 
   @Test
@@ -326,13 +355,14 @@ class EditFileCharacterTest {
   @Config(qualifiers = "w411dp-h1600dp")
   fun textFieldsAskTheKeyboardToCapitalizeSentences() {
     val character =
-        longCharacter.copy(
-            content =
-                """{"version":1,"type":"character","character":{"name":"Ilyra Vane",""" +
-                    """"stats":[{"statID":"s1","name":"Strength","value":1}],""" +
-                    """"actions":[{"actionID":"a1","name":"Strike","description":"Hits"}],""" +
-                    """"hp":{"current":10,"max":10}}}"""
-        )
+        longCharacter()
+            .copy(
+                content =
+                    """{"version":1,"type":"character","character":{"name":"Ilyra Vane",""" +
+                        """"stats":[{"statID":"s1","name":"Strength","value":1}],""" +
+                        """"actions":[{"actionID":"a1","name":"Strike","description":"Hits"}],""" +
+                        """"hp":{"current":10,"max":10}}}"""
+            )
     val viewModel = showLoadedEditor(character)
     composeTestRule.onNodeWithTag(C.Tag.edit_character_add_stat).performClick()
     composeTestRule.onNodeWithTag(C.Tag.edit_character_add_action).performClick()
@@ -358,7 +388,7 @@ class EditFileCharacterTest {
 
   /** Loads [character] into a real [EditFileViewModel] and shows its editor. */
   private fun showLoadedEditor(
-      character: JDRFile = longCharacter,
+      character: JDRFile = longCharacter(),
       onBack: () -> Unit = {},
   ): EditFileViewModel {
     val viewModel =
