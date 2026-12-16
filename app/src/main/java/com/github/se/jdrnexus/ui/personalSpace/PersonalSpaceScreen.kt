@@ -196,7 +196,11 @@ fun PersonalSpaceScreen(
               DropdownMenuItem(
                   text = { Text(stringResource(R.string.personal_space_new_lore)) },
                   onClick = {
-                    personalSpaceViewModel.onNewFileSelected(DocumentType.TEXT, loreName, onCreateFile)
+                    personalSpaceViewModel.onNewFileSelected(
+                        DocumentType.TEXT,
+                        loreName,
+                        onCreateFile,
+                    )
                   },
                   enabled = !uiState.isCreatingFile,
                   modifier = Modifier.testTag(C.Tag.personal_space_new_lore),

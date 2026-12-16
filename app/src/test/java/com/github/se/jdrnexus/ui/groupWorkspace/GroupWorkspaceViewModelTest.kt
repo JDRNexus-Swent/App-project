@@ -2142,7 +2142,9 @@ class GroupWorkspaceViewModelTest {
     val gm = viewModel(repository, GroupWorkspaceRole.GAME_MASTER)
     runCurrent()
 
-    assertThrows(IllegalArgumentException::class.java) { gm.createSheet(DocumentType.FOLDER, CHARACTER_NAME) {} }
+    assertThrows(IllegalArgumentException::class.java) {
+      gm.createSheet(DocumentType.FOLDER, CHARACTER_NAME) {}
+    }
     runCurrent()
 
     assertEquals(emptyMap<String, JDRFile>(), repository.files.toMap())
