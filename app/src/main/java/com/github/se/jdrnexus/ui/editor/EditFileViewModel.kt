@@ -123,7 +123,7 @@ class EditFileViewModel(
   override fun addCharacterStat() {
     if (!ensureEditable()) return
     mutateCharacter { character ->
-      if (character.stats.lastOrNull()?.isEmpty() == true) null
+      if (character.stats.lastOrNull()?.isEmpty(_uiState.value.savedCharacter) == true) null
       else
           character.copy(
               stats =
@@ -139,8 +139,6 @@ class EditFileViewModel(
       ->
       when {
         character.stats.none { it.statID == statID } -> reject(EditFileError.STAT_NOT_FOUND_ERROR)
-        name.isBlank() ->
-            rejectField(EditFileField.CharacterStatName(statID), EditFileError.STAT_NAME_ERROR)
         else ->
             character.copy(
                 stats =
@@ -184,7 +182,7 @@ class EditFileViewModel(
   override fun addCharacterAction() {
     if (!ensureEditable()) return
     mutateCharacter { character ->
-      if (character.actions.lastOrNull()?.isEmpty() == true) null
+      if (character.actions.lastOrNull()?.isEmpty(_uiState.value.savedCharacter) == true) null
       else
           character.copy(
               actions =
@@ -201,11 +199,6 @@ class EditFileViewModel(
       when {
         character.actions.none { it.actionID == actionID } ->
             reject(EditFileError.ACTION_NOT_FOUND_ERROR)
-        name.isBlank() ->
-            rejectField(
-                EditFileField.CharacterActionName(actionID),
-                EditFileError.ACTION_NAME_ERROR,
-            )
         else ->
             character.copy(
                 actions =
@@ -313,8 +306,9 @@ class EditFileViewModel(
     // Empty rows are dropped before validating, so they neither block the save nor get written.
     val state =
         shown.copy(
-            character = shown.character?.withoutEmptyEntries(),
-            fieldErrors = shown.fieldErrors.withoutEmptyRowErrors(shown.character),
+            character = shown.character?.withoutEmptyEntries(shown.savedCharacter),
+            fieldErrors =
+                shown.fieldErrors.withoutEmptyRowErrors(shown.character, shown.savedCharacter),
         )
 
     val generalValidationError = validateForSave(state)
@@ -371,17 +365,27 @@ class EditFileViewModel(
       try {
         workspaceRepository.updateFile(updatedFile.toEdit()).getOrThrow()
         _uiState.update { current ->
-          current.copy(
-              file = updatedFile,
-              // What was written, not what is shown: edits made during the save stay unsaved.
-              savedCharacter = state.character,
-              savedLore = state.lore,
-              isSaving = false,
-              isSaved =
-                  current.character == state.character &&
-                      current.lore == state.lore &&
-                      !hasDraftChanged(state, current),
-              error = null,
+          val saved =
+              current.copy(
+                  file = updatedFile,
+                  // What was written, not what is shown: edits made during the save stay unsaved.
+                  savedCharacter = state.character,
+                  savedLore = state.lore,
+                  isSaving = false,
+                  isSaved =
+                      current.character == state.character &&
+                          current.lore == state.lore &&
+                          !hasDraftChanged(state, current),
+                  error = null,
+              )
+          // A row written by this save is no longer empty, so a name erased during the save now
+          // shows its error.
+          saved.copy(
+              fieldErrors =
+                  (saved.fieldErrors + collectFieldErrors(saved)).withoutEmptyRowErrors(
+                      saved.character,
+                      saved.savedCharacter,
+                  )
           )
         }
       } catch (e: CancellationException) {
@@ -451,7 +455,7 @@ class EditFileViewModel(
         newState.copy(
             fieldErrors =
                 ((state.fieldErrors - clearFieldErrors) + collectFieldErrors(newState))
-                    .withoutEmptyRowErrors(updated),
+                    .withoutEmptyRowErrors(updated, state.savedCharacter),
         )
   }
 
@@ -470,15 +474,17 @@ class EditFileViewModel(
   }
 
   /**
-   * Drops the errors on the name and value fields of [character]'s empty rows: such a row waits to
-   * be filled and is not saved, so an error left from an earlier input must not block the save.
+   * Drops the errors on the name and value fields of [character]'s empty rows, judged against
+   * [saved] (see [CharacterStat.isEmpty]): such a row waits to be filled and is not saved, so an
+   * error left from an earlier input must not block the save.
    */
   private fun Map<EditFileField, EditFileError>.withoutEmptyRowErrors(
-      character: CharacterFile?
+      character: CharacterFile?,
+      saved: CharacterFile?,
   ): Map<EditFileField, EditFileError> {
     if (character == null) return this
-    val emptyStats = character.stats.filter { it.isEmpty() }.map { it.statID }.toSet()
-    val emptyActions = character.actions.filter { it.isEmpty() }.map { it.actionID }.toSet()
+    val emptyStats = character.stats.filter { it.isEmpty(saved) }.map { it.statID }.toSet()
+    val emptyActions = character.actions.filter { it.isEmpty(saved) }.map { it.actionID }.toSet()
     return filterKeys { field ->
       when (field) {
         is EditFileField.CharacterStatName -> field.statID !in emptyStats

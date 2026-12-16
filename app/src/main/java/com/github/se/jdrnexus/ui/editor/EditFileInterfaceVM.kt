@@ -57,26 +57,40 @@ data class EditFileUiState(
    */
   val hasUnsavedChanges: Boolean
     get() =
-        character?.withoutEmptyEntries() != savedCharacter ||
+        character?.withoutEmptyEntries(savedCharacter) != savedCharacter ||
             lore != savedLore ||
             listOf(newSectionTitle, newSectionDescription).any { it.isNotBlank() }
 }
 
 /**
- * Whether this stat is a row added by [EditFileInterfaceVM.addCharacterStat] that the user left
- * untouched: no name and the default value 0. Such a row has no field error and is not saved.
+ * Whether this stat is a row added by [EditFileInterfaceVM.addCharacterStat] that is empty: no
+ * name, the default value 0, and not in [saved], the character as last loaded or saved. Such a row
+ * has no field error and is not saved. A loaded or saved stat is never empty, so erasing its name
+ * shows an error instead of dropping it on save.
  */
-internal fun CharacterStat.isEmpty(): Boolean = name.isBlank() && value == 0.0
+internal fun CharacterStat.isEmpty(saved: CharacterFile?): Boolean =
+    name.isBlank() && value == 0.0 && saved?.stats.orEmpty().none { it.statID == statID }
 
 /**
- * Whether this action is a row added by [EditFileInterfaceVM.addCharacterAction] that the user left
- * untouched: no name and no description. Such a row has no field error and is not saved.
+ * Whether this action is a row added by [EditFileInterfaceVM.addCharacterAction] that is empty: no
+ * name, no description, and not in [saved], the character as last loaded or saved. Such a row has
+ * no field error and is not saved. A loaded or saved action is never empty, so erasing its name
+ * shows an error instead of dropping it on save.
  */
-internal fun CharacterAction.isEmpty(): Boolean = name.isBlank() && description.isBlank()
+internal fun CharacterAction.isEmpty(saved: CharacterFile?): Boolean =
+    name.isBlank() &&
+        description.isBlank() &&
+        saved?.actions.orEmpty().none { it.actionID == actionID }
 
-/** This character without its empty stat and action rows, which is what saving writes. */
-internal fun CharacterFile.withoutEmptyEntries(): CharacterFile =
-    copy(stats = stats.filterNot { it.isEmpty() }, actions = actions.filterNot { it.isEmpty() })
+/**
+ * This character without its empty stat and action rows (judged against [saved], the character as
+ * last loaded or saved), which is what saving writes.
+ */
+internal fun CharacterFile.withoutEmptyEntries(saved: CharacterFile?): CharacterFile =
+    copy(
+        stats = stats.filterNot { it.isEmpty(saved) },
+        actions = actions.filterNot { it.isEmpty(saved) },
+    )
 
 /** UI-facing contract for editing and saving a character or lore file. */
 interface EditFileInterfaceVM {
@@ -113,8 +127,8 @@ interface EditFileInterfaceVM {
   fun addCharacterStat()
 
   /**
-   * Updates the name of the stat identified by [statID]. A blank [name] is not stored and puts a
-   * field error on the stat's name.
+   * Updates the name of the stat identified by [statID]. A blank [name] is stored and puts a field
+   * error on the stat's name, unless the stat is then an empty row (see [CharacterStat.isEmpty]).
    */
   fun updateCharacterStatName(statID: String, name: String)
 
@@ -134,7 +148,11 @@ interface EditFileInterfaceVM {
    */
   fun addCharacterAction()
 
-  /** Updates the name for the action identified by [actionID]. */
+  /**
+   * Updates the name of the action identified by [actionID]. A blank [name] is stored and puts a
+   * field error on the action's name, unless the action is then an empty row (see
+   * [CharacterAction.isEmpty]).
+   */
   fun updateCharacterActionName(actionID: String, name: String)
 
   /** Updates the description for the action identified by [actionID]. */

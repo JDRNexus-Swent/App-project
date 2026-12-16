@@ -619,6 +619,53 @@ class EditFileViewModelTest {
   }
 
   @Test
+  fun aNameErasedWhileTheSaveWritingItsRowRunsShowsItsErrorOnceTheSaveSucceeds() = runTest {
+    val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
+    val saveGate = CompletableDeferred<Unit>()
+    val viewModel = loadedViewModel(file, FakeRepository(file, updateFileGate = saveGate))
+    fillNewStat(viewModel, "Luck", 0.0)
+    fillNewAction(viewModel, "Dodge", "")
+    val statID = viewModel.uiState.value.character!!.stats.last().statID
+    val actionID = viewModel.uiState.value.character!!.actions.last().actionID
+
+    editDuringSave(viewModel, saveGate) {
+      it.updateCharacterStatName(statID, "")
+      it.updateCharacterActionName(actionID, "")
+    }
+
+    assertEquals(
+        mapOf(
+            EditFileField.CharacterStatName(statID) to EditFileError.STAT_NAME_ERROR,
+            EditFileField.CharacterActionName(actionID) to EditFileError.ACTION_NAME_ERROR,
+        ),
+        viewModel.uiState.value.fieldErrors,
+    )
+  }
+
+  @Test
+  fun addingAfterALoadedRowWhoseNameWasErasedAddsANewRow() = runTest {
+    val file =
+        JDRFile(
+            id = "character",
+            type = DocumentType.CHARACTER,
+            content =
+                characterJson
+                    .replace("\"value\":12", "\"value\":0")
+                    .replace("\"description\":\"Strike\"", "\"description\":\"\""),
+        )
+    val viewModel = loadedViewModel(file)
+    viewModel.updateCharacterStatName("dexterity", "")
+    viewModel.updateCharacterActionName("heavy_strike", "")
+
+    viewModel.addCharacterStat()
+    viewModel.addCharacterAction()
+
+    val character = viewModel.uiState.value.character!!
+    assertEquals(3, character.stats.size)
+    assertEquals(3, character.actions.size)
+  }
+
+  @Test
   fun aNewStatWithAValueButNoNameShowsANameErrorAndBlocksSave() = runTest {
     val file = JDRFile(id = "character", type = DocumentType.CHARACTER, content = characterJson)
     val repository = FakeRepository(file)

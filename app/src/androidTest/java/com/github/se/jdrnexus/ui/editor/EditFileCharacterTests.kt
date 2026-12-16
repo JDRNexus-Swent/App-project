@@ -333,6 +333,9 @@ class EditFileCharacterTests {
     composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-action")
     composeTestRule.onNodeWithTag(C.Tag.edit_character_add_action).performClick()
     val actionID = viewModel.uiState.value.character!!.actions.single().actionID
+    composeTestRule
+        .onNodeWithTag(C.Tag.editCharacterActionDescription(actionID))
+        .performTextInput("Raise the shield")
     composeTestRule.onNodeWithTag(C.Tag.editCharacterActionName(actionID)).performTextInput("G")
     composeTestRule.onNodeWithTag(C.Tag.editCharacterActionName(actionID)).performTextClearance()
     composeTestRule.onNodeWithText("Action name cannot be empty.").assertIsDisplayed()

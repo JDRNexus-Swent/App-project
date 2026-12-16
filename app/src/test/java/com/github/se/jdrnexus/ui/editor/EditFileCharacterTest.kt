@@ -179,7 +179,7 @@ class EditFileCharacterTest {
   }
 
   @Test
-  fun clearingANewStatsNameShowsItsErrorWhileTheFieldIsFocused() {
+  fun erasingANewStatsNameLeavesAnEmptyRowWithoutAnError() {
     val viewModel = showLoadedEditor()
     composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-stat")
     composeTestRule.onNodeWithTag(C.Tag.edit_character_add_stat).performClick()
@@ -190,10 +190,11 @@ class EditFileCharacterTest {
     composeTestRule.onNodeWithTag(C.Tag.editCharacterStatName(statID)).performTextInput("L")
     composeTestRule.onNodeWithTag(C.Tag.editCharacterStatName(statID)).performTextReplacement("")
 
-    composeTestRule
-        .onNodeWithTag(C.Tag.editCharacterStatName(statID))
-        .assertIsFocused()
-        .assert(hasText(STAT_NAME_ERROR))
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatName(statID)).assertIsFocused()
+    composeTestRule.onNodeWithText(STAT_NAME_ERROR).assertDoesNotExist()
+    composeTestRule.runOnIdle {
+      assertEquals("", viewModel.uiState.value.character!!.stats.last().name)
+    }
   }
 
   @Test
