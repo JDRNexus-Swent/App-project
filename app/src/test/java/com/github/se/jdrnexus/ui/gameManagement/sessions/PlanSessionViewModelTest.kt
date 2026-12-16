@@ -194,22 +194,17 @@ class PlanSessionViewModelTest {
   @Test
   fun editingSavesOverTheExistingSession() = runTest {
     sessions.saveNextSession(EXISTING)
-    val viewModel = loadedViewModel()
+    val locations = FakeMapLocationRepository(city = LAUSANNE)
+    val viewModel = loadedViewModel(locations)
 
     viewModel.onFreeSeatsChange("0")
     viewModel.onShowOnMapChange(false)
     viewModel.save()
     runCurrent()
 
-    assertEquals(
-        EXISTING.copy(
-            freeSeats = 0,
-            showOnMap = false,
-            latitude = LAUSANNE.latitude,
-            longitude = LAUSANNE.longitude,
-        ),
-        storedSession(),
-    )
+    // Same place name: the saved point is kept and nothing is looked up.
+    assertEquals(emptyList<String>(), locations.searchQueries)
+    assertEquals(EXISTING.copy(freeSeats = 0, showOnMap = false), storedSession())
     assertTrue(viewModel.uiState.value.isDone)
   }
 
@@ -493,7 +488,169 @@ class PlanSessionViewModelTest {
     assertEquals("Lausanne gare", storedSession()?.placeName)
   }
 
+  // ==========================================
+  // PLACE PICKED ON THE MAP
+  // ==========================================
+
+  @Test
+  fun aPickedPlaceIsSavedWithoutSearching() = runTest {
+    val locations = FakeMapLocationRepository(city = LAUSANNE)
+    val viewModel = loadedViewModel(locations).fillValidForm()
+
+    viewModel.onLocationPicked(PICKED)
+    viewModel.save()
+    runCurrent()
+
+    assertEquals(emptyList<String>(), locations.searchQueries)
+    assertEquals(PICKED.latitude, storedSession()?.latitude)
+    assertEquals(PICKED.longitude, storedSession()?.longitude)
+    assertEquals("Lausanne gare", storedSession()?.placeName)
+    assertTrue(viewModel.uiState.value.isDone)
+  }
+
+  @Test
+  fun aPickedPlaceAcceptsANameTheSearchDoesNotKnow() = runTest {
+    val viewModel = loadedViewModel(FakeMapLocationRepository(city = null)).fillValidForm()
+    viewModel.onPlaceNameChange("Cabane du lac")
+
+    viewModel.onLocationPicked(PICKED)
+    viewModel.save()
+    runCurrent()
+
+    assertEquals("Cabane du lac", storedSession()?.placeName)
+    assertEquals(PICKED.latitude, storedSession()?.latitude)
+    assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
+  }
+
+  @Test
+  fun typingANewNameDropsThePickedPlace() = runTest {
+    val locations = FakeMapLocationRepository(city = LAUSANNE)
+    val viewModel = loadedViewModel(locations).fillValidForm()
+    viewModel.onLocationPicked(PICKED)
+
+    viewModel.onPlaceNameChange("Lausanne gare ouest")
+    viewModel.save()
+    runCurrent()
+
+    assertNull(viewModel.uiState.value.pickedLocation)
+    assertEquals(listOf("Lausanne gare ouest"), locations.searchQueries)
+    assertEquals(LAUSANNE.latitude, storedSession()?.latitude)
+  }
+
+  @Test
+  fun theSameNameKeepsThePickedPlace() = runTest {
+    sessions.saveNextSession(EXISTING)
+    val locations = FakeMapLocationRepository(city = LAUSANNE)
+    val viewModel = loadedViewModel(locations)
+
+    // The keyboard may add a space: still the same place.
+    viewModel.onPlaceNameChange(EXISTING.placeName + " ")
+    viewModel.save()
+    runCurrent()
+
+    assertEquals(emptyList<String>(), locations.searchQueries)
+    assertEquals(EXISTING.latitude, storedSession()?.latitude)
+  }
+
+  @Test
+  fun thePickerNeedsAPlaceNameFirst() = runTest {
+    val locations = FakeMapLocationRepository(city = LAUSANNE)
+    val viewModel = loadedViewModel(locations)
+
+    viewModel.openLocationPicker(canUseDeviceLocation = true)
+    viewModel.onPlaceNameChange("   ")
+    viewModel.openLocationPicker(canUseDeviceLocation = true)
+    runCurrent()
+
+    assertNull(viewModel.uiState.value.openDialog)
+    assertEquals(0, locations.deviceLocationRequests)
+  }
+
+  @Test
+  fun theLoadedSessionKeepsItsPlace() = runTest {
+    sessions.saveNextSession(EXISTING)
+
+    val viewModel = loadedViewModel()
+
+    assertEquals(
+        MapLocation(EXISTING.latitude, EXISTING.longitude),
+        viewModel.uiState.value.pickedLocation,
+    )
+  }
+
+  @Test
+  fun pickingAPlaceClosesThePickerAndCancellingKeepsThePreviousOne() = runTest {
+    val locations = FakeMapLocationRepository(city = LAUSANNE)
+    val viewModel = loadedViewModel(locations).apply { onPlaceNameChange("Lausanne gare") }
+
+    viewModel.openLocationPicker(canUseDeviceLocation = false)
+    assertEquals(PlanSessionDialog.LOCATION, viewModel.uiState.value.openDialog)
+    viewModel.onLocationPicked(PICKED)
+    assertEquals(PICKED, viewModel.uiState.value.pickedLocation)
+    assertNull(viewModel.uiState.value.openDialog)
+
+    viewModel.openLocationPicker(canUseDeviceLocation = false)
+    viewModel.closeDialog()
+
+    assertEquals(PICKED, viewModel.uiState.value.pickedLocation)
+    assertNull(viewModel.uiState.value.openDialog)
+  }
+
+  @Test
+  fun thePickerAsksForTheDeviceLocationOnlyWithPermissionAndNoSpot() = runTest {
+    val device = MapLocation(46.2, 6.1)
+    val locations = FakeMapLocationRepository(deviceLocation = device)
+    val viewModel = loadedViewModel(locations).apply { onPlaceNameChange("Lausanne gare") }
+
+    viewModel.openLocationPicker(canUseDeviceLocation = false)
+    runCurrent()
+    assertEquals(0, locations.deviceLocationRequests)
+
+    viewModel.openLocationPicker(canUseDeviceLocation = true)
+    runCurrent()
+    assertEquals(1, locations.deviceLocationRequests)
+    assertEquals(device, viewModel.uiState.value.deviceLocation)
+
+    viewModel.onLocationPicked(PICKED)
+    viewModel.openLocationPicker(canUseDeviceLocation = true)
+    runCurrent()
+    assertEquals(1, locations.deviceLocationRequests)
+  }
+
+  @Test
+  fun aDeviceLocationFailureLeavesThePickerOnItsDefaultView() = runTest {
+    val locations = FakeMapLocationRepository(deviceLocationFailure = IOException("No fix"))
+    val viewModel = loadedViewModel(locations).apply { onPlaceNameChange("Lausanne gare") }
+
+    viewModel.openLocationPicker(canUseDeviceLocation = true)
+    runCurrent()
+
+    assertEquals(1, locations.deviceLocationRequests)
+    assertNull(viewModel.uiState.value.deviceLocation)
+    assertNull(viewModel.uiState.value.requestError)
+    assertEquals(PlanSessionDialog.LOCATION, viewModel.uiState.value.openDialog)
+  }
+
+  @Test
+  fun pickingIsIgnoredWhileSaving() = runTest {
+    val search = CompletableDeferred<MapLocation?>()
+    val viewModel =
+        loadedViewModel(FakeMapLocationRepository(cityResponse = search)).fillValidForm()
+    viewModel.save()
+    runCurrent()
+
+    viewModel.onLocationPicked(PICKED)
+    viewModel.openLocationPicker(canUseDeviceLocation = false)
+    search.complete(LAUSANNE)
+    runCurrent()
+
+    assertNull(viewModel.uiState.value.openDialog)
+    assertNull(viewModel.uiState.value.pickedLocation)
+    assertEquals(LAUSANNE.latitude, storedSession()?.latitude)
+  }
+
   private companion object {
+    val PICKED = MapLocation(46.53, 6.58)
     const val GROUP_ID = "group-1"
     val NOW: LocalDateTime = LocalDateTime.of(2026, 12, 1, 12, 0)
     val SESSION_DAY: LocalDate = LocalDate.of(2026, 12, 5)
