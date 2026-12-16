@@ -879,12 +879,7 @@ class GameManagementScreenTest {
   // Tall enough for both cards to be composed by the list.
   @Config(qualifiers = "w411dp-h1600dp")
   fun onlyTheCardOfAGroupWithACoverDrawsItOverItsBanner() {
-    val crown = CampaignGroup(id = "crown", name = "Crown", gameMasterId = "user-1")
-    val abyss = CampaignGroup(id = "abyss", name = "Abyss", gameMasterId = "user-2")
-    setContent(
-        uiState =
-            stateFor(crown, abyss).copy(coverUrls = mapOf("crown" to "https://storage.test/c"))
-    )
+    setCrownWithACoverAndAbyssWithout()
 
     composeTestRule
         .onNodeWithTag(C.Tag.campaignCover("crown"), useUnmergedTree = true)
@@ -893,20 +888,15 @@ class GameManagementScreenTest {
         .onAllNodesWithTag(C.Tag.campaignCover("abyss"), useUnmergedTree = true)
         .assertCountEquals(0)
     // Both default banners stay: under the cover while it loads or fails, alone without one.
-    composeTestRule.onNodeWithText("✦     C     ✦").assertExists()
-    composeTestRule.onNodeWithText("✦     A     ✦").assertExists()
+    composeTestRule.onNodeWithText(CROWN_DEFAULT_BANNER).assertExists()
+    composeTestRule.onNodeWithText(ABYSS_DEFAULT_BANNER).assertExists()
   }
 
   @Test
   // Tall enough for both cards to be composed by the list.
   @Config(qualifiers = "w411dp-h1600dp")
   fun aBannerWithACoverIsTallerAndFadesIntoTheCard() {
-    val crown = CampaignGroup(id = "crown", name = "Crown", gameMasterId = "user-1")
-    val abyss = CampaignGroup(id = "abyss", name = "Abyss", gameMasterId = "user-2")
-    setContent(
-        uiState =
-            stateFor(crown, abyss).copy(coverUrls = mapOf("crown" to "https://storage.test/c"))
-    )
+    setCrownWithACoverAndAbyssWithout()
 
     val covered = composeTestRule.bounds(C.Tag.campaignBanner("crown"))
     val plain = composeTestRule.bounds(C.Tag.campaignBanner("abyss"))
@@ -919,6 +909,16 @@ class GameManagementScreenTest {
     composeTestRule
         .onAllNodesWithTag(C.Tag.campaignCoverFade("abyss"), useUnmergedTree = true)
         .assertCountEquals(0)
+  }
+
+  /** Shows two cards: the group "crown" (Crown) with a cover, and "abyss" (Abyss) without one. */
+  private fun setCrownWithACoverAndAbyssWithout() {
+    val crown = CampaignGroup(id = "crown", name = "Crown", gameMasterId = "user-1")
+    val abyss = CampaignGroup(id = "abyss", name = "Abyss", gameMasterId = "user-2")
+    setContent(
+        uiState =
+            stateFor(crown, abyss).copy(coverUrls = mapOf("crown" to "https://storage.test/c"))
+    )
   }
 
   private fun setContent(
@@ -1021,6 +1021,12 @@ class GameManagementScreenTest {
 
     /** One frame of the paused test clock, in milliseconds. */
     const val FRAME_MILLIS = 100L
+
+    /** Text of the default banner of the group Crown's card: its initial between two stars. */
+    const val CROWN_DEFAULT_BANNER = "✦     C     ✦"
+
+    /** Text of the default banner of the group Abyss's card. */
+    const val ABYSS_DEFAULT_BANNER = "✦     A     ✦"
 
     val SESSION_DATE_TIME: LocalDateTime = LocalDateTime.of(2026, 12, 5, 20, 0)
 
