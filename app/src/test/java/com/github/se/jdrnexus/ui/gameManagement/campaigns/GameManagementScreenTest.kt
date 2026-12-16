@@ -874,6 +874,26 @@ class GameManagementScreenTest {
     focusBorder(10).assertDoesNotExist()
   }
 
+  @Test
+  fun onlyTheCardOfAGroupWithACoverDrawsItOverItsBanner() {
+    val crown = CampaignGroup(id = "crown", name = "Crown", gameMasterId = "user-1")
+    val abyss = CampaignGroup(id = "abyss", name = "Abyss", gameMasterId = "user-2")
+    setContent(
+        uiState =
+            stateFor(crown, abyss).copy(coverUrls = mapOf("crown" to "https://storage.test/c"))
+    )
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.campaignCover("crown"), useUnmergedTree = true)
+        .assertIsDisplayed()
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.campaignCover("abyss"), useUnmergedTree = true)
+        .assertCountEquals(0)
+    // Both default banners stay: under the cover while it loads or fails, alone without one.
+    composeTestRule.onNodeWithText("✦     C     ✦").assertExists()
+    composeTestRule.onNodeWithText("✦     A     ✦").assertExists()
+  }
+
   private fun setContent(
       uiState: GameManagementUiState,
       onEnterWorkspace: (String) -> Unit = {},

@@ -83,6 +83,7 @@ import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.GameDetailsDialog
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
+import com.github.se.jdrnexus.ui.components.PictureWithCover
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.components.appFieldColors
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
@@ -383,6 +384,7 @@ internal fun GameManagementScreenContent(
                     group = userGroup.group,
                     isGameMaster = userGroup.role == GroupRole.GAME_MASTER,
                     nextSession = uiState.nextSessions[userGroup.group.id],
+                    coverUrl = uiState.coverUrls[userGroup.group.id],
                     colors = colors,
                     onEnterWorkspace = { onEnterWorkspace(userGroup.group.id) },
                     onPlay = { onPlay(userGroup.group.id, userGroup.role) },
@@ -758,6 +760,8 @@ internal fun JoinGroupButton(
  * @param onManageGroup opens the group's members: "Manage group" for the Game Master, "See group
  *   members" for a player.
  * @param nextSession the group's next session, shown to every member under the details, or null.
+ * @param coverUrl download link of the group's cover, drawn over the top banner; null keeps the
+ *   banner with the group's initial.
  * @param onPlanSession opens the group's session planning screen; only the Game Master sees its
  *   button, "Plan session", or "Edit session" while [nextSession] is set.
  * @param highlighted the parts the Campaigns help points at: they are outlined and the rest of the
@@ -780,6 +784,7 @@ internal fun CampaignGroupCard(
     onInvite: () -> Unit,
     inviteEnabled: Boolean,
     onShowDetails: () -> Unit,
+    coverUrl: String? = null,
     highlighted: Set<CampaignCardElement> = emptySet(),
     focusBorderAlpha: Float = 0f,
 ) {
@@ -792,7 +797,12 @@ internal fun CampaignGroupCard(
               .campaignCardFocusBorder(group.id, focusBorderAlpha, colors.accent),
   ) {
     Box(Modifier.campaignCardHighlight(null, highlighted, colors)) {
-      CampaignBanner(groupName = group.name, colors = colors)
+      CampaignBanner(
+          groupId = group.id,
+          groupName = group.name,
+          coverUrl = coverUrl,
+          colors = colors,
+      )
     }
     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1028,10 +1038,22 @@ internal fun RoleBadge(
 internal fun formatSessionStart(dateTime: LocalDateTime): String =
     dateTime.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
 
-/** Renders the decorative campaign banner using the selected theme colors. */
+/**
+ * The decorative banner at the top of the card of the group [groupId]: its cover at [coverUrl] when
+ * it has one, over the default banner, a gradient in the theme colors with the initial of
+ * [groupName]. The default banner shows while the cover loads, when it fails and when the group has
+ * no cover.
+ */
 @Composable
-private fun CampaignBanner(groupName: String, colors: GameManagementColors) {
-  Box(
+private fun CampaignBanner(
+    groupId: String,
+    groupName: String,
+    coverUrl: String?,
+    colors: GameManagementColors,
+) {
+  PictureWithCover(
+      coverUrl = coverUrl,
+      coverTag = C.Tag.campaignCover(groupId),
       modifier =
           Modifier.fillMaxWidth()
               .height(82.dp)
