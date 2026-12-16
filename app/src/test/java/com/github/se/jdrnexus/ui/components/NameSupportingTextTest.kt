@@ -14,9 +14,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Tests of [FileNameSupportingText], the counter under every field that names a file. */
+/** Tests of [NameSupportingText] and [FileNameSupportingText], the counters under name fields. */
 @RunWith(AndroidJUnit4::class)
-class FileNameSupportingTextTest {
+class NameSupportingTextTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   @Test
@@ -24,6 +24,15 @@ class FileNameSupportingTextTest {
     composeTestRule.setContent { SampleAppTheme { FileNameSupportingText("Maps") } }
 
     composeTestRule.onNodeWithTag(C.Tag.file_name_counter).assertTextEquals("4/50")
+  }
+
+  @Test
+  fun countsUpToTheGivenMaximumUnderTheGivenTag() {
+    composeTestRule.setContent {
+      SampleAppTheme { NameSupportingText("Crown", maxLength = 20, counterTag = "counter") }
+    }
+
+    composeTestRule.onNodeWithTag("counter").assertTextEquals("5/20")
   }
 
   @Test

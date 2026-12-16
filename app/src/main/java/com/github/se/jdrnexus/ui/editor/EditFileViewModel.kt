@@ -239,7 +239,8 @@ class EditFileViewModel(
 
   override fun updateLoreTitle(title: String) {
     if (!ensureEditable()) return
-    mutateLore { it.copy(title = title) }
+    // The lore title becomes the file's name when saved, so it follows the file name limit.
+    mutateLore { it.copy(title = title.take(JDRFile.MAX_NAME_LENGTH)) }
   }
 
   override fun onAddLoreSectionTitleChange(title: String) {

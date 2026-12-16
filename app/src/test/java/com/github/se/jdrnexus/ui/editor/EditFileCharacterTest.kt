@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -405,6 +406,17 @@ class EditFileCharacterTest {
   }
 
   /** Loads [character] into a real [EditFileViewModel] and shows its editor. */
+  @Test
+  fun theNameFieldCountsTheCharactersOfTheName() {
+    showLoadedEditor()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_name).performTextReplacement("Aria")
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.file_name_counter, useUnmergedTree = true)
+        .assertTextEquals("4/50")
+  }
+
   private fun showLoadedEditor(
       character: JDRFile = longCharacter(),
       onBack: () -> Unit = {},

@@ -82,6 +82,7 @@ import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.GameDetailsDialog
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
+import com.github.se.jdrnexus.ui.components.NameSupportingText
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.PictureWithCover
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
@@ -1269,26 +1270,16 @@ private fun CreateGroupDialog(
           keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
           isError = showRequiredError || isFailure,
           supportingText = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NameSupportingText(
+                name = uiState.groupName,
+                maxLength = CampaignGroup.MAX_NAME_LENGTH,
+                counterTag = C.Tag.create_group_name_counter,
+                counterColor = colors.secondaryText,
+            ) {
               // The hint gives way to the error, but the counter stays on the right.
-              if (showRequiredError) {
-                Spacer(modifier = Modifier.weight(1f))
-              } else {
-                Text(
-                    stringResource(R.string.groups_dialog_name_hint),
-                    color = colors.secondaryText,
-                    modifier = Modifier.weight(1f),
-                )
+              if (!showRequiredError) {
+                Text(stringResource(R.string.groups_dialog_name_hint), color = colors.secondaryText)
               }
-              Text(
-                  stringResource(
-                      R.string.character_counter,
-                      uiState.groupName.length,
-                      CampaignGroup.MAX_NAME_LENGTH,
-                  ),
-                  color = colors.secondaryText,
-                  modifier = Modifier.testTag(C.Tag.create_group_name_counter),
-              )
             }
           },
           colors = fieldColors,

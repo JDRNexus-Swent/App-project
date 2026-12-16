@@ -261,6 +261,19 @@ class PersonalSpaceScreenTests {
   }
 
   @Test
+  fun newFolderFieldCountsTheCharactersOfTheName() {
+    setScreen(viewModel())
+
+    composeTestRule.onNodeWithContentDescription("Add item").performClick()
+    composeTestRule.onNodeWithText("New folder").performClick()
+    composeTestRule.onNode(hasSetTextAction()).performTextInput("Maps")
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.file_name_counter, useUnmergedTree = true)
+        .assertTextEquals("4/50")
+  }
+
+  @Test
   fun cancelingNewFolderDialogClosesAndClearsIt() {
     val viewModel = viewModel()
     setScreen(viewModel)

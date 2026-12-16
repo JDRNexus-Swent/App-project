@@ -931,6 +931,15 @@ class EditFileViewModelTest {
   }
 
   @Test
+  fun aTypedLoreTitleIsCutToTheFileNameLimit() = runTest {
+    val viewModel = loadedViewModel(loreFile)
+
+    viewModel.updateLoreTitle("a".repeat(JDRFile.MAX_NAME_LENGTH + 10))
+
+    assertEquals("a".repeat(JDRFile.MAX_NAME_LENGTH), viewModel.uiState.value.lore?.title)
+  }
+
+  @Test
   fun loreTitleAndSectionsAreUpdatedIndividuallyBySectionId() = runTest {
     val viewModel = loadedViewModel(loreFile)
 
