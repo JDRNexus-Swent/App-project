@@ -405,7 +405,6 @@ class EditFileCharacterTest {
     )
   }
 
-  /** Loads [character] into a real [EditFileViewModel] and shows its editor. */
   @Test
   fun theNameFieldCountsTheCharactersOfTheName() {
     showLoadedEditor()
@@ -417,6 +416,7 @@ class EditFileCharacterTest {
         .assertTextEquals("4/50")
   }
 
+  /** Loads [character] into a real [EditFileViewModel] and shows its editor. */
   private fun showLoadedEditor(
       character: JDRFile = longCharacter(),
       onBack: () -> Unit = {},
