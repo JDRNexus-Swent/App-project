@@ -1038,11 +1038,24 @@ internal fun RoleBadge(
 internal fun formatSessionStart(dateTime: LocalDateTime): String =
     dateTime.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
 
+/** Height of a card's top banner when the group has no cover: the gradient with its initial. */
+private val BANNER_HEIGHT = 82.dp
+
+/** Height of a card's top banner when the group has a cover, so the picture can be seen. */
+private val COVER_BANNER_HEIGHT = 150.dp
+
+/** Height of the band at the bottom of a cover that fades into the card's background. */
+private val COVER_FADE_HEIGHT = 25.dp
+
 /**
  * The decorative banner at the top of the card of the group [groupId]: its cover at [coverUrl] when
  * it has one, over the default banner, a gradient in the theme colors with the initial of
  * [groupName]. The default banner shows while the cover loads, when it fails and when the group has
  * no cover.
+ *
+ * With a cover, the banner is [COVER_BANNER_HEIGHT] tall from the start, so the card does not grow
+ * once the picture loads, and a thin band at the bottom of the picture fades into the card's
+ * background, so the picture meets the card's content without a hard line.
  */
 @Composable
 private fun CampaignBanner(
@@ -1056,9 +1069,21 @@ private fun CampaignBanner(
       coverTag = C.Tag.campaignCover(groupId),
       modifier =
           Modifier.fillMaxWidth()
-              .height(82.dp)
-              .background(Brush.horizontalGradient(colors.bannerColors)),
+              .height(if (coverUrl != null) COVER_BANNER_HEIGHT else BANNER_HEIGHT)
+              .background(Brush.horizontalGradient(colors.bannerColors))
+              .testTag(C.Tag.campaignBanner(groupId)),
       contentAlignment = Alignment.Center,
+      overlay = {
+        if (coverUrl != null) {
+          Box(
+              Modifier.align(Alignment.BottomCenter)
+                  .fillMaxWidth()
+                  .height(COVER_FADE_HEIGHT)
+                  .background(Brush.verticalGradient(listOf(Color.Transparent, colors.card)))
+                  .testTag(C.Tag.campaignCoverFade(groupId))
+          )
+        }
+      },
   ) {
     Text(
         text = "✦     ${groupName.take(1).uppercase()}     ✦",

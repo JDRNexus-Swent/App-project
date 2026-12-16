@@ -40,6 +40,7 @@ import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.help.HelpUiState
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.RecordingInvitationVM
+import com.github.se.jdrnexus.utils.bounds
 import com.github.se.jdrnexus.utils.campGroup
 import com.github.se.jdrnexus.utils.campName
 import com.github.se.jdrnexus.utils.plannedSession
@@ -875,6 +876,8 @@ class GameManagementScreenTest {
   }
 
   @Test
+  // Tall enough for both cards to be composed by the list.
+  @Config(qualifiers = "w411dp-h1600dp")
   fun onlyTheCardOfAGroupWithACoverDrawsItOverItsBanner() {
     val crown = CampaignGroup(id = "crown", name = "Crown", gameMasterId = "user-1")
     val abyss = CampaignGroup(id = "abyss", name = "Abyss", gameMasterId = "user-2")
@@ -892,6 +895,30 @@ class GameManagementScreenTest {
     // Both default banners stay: under the cover while it loads or fails, alone without one.
     composeTestRule.onNodeWithText("✦     C     ✦").assertExists()
     composeTestRule.onNodeWithText("✦     A     ✦").assertExists()
+  }
+
+  @Test
+  // Tall enough for both cards to be composed by the list.
+  @Config(qualifiers = "w411dp-h1600dp")
+  fun aBannerWithACoverIsTallerAndFadesIntoTheCard() {
+    val crown = CampaignGroup(id = "crown", name = "Crown", gameMasterId = "user-1")
+    val abyss = CampaignGroup(id = "abyss", name = "Abyss", gameMasterId = "user-2")
+    setContent(
+        uiState =
+            stateFor(crown, abyss).copy(coverUrls = mapOf("crown" to "https://storage.test/c"))
+    )
+
+    val covered = composeTestRule.bounds(C.Tag.campaignBanner("crown"))
+    val plain = composeTestRule.bounds(C.Tag.campaignBanner("abyss"))
+    assertEquals(150.dp, covered.bottom - covered.top)
+    assertEquals(82.dp, plain.bottom - plain.top)
+    // A thin band at the bottom of the cover fades into the card; a banner without one has none.
+    val fade = composeTestRule.bounds(C.Tag.campaignCoverFade("crown"))
+    assertEquals(covered.bottom, fade.bottom)
+    assertEquals(25.dp, fade.bottom - fade.top)
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.campaignCoverFade("abyss"), useUnmergedTree = true)
+        .assertCountEquals(0)
   }
 
   private fun setContent(
