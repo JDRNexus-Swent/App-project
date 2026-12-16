@@ -337,6 +337,8 @@ private fun StatRow(
     )
     NumberField(
         label = stringResource(R.string.edit_character_value_label),
+        // An empty value field saves 0: the placeholder says so.
+        placeholder = stringResource(R.string.edit_character_value_placeholder),
         value = if (showsZeroAsEmpty && stat.value == 0.0) "" else stat.value.toString(),
         stateKey = stat.statID,
         error = valueError,
@@ -447,6 +449,7 @@ private fun ActionRow(
  * @param stateKey stable key used to retain input state for this field.
  * @param error validation message to display, if any.
  * @param modifier modifier applied to the input field.
+ * @param placeholder text shown while the field is focused and empty, if any.
  * @param onValueChange called whenever the user changes the input text.
  * @param onFocusLostWithError called when the field loses the focus while it shows [error], just
  *   before it shows [value] again.
@@ -458,6 +461,7 @@ private fun NumberField(
     stateKey: String,
     error: String?,
     modifier: Modifier = Modifier,
+    placeholder: String? = null,
     keyboardType: KeyboardType = KeyboardType.Decimal,
     onValueChange: (String) -> Unit,
     enabled: Boolean = true,
@@ -481,6 +485,7 @@ private fun NumberField(
             isFocused = it.isFocused
           },
       label = { Text(label) },
+      placeholder = placeholder?.let { text -> ({ Text(text) }) },
       singleLine = true,
       isError = error != null,
       keyboardOptions = KeyboardOptions(keyboardType = keyboardType),

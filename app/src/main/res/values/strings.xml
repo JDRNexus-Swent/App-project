@@ -58,6 +58,7 @@
     <string name="edit_character_stat_plural">stats</string>
     <string name="edit_character_stat_name_label">Stat name</string>
     <string name="edit_character_value_label">Value</string>
+    <string name="edit_character_value_placeholder" translatable="false">0</string>
     <string name="edit_character_add_stat">Add stat</string>
     <string name="edit_character_actions_title">Actions</string>
     <string name="edit_character_action_singular">action</string>

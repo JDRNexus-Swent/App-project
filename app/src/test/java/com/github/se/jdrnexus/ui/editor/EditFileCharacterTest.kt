@@ -123,6 +123,23 @@ class EditFileCharacterTest {
   }
 
   @Test
+  fun anAddedStatsEmptyValueFieldShowsTheZeroItSavesOnceFocused() {
+    val viewModel = showLoadedEditor()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-stat")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_stat).performClick()
+    val statID = composeTestRule.runOnIdle {
+      viewModel.uiState.value.character!!.stats.last().statID
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue(statID)).performClick()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.editCharacterStatValue(statID))
+        .assert(hasText(""))
+        .assert(hasText(VALUE_PLACEHOLDER))
+  }
+
+  @Test
   fun tappingAddActionShowsOneEmptyRowWithItsNameFocused() {
     val viewModel = showLoadedEditor()
     val list = composeTestRule.onNodeWithTag(C.Tag.edit_character_list)
@@ -413,5 +430,6 @@ class EditFileCharacterTest {
     const val STAT_NAME_ERROR = "Stat name cannot be empty."
     const val STAT_VALUE_ERROR = "Stat value must be a finite number."
     const val ACTION_NAME_ERROR = "Action name cannot be empty."
+    const val VALUE_PLACEHOLDER = "0"
   }
 }
