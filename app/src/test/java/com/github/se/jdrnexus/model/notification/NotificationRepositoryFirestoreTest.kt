@@ -366,7 +366,8 @@ class NotificationRepositoryFirestoreTest {
         ),
     )
 
-    val notification = repository.getUserNotifications("target").waitFor { it.isNotEmpty() }.single()
+    val notification =
+        repository.getUserNotifications("target").waitFor { it.isNotEmpty() }.single()
 
     assertEquals(NotificationType.MEMBERSHIP_CHANGE, notification.type)
     assertEquals("New player", notification.title)
