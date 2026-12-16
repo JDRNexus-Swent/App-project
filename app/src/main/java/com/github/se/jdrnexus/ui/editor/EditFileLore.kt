@@ -144,11 +144,12 @@ fun EditFileLore(
         item(key = "error") { EditFileErrorMessage(error.text(), C.Tag.edit_lore_error) }
       }
       item(key = "save") {
+        val defaultName = stringResource(R.string.workspace_new_lore)
         EditFileSaveButton(
             isSaving = state.isSaving,
             isSaved = state.isSaved,
             testTag = C.Tag.edit_lore_save,
-            onSave = viewModel::saveJDRfile,
+            onSave = { viewModel.saveJDRfile(defaultName) },
             enabled = enabled,
         )
       }

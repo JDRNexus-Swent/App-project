@@ -167,8 +167,11 @@ interface EditFileInterfaceVM {
    * Validates and saves the confirmed editor content to the loaded file. A successful write sets
    * [EditFileUiState.isSaved] if the confirmed content and draft inputs still match the state at
    * the start of the write.
+   *
+   * The file is named after the character's name or the lore's title, trimmed; when that is blank
+   * it is named [defaultName], the default sheet name the screen reads from `strings.xml`.
    */
-  fun saveJDRfile()
+  fun saveJDRfile(defaultName: String)
 
   /**
    * Called when the user leaves the editor. Shows the discard dialog when

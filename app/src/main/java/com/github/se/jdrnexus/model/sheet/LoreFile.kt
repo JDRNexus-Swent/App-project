@@ -2,9 +2,6 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.sheet
 
-/** Name given to a lore sheet whose title is blank, and to a new lore sheet. */
-const val DEFAULT_LORE_NAME = "New lore"
-
 /** Lore data, with sections in display order. */
 data class LoreFile(val title: String, val sections: List<LoreSection>)
 

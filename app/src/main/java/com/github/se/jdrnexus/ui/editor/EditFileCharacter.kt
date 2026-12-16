@@ -271,11 +271,12 @@ fun EditFileCharacter(
         item(key = "error") { EditFileErrorMessage(error.text(), C.Tag.edit_character_error) }
       }
       item(key = "save") {
+        val defaultName = stringResource(R.string.workspace_new_character)
         EditFileSaveButton(
             isSaving = state.isSaving,
             isSaved = state.isSaved,
             testTag = C.Tag.edit_character_save,
-            onSave = viewModel::saveJDRfile,
+            onSave = { viewModel.saveJDRfile(defaultName) },
             enabled = enabled,
         )
       }

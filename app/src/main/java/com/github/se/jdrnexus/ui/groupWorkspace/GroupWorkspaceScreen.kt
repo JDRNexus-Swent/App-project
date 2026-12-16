@@ -286,6 +286,8 @@ fun GroupWorkspaceScreen(
 
   // Choose the type of item to create
   if (showCreateItemDialog) {
+    val characterName = stringResource(R.string.workspace_new_character)
+    val loreName = stringResource(R.string.workspace_new_lore)
     CreateItemDialog(
         isOnline = isOnline,
         optionsEnabled = actionsEnabled,
@@ -296,11 +298,11 @@ fun GroupWorkspaceScreen(
         },
         onCharacterSelected = {
           showCreateItemDialog = false
-          gwViewModel.createSheet(DocumentType.CHARACTER, onFileCreated)
+          gwViewModel.createSheet(DocumentType.CHARACTER, characterName, onFileCreated)
         },
         onLoreSelected = {
           showCreateItemDialog = false
-          gwViewModel.createSheet(DocumentType.TEXT, onFileCreated)
+          gwViewModel.createSheet(DocumentType.TEXT, loreName, onFileCreated)
         },
         onImageSelected = {
           showCreateItemDialog = false
