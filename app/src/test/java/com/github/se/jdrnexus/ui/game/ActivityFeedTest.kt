@@ -63,7 +63,9 @@ class ActivityFeedTest {
         )
     )
 
-    composeTestRule.onNodeWithText("Unknown Player · Rolled D4 with modifier 0 (4)").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText("Unknown Player · Rolled D4 with modifier 0 (4)")
+        .assertIsDisplayed()
     composeTestRule.onNodeWithText("Unknown Player · Opened the door").assertIsDisplayed()
   }
 
