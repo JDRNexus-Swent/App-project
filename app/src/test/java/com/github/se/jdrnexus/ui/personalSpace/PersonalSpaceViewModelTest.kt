@@ -710,6 +710,17 @@ class PersonalSpaceViewModelTest {
     assertEquals("a".repeat(JDRFile.MAX_NAME_LENGTH), viewModel.uiState.value.newFolderName)
   }
 
+  @Test
+  fun anEmojiAtTheLimitIsNotSplitInAFolderName() {
+    val viewModel = personalSpaceViewModel(FakePersonalSpaceRepository(), FakeAuthRepository())
+    idleMainLooper()
+    val start = "a".repeat(JDRFile.MAX_NAME_LENGTH - 1)
+
+    viewModel.onNewFolderNameChanged(start + "😀")
+
+    assertEquals(start, viewModel.uiState.value.newFolderName)
+  }
+
   /** Verifies the saved folder's full data, including its trimmed name and current parent. */
   @Test
   fun createFolderUsesCurrentFolderAndTrimsName() {

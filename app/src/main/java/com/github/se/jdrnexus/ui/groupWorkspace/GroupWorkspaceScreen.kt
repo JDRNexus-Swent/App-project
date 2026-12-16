@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.sheet.characterSheetSummary
+import com.github.se.jdrnexus.model.text.cutToLength
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
@@ -328,7 +329,7 @@ fun GroupWorkspaceScreen(
           OutlinedTextField(
               modifier = Modifier.testTag(C.Tag.workspace_create_folder_name_input),
               value = folderName,
-              onValueChange = { folderName = it.take(JDRFile.MAX_NAME_LENGTH) },
+              onValueChange = { folderName = it.cutToLength(JDRFile.MAX_NAME_LENGTH) },
               label = { Text(stringResource(R.string.workspace_folder_name)) },
               keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
               singleLine = true,
