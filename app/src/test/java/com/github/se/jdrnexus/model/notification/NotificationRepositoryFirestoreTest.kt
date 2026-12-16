@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.notification
 
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
@@ -281,6 +282,98 @@ class NotificationRepositoryFirestoreTest {
     assertEquals("Notification user id cannot be blank.", result.exceptionOrNull()?.message)
   }
 
+  /** `target` telling the GM of `group-1` that they joined it, as the join flow writes it. */
+  private fun playerJoined(groupName: String = "Test Campaign") =
+      Notification(
+          id = JOIN_ID,
+          userId = "gm",
+          senderId = "target",
+          type = NotificationType.PLAYER_JOINED,
+          groupId = "group-1",
+          groupName = groupName,
+          playerName = "Bob",
+      )
+
+  @Test
+  fun joinNotificationStoresTheNamesAndNoText() = runBlocking {
+    repository.createNotification(playerJoined()).getOrThrow()
+
+    val stored =
+        FirebaseEmulatorTestUtils.readBypassingRules(
+            firestore,
+            "${NotificationRepositoryFirestore.COLLECTION_PATH}/$JOIN_ID",
+            Map::class.java,
+        )!!
+    assertEquals(
+        setOf(
+            "userId",
+            "senderId",
+            "type",
+            "groupId",
+            "groupName",
+            "playerName",
+            "createdAt",
+            "isRead",
+        ),
+        stored.keys,
+    )
+    assertEquals("PLAYER_JOINED", stored["type"])
+    assertEquals("Test Campaign", stored["groupName"])
+    assertEquals("Bob", stored["playerName"])
+  }
+
+  @Test
+  fun gameMasterReadsTheJoinNotificationWithItsNames() = runBlocking {
+    repository.createNotification(playerJoined()).getOrThrow()
+    val gmRepository = NotificationRepositoryFirestore(FirebaseEmulatorTestUtils.signInAs("gm"))
+
+    val notification = gmRepository.getUserNotifications("gm").waitFor { it.isNotEmpty() }.single()
+
+    assertEquals(NotificationType.PLAYER_JOINED, notification.type)
+    assertEquals("group-1", notification.groupId)
+    assertEquals("Test Campaign", notification.groupName)
+    assertEquals("Bob", notification.playerName)
+  }
+
+  @Test
+  fun joinNotificationWithoutAGroupNameIsRejected() = runBlocking {
+    val result = repository.createNotification(playerJoined(groupName = " "))
+
+    assertEquals("A join notification needs its group name.", result.exceptionOrNull()?.message)
+    assertFalse(
+        JOIN_ID in
+            FirebaseEmulatorTestUtils.documentIdsBypassingRules(
+                firestore,
+                NotificationRepositoryFirestore.COLLECTION_PATH,
+            )
+    )
+  }
+
+  @Test
+  fun storedJoinTextFromEarlierVersionsIsStillRead() = runBlocking {
+    FirebaseEmulatorTestUtils.writeBypassingRules(
+        firestore,
+        "${NotificationRepositoryFirestore.COLLECTION_PATH}/legacy-join",
+        mapOf(
+            "userId" to "target",
+            "senderId" to "other",
+            "type" to "MEMBERSHIP_CHANGE",
+            "title" to "New player",
+            "message" to "Bob joined Test Campaign.",
+            "groupId" to "group-1",
+            "createdAt" to com.google.firebase.Timestamp(Date(1000)),
+            "isRead" to false,
+        ),
+    )
+
+    val notification = repository.getUserNotifications("target").waitFor { it.isNotEmpty() }.single()
+
+    assertEquals(NotificationType.MEMBERSHIP_CHANGE, notification.type)
+    assertEquals("New player", notification.title)
+    assertEquals("Bob joined Test Campaign.", notification.message)
+    assertEquals("group-1", notification.groupId)
+  }
+
   /** A session reminder written by `target`'s phone, for [userId]. */
   private fun sessionReminder(userId: String = "target") =
       Notification(
@@ -326,5 +419,8 @@ class NotificationRepositoryFirestoreTest {
   private companion object {
     /** A bell entry id as the reminder worker builds it: user, group and session time. */
     const val REMINDER_ID = "target_group-1_2026-12-12T20:00"
+
+    /** Id of the join notification written by [playerJoined]. */
+    const val JOIN_ID = "join-notification"
   }
 }

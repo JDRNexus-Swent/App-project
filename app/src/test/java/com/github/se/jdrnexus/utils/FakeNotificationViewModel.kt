@@ -34,10 +34,10 @@ internal class FakeNotificationViewModel(
   /** The notification UI has no delete action yet. */
   override fun deleteNotification(notificationId: String) = Unit
 
-  /** Clears the error like the real ViewModel, so the screen can show the next one. */
+  /** Clears the failure like the real ViewModel, so the screen can show the next one. */
   override fun clearActionError() {
     clearActionErrorCalls++
-    notificationUiState.update { it.copy(actionError = null) }
+    notificationUiState.update { it.copy(actionFailed = false) }
   }
 
   override fun retry() {
@@ -59,6 +59,9 @@ internal fun testNotification(
     type: NotificationType = NotificationType.CAMPAIGN_UPDATE,
     groupId: String? = null,
     title: String = "Title of $id",
+    message: String = "Message of $id",
+    groupName: String = "",
+    playerName: String = "",
     createdAt: Date? = Date(),
 ) =
     Notification(
@@ -67,8 +70,10 @@ internal fun testNotification(
         senderId = "sender",
         type = type,
         title = title,
-        message = "Message of $id",
+        message = message,
         groupId = groupId,
+        groupName = groupName,
+        playerName = playerName,
         createdAt = createdAt,
         isRead = isRead,
     )

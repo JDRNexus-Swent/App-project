@@ -24,6 +24,13 @@ class NotificationDestinationTest {
   }
 
   @Test
+  fun playerJoinedLeadsToItsGroupWorkspace() {
+    val join = testNotification(ID, type = NotificationType.PLAYER_JOINED, groupId = GROUP_ID)
+
+    assertEquals(NotificationDestination.GroupWorkspace(GROUP_ID), join.destination())
+  }
+
+  @Test
   fun campaignUpdateLeadsToItsGroupWorkspace() {
     val update = testNotification(ID, type = NotificationType.CAMPAIGN_UPDATE, groupId = GROUP_ID)
 

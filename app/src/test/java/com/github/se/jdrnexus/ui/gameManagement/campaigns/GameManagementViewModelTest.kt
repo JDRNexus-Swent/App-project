@@ -14,6 +14,7 @@ import com.github.se.jdrnexus.model.group.InvitationError
 import com.github.se.jdrnexus.model.group.InvitationException
 import com.github.se.jdrnexus.model.group.RecentGroupsRepository
 import com.github.se.jdrnexus.model.image.ImageError
+import com.github.se.jdrnexus.model.notification.Notification
 import com.github.se.jdrnexus.model.notification.NotificationType
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionError
@@ -1534,9 +1535,21 @@ class GameManagementViewModelTest {
     val notification = notifications.created.single()
     assertEquals(JOINABLE_GROUP.gameMasterId, notification.userId)
     assertEquals(PLAYER.uid, notification.senderId)
-    assertEquals(NotificationType.MEMBERSHIP_CHANGE, notification.type)
-    assertEquals(GameManagementViewModel.JOIN_NOTIFICATION_TITLE, notification.title)
+    assertEquals(NotificationType.PLAYER_JOINED, notification.type)
     assertEquals(JOINABLE_GROUP.id, notification.groupId)
+  }
+
+  @Test
+  fun joinNotificationStoresNamesInsteadOfText() = runTest {
+    val notifications = FakeNotificationRepository()
+
+    joinAs(NAMED_PLAYER, notifications)
+
+    val notification = notifications.created.single()
+    assertEquals(JOINABLE_GROUP.name, notification.groupName)
+    assertEquals(NAMED_PLAYER.username, notification.playerName)
+    assertEquals("", notification.title)
+    assertEquals("", notification.message)
   }
 
   @Test
@@ -1559,18 +1572,6 @@ class GameManagementViewModelTest {
   }
 
   @Test
-  fun joinNotificationNamesThePlayer() = runTest {
-    val notifications = FakeNotificationRepository()
-
-    joinAs(NAMED_PLAYER, notifications)
-
-    assertEquals(
-        "${NAMED_PLAYER.username} joined ${JOINABLE_GROUP.name}.",
-        notifications.created.single().message,
-    )
-  }
-
-  @Test
   fun joinNotificationPrefersTheProfileName() = runTest {
     val notifications = FakeNotificationRepository()
     val profiles = FakeProfileRepository(savedProfile = RENAMED_PROFILE)
@@ -1578,10 +1579,7 @@ class GameManagementViewModelTest {
     joinAs(NAMED_PLAYER, notifications, profiles = profiles)
 
     assertEquals(listOf(NAMED_PLAYER.uid), profiles.profileRequests)
-    assertEquals(
-        "${RENAMED_PROFILE.username} joined ${JOINABLE_GROUP.name}.",
-        notifications.created.single().message,
-    )
+    assertEquals(RENAMED_PROFILE.username, notifications.created.single().playerName)
   }
 
   @Test
@@ -1594,21 +1592,28 @@ class GameManagementViewModelTest {
 
     joinAs(NAMED_PLAYER, notifications, profiles = profiles)
 
-    assertEquals(
-        "${NAMED_PLAYER.username} joined ${JOINABLE_GROUP.name}.",
-        notifications.created.single().message,
-    )
+    assertEquals(NAMED_PLAYER.username, notifications.created.single().playerName)
   }
 
   @Test
-  fun joinNotificationUsesAPlaceholderForABlankUsername() = runTest {
+  fun joinNotificationLeavesTheNameEmptyForABlankUsername() = runTest {
     val notifications = FakeNotificationRepository()
 
     joinAs(BLANK_NAMED_PLAYER, notifications)
 
+    assertEquals("", notifications.created.single().playerName)
+  }
+
+  @Test
+  fun joinNotificationCutsALongPlayerName() = runTest {
+    val notifications = FakeNotificationRepository()
+    val longName = "B".repeat(Notification.MAX_NAME_LENGTH + 1)
+
+    joinAs(PLAYER.copy(username = longName), notifications)
+
     assertEquals(
-        "${GameManagementViewModel.UNKNOWN_PLAYER_NAME} joined ${JOINABLE_GROUP.name}.",
-        notifications.created.single().message,
+        longName.take(Notification.MAX_NAME_LENGTH),
+        notifications.created.single().playerName,
     )
   }
 
