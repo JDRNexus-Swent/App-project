@@ -6,9 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.soundboard.Soundboard
 import com.github.se.jdrnexus.model.soundboard.SoundboardError
-import com.github.se.jdrnexus.model.soundboard.SoundboardException
 import com.github.se.jdrnexus.model.soundboard.SoundboardRepository
-import kotlinx.coroutines.CancellationException
+import com.github.se.jdrnexus.model.soundboard.toSoundboardError
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -51,7 +50,7 @@ class SoundboardListViewModel(
             .collectLatest { userId -> observeList(userId) }
       } catch (failure: Exception) {
         currentCoroutineContext().ensureActive()
-        show(emptyList(), SoundboardLoadState.Failed(failure.reason()))
+        show(emptyList(), SoundboardLoadState.Failed(failure.toSoundboardError()))
       }
     }
   }
@@ -70,7 +69,7 @@ class SoundboardListViewModel(
       }
     } catch (failure: Exception) {
       currentCoroutineContext().ensureActive()
-      show(emptyList(), SoundboardLoadState.Failed(failure.reason()))
+      show(emptyList(), SoundboardLoadState.Failed(failure.toSoundboardError()))
     }
   }
 
@@ -127,7 +126,7 @@ class SoundboardListViewModel(
             repository.deleteSoundboard(deletion.userId, board.id).getOrThrow()
             null
           } catch (failure: Exception) {
-            failure.reason()
+            failure.toSoundboardError()
           }
       if (session !== deletion) return@launch
       state.update { current ->
@@ -140,13 +139,6 @@ class SoundboardListViewModel(
       }
     }
   }
-
-  private fun Exception.reason(): SoundboardError =
-      when (this) {
-        is CancellationException -> throw this
-        is SoundboardException -> error
-        else -> SoundboardError.UNKNOWN
-      }
 
   /** One observation of one account's list; a new one starts on each account change. */
   private class ListSession(val userId: String)
