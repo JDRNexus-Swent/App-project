@@ -231,13 +231,15 @@ class PlanSessionScreenTest {
   }
 
   @Test
-  fun offlineDisablesSaveAndCancelAndSaysWhy() {
+  fun offlineDisablesSaveCancelAndPickOnMapAndSaysWhy() {
     viewModel.uiState.value = filled.copy(hasExistingSession = true)
     viewModel.isOnline.value = false
     setContent()
 
     composeTestRule.onNodeWithTag(C.Tag.plan_session_save).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.plan_session_cancel).assertIsNotEnabled()
+    // The map shows no tiles offline, so no point can be chosen on it.
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_pick_on_map).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.plan_session_needs_connection).assertIsDisplayed()
   }
 

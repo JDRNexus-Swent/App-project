@@ -147,7 +147,7 @@ fun PlanSessionScreen(
 /**
  * The form: date and time, place, free seats and the "Show on the map" switch, each with its field
  * error, then the request error, Save and, for a planned session, "Cancel session". Every control
- * is disabled while a request runs; Save and Cancel also need [isOnline].
+ * is disabled while a request runs; "Pick on map", Save and Cancel also need [isOnline].
  */
 @Composable
 private fun PlanSessionForm(
@@ -199,7 +199,7 @@ private fun PlanSessionForm(
     PlaceOnMapRow(
         isPicked = state.pickedLocation != null,
         hasName = state.placeName.isNotBlank(),
-        enabled = enabled,
+        enabled = canSend,
         onPick = { viewModel.openLocationPicker(it) },
     )
     FormTextField(
