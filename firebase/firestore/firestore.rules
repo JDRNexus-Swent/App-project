@@ -421,8 +421,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasAll(
                ['userId', 'username', 'diceType', 'modifier', 'totalValue', 'timestamp'])
           && request.resource.data.userId == uid()
-          && request.resource.data.username is string
-          && request.resource.data.username.size() > 0
+          && request.resource.data.username is string   // "" when the player has no username
           && request.resource.data.username.size() <= 50
           && request.resource.data.diceType is string
           && request.resource.data.diceType.size() <= 20
