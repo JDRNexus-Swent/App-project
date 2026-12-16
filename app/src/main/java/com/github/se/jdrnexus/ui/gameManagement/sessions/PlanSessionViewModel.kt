@@ -7,6 +7,7 @@ import com.github.se.jdrnexus.model.connectivity.ConnectivityRepository
 import com.github.se.jdrnexus.model.connectivity.OfflineException
 import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.connectivity.isOnlineIn
+import com.github.se.jdrnexus.model.map.CitySearchUnavailableException
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.map.MapLocationRepository
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
@@ -119,6 +120,8 @@ class PlanSessionViewModel(
                 locationRepository.searchCity(state.placeName.trim())
               } catch (cancellation: CancellationException) {
                 throw cancellation
+              } catch (unavailable: CitySearchUnavailableException) {
+                return@runRequest PlanSessionFieldError.PLACE_SEARCH_UNAVAILABLE
               } catch (failure: Exception) {
                 return@runRequest PlanSessionRequestError.PLACE_SEARCH_FAILED
               }

@@ -20,6 +20,12 @@ enum class DeviceLocationError {
 class DeviceLocationException(val error: DeviceLocationError) : IOException()
 
 /**
+ * Thrown by [MapLocationRepository.searchCity] when the device has no address search service (some
+ * phones and emulators), so no city can be found on it.
+ */
+class CitySearchUnavailableException : IOException()
+
+/**
  * A campaign session's location and details needed by the map feature.
  *
  * @property description The group's description, as copied into the public listing; "" when the
@@ -59,7 +65,10 @@ interface MapRepository {
 
 /** Resolves city queries and the device's current location. */
 interface MapLocationRepository {
-  /** Returns the coordinates of the best match for the city [query], or null if none is found. */
+  /**
+   * Returns the coordinates of the best match for the city [query], or null if none is found.
+   * Throws a [CitySearchUnavailableException] when the device cannot search addresses at all.
+   */
   suspend fun searchCity(query: String): MapLocation?
 
   /**

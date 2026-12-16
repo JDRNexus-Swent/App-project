@@ -87,6 +87,15 @@ class MapLocationRepositoryAndroidTest {
     assertEquals("offline", assertFails<IOException> { repository.searchCity("City") }.message)
   }
 
+  @Test
+  fun aDeviceWithoutAddressSearchSaysSoWithoutSearching() = runTest {
+    val noSearch =
+        MapLocationRepositoryAndroid(geocoder, manager, executor, isGeocoderPresent = { false })
+
+    assertFails<CitySearchUnavailableException> { noSearch.searchCity("Lausanne") }
+    verify(exactly = 0) { geocoder.getFromLocationName(any(), any()) }
+  }
+
   private fun providers(network: Boolean = true, gps: Boolean = true) {
     every { manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) } returns network
     every { manager.isProviderEnabled(LocationManager.GPS_PROVIDER) } returns gps

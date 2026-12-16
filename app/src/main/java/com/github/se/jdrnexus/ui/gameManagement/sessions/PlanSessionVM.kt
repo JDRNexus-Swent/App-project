@@ -25,6 +25,8 @@ enum class PlanSessionFieldError : PlanSessionError {
   DATE_IN_PAST,
   PLACE_BLANK,
   PLACE_NOT_FOUND,
+  /** The device cannot search addresses: the place must be picked on the map. */
+  PLACE_SEARCH_UNAVAILABLE,
   SEATS_MISSING,
 }
 

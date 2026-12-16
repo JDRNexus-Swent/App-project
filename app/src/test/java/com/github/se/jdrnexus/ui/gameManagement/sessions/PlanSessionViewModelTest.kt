@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.sessions
 
+import com.github.se.jdrnexus.model.map.CitySearchUnavailableException
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionError
@@ -271,6 +272,29 @@ class PlanSessionViewModelTest {
     assertEquals(0, sessions.saveCalls)
     assertFalse(viewModel.uiState.value.isSaving)
     assertFalse(viewModel.uiState.value.isDone)
+  }
+
+  @Test
+  fun aDeviceWithoutAddressSearchPointsToTheMapPicker() = runTest {
+    val locations = FakeMapLocationRepository(cityFailure = CitySearchUnavailableException())
+    val viewModel = loadedViewModel(locations).fillValidForm()
+
+    viewModel.save()
+    runCurrent()
+
+    assertEquals(
+        setOf(PlanSessionFieldError.PLACE_SEARCH_UNAVAILABLE),
+        viewModel.uiState.value.fieldErrors,
+    )
+    assertNull(viewModel.uiState.value.requestError)
+    assertNull(storedSession())
+
+    // A picked point needs no search, so the session saves.
+    viewModel.onLocationPicked(PICKED)
+    viewModel.save()
+    runCurrent()
+
+    assertEquals(PICKED.latitude, storedSession()?.latitude)
   }
 
   @Test
