@@ -282,9 +282,11 @@ class GameSessionRepositoryFirestoreTest {
             "roll-1",
             "player-1",
             "Ari",
-            "Rolled D20 with modifier 2",
+            "",
             "17",
             1234,
+            diceType = "D20",
+            modifier = 2,
         )
     assertEquals(expected, repository.loadActivities(groupId).getOrThrow().single())
     assertEquals(expected, repository.observeActivities(groupId).waitFor { it.size == 1 }.single())

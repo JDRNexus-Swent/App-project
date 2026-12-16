@@ -91,6 +91,23 @@ class DiceRepositoryFirestoreTest {
   }
 
   @Test
+  fun rollOfAPlayerWithoutUsernameIsSavedWithABlankUsername() {
+    runBlocking {
+      every { authRepository.authState } returns flowOf(testUser.copy(username = null))
+      val rollResult =
+          DiceRollResult(diceType = DiceType.D8, rawValue = 5, modifier = 1, totalValue = 6)
+
+      val result = repository.saveRollResult(testGroupId, rollResult)
+
+      assertEquals(Result.success(Unit), result)
+      assertEquals(
+          listOf(""),
+          repository.getDiceRollsHistory(testGroupId).getOrThrow().map { it.username },
+      )
+    }
+  }
+
+  @Test
   fun testSaveRollResultFailsIfUserNotAuthenticated() {
     runBlocking {
       every { authRepository.authState } returns flowOf(null) // Unauthenticated user

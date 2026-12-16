@@ -138,6 +138,13 @@ class GroupSubcollectionsRulesTest {
   }
 
   @Test
+  fun aMemberWithoutUsernameCanAddTheirOwnRoll() = runBlocking {
+    player.sub("dice_rolls").document(ROLL_ID).set(validRoll() + ("username" to "")).await()
+
+    assertEquals(listOf(ROLL_ID), storedIds("dice_rolls"))
+  }
+
+  @Test
   fun invalidRollsAreDenied() = runBlocking {
     listOf(
             Triple("another user's id", player, validRoll(GM_ID)),
