@@ -45,7 +45,8 @@ import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.isContainer
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
-import com.github.se.jdrnexus.ui.components.FolderItem
+import com.github.se.jdrnexus.ui.components.FileCard
+import com.github.se.jdrnexus.ui.components.FolderCard
 
 /**
  * Searches the files of a workspace by name.
@@ -156,21 +157,24 @@ fun DocumentSearchScreen(
               verticalArrangement = Arrangement.spacedBy(12.dp),
           ) {
             items(uiState.results, key = { it.file.id }) { result ->
-              FolderItem(
-                  folder = result.file,
-                  description = result.folderPath.joinToString(" / ").ifEmpty { rootPathLabel },
-                  onFolderClicked = {
-                    if (result.file.isContainer()) onFolderClicked(result)
-                    else onDocumentClicked(result.file)
-                  },
-                  modifier = Modifier.testTag(C.Tag.searchResult(result.file.id)),
-                  cardColor = colors.surface,
-                  iconBackground = colors.surfaceContainerLowest,
-                  primaryText = colors.onSurface,
-                  secondaryText = colors.onSurfaceVariant,
-                  borderColor = colors.outline,
-                  accentColor = colors.primary,
-              )
+              // The workspace cards, without actions: the path tells same-named results apart.
+              val path = result.folderPath.joinToString(" / ").ifEmpty { rootPathLabel }
+              val modifier = Modifier.testTag(C.Tag.searchResult(result.file.id))
+              if (result.file.isContainer()) {
+                FolderCard(
+                    folder = result.file,
+                    onOpen = { onFolderClicked(result) },
+                    modifier = modifier,
+                    description = path,
+                )
+              } else {
+                FileCard(
+                    file = result.file,
+                    onOpen = { onDocumentClicked(result.file) },
+                    modifier = modifier,
+                    description = path,
+                )
+              }
             }
           }
     }
