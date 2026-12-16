@@ -474,7 +474,7 @@ private fun DescriptionDialog(
           supportingText = {
             Text(
                 stringResource(
-                    R.string.group_description_counter,
+                    R.string.character_counter,
                     draft.length,
                     CampaignGroup.MAX_DESCRIPTION_LENGTH,
                 ),

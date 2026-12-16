@@ -1223,14 +1223,19 @@ private fun CreateGroupDialog(
           isError = showRequiredError || isFailure,
           supportingText = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              Text(
-                  if (showRequiredError) "" else stringResource(R.string.groups_dialog_name_hint),
-                  color = colors.secondaryText,
-                  modifier = Modifier.weight(1f),
-              )
+              // The hint gives way to the error, but the counter stays on the right.
+              if (showRequiredError) {
+                Spacer(modifier = Modifier.weight(1f))
+              } else {
+                Text(
+                    stringResource(R.string.groups_dialog_name_hint),
+                    color = colors.secondaryText,
+                    modifier = Modifier.weight(1f),
+                )
+              }
               Text(
                   stringResource(
-                      R.string.group_description_counter,
+                      R.string.character_counter,
                       uiState.groupName.length,
                       CampaignGroup.MAX_NAME_LENGTH,
                   ),
@@ -1259,7 +1264,7 @@ private fun CreateGroupDialog(
           supportingText = {
             Text(
                 stringResource(
-                    R.string.group_description_counter,
+                    R.string.character_counter,
                     uiState.groupDescription.length,
                     CampaignGroup.MAX_DESCRIPTION_LENGTH,
                 ),

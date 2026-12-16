@@ -39,8 +39,9 @@ data class CampaignGroup(
 
   companion object {
     /**
-     * Longest group name, in characters. Only the create dialog applies it: groups created before
-     * it may hold longer names, which the screens cut when they show them.
+     * Longest group name, in characters. The create dialog and the `campaign_groups` create rule in
+     * `firestore.rules` apply it, but not the edit rule: groups created before it may hold longer
+     * names, which stay editable and which the screens cut when they show them.
      */
     const val MAX_NAME_LENGTH = 50
 
