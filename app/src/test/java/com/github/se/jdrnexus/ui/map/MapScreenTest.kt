@@ -505,6 +505,22 @@ class MapScreenTest {
   }
 
   @Test
+  fun aGameMasterWithoutANameIsCalledGameMasterOnTheCardAndInTheJoinedPopup() {
+    val nameless = SUNKEN_CROWN.copy(gameMasterName = "")
+    val mapVM = FakeMapVM(MapUiState(games = listOf(nameless), selectedGameId = nameless.id))
+    composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, seenHelpViewModel) } }
+
+    composeTestRule.onNodeWithText("GM Game Master").assertIsDisplayed()
+    mapVM.update { it.copy(join = MapJoinUiState(joinedGame = nameless)) }
+    composeTestRule
+        .onNodeWithTag(C.Tag.group_joined_message)
+        .assertTextEquals(
+            "You've joined The Sunken Crown. Find the group in Campaigns and get ready for " +
+                "your session with GM Game Master."
+        )
+  }
+
+  @Test
   fun backToMapClosesTheGroupJoinedPopup() {
     val mapVM = showGroupJoinedPopup()
 
