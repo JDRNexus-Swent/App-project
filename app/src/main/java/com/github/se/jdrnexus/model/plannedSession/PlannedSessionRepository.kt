@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.Flow
  *   value given and stores a copy of the group's name, cut to [MAX_TEXT_LENGTH] characters; a
  *   session read back holds that copy, or "" when the stored document has none.
  * @property gameMasterName The Game Master's display name, saved, cut and read back like
- *   [groupName].
+ *   [groupName]; blank when the Game Master has no name, and the screen then shows its own text.
  */
 data class PlannedSession(
     val groupId: String,

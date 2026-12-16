@@ -175,7 +175,13 @@ private fun AdventureRow(adventure: NearYouAdventure) {
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            text = stringResource(R.string.map_game_master, adventure.gameMasterName),
+            text =
+                stringResource(
+                    R.string.map_game_master,
+                    adventure.gameMasterName.ifBlank {
+                      stringResource(R.string.map_unnamed_game_master)
+                    },
+                ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

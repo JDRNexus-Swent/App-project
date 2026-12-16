@@ -781,7 +781,13 @@ internal fun SelectedGameCard(
           style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
           modifier = Modifier.testTag(C.Tag.map_selected_game_title),
       )
-      GameInfo(Icons.Default.Person, stringResource(R.string.map_game_master, game.gameMasterName))
+      GameInfo(
+          Icons.Default.Person,
+          stringResource(
+              R.string.map_game_master,
+              game.gameMasterName.ifBlank { stringResource(R.string.map_unnamed_game_master) },
+          ),
+      )
       game.distanceKm?.let { km ->
         GameInfo(
             Icons.Default.LocationOn,
@@ -911,7 +917,11 @@ private fun GroupJoinedDialog(game: MapGameUiModel, onDismiss: () -> Unit) {
       onDismiss = onDismiss,
   ) {
     Text(
-        stringResource(R.string.group_joined_message, game.title, game.gameMasterName),
+        stringResource(
+            R.string.group_joined_message,
+            game.title,
+            game.gameMasterName.ifBlank { stringResource(R.string.map_unnamed_game_master) },
+        ),
         color = colors.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.testTag(C.Tag.group_joined_message),

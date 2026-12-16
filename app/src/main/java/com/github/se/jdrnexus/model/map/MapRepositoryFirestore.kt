@@ -80,7 +80,8 @@ class MapRepositoryFirestore(
         latitude = point.latitude,
         longitude = point.longitude,
         title = text(TITLE_FIELD) ?: return null,
-        gameMasterName = text(GAME_MASTER_NAME_FIELD) ?: return null,
+        // Blank when the Game Master has no name: the screens pick the text shown then.
+        gameMasterName = get(GAME_MASTER_NAME_FIELD) as? String ?: return null,
         dateTime = LocalDateTime.ofInstant(start, zoneId),
         availableSeats = seats.toInt(),
         distanceKm = distanceKm,
