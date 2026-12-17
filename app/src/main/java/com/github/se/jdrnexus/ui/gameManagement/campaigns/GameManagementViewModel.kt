@@ -695,7 +695,8 @@ class GameManagementViewModel(
    *
    * The notification stores names, not text: the Game Master's notification screen writes the
    * sentence. The player is named as the members screen names them: their profile name, else their
-   * account name, else an empty name. Both names are cut to [Notification.MAX_NAME_LENGTH].
+   * account name, else an empty name. Both names are cut to [Notification.MAX_NAME_LENGTH] without
+   * splitting an emoji.
    */
   private suspend fun notifyGameMasterOfJoin(group: CampaignGroup, playerId: String) {
     val playerName =
@@ -708,8 +709,8 @@ class GameManagementViewModel(
             senderId = playerId,
             type = NotificationType.PLAYER_JOINED,
             groupId = group.id,
-            groupName = group.name.take(Notification.MAX_NAME_LENGTH),
-            playerName = playerName.orEmpty().take(Notification.MAX_NAME_LENGTH),
+            groupName = group.name.cutToLength(Notification.MAX_NAME_LENGTH),
+            playerName = playerName.orEmpty().cutToLength(Notification.MAX_NAME_LENGTH),
         )
     notificationRepository.createNotification(notification).onFailure { failure ->
       Log.w(TAG, "Unable to notify the Game Master of the join", failure)

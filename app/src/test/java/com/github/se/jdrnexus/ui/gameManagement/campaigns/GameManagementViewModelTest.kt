@@ -1644,14 +1644,16 @@ class GameManagementViewModelTest {
   }
 
   @Test
-  fun joinNotificationCutsALongGroupName() = runTest {
+  fun joinNotificationCutsALongGroupNameWithoutSplittingAnEmoji() = runTest {
     val notifications = FakeNotificationRepository()
-    val longGroup = JOINABLE_GROUP.copy(name = "G".repeat(Notification.MAX_NAME_LENGTH + 1))
+    // The two-unit dragon straddles the limit, so a plain take() would keep half of it.
+    val longGroup =
+        JOINABLE_GROUP.copy(name = "G".repeat(Notification.MAX_NAME_LENGTH - 1) + "\uD83D\uDC09")
 
     joinAs(PLAYER, notifications, group = longGroup)
 
     assertEquals(
-        "G".repeat(Notification.MAX_NAME_LENGTH),
+        "G".repeat(Notification.MAX_NAME_LENGTH - 1),
         notifications.created.single().groupName,
     )
   }
