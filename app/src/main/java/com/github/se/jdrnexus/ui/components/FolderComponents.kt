@@ -214,9 +214,10 @@ fun workspaceItemTypeLabel(type: DocumentType): Int =
  * description, the allowed actions ([ItemActions]) and, for a folder, the open arrow. An action is
  * shown only when its callback is not null.
  *
- * [removeDescription] is the accessibility label of the remove action, taking the item's name. It
- * has no default, so a caller cannot forget it and say "Remove" where it means "Delete". [modifier]
- * comes before the card's own test tag, so a tag it holds replaces that one.
+ * [removeDescription] is the accessibility label of the remove action, taking the item's name.
+ * [FolderCard] and [FileCard] default it to the Group Workspace's "Remove": a screen whose remove
+ * action deletes (the Personal Space) must pass its "Delete". [modifier] comes before the card's
+ * own test tag, so a tag it holds replaces that one.
  */
 @Composable
 private fun WorkspaceItemCard(
