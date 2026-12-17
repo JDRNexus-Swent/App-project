@@ -584,6 +584,9 @@ private fun SuccessBanner(
         message,
         color = colors.text,
         fontSize = 12.sp,
+        // A group named before names had a limit can be very long: two lines are enough here.
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f).padding(start = 8.dp),
     )
     TextButton(onClick = onDismiss, contentPadding = PaddingValues(horizontal = 6.dp)) {
@@ -1266,8 +1269,26 @@ private fun CreateGroupDialog(
           keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
           isError = showRequiredError || isFailure,
           supportingText = {
-            if (!showRequiredError) {
-              Text(stringResource(R.string.groups_dialog_name_hint), color = colors.secondaryText)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              // The hint gives way to the error, but the counter stays on the right.
+              if (showRequiredError) {
+                Spacer(modifier = Modifier.weight(1f))
+              } else {
+                Text(
+                    stringResource(R.string.groups_dialog_name_hint),
+                    color = colors.secondaryText,
+                    modifier = Modifier.weight(1f),
+                )
+              }
+              Text(
+                  stringResource(
+                      R.string.character_counter,
+                      uiState.groupName.length,
+                      CampaignGroup.MAX_NAME_LENGTH,
+                  ),
+                  color = colors.secondaryText,
+                  modifier = Modifier.testTag(C.Tag.create_group_name_counter),
+              )
             }
           },
           colors = fieldColors,
@@ -1290,7 +1311,7 @@ private fun CreateGroupDialog(
           supportingText = {
             Text(
                 stringResource(
-                    R.string.group_description_counter,
+                    R.string.character_counter,
                     uiState.groupDescription.length,
                     CampaignGroup.MAX_DESCRIPTION_LENGTH,
                 ),
