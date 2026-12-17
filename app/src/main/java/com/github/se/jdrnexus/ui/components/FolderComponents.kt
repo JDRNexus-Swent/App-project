@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.sheet.characterSheetSummary
+import com.github.se.jdrnexus.model.text.cutToLength
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
@@ -403,7 +404,7 @@ fun EditItemDialog(
               modifier = Modifier.testTag(C.Tag.workspace_edit_item_name_input),
               value = name,
               // Both workspaces rename through this dialog, so the length limit lives here.
-              onValueChange = { onNameChange(it.take(JDRFile.MAX_NAME_LENGTH)) },
+              onValueChange = { onNameChange(it.cutToLength(JDRFile.MAX_NAME_LENGTH)) },
               label = { Text(stringResource(R.string.workspace_name), color = color().primary) },
               keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
               singleLine = true,

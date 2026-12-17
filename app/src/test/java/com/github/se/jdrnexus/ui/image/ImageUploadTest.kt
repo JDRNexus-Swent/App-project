@@ -187,6 +187,33 @@ class ImageUploadTest {
   }
 
   @Test
+  fun anEmojiAtTheLimitIsNotSplitInATypedName() {
+    val picked = showFilePicker()
+    val start = "a".repeat(JDRFile.MAX_NAME_LENGTH - 1)
+
+    pickPicture()
+    composeTestRule.onNodeWithTag(C.Tag.image_name_input).performTextInput(start + "😀")
+    composeTestRule.onNodeWithTag(C.Tag.image_name_upload).performClick()
+
+    assertEquals(listOf(PICTURE to start), picked)
+  }
+
+  @Test
+  fun anEmojiAtTheLimitIsNotSplitInAPictureName() {
+    val provider = Robolectric.setupContentProvider(FakeAudioProvider::class.java, NAMED_AUTHORITY)
+    val start = "b".repeat(JDRFile.MAX_NAME_LENGTH - 1)
+    provider.files["9"] = FakeAudioProvider.Served("$start😀.png", "image/png", ByteArray(1))
+    val named = Uri.parse("content://$NAMED_AUTHORITY/9")
+    val picked = showFilePicker()
+
+    composeTestRule.onNodeWithTag(PICK).performClick()
+    composeTestRule.runOnIdle { filePicker.answerLastPick(named) }
+    composeTestRule.onNodeWithTag(C.Tag.image_name_upload).performClick()
+
+    assertEquals(listOf(named to start), picked)
+  }
+
+  @Test
   fun anEmptyNameUploadsThePictureAsImage() {
     val picked = showFilePicker()
 

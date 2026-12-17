@@ -17,6 +17,7 @@ import com.github.se.jdrnexus.model.image.toImageError
 import com.github.se.jdrnexus.model.sheet.DEFAULT_CHARACTER_NAME
 import com.github.se.jdrnexus.model.sheet.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.text.cutToLength
 import com.github.se.jdrnexus.model.workspace.DEFAULT_FILE_SORT_ORDER
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileSortOrder
@@ -308,7 +309,7 @@ class PersonalSpaceViewModel(
    */
   fun onNewFolderNameChanged(name: String) {
     _uiState.update {
-      it.copy(newFolderName = name.take(JDRFile.MAX_NAME_LENGTH), newFolderError = null)
+      it.copy(newFolderName = name.cutToLength(JDRFile.MAX_NAME_LENGTH), newFolderError = null)
     }
   }
 

@@ -178,6 +178,23 @@ class EditFileViewModelTest {
   }
 
   @Test
+  fun anEmojiAtTheLimitIsNotSplitInACharacterName() = runTest {
+    val file =
+        JDRFile(
+            id = "own",
+            ownerId = "owner",
+            type = DocumentType.CHARACTER,
+            content = characterJson,
+        )
+    val viewModel = loadedViewModel(file, authRepository = FakeAuthRepository("owner"))
+    val start = "a".repeat(JDRFile.MAX_NAME_LENGTH - 1)
+
+    viewModel.updateCharacterName(start + "😀")
+
+    assertEquals(start, viewModel.uiState.value.character?.name)
+  }
+
+  @Test
   fun groupGameMasterCannotEditAnotherMembersFile() = runTest {
     val file =
         JDRFile(
@@ -937,6 +954,16 @@ class EditFileViewModelTest {
     viewModel.updateLoreTitle("a".repeat(JDRFile.MAX_NAME_LENGTH + 10))
 
     assertEquals("a".repeat(JDRFile.MAX_NAME_LENGTH), viewModel.uiState.value.lore?.title)
+  }
+
+  @Test
+  fun anEmojiAtTheLimitIsNotSplitInALoreTitle() = runTest {
+    val viewModel = loadedViewModel(loreFile)
+    val start = "a".repeat(JDRFile.MAX_NAME_LENGTH - 1)
+
+    viewModel.updateLoreTitle(start + "😀")
+
+    assertEquals(start, viewModel.uiState.value.lore?.title)
   }
 
   @Test

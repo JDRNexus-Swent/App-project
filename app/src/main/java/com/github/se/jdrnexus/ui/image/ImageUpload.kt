@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.image.ImageError
+import com.github.se.jdrnexus.model.text.cutToLength
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DialogFrame
@@ -79,13 +80,14 @@ fun rememberImageFilePicker(
   var picture by rememberSaveable { mutableStateOf<Uri?>(null) }
   var name by rememberSaveable { mutableStateOf("") }
   val pick = rememberImagePicker { image ->
-    name = pickedImageName(contentResolver, image, fallback = "").take(JDRFile.MAX_NAME_LENGTH)
+    name =
+        pickedImageName(contentResolver, image, fallback = "").cutToLength(JDRFile.MAX_NAME_LENGTH)
     picture = image
   }
   picture?.let { image ->
     ImageNameDialog(
         name = name,
-        onNameChange = { name = it.take(JDRFile.MAX_NAME_LENGTH) },
+        onNameChange = { name = it.cutToLength(JDRFile.MAX_NAME_LENGTH) },
         renderAsWindow = renderDialogsAsWindow,
         isOnline = isOnline,
         onUpload = {
