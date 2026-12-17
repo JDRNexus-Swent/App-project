@@ -3,6 +3,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.editor
 
+import androidx.compose.runtime.Stable
 import com.github.se.jdrnexus.model.sheet.CharacterFile
 import com.github.se.jdrnexus.model.sheet.LoreFile
 import com.github.se.jdrnexus.model.workspace.JDRFile
@@ -78,7 +79,14 @@ data class EditFileUiState(
                 .any { it.isNotBlank() }
 }
 
-/** UI-facing contract for editing and saving a character or lore file. */
+/**
+ * UI-facing contract for editing and saving a character or lore file.
+ *
+ * [Stable]: an implementation shows its changes only through [uiState], and two view models are
+ * equal only when they are the same instance. Compose can then compare the editors' view model
+ * argument directly, instead of also generating a check for an argument it cannot compare.
+ */
+@Stable
 interface EditFileInterfaceVM {
   /** StateFlow containing the selected file, parsed editor model, and operation status. */
   val uiState: StateFlow<EditFileUiState>
