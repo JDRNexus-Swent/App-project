@@ -6,7 +6,6 @@ package com.github.se.jdrnexus.ui.home
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -42,9 +41,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.PictureWithCover
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementColors
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.RoleBadge
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.formatSessionStart
@@ -136,25 +135,23 @@ private fun SessionCard(
     modifier: Modifier = Modifier,
 ) {
   val picture: @Composable (Modifier) -> Unit = { imageModifier ->
-    Box(modifier = imageModifier) {
+    PictureWithCover(
+        coverUrl = session.coverUrl,
+        coverTag = C.Tag.home_upcoming_cover,
+        modifier = imageModifier,
+        overlay = {
+          RoleBadge(
+              isGameMaster = session.isGameMaster,
+              colors = colors,
+              modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+          )
+        },
+    ) {
       Image(
           painter = painterResource(session.imageRes),
           contentDescription = null,
           contentScale = ContentScale.Crop,
           modifier = Modifier.matchParentSize().testTag(C.Tag.home_upcoming_image),
-      )
-      session.coverUrl?.let { url ->
-        AsyncImage(
-            model = url,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.matchParentSize().testTag(C.Tag.home_upcoming_cover),
-        )
-      }
-      RoleBadge(
-          isGameMaster = session.isGameMaster,
-          colors = colors,
-          modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
       )
     }
   }
