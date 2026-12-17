@@ -98,6 +98,7 @@ import com.github.se.jdrnexus.ui.search.DocumentSearchStatus
 import com.github.se.jdrnexus.ui.search.DocumentSearchUiState
 import com.github.se.jdrnexus.ui.search.DocumentSearchViewModel
 import com.github.se.jdrnexus.ui.soundboard.SoundboardEditViewModel
+import com.github.se.jdrnexus.ui.soundboard.SoundboardListViewModel
 import com.github.se.jdrnexus.ui.soundboard.SoundboardUiState
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModel
 import com.github.se.jdrnexus.ui.soundboard.SoundboardViewModelInterface
@@ -155,6 +156,11 @@ class MainActivityNavigationTest {
   private val soundboardFactory = viewModelFactory {
     initializer<ViewModel> { LifetimeSoundboardViewModel().also { soundboardViewModels += it } }
   }
+
+  /** Saved boards of the soundboard tests: the first id needs encoding in a route. */
+  private val tavern =
+      Soundboard("board/first?slot=1#track%2F", "Tavern", effects = listOf(effect("bell")))
+  private val dungeon = Soundboard("board-second", "Dungeon", effects = listOf(effect("door")))
 
   @Test
   fun startsAtSignInAndReturnsFromSignUp() {
@@ -1912,28 +1918,27 @@ class MainActivityNavigationTest {
   }
 
   @Test
-  fun homeMicOpensTheSoundboardAndBackReturnsHome() {
+  fun homeMicOpensTheSoundboardListAndBackReturnsHome() {
     showApp()
     signIn()
 
     composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
-    waitForTag(C.Tag.soundboard_loading)
+    waitForTag(C.Tag.soundboard_list_empty)
     Espresso.pressBack()
 
     waitForTag(C.Tag.home_title)
-    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_loading).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_list_empty).assertCountEquals(0)
   }
 
   @Test
-  fun soundboardOpenedFromHomeLivesOnHome() {
-    showApp()
-    signIn()
+  fun soundboardPlaybackOpenedFromTheListLivesOnHome() {
+    openSoundboardList(tavern, playbackFactory = soundboardFactory)
 
     repeat(2) {
-      composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
+      openBoardFromList(tavern.id)
       waitForTag(C.Tag.soundboard_loading)
-      Espresso.pressBack()
-      waitForTag(C.Tag.home_title)
+      backFromPlaybackToHome()
+      composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
     }
 
     composeTestRule.runOnIdle {
@@ -1944,11 +1949,10 @@ class MainActivityNavigationTest {
 
   @Test
   fun soundboardStopsAtLogout() {
-    showApp()
-    signIn()
-    composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
+    openSoundboardList(tavern, playbackFactory = soundboardFactory)
+    openBoardFromList(tavern.id)
     waitForTag(C.Tag.soundboard_loading)
-    Espresso.pressBack()
+    backFromPlaybackToHome()
     waitForTag(C.Tag.home_logout)
 
     composeTestRule.onNodeWithTag(C.Tag.home_logout).performClick()
@@ -1958,31 +1962,31 @@ class MainActivityNavigationTest {
   }
 
   @Test
-  fun editingEmptyPlaybackOpensANewDraftAndBackReturnsToPlayback() {
-    // Exercise both default ViewModel factories against the empty local database.
-    showApp(soundboardViewModelFactory = null)
+  fun emptySoundboardListNewOpensANewDraftAndBackReturnsToTheList() {
+    // Exercise the default list and editor ViewModel factories against the empty local database.
+    showApp(soundboardListViewModelFactory = null)
     signIn()
     composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
-    waitForTag(C.Tag.soundboard_empty)
+    waitForTag(C.Tag.soundboard_list_empty)
 
-    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).assertIsDisplayed().performClick()
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_list_new).assertIsDisplayed().performClick()
     waitForTag(C.Tag.soundboard_edit_name)
 
     assertSoundboardDraftName("")
     composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
-    waitForTag(C.Tag.soundboard_empty)
+    waitForTag(C.Tag.soundboard_list_empty)
     composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertDoesNotExist()
   }
 
   @Test
-  fun systemBackWhileEditorIsOpeningReturnsToPlayback() {
-    openPlaybackWithSoundboards()
-    waitForTag(C.Tag.soundboard_empty)
+  fun systemBackWhileEditorIsOpeningReturnsToTheList() {
+    openSoundboardList()
+    waitForTag(C.Tag.soundboard_list_empty)
 
     with(composeTestRule.mainClock) {
       autoAdvance = false
       try {
-        composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).performClick()
+        composeTestRule.onNodeWithTag(C.Tag.soundboard_list_new).performClick()
         advanceTimeBy(64)
         composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertExists()
         Espresso.pressBack()
@@ -1991,17 +1995,56 @@ class MainActivityNavigationTest {
       }
     }
 
-    waitForTag(C.Tag.soundboard_empty)
+    waitForTag(C.Tag.soundboard_list_empty)
     composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_loading).assertDoesNotExist()
   }
 
   @Test
+  fun openingABoardFromTheListShowsItsPlaybackAndBackReturnsToTheList() {
+    openSoundboardList(tavern, dungeon)
+
+    openBoardFromList(dungeon.id)
+
+    waitForTag(C.Tag.soundboard_content)
+    scrollToTag(C.Tag.soundboard_content, C.Tag.soundboardEffect("door"))
+    composeTestRule.onNodeWithTag(C.Tag.soundboardEffect("door")).assertIsDisplayed()
+    composeTestRule.onAllNodesWithTag(C.Tag.soundboardEffect("bell")).assertCountEquals(0)
+    Espresso.pressBack()
+    waitForTag(C.Tag.soundboardListItem(dungeon.id))
+    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_content).assertCountEquals(0)
+  }
+
+  @Test
+  fun listEditOpensThatBoardsExactDraft() {
+    openSoundboardList(tavern, dungeon)
+    waitForTag(C.Tag.soundboardListEdit(tavern.id))
+
+    composeTestRule.onNodeWithTag(C.Tag.soundboardListEdit(tavern.id)).performClick()
+    waitForTag(C.Tag.soundboard_edit_name)
+
+    assertSoundboardDraftName("Tavern")
+  }
+
+  @Test
+  fun confirmingADeletionFromTheListRemovesItsCard() {
+    val repository = openSoundboardList(tavern, dungeon)
+    waitForTag(C.Tag.soundboardListDelete(dungeon.id))
+    scrollToTag(C.Tag.soundboard_list_content, C.Tag.soundboardListDelete(dungeon.id))
+    composeTestRule.onNodeWithTag(C.Tag.soundboardListDelete(dungeon.id)).performClick()
+    waitForTag(C.Tag.soundboard_list_delete_confirm)
+
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_list_delete_confirm).performClick()
+
+    waitForTagToDisappear(C.Tag.soundboardListItem(dungeon.id))
+    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_list_delete_dialog).assertCountEquals(0)
+    composeTestRule.onNodeWithTag(C.Tag.soundboardListItem(tavern.id)).assertIsDisplayed()
+    assertEquals(listOf(tavern), repository.boards.value)
+  }
+
+  @Test
   fun editingFirstSavedSoundboardOpensItsExactDraft() {
-    val first =
-        Soundboard("board/first?slot=1#track%2F", "Tavern", effects = listOf(effect("bell")))
-    val second = Soundboard("board-second", "Dungeon", effects = listOf(effect("door")))
-    openPlaybackWithSoundboards(first, second)
+    openPlaybackWithSoundboards(tavern, dungeon)
     waitForTag(C.Tag.soundboard_content)
 
     scrollToTag(C.Tag.soundboard_content, C.Tag.soundboard_edit)
@@ -2023,15 +2066,20 @@ class MainActivityNavigationTest {
   }
 
   @Test
-  fun savingNewSoundboardReturnsToPlayback() {
-    val repository = openNewSoundboardDraft("Campfire")
+  fun listAddOpensANewDraftAndSavingReturnsToTheListWithItsCard() {
+    val repository = openSoundboardList(dungeon)
+    waitForTag(C.Tag.soundboard_list_add)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_list_add).performClick()
+    waitForTag(C.Tag.soundboard_edit_name)
+    assertSoundboardDraftName("")
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).performTextReplacement("Campfire")
     scrollToTag(C.Tag.soundboard_edit_content, C.Tag.soundboard_edit_save)
 
     composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_save).assertIsEnabled().performClick()
 
-    waitForTag(C.Tag.soundboard_empty)
+    waitForTag(C.Tag.soundboardListItem("new-board"))
     composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).assertDoesNotExist()
-    assertEquals(listOf(Soundboard("new-board", "Campfire")), repository.boards.value)
+    assertEquals(listOf(dungeon, Soundboard("new-board", "Campfire")), repository.boards.value)
   }
 
   @Test
@@ -2055,9 +2103,9 @@ class MainActivityNavigationTest {
 
   @Test
   fun editorFilesTabClosesTheCleanEditorAndBackReturnsHome() {
-    openPlaybackWithSoundboards()
-    waitForTag(C.Tag.soundboard_empty)
-    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).performClick()
+    openSoundboardList()
+    waitForTag(C.Tag.soundboard_list_empty)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_list_new).performClick()
     waitForTag(C.Tag.soundboard_edit_name)
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
@@ -2069,17 +2117,17 @@ class MainActivityNavigationTest {
   }
 
   @Test
-  fun homeTabFromSoundboardReturnsHome() {
+  fun homeTabFromSoundboardListReturnsHome() {
     openSoundboardFromHome()
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("home")).performClick()
 
     waitForTag(C.Tag.home_title)
-    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_loading).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_list_empty).assertCountEquals(0)
   }
 
   @Test
-  fun filesTabFromSoundboardOpensFiles() {
+  fun filesTabFromSoundboardListOpensFiles() {
     openSoundboardFromHome()
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("files")).performClick()
@@ -2088,16 +2136,16 @@ class MainActivityNavigationTest {
   }
 
   @Test
-  fun campaignsTabFromHomeSoundboardOpensCampaigns() {
+  fun campaignsTabFromSoundboardListOpensCampaigns() {
     showApp(groupRepository = groupRepository())
     signIn()
 
     composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
-    waitForTag(C.Tag.soundboard_loading)
+    waitForTag(C.Tag.soundboard_list_empty)
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()
 
     waitForTag(C.Tag.play_button)
-    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_loading).assertCountEquals(0)
+    composeTestRule.onAllNodesWithTag(C.Tag.soundboard_list_empty).assertCountEquals(0)
   }
 
   @Test
@@ -2572,6 +2620,9 @@ class MainActivityNavigationTest {
       profileViewModel: RecordingProfileViewModel? = RecordingProfileViewModel(),
       authViewModel: AuthViewModel? = AuthViewModel(repository, PendingWritesWorkspaceRepository()),
       soundboardViewModelFactory: ViewModelProvider.Factory? = soundboardFactory,
+      // An empty list by default, so the tests never reach the local database unless they ask.
+      soundboardListViewModelFactory: ViewModelProvider.Factory? =
+          soundboardListFactory(NavigationSoundboardRepository(emptyList()), repository),
       personalSpaceViewModel: PersonalSpaceViewModel? = null,
       personalSearchViewModel: DocumentSearchInterfaceVM? = null,
       profileRepository: FakeProfileRepository = FakeProfileRepository(),
@@ -2615,6 +2666,7 @@ class MainActivityNavigationTest {
             connectivityRepository = connectivityRepository,
             profileViewModel = profileViewModel,
             soundboardViewModelFactory = soundboardViewModelFactory,
+            soundboardListViewModelFactory = soundboardListViewModelFactory,
             personalSpaceViewModel = personalSpaceViewModel,
             personalSearchViewModel = personalSearchViewModel,
             profileRepository = profileRepository,
@@ -2641,17 +2693,26 @@ class MainActivityNavigationTest {
     waitForTag(C.Tag.home_title)
   }
 
-  /** Shows the app, signs in and opens the soundboard with Home's mic button. */
+  /** Shows the app, signs in and opens the empty soundboard list with Home's mic button. */
   private fun openSoundboardFromHome() {
     showApp()
     signIn()
     composeTestRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
-    waitForTag(C.Tag.soundboard_loading)
+    waitForTag(C.Tag.soundboard_list_empty)
   }
 
-  /** Opens the playback screen over a test-owned copy of the account's saved boards. */
-  private fun openPlaybackWithSoundboards(
-      vararg boards: Soundboard
+  private fun soundboardListFactory(repository: SoundboardRepository, auth: AuthRepository) =
+      viewModelFactory {
+        initializer<ViewModel> { SoundboardListViewModel(repository, auth) }
+      }
+
+  /**
+   * Opens the soundboard list over a test-owned copy of the account's saved boards. The playback
+   * screen uses [playbackFactory], or a real ViewModel over the same boards when it is null.
+   */
+  private fun openSoundboardList(
+      vararg boards: Soundboard,
+      playbackFactory: ViewModelProvider.Factory? = null,
   ): NavigationSoundboardRepository {
     val auth = FakeAuthRepository()
     val repository = NavigationSoundboardRepository(boards.toList())
@@ -2665,9 +2726,11 @@ class MainActivityNavigationTest {
     showApp(
         repository = auth,
         soundboardViewModelFactory =
-            viewModelFactory {
-              initializer<ViewModel> { SoundboardViewModel(repository, player, auth) }
-            },
+            playbackFactory
+                ?: viewModelFactory {
+                  initializer<ViewModel> { SoundboardViewModel(repository, player, auth) }
+                },
+        soundboardListViewModelFactory = soundboardListFactory(repository, auth),
         soundboardEditViewModelFactory =
             viewModelFactory {
               initializer<ViewModel> { SoundboardEditViewModel(repository, auth) }
@@ -2678,10 +2741,31 @@ class MainActivityNavigationTest {
     return repository
   }
 
+  /** Taps the open arrow of the listed board with [soundboardId]. */
+  private fun openBoardFromList(soundboardId: String) {
+    waitForTag(C.Tag.soundboardListOpen(soundboardId))
+    scrollToTag(C.Tag.soundboard_list_content, C.Tag.soundboardListOpen(soundboardId))
+    composeTestRule.onNodeWithTag(C.Tag.soundboardListOpen(soundboardId)).performClick()
+  }
+
+  /** Leaves the playback screen for the list, then the list for Home, with system back. */
+  private fun backFromPlaybackToHome() {
+    Espresso.pressBack()
+    waitForTag(C.Tag.soundboard_list_content)
+    Espresso.pressBack()
+    waitForTag(C.Tag.home_title)
+  }
+
+  /** Opens the playback screen of the first of [boards] from the soundboard list. */
+  private fun openPlaybackWithSoundboards(vararg boards: Soundboard) {
+    openSoundboardList(*boards)
+    openBoardFromList(boards.first().id)
+  }
+
   private fun openNewSoundboardDraft(name: String): NavigationSoundboardRepository {
-    val repository = openPlaybackWithSoundboards()
-    waitForTag(C.Tag.soundboard_empty)
-    composeTestRule.onNodeWithTag(C.Tag.soundboard_edit).performClick()
+    val repository = openSoundboardList()
+    waitForTag(C.Tag.soundboard_list_empty)
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_list_new).performClick()
     waitForTag(C.Tag.soundboard_edit_name)
     composeTestRule.onNodeWithTag(C.Tag.soundboard_edit_name).performTextReplacement(name)
     return repository
@@ -2726,8 +2810,10 @@ class MainActivityNavigationTest {
     override suspend fun importAudio(userId: String, source: Uri): Result<ImportedAudio> =
         error("Navigation tests do not import audio")
 
-    override suspend fun deleteSoundboard(userId: String, soundboardId: String): Result<Unit> =
-        error("Navigation tests do not delete soundboards")
+    override suspend fun deleteSoundboard(userId: String, soundboardId: String): Result<Unit> {
+      boards.value = boards.value.filterNot { it.id == soundboardId }
+      return Result.success(Unit)
+    }
 
     override suspend fun discardUnsavedImports(userId: String): Result<Unit> = Result.success(Unit)
   }
