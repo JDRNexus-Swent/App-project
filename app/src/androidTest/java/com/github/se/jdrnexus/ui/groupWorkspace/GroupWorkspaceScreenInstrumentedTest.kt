@@ -364,6 +364,35 @@ class GroupWorkspaceScreenInstrumentedTest {
     composeTestRule.onNodeWithTag(C.Tag.workspaceItem("created-1"), true).assertIsDisplayed()
   }
 
+  // The new folder dialog cuts a typed name to the file name limit.
+  @Test
+  fun newFolderNameIsCutToTheMaximumLength() {
+    val repository = WorkspaceFakeRepository()
+    showScreen(repository, Role.PLAYER)
+    openNewFolderDialog()
+    typeFolderName("a".repeat(JDRFile.MAX_NAME_LENGTH + 10))
+    composeTestRule.onNodeWithTag(C.Tag.file_name_counter, true).assertTextEquals("50/50")
+    composeTestRule.onNodeWithTag(C.Tag.workspace_create_folder_confirm, true).performClick()
+
+    composeTestRule.waitUntil(5_000) { "created-1" in repository.files }
+    assertEquals("a".repeat(JDRFile.MAX_NAME_LENGTH), repository.files.getValue("created-1").name)
+  }
+
+  // An emoji across the limit of a new folder's name is dropped whole, not split in two.
+  @Test
+  fun newFolderNameDropsAnEmojiAcrossTheLimitWhole() {
+    val repository = WorkspaceFakeRepository()
+    val start = "a".repeat(JDRFile.MAX_NAME_LENGTH - 1)
+    showScreen(repository, Role.PLAYER)
+    openNewFolderDialog()
+    typeFolderName(start + "😀")
+    composeTestRule.onNodeWithTag(C.Tag.file_name_counter, true).assertTextEquals("49/50")
+    composeTestRule.onNodeWithTag(C.Tag.workspace_create_folder_confirm, true).performClick()
+
+    composeTestRule.waitUntil(5_000) { "created-1" in repository.files }
+    assertEquals(start, repository.files.getValue("created-1").name)
+  }
+
   // Verifies a failed folder creation keeps the dialog open and shows the error.
   @Test
   fun failedFolderCreationKeepsDialogOpenWithError() {
@@ -777,6 +806,46 @@ class GroupWorkspaceScreenInstrumentedTest {
         .assertTextEquals("World maps")
     assertEquals(folder.copy(name = "World maps"), repository.files.getValue(folder.id))
     assertEquals(child, repository.files.getValue(child.id))
+  }
+
+  // The edit dialog cuts a typed name to the file name limit and counts its characters.
+  @Test
+  fun editDialogCutsALongNameToTheMaximumLength() {
+    val folder = file("maps", "Maps", DocumentType.FOLDER, ownerId = USER)
+    val repository = WorkspaceFakeRepository(listOf(folder))
+    showScreen(repository, Role.PLAYER)
+
+    composeTestRule.onNodeWithTag(C.Tag.workspaceEdit("maps"), true).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.file_name_counter, true).assertTextEquals("4/50")
+    composeTestRule.onNodeWithTag(C.Tag.workspace_edit_item_name_input, true).performTextClearance()
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspace_edit_item_name_input, true)
+        .performTextInput("a".repeat(JDRFile.MAX_NAME_LENGTH + 10))
+    composeTestRule.onNodeWithTag(C.Tag.file_name_counter, true).assertTextEquals("50/50")
+    composeTestRule.onNodeWithTag(C.Tag.workspace_edit_item_save, true).performClick()
+
+    composeTestRule.waitUntil(5_000) {
+      repository.files.getValue(folder.id).name == "a".repeat(JDRFile.MAX_NAME_LENGTH)
+    }
+  }
+
+  // An emoji across the limit of a renamed item is dropped whole, not split in two.
+  @Test
+  fun editDialogDropsAnEmojiAcrossTheLimitWhole() {
+    val folder = file("maps", "Maps", DocumentType.FOLDER, ownerId = USER)
+    val repository = WorkspaceFakeRepository(listOf(folder))
+    val start = "a".repeat(JDRFile.MAX_NAME_LENGTH - 1)
+    showScreen(repository, Role.PLAYER)
+
+    composeTestRule.onNodeWithTag(C.Tag.workspaceEdit("maps"), true).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.workspace_edit_item_name_input, true).performTextClearance()
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspace_edit_item_name_input, true)
+        .performTextInput(start + "😀")
+    composeTestRule.onNodeWithTag(C.Tag.file_name_counter, true).assertTextEquals("49/50")
+    composeTestRule.onNodeWithTag(C.Tag.workspace_edit_item_save, true).performClick()
+
+    composeTestRule.waitUntil(5_000) { repository.files.getValue(folder.id).name == start }
   }
 
   // Cancelling the edit dialog leaves the folder's name as it was.

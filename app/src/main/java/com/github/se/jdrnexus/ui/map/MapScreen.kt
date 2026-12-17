@@ -348,7 +348,13 @@ private fun MapLayer(
     }
     uiState.userLocation?.let { location ->
       // Anchored on the dot rather than on the "You" label below it.
-      MarkerComposable(state = rememberMarkerStateAt(location), anchor = Offset(0.5f, 0.3f)) {
+      MarkerComposable(
+          state = rememberMarkerStateAt(location),
+          anchor = Offset(0.5f, 0.3f),
+          // Handled: tapping yourself does nothing, so the SDK's camera move and its "Open in
+          // Google Maps" toolbar are skipped.
+          onClick = { true },
+      ) {
         UserLocationPin()
       }
     }

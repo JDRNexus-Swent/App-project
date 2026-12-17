@@ -81,7 +81,7 @@ import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.GameDetailsDialog
-import com.github.se.jdrnexus.ui.components.JdrNexusLogo
+import com.github.se.jdrnexus.ui.components.NameSupportingText
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.PictureWithCover
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
@@ -472,10 +472,10 @@ internal fun GameManagementScreenContent(
 }
 
 /**
- * Shows the profile, app identity, help button and notification bell at the top of the screen. The
- * help button calls [onHelpClick] and the profile button, shown when [onProfileClick] is not null,
- * calls it and shows [profilePictureUrl]. The bell, shown when [onNotificationsClick] is not null,
- * calls it and shows [unreadNotificationCount] on its badge.
+ * Shows the profile, app name, help button and notification bell at the top of the screen. The help
+ * button calls [onHelpClick] and the profile button, shown when [onProfileClick] is not null, calls
+ * it and shows [profilePictureUrl]. The bell, shown when [onNotificationsClick] is not null, calls
+ * it and shows [unreadNotificationCount] on its badge.
  */
 @Composable
 private fun GameManagementHeader(
@@ -487,19 +487,7 @@ private fun GameManagementHeader(
     onNotificationsClick: (() -> Unit)?,
 ) {
   AppTopBar(
-      title = "JDRNexus",
-      titleContent = {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          JdrNexusLogo(Modifier.size(28.dp))
-          Text(
-              text = "JDRNexus",
-              color = colors.text,
-              fontFamily = FontFamily.Serif,
-              fontSize = 17.sp,
-              lineHeight = 18.sp,
-          )
-        }
-      },
+      title = stringResource(R.string.app_name),
       leadingContent = {
         if (onProfileClick != null) {
           ProfileButton(
@@ -1269,26 +1257,16 @@ private fun CreateGroupDialog(
           keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
           isError = showRequiredError || isFailure,
           supportingText = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NameSupportingText(
+                name = uiState.groupName,
+                maxLength = CampaignGroup.MAX_NAME_LENGTH,
+                counterTag = C.Tag.create_group_name_counter,
+                counterColor = colors.secondaryText,
+            ) {
               // The hint gives way to the error, but the counter stays on the right.
-              if (showRequiredError) {
-                Spacer(modifier = Modifier.weight(1f))
-              } else {
-                Text(
-                    stringResource(R.string.groups_dialog_name_hint),
-                    color = colors.secondaryText,
-                    modifier = Modifier.weight(1f),
-                )
+              if (!showRequiredError) {
+                Text(stringResource(R.string.groups_dialog_name_hint), color = colors.secondaryText)
               }
-              Text(
-                  stringResource(
-                      R.string.character_counter,
-                      uiState.groupName.length,
-                      CampaignGroup.MAX_NAME_LENGTH,
-                  ),
-                  color = colors.secondaryText,
-                  modifier = Modifier.testTag(C.Tag.create_group_name_counter),
-              )
             }
           },
           colors = fieldColors,

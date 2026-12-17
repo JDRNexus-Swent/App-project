@@ -177,9 +177,9 @@ fun SoundboardScreen(
 
 // ============ Loading, empty and failed states ============
 
-/** Spinner shown while the soundboard loads. */
+/** Spinner shown while the soundboard, or the list of soundboards, loads. */
 @Composable
-private fun SoundboardLoading(modifier: Modifier) {
+internal fun SoundboardLoading(modifier: Modifier) {
   Box(modifier, contentAlignment = Alignment.Center) {
     CircularProgressIndicator(Modifier.testTag(C.Tag.soundboard_loading))
   }
@@ -187,10 +187,10 @@ private fun SoundboardLoading(modifier: Modifier) {
 
 /**
  * A centred [message] with one button under it: Retry after a failed load, or Edit soundboard when
- * the soundboard has nothing to play.
+ * the soundboard has nothing to play. The soundboard list shows it too.
  */
 @Composable
-private fun SoundboardMessage(
+internal fun SoundboardMessage(
     message: String,
     messageTag: String,
     buttonText: String,
