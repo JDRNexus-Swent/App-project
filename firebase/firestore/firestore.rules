@@ -19,6 +19,8 @@ rules_version = '2';
 //                              the one seat a user joining from the map takes.
 //   profiles/{userId}          { username, bio, pictureUrl }: the profile a user shows. Only its
 //                              owner writes it; the users who share a group with them may read it.
+//   notifications/{id}         one notification for the user in its userId, who alone reads,
+//                              marks and deletes it. A join stores names; other types store text.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -603,27 +605,47 @@ service cloud.firestore {
 
     // ------------------------------------------------------------------ notifications
 
+    // A join (PLAYER_JOINED) stores the group's and the player's names, and the reader's screen
+    // writes the sentence. A player without a name is stored as ''.
+    function validJoinNames(n) {
+      return n.keys().hasAll(['groupId', 'groupName', 'playerName'])
+        && !n.keys().hasAny(['title', 'message'])
+        && n.groupId is string
+        && n.groupName is string && n.groupName.size() > 0 && n.groupName.size() <= 100
+        && n.playerName is string && n.playerName.size() <= 100;
+    }
+
+    // Every other type stores its title and message (joins were stored this way too, before).
+    function validStoredText(n) {
+      return n.keys().hasAll(['title', 'message'])
+        && !n.keys().hasAny(['groupName', 'playerName'])
+        && n.title is string && n.title.size() > 0
+        && n.message is string && n.message.size() > 0;
+    }
+
     match /notifications/{notificationId} {
       allow read: if signedIn() && resource.data.userId == uid();
 
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(
-             ['userId', 'senderId', 'type', 'title', 'message', 'groupId', 'createdAt', 'isRead'])
+             ['userId', 'senderId', 'type', 'title', 'message', 'groupId', 'groupName',
+              'playerName', 'createdAt', 'isRead'])
         && request.resource.data.keys().hasAll(
-             ['userId', 'senderId', 'type', 'title', 'message', 'createdAt', 'isRead'])
+             ['userId', 'senderId', 'type', 'createdAt', 'isRead'])
         && request.resource.data.userId is string
         && request.resource.data.userId.size() > 0
         && request.resource.data.senderId is string
         && request.resource.data.senderId == uid()
         && request.resource.data.type
-             in ['GROUP_INVITATION', 'MEMBERSHIP_CHANGE', 'CAMPAIGN_UPDATE', 'SESSION_REMINDER']
+             in ['GROUP_INVITATION', 'MEMBERSHIP_CHANGE', 'PLAYER_JOINED', 'CAMPAIGN_UPDATE',
+                 'SESSION_REMINDER']
         // A session reminder is only ever written by the user's own phone, to themselves.
         && (request.resource.data.type != 'SESSION_REMINDER'
             || request.resource.data.userId == uid())
-        && request.resource.data.title is string
-        && request.resource.data.title.size() > 0
-        && request.resource.data.message is string
-        && request.resource.data.message.size() > 0
+        && ((request.resource.data.type == 'PLAYER_JOINED'
+             && validJoinNames(request.resource.data))
+            || (request.resource.data.type != 'PLAYER_JOINED'
+                && validStoredText(request.resource.data)))
         && request.resource.data.createdAt == request.time
         && request.resource.data.isRead is bool
         && (request.resource.data.get('groupId', null) == null

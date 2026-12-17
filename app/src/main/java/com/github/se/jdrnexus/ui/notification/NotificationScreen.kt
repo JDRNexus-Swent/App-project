@@ -169,9 +169,8 @@ fun NotificationScreen(
 
   val actionErrorMessage = stringResource(R.string.notifications_action_error)
 
-  // The ViewModel's error is a raw exception message: show a readable one instead.
-  LaunchedEffect(uiState.actionError) {
-    if (uiState.actionError != null) {
+  LaunchedEffect(uiState.actionFailed) {
+    if (uiState.actionFailed) {
       snackbarHostState.showSnackbar(actionErrorMessage, withDismissAction = true)
       viewModel.clearActionError()
     }
@@ -230,7 +229,7 @@ fun NotificationScreen(
               // The design uses the serif face for this title only, as a friendly accent.
               titleFontFamily = FontFamily.Serif,
           )
-      is NotificationLoadState.Error ->
+      NotificationLoadState.Error ->
           NotificationState(
               title = stringResource(R.string.notifications_load_error),
               body = stringResource(R.string.notifications_load_error_body),
@@ -320,7 +319,7 @@ private fun NotificationRow(
           horizontalArrangement = Arrangement.spacedBy(ROW_HEADER_SPACING),
       ) {
         Text(
-            text = notification.title,
+            text = notification.displayedTitle(),
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = if (unread) FontWeight.Bold else FontWeight.Normal,
@@ -344,7 +343,7 @@ private fun NotificationRow(
         }
       }
       Text(
-          text = notification.message,
+          text = notification.displayedMessage(),
           style = MaterialTheme.typography.bodyMedium,
           color = if (unread) colors.onSurface else colors.onSurfaceVariant,
           maxLines = MESSAGE_MAX_LINES,
@@ -496,9 +495,36 @@ private fun ActionErrorSnackbar(data: SnackbarData) {
 private fun NotificationType.icon(): ImageVector =
     when (this) {
       NotificationType.GROUP_INVITATION -> Icons.Filled.GroupAdd
-      NotificationType.MEMBERSHIP_CHANGE -> Icons.Filled.PersonAdd
+      NotificationType.MEMBERSHIP_CHANGE,
+      NotificationType.PLAYER_JOINED -> Icons.Filled.PersonAdd
       NotificationType.CAMPAIGN_UPDATE -> Icons.AutoMirrored.Filled.MenuBook
       NotificationType.SESSION_REMINDER -> Icons.Filled.Event
+    }
+
+/**
+ * Title of a notification: written here from `strings.xml` for a [NotificationType.PLAYER_JOINED]
+ * notification, which stores no text, and the stored [Notification.title] for any other type.
+ */
+@Composable
+private fun Notification.displayedTitle(): String =
+    if (type == NotificationType.PLAYER_JOINED) {
+      stringResource(R.string.notifications_player_joined_title)
+    } else {
+      title
+    }
+
+/**
+ * Message of a notification: for a [NotificationType.PLAYER_JOINED] notification, a sentence built
+ * from its names, saying "A new player" when [Notification.playerName] is blank; for any other
+ * type, the stored [Notification.message].
+ */
+@Composable
+private fun Notification.displayedMessage(): String =
+    when {
+      type != NotificationType.PLAYER_JOINED -> message
+      playerName.isBlank() ->
+          stringResource(R.string.notifications_unnamed_player_joined, groupName)
+      else -> stringResource(R.string.notifications_player_joined, playerName, groupName)
     }
 
 /**

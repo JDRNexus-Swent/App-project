@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.notification
 
 import androidx.lifecycle.ViewModel
@@ -35,11 +36,10 @@ class NotificationViewModel(
       authRepository.authState
           .map { it?.uid }
           .distinctUntilChanged()
-          .catch { failure ->
+          .catch {
             notificationsJob?.cancel()
             currentUserId = null
-            _uiState.value =
-                NotificationUiState(loadState = NotificationLoadState.Error(message(failure)))
+            _uiState.value = NotificationUiState(loadState = NotificationLoadState.Error)
           }
           .collect { userId ->
             notificationsJob?.cancel()
@@ -65,7 +65,7 @@ class NotificationViewModel(
   }
 
   override fun clearActionError() {
-    _uiState.update { it.copy(actionError = null) }
+    _uiState.update { it.copy(actionFailed = false) }
   }
 
   override fun retry() {
@@ -78,7 +78,7 @@ class NotificationViewModel(
       it.copy(
           notifications = emptyList(),
           loadState = NotificationLoadState.Loading,
-          actionError = null,
+          actionFailed = false,
       )
     }
     notificationsJob = viewModelScope.launch {
@@ -95,30 +95,25 @@ class NotificationViewModel(
         }
       } catch (cancellation: CancellationException) {
         throw cancellation
-      } catch (failure: Exception) {
-        _uiState.update { it.copy(loadState = NotificationLoadState.Error(message(failure))) }
+      } catch (_: Exception) {
+        _uiState.update { it.copy(loadState = NotificationLoadState.Error) }
       }
     }
   }
 
   private fun performAction(action: suspend () -> Result<Unit>) {
     viewModelScope.launch {
-      _uiState.update { it.copy(actionError = null) }
+      _uiState.update { it.copy(actionFailed = false) }
       try {
-        action().onFailure { failure ->
-          _uiState.update { it.copy(actionError = message(failure)) }
-        }
+        action().onFailure { _uiState.update { it.copy(actionFailed = true) } }
       } catch (cancellation: CancellationException) {
         throw cancellation
-      } catch (failure: Exception) {
-        _uiState.update { it.copy(actionError = message(failure)) }
+      } catch (_: Exception) {
+        _uiState.update { it.copy(actionFailed = true) }
       }
     }
   }
 
   private suspend fun requireUserId(): String =
       currentUserId ?: throw IllegalStateException("You must be signed in.")
-
-  private fun message(failure: Throwable): String =
-      failure.message?.takeIf(String::isNotBlank) ?: "Unable to load notifications."
 }
