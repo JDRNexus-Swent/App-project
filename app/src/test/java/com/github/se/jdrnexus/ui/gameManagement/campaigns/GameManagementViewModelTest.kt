@@ -1518,10 +1518,11 @@ class GameManagementViewModelTest {
       notifications: FakeNotificationRepository,
       joinFailure: Throwable? = null,
       profiles: FakeProfileRepository = FakeProfileRepository(savedProfile = NO_PROFILE),
+      group: CampaignGroup = JOINABLE_GROUP,
   ): GameManagementViewModel {
     val repository =
-        InvitationGroupRepository(listOf(JOINABLE_GROUP)).apply {
-          addInvitation(FIRST_CODE, JOINABLE_GROUP.id)
+        InvitationGroupRepository(listOf(group)).apply {
+          addInvitation(FIRST_CODE, group.id)
           this.joinFailure = joinFailure
         }
     val viewModel =
@@ -1624,8 +1625,21 @@ class GameManagementViewModelTest {
     joinAs(PLAYER.copy(username = longName), notifications)
 
     assertEquals(
-        longName.take(Notification.MAX_NAME_LENGTH),
+        "B".repeat(Notification.MAX_NAME_LENGTH),
         notifications.created.single().playerName,
+    )
+  }
+
+  @Test
+  fun joinNotificationCutsALongGroupName() = runTest {
+    val notifications = FakeNotificationRepository()
+    val longGroup = JOINABLE_GROUP.copy(name = "G".repeat(Notification.MAX_NAME_LENGTH + 1))
+
+    joinAs(PLAYER, notifications, group = longGroup)
+
+    assertEquals(
+        "G".repeat(Notification.MAX_NAME_LENGTH),
+        notifications.created.single().groupName,
     )
   }
 
