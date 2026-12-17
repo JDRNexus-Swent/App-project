@@ -323,6 +323,7 @@
         <item quantity="other">%1$d seats open</item>
     </plurals>
     <string name="map_game_master">GM %1$s</string>
+    <string name="map_unnamed_game_master">Game Master</string>
     <string name="map_distance_from_you">%1$.1f km from you</string>
     <string name="map_distance_from_place">%1$.1f km from %2$s</string>
     <string name="map_searched_city">searched city</string>

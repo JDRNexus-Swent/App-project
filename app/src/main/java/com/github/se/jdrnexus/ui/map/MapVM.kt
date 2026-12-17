@@ -18,6 +18,7 @@ data class MapGameUiModel(
     val id: String,
     val coordinates: MapCoordinates,
     val title: String,
+    /** The Game Master's name; blank when they have none, and the Map then shows its own text. */
     val gameMasterName: String,
     val dateTime: LocalDateTime,
     val availableSeats: Int,

@@ -41,6 +41,7 @@ import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.hasLocationPermission
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
+import com.github.se.jdrnexus.ui.map.gameMasterDisplayName
 
 /**
  * Content of Home's Near you section (the layout draws the header): the adventures of [state], or
@@ -175,7 +176,11 @@ private fun AdventureRow(adventure: NearYouAdventure) {
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            text = stringResource(R.string.map_game_master, adventure.gameMasterName),
+            text =
+                stringResource(
+                    R.string.map_game_master,
+                    gameMasterDisplayName(adventure.gameMasterName),
+                ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

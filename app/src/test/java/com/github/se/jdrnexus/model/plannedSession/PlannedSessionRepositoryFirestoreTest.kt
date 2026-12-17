@@ -455,7 +455,7 @@ class PlannedSessionRepositoryFirestoreTest {
   }
 
   @Test
-  fun withoutAnyNameGameMasterIsStored() = runBlocking {
+  fun withoutAnyNameABlankNameIsStoredAndTheMapStillListsTheSession() = runBlocking {
     val nameless =
         repositoryAs(
             GM_ID,
@@ -463,9 +463,27 @@ class PlannedSessionRepositoryFirestoreTest {
             profile = Result.failure(IllegalStateException("offline")),
         )
 
-    nameless.saveNextSession(session)
+    assertEquals(Result.success(Unit), nameless.saveNextSession(session))
 
-    assertEquals("Game Master", storedSession()?.get("gameMasterName"))
+    assertEquals("", storedSession()?.get("gameMasterName"))
+    assertEquals("", storedListing()?.get("gameMasterName"))
+    val map = MapRepositoryFirestore(gm, ZoneOffset.UTC) { NOW }
+    assertEquals(listOf(""), map.loadGamesNear(null).map { it.gameMasterName })
+  }
+
+  @Test
+  fun aSignUpNameOfOnlySpacesIsStoredAsABlankName() = runBlocking {
+    val spaced =
+        repositoryAs(
+            GM_ID,
+            authUser = AuthUser(GM_ID, null, "   "),
+            profile = Result.failure(IllegalStateException("offline")),
+        )
+
+    assertEquals(Result.success(Unit), spaced.saveNextSession(session))
+
+    assertEquals("", storedSession()?.get("gameMasterName"))
+    assertEquals("", storedListing()?.get("gameMasterName"))
   }
 
   @Test

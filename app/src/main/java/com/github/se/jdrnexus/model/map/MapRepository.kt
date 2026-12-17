@@ -28,6 +28,8 @@ class CitySearchUnavailableException : IOException()
 /**
  * A campaign session's location and details needed by the map feature.
  *
+ * @property gameMasterName The Game Master's name, as written in the listing; blank when they have
+ *   none.
  * @property description The group's description, as copied into the public listing; "" when the
  *   listing has none.
  * @property placeName The name of the session's place, as written in the listing; "" when it has

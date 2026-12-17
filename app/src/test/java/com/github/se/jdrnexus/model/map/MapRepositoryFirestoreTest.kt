@@ -102,6 +102,13 @@ class MapRepositoryFirestoreTest {
   }
 
   @Test
+  fun aListingWithABlankGameMasterNameIsKeptWithThatName() = runBlocking {
+    seed("one" to session(overrides = mapOf("gameMasterName" to "")))
+
+    assertEquals(listOf(""), repository.loadGamesNear(null).map { it.gameMasterName })
+  }
+
+  @Test
   fun theListingPlaceIsRead() = runBlocking {
     seed("one" to session(overrides = mapOf("placeName" to "EPFL")))
 
