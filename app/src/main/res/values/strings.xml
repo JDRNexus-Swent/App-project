@@ -522,6 +522,7 @@
     <string name="plan_session_cancel_body">Your players will no longer see it, and it leaves the Map.</string>
     <string name="plan_session_cancel_confirm">Cancel session</string>
     <string name="plan_session_cancel_keep">Keep it</string>
+    <string name="plan_session_discard_body">Your unsaved changes to this session will be lost.</string>
     <string name="plan_session_dialog_ok">OK</string>
     <string name="plan_session_dialog_dismiss">Cancel</string>
     <string name="plan_session_error_place_search_unavailable">Address search isn\'t available on this phone. Use Pick on map.</string>

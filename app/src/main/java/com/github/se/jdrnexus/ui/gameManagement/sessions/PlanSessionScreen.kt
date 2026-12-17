@@ -63,10 +63,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
+import com.github.se.jdrnexus.ui.components.DiscardChangesDialog
+import com.github.se.jdrnexus.ui.components.DiscardDialogTags
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.components.hasLocationPermission
@@ -91,12 +95,14 @@ import kotlin.math.abs
  * Screen where a group's Game Master plans, edits or cancels its next session.
  *
  * It renders [PlanSessionVM.uiState] and forwards every action to [viewModel]; the form, the open
- * dialog and the errors all live in [viewModel], so they survive a rotation. While a save or a
- * cancel runs, back does nothing, so the form is not lost mid-request. Once
- * [PlanSessionUiState.isDone] is set, [onDone] closes the screen.
+ * dialog and the errors all live in [viewModel], so they survive a rotation. System back, the top
+ * bar's back button and the tabs call [PlanSessionVM.requestLeave], which asks before dropping
+ * changes and does nothing while a save or a cancel runs, so the form is not lost mid-request. Once
+ * [PlanSessionUiState.isDone] is set, [onDone] closes the screen; once
+ * [PlanSessionUiState.isDiscarded] is set, the screen leaves as soon as it is resumed.
  *
- * @param onBack called by the top bar's back button when no request is running.
- * @param onTabSelected receives the bottom bar's tab presses; the Campaigns tab is selected.
+ * @param onBack called to leave without a tab.
+ * @param onTabSelected receives the tab the Game Master leaves to; the Campaigns tab is selected.
  */
 @Composable
 fun PlanSessionScreen(
@@ -107,22 +113,28 @@ fun PlanSessionScreen(
 ) {
   val state by viewModel.uiState.collectAsState()
   val isOnline by viewModel.isOnline.collectAsState()
+  val lifecycle = LocalLifecycleOwner.current.lifecycle
   LaunchedEffect(state.isDone) { if (state.isDone) onDone() }
-  // Consumes system back while a request runs; otherwise the navigation handles it.
-  BackHandler(enabled = state.isSaving) {}
+  // The navigation ignores a request made during a transition: leave once the screen is resumed.
+  LaunchedEffect(lifecycle, state.isDiscarded) {
+    if (!state.isDiscarded) return@LaunchedEffect
+    val tab = state.leaveTab
+    lifecycle.withResumed { if (tab == null) onBack() else onTabSelected(tab) }
+  }
+  BackHandler { viewModel.requestLeave() }
 
   Scaffold(
       topBar = {
         val title =
             if (state.hasExistingSession) R.string.plan_session_title_edit
             else R.string.plan_session_title_plan
-        AppTopBar(stringResource(title), onBack = { if (!state.isSaving) onBack() })
+        AppTopBar(stringResource(title), onBack = { viewModel.requestLeave() })
       },
       bottomBar = {
         // Like back, the tabs wait for the request: Home and Campaigns would pop this screen.
         ScreenBottomBar(
             selectedTab = "Campaigns",
-            onTabSelected = onTabSelected,
+            onTabSelected = { viewModel.requestLeave(it) },
             enabled = !state.isSaving,
         )
       },
@@ -422,8 +434,9 @@ private fun LoadError(onRetry: () -> Unit, modifier: Modifier = Modifier) {
 // ============ Dialogs ============
 
 /**
- * The dialog named by [PlanSessionUiState.openDialog]: the date picker, the time picker or the
- * cancel confirmation. Dismissing any of them calls [PlanSessionVM.closeDialog].
+ * The dialog named by [PlanSessionUiState.openDialog]: the date picker, the time picker, the cancel
+ * confirmation or the discard confirmation. Dismissing any of them calls
+ * [PlanSessionVM.closeDialog].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -513,6 +526,18 @@ private fun PlanSessionDialogs(state: PlanSessionUiState, viewModel: PlanSession
                 Text(stringResource(R.string.plan_session_cancel_keep))
               }
             },
+        )
+    PlanSessionDialog.DISCARD_CHANGES ->
+        DiscardChangesDialog(
+            body = stringResource(R.string.plan_session_discard_body),
+            tags =
+                DiscardDialogTags(
+                    dialog = C.Tag.plan_session_discard_dialog,
+                    confirm = C.Tag.plan_session_discard_confirm,
+                    cancel = C.Tag.plan_session_discard_cancel,
+                ),
+            onConfirm = viewModel::discard,
+            onDismiss = viewModel::closeDialog,
         )
     null -> Unit
   }

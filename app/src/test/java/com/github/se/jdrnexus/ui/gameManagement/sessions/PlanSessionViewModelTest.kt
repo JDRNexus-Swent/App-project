@@ -464,6 +464,63 @@ class PlanSessionViewModelTest {
   }
 
   // ==========================================
+  // LEAVING
+  // ==========================================
+
+  @Test
+  fun aFormBackToTheLoadedSessionLeavesWithoutAsking() = runTest {
+    sessions.saveNextSession(EXISTING)
+    val viewModel = loadedViewModel()
+
+    viewModel.onFreeSeatsChange((EXISTING.freeSeats + 1).toString())
+    viewModel.onFreeSeatsChange(EXISTING.freeSeats.toString())
+    // The saved name is trimmed, so spaces around it change nothing.
+    viewModel.onPlaceNameChange(" ${EXISTING.placeName} ")
+    viewModel.requestLeave("Map")
+
+    assertNull(viewModel.uiState.value.openDialog)
+    assertTrue(viewModel.uiState.value.isDiscarded)
+    assertEquals("Map", viewModel.uiState.value.leaveTab)
+  }
+
+  @Test
+  fun leavingAChangedFormAsksFirst() = runTest {
+    val viewModel = loadedViewModel().apply { onPlaceNameChange("Bern") }
+
+    viewModel.requestLeave("Map")
+    assertEquals(PlanSessionDialog.DISCARD_CHANGES, viewModel.uiState.value.openDialog)
+    assertFalse(viewModel.uiState.value.isDiscarded)
+
+    viewModel.discard()
+    assertNull(viewModel.uiState.value.openDialog)
+    assertTrue(viewModel.uiState.value.isDiscarded)
+    assertEquals("Map", viewModel.uiState.value.leaveTab)
+  }
+
+  @Test
+  fun leavingIsIgnoredWhileSavingAndOnceSaved() = runTest {
+    val search = CompletableDeferred<MapLocation?>()
+    val viewModel =
+        loadedViewModel(FakeMapLocationRepository(cityResponse = search)).fillValidForm()
+    viewModel.save()
+    runCurrent()
+
+    // Leaving now would drop the request.
+    viewModel.requestLeave()
+    assertNull(viewModel.uiState.value.openDialog)
+    assertFalse(viewModel.uiState.value.isDiscarded)
+
+    search.complete(LAUSANNE)
+    runCurrent()
+    // Saved: the screen closes through isDone, without asking about the saved changes.
+    viewModel.requestLeave()
+
+    assertTrue(viewModel.uiState.value.isDone)
+    assertNull(viewModel.uiState.value.openDialog)
+    assertFalse(viewModel.uiState.value.isDiscarded)
+  }
+
+  // ==========================================
   // IGNORED INPUT
   // ==========================================
 

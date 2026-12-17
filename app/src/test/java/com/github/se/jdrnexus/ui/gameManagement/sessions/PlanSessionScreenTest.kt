@@ -5,6 +5,7 @@ import android.Manifest
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -23,11 +24,17 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.map.MapLocation
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.TestScreenLifecycleOwner
 import com.github.se.jdrnexus.utils.fieldsWithoutSentenceCapitals
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
@@ -270,19 +277,15 @@ class PlanSessionScreenTest {
   }
 
   @Test
-  fun backIsIgnoredWhileSaving() {
-    viewModel.uiState.value = filled.copy(isSaving = true)
+  fun backAndTheTopBarAskTheViewModelToLeave() {
     setContent()
 
     composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
-    assertEquals(0, backs)
-    assertTrue(composeTestRule.activity.onBackPressedDispatcher.hasEnabledCallbacks())
-
-    viewModel.uiState.value = filled
+    Espresso.pressBack()
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
-    assertEquals(1, backs)
-    assertFalse(composeTestRule.activity.onBackPressedDispatcher.hasEnabledCallbacks())
+
+    assertEquals(listOf("requestLeave(null)", "requestLeave(null)"), viewModel.calls)
+    assertEquals(0, backs)
   }
 
   @Test
@@ -297,13 +300,38 @@ class PlanSessionScreenTest {
   }
 
   @Test
-  fun theBottomBarSelectsCampaignsAndForwardsTabs() {
+  fun theBottomBarSelectsCampaignsAndAsksToLeaveForATab() {
     setContent()
 
     composeTestRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).assertIsSelected()
     composeTestRule.onNodeWithText("Map").performClick()
 
+    assertEquals(listOf("requestLeave(Map)"), viewModel.calls)
+    assertEquals(emptyList<String>(), tabs)
+  }
+
+  @Test
+  fun leavingForATabOpensIt() {
+    setContent()
+
+    viewModel.uiState.value = filled.copy(isDiscarded = true, leaveTab = "Map")
+    composeTestRule.waitForIdle()
+
     assertEquals(listOf("Map"), tabs)
+    assertEquals(0, backs)
+  }
+
+  @Test
+  fun leavingWaitsUntilTheScreenIsResumed() {
+    // While the transition that opens the screen runs, it is started but not resumed yet.
+    val owner = TestScreenLifecycleOwner().apply { moveTo(Lifecycle.State.STARTED) }
+    composeTestRule.setContent { Screen(lifecycleOwner = owner) }
+
+    viewModel.uiState.value = filled.copy(isDiscarded = true)
+    composeTestRule.runOnIdle { assertEquals(0, backs) }
+    composeTestRule.runOnIdle { owner.moveTo(Lifecycle.State.RESUMED) }
+
+    composeTestRule.runOnIdle { assertEquals(1, backs) }
   }
 
   // ==========================================
@@ -363,6 +391,20 @@ class PlanSessionScreenTest {
     composeTestRule.onNodeWithText("Keep it").performClick()
 
     assertEquals(listOf("closeDialog"), viewModel.calls)
+  }
+
+  @Test
+  fun theDiscardDialogDiscardsOrKeepsEditing() {
+    viewModel.uiState.value = filled.copy(openDialog = PlanSessionDialog.DISCARD_CHANGES)
+    setContent()
+
+    composeTestRule
+        .onNodeWithText(composeTestRule.activity.getString(R.string.plan_session_discard_body))
+        .assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_discard_confirm).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_discard_cancel).performClick()
+
+    assertEquals(listOf("discard", "closeDialog"), viewModel.calls)
   }
 
   @Test
@@ -544,14 +586,19 @@ class PlanSessionScreenTest {
   private fun setContent() = composeTestRule.setContent { Screen() }
 
   @Composable
-  private fun Screen(darkTheme: Boolean = false) {
-    SampleAppTheme(darkTheme = darkTheme) {
-      PlanSessionScreen(
-          viewModel = viewModel,
-          onBack = { backs++ },
-          onDone = { dones++ },
-          onTabSelected = { tabs += it },
-      )
+  private fun Screen(
+      darkTheme: Boolean = false,
+      lifecycleOwner: LifecycleOwner = LocalLifecycleOwner.current,
+  ) {
+    CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
+      SampleAppTheme(darkTheme = darkTheme) {
+        PlanSessionScreen(
+            viewModel = viewModel,
+            onBack = { backs++ },
+            onDone = { dones++ },
+            onTabSelected = { tabs += it },
+        )
+      }
     }
   }
 
@@ -613,6 +660,14 @@ class PlanSessionScreenTest {
 
     override fun cancelSession() {
       calls += "cancelSession"
+    }
+
+    override fun requestLeave(tab: String?) {
+      calls += "requestLeave($tab)"
+    }
+
+    override fun discard() {
+      calls += "discard"
     }
   }
 }
