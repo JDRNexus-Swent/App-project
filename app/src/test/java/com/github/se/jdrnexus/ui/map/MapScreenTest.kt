@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -22,7 +23,9 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasProgressBarRangeInfo
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -510,7 +513,9 @@ class MapScreenTest {
     val mapVM = FakeMapVM(MapUiState(games = listOf(nameless), selectedGameId = nameless.id))
     composeTestRule.setContent { SampleAppTheme { MapScreen(mapVM, seenHelpViewModel) } }
 
-    composeTestRule.onNodeWithText("GM Game Master").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.map_selected_game_master)
+        .assert(hasAnyDescendant(hasText("GM Game Master")))
     mapVM.update { it.copy(join = MapJoinUiState(joinedGame = nameless)) }
     composeTestRule
         .onNodeWithTag(C.Tag.group_joined_message)

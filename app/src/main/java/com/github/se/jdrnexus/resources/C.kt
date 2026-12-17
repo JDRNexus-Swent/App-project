@@ -299,6 +299,7 @@ object C {
     const val map_selected_game_title = "map_selected_game_title"
     const val map_selected_game_own = "map_selected_game_own"
     const val map_selected_game_distance = "map_selected_game_distance"
+    const val map_selected_game_master = "map_selected_game_master"
     const val map_view_game_details = "map_view_game_details"
     const val game_details_dialog = "game_details_dialog"
     const val game_details_close = "game_details_close"

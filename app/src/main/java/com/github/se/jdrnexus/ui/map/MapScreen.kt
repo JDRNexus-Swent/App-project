@@ -783,10 +783,8 @@ internal fun SelectedGameCard(
       )
       GameInfo(
           Icons.Default.Person,
-          stringResource(
-              R.string.map_game_master,
-              game.gameMasterName.ifBlank { stringResource(R.string.map_unnamed_game_master) },
-          ),
+          stringResource(R.string.map_game_master, gameMasterDisplayName(game.gameMasterName)),
+          modifier = Modifier.testTag(C.Tag.map_selected_game_master),
       )
       game.distanceKm?.let { km ->
         GameInfo(
@@ -818,6 +816,11 @@ internal fun SelectedGameCard(
     }
   }
 }
+
+/** The Game Master's name to display: [name], or the generic text when it is blank. */
+@Composable
+internal fun gameMasterDisplayName(name: String): String =
+    name.ifBlank { stringResource(R.string.map_unnamed_game_master) }
 
 /** One line of game information: a small accent icon followed by [text]. */
 @Composable
@@ -920,7 +923,7 @@ private fun GroupJoinedDialog(game: MapGameUiModel, onDismiss: () -> Unit) {
         stringResource(
             R.string.group_joined_message,
             game.title,
-            game.gameMasterName.ifBlank { stringResource(R.string.map_unnamed_game_master) },
+            gameMasterDisplayName(game.gameMasterName),
         ),
         color = colors.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium,
