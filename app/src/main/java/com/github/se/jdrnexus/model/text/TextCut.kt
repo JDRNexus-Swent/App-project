@@ -11,6 +11,8 @@ import java.text.BreakIterator
  */
 fun String.cutToLength(maxLength: Int): String {
   if (length <= maxLength) return this
+  // On Android this is ICU's grapheme iterator. On the JVM (unit tests), emoji sequences (ZWJ,
+  // skin tones, flags) are only kept whole from JDK 20 on: run the tests with JDK 21, as CI does.
   val characters = BreakIterator.getCharacterInstance()
   characters.setText(this)
   // The last character boundary at or before maxLength.
