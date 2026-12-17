@@ -29,6 +29,8 @@ class CampaignHelpPagesTest {
             R.string.campaign_help_start_title,
             R.string.campaign_help_roles_title,
             R.string.campaign_help_workspace_title,
+            R.string.campaign_help_manage_title,
+            R.string.campaign_help_session_title,
         ),
         pages.map { it.title },
     )
@@ -37,6 +39,8 @@ class CampaignHelpPagesTest {
             R.string.campaign_help_start_body,
             R.string.campaign_help_roles_body,
             R.string.campaign_help_workspace_body,
+            R.string.campaign_help_manage_body,
+            R.string.campaign_help_session_body,
         ),
         pages.map { it.body },
     )
@@ -75,6 +79,22 @@ class CampaignHelpPagesTest {
 
     composeTestRule.onNodeWithTag(C.Tag.enter_workspace_button).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.play_button).assertIsDisplayed()
+  }
+
+  @Test
+  fun managePageShowsTheGameMasterManageGroupButton() {
+    setIllustration(pageIndex = 3)
+
+    composeTestRule.onNodeWithTag(C.Tag.group_members_button).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Manage group").assertIsDisplayed()
+  }
+
+  @Test
+  fun sessionPageShowsThePlanSessionButton() {
+    setIllustration(pageIndex = 4)
+
+    composeTestRule.onNodeWithTag(C.Tag.plan_session_button).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Plan session").assertIsDisplayed()
   }
 
   /**

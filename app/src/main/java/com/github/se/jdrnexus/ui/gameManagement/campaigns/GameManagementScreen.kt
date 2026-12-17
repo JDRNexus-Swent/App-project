@@ -82,7 +82,9 @@ import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.GameDetailsDialog
 import com.github.se.jdrnexus.ui.components.JdrNexusLogo
+import com.github.se.jdrnexus.ui.components.NameSupportingText
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
+import com.github.se.jdrnexus.ui.components.PictureWithCover
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
 import com.github.se.jdrnexus.ui.components.appFieldColors
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
@@ -383,6 +385,7 @@ internal fun GameManagementScreenContent(
                     group = userGroup.group,
                     isGameMaster = userGroup.role == GroupRole.GAME_MASTER,
                     nextSession = uiState.nextSessions[userGroup.group.id],
+                    coverUrl = uiState.coverUrls[userGroup.group.id],
                     colors = colors,
                     onEnterWorkspace = { onEnterWorkspace(userGroup.group.id) },
                     onPlay = { onPlay(userGroup.group.id, userGroup.role) },
@@ -402,15 +405,6 @@ internal fun GameManagementScreenContent(
                 )
               }
             }
-      }
-      item {
-        Text(
-            text = stringResource(R.string.groups_creation_footnote),
-            color = colors.secondaryText,
-            fontSize = 10.sp,
-            lineHeight = 15.sp,
-            modifier = Modifier.padding(top = 2.dp),
-        )
       }
     }
   }
@@ -591,6 +585,9 @@ private fun SuccessBanner(
         message,
         color = colors.text,
         fontSize = 12.sp,
+        // A group named before names had a limit can be very long: two lines are enough here.
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f).padding(start = 8.dp),
     )
     TextButton(onClick = onDismiss, contentPadding = PaddingValues(horizontal = 6.dp)) {
@@ -767,6 +764,8 @@ internal fun JoinGroupButton(
  * @param onManageGroup opens the group's members: "Manage group" for the Game Master, "See group
  *   members" for a player.
  * @param nextSession the group's next session, shown to every member under the details, or null.
+ * @param coverUrl download link of the group's cover, drawn over the top banner; null keeps the
+ *   banner with the group's initial.
  * @param onPlanSession opens the group's session planning screen; only the Game Master sees its
  *   button, "Plan session", or "Edit session" while [nextSession] is set.
  * @param highlighted the parts the Campaigns help points at: they are outlined and the rest of the
@@ -789,6 +788,7 @@ internal fun CampaignGroupCard(
     onInvite: () -> Unit,
     inviteEnabled: Boolean,
     onShowDetails: () -> Unit,
+    coverUrl: String? = null,
     highlighted: Set<CampaignCardElement> = emptySet(),
     focusBorderAlpha: Float = 0f,
 ) {
@@ -801,7 +801,12 @@ internal fun CampaignGroupCard(
               .campaignCardFocusBorder(group.id, focusBorderAlpha, colors.accent),
   ) {
     Box(Modifier.campaignCardHighlight(null, highlighted, colors)) {
-      CampaignBanner(groupName = group.name, colors = colors)
+      CampaignBanner(
+          groupId = group.id,
+          groupName = group.name,
+          coverUrl = coverUrl,
+          colors = colors,
+      )
     }
     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
@@ -905,7 +910,11 @@ internal fun CampaignGroupCard(
             onClick = onManageGroup,
             contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
             modifier =
-                Modifier.campaignCardHighlight(null, highlighted, colors)
+                Modifier.campaignCardHighlight(
+                        CampaignCardElement.MANAGE_GROUP,
+                        highlighted,
+                        colors,
+                    )
                     .testTag(C.Tag.group_members_button),
         ) {
           Icon(
@@ -962,7 +971,11 @@ internal fun CampaignGroupCard(
               onClick = onPlanSession,
               contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
               modifier =
-                  Modifier.campaignCardHighlight(null, highlighted, colors)
+                  Modifier.campaignCardHighlight(
+                          CampaignCardElement.PLAN_SESSION,
+                          highlighted,
+                          colors,
+                      )
                       .testTag(C.Tag.plan_session_button),
           ) {
             Icon(
@@ -1029,15 +1042,52 @@ internal fun RoleBadge(
 internal fun formatSessionStart(dateTime: LocalDateTime): String =
     dateTime.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
 
-/** Renders the decorative campaign banner using the selected theme colors. */
+/** Height of a card's top banner when the group has no cover: the gradient with its initial. */
+private val BANNER_HEIGHT = 82.dp
+
+/** Height of a card's top banner when the group has a cover, so the picture can be seen. */
+private val COVER_BANNER_HEIGHT = 150.dp
+
+/** Height of the band at the bottom of a cover that fades into the card's background. */
+private val COVER_FADE_HEIGHT = 25.dp
+
+/**
+ * The decorative banner at the top of the card of the group [groupId]: its cover at [coverUrl] when
+ * it has one, over the default banner, a gradient in the theme colors with the initial of
+ * [groupName]. The default banner shows while the cover loads, when it fails and when the group has
+ * no cover.
+ *
+ * With a cover, the banner is [COVER_BANNER_HEIGHT] tall from the start, so the card does not grow
+ * once the picture loads, and a thin band at the bottom of the picture fades into the card's
+ * background, so the picture meets the card's content without a hard line.
+ */
 @Composable
-private fun CampaignBanner(groupName: String, colors: GameManagementColors) {
-  Box(
+private fun CampaignBanner(
+    groupId: String,
+    groupName: String,
+    coverUrl: String?,
+    colors: GameManagementColors,
+) {
+  PictureWithCover(
+      coverUrl = coverUrl,
+      coverTag = C.Tag.campaignCover(groupId),
       modifier =
           Modifier.fillMaxWidth()
-              .height(82.dp)
-              .background(Brush.horizontalGradient(colors.bannerColors)),
+              .height(if (coverUrl != null) COVER_BANNER_HEIGHT else BANNER_HEIGHT)
+              .background(Brush.horizontalGradient(colors.bannerColors))
+              .testTag(C.Tag.campaignBanner(groupId)),
       contentAlignment = Alignment.Center,
+      overlay = {
+        if (coverUrl != null) {
+          Box(
+              Modifier.align(Alignment.BottomCenter)
+                  .fillMaxWidth()
+                  .height(COVER_FADE_HEIGHT)
+                  .background(Brush.verticalGradient(listOf(Color.Transparent, colors.card)))
+                  .testTag(C.Tag.campaignCoverFade(groupId))
+          )
+        }
+      },
   ) {
     Text(
         text = "✦     ${groupName.take(1).uppercase()}     ✦",
@@ -1220,8 +1270,16 @@ private fun CreateGroupDialog(
           keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
           isError = showRequiredError || isFailure,
           supportingText = {
-            if (!showRequiredError) {
-              Text(stringResource(R.string.groups_dialog_name_hint), color = colors.secondaryText)
+            NameSupportingText(
+                name = uiState.groupName,
+                maxLength = CampaignGroup.MAX_NAME_LENGTH,
+                counterTag = C.Tag.create_group_name_counter,
+                counterColor = colors.secondaryText,
+            ) {
+              // The hint gives way to the error, but the counter stays on the right.
+              if (!showRequiredError) {
+                Text(stringResource(R.string.groups_dialog_name_hint), color = colors.secondaryText)
+              }
             }
           },
           colors = fieldColors,
@@ -1244,7 +1302,7 @@ private fun CreateGroupDialog(
           supportingText = {
             Text(
                 stringResource(
-                    R.string.group_description_counter,
+                    R.string.character_counter,
                     uiState.groupDescription.length,
                     CampaignGroup.MAX_DESCRIPTION_LENGTH,
                 ),

@@ -6,6 +6,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.authentication.AuthError
+import com.github.se.jdrnexus.model.profile.UserProfile.Companion.USERNAME_MAX_LENGTH
+import com.github.se.jdrnexus.model.profile.UserProfile.Companion.USERNAME_MIN_LENGTH
 
 /** The sentence the sign-in and sign-up screens show for this error. */
 @Composable
@@ -20,6 +22,19 @@ internal fun AuthError.text(): String =
           stringResource(R.string.auth_error_account_exists_with_different_provider)
       AuthError.WEAK_PASSWORD -> stringResource(R.string.auth_error_weak_password)
       AuthError.INVALID_USERNAME -> stringResource(R.string.auth_error_invalid_username)
+      // Same rule and sentence as the profile editor's username.
+      AuthError.USERNAME_TOO_SHORT ->
+          pluralStringResource(
+              R.plurals.profile_error_username_too_short,
+              USERNAME_MIN_LENGTH,
+              USERNAME_MIN_LENGTH,
+          )
+      AuthError.USERNAME_TOO_LONG ->
+          pluralStringResource(
+              R.plurals.profile_error_username_too_long,
+              USERNAME_MAX_LENGTH,
+              USERNAME_MAX_LENGTH,
+          )
       AuthError.EMPTY_PASSWORD -> stringResource(R.string.auth_error_empty_password)
       AuthError.SESSION_NOT_FOUND -> stringResource(R.string.auth_error_session_not_found)
       AuthError.INVALID_GOOGLE_CREDENTIAL ->

@@ -71,6 +71,8 @@ enum class MapMessage {
   PERMISSION_DENIED,
   /** The city search failed for any reason other than finding no match. */
   CITY_SEARCH_FAILED,
+  /** The device has no address search service: searching again cannot help. */
+  CITY_SEARCH_UNAVAILABLE,
   /** Loading the games failed. */
   GAMES_LOAD_FAILED,
   /** Getting the device location failed for a reason other than the two below. */
@@ -188,7 +190,10 @@ interface MapVM {
   /** Stores [query] as the city text and clears a pending city search status message. */
   fun onCityQueryChange(query: String)
 
-  /** Searches the city currently stored in [MapUiState.cityQuery]. */
+  /**
+   * Searches the city currently stored in [MapUiState.cityQuery]. On a device that cannot search
+   * addresses, says so and loads every session instead, so moving the map finds games anywhere.
+   */
   fun searchCity()
 
   /**

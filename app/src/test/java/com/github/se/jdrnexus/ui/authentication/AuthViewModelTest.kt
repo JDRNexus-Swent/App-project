@@ -6,6 +6,8 @@ import com.github.se.jdrnexus.model.authentication.AuthError
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
+import com.github.se.jdrnexus.model.profile.UserProfile.Companion.USERNAME_MAX_LENGTH
+import com.github.se.jdrnexus.model.profile.UserProfile.Companion.USERNAME_MIN_LENGTH
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.utils.MainDispatcherRule
 import com.github.se.jdrnexus.utils.PendingWritesWorkspaceRepository
@@ -89,6 +91,74 @@ class AuthViewModelTest {
         viewModel.uiState.value.status,
     )
     assertEquals(0, repository.signUpCalls)
+  }
+
+  @Test
+  fun signUpRejectsTooShortUsernameWithoutCallingRepository() = runTest {
+    val repository = FakeAuthRepository()
+    val viewModel = authViewModel(repository)
+    // Two characters once trimmed: the spaces do not count.
+    fillForm(viewModel, username = "  Al  ")
+
+    viewModel.signUp()
+
+    assertEquals(AuthStatus.Error(AuthError.USERNAME_TOO_SHORT), viewModel.uiState.value.status)
+    assertEquals(AuthError.USERNAME_TOO_SHORT, viewModel.uiState.value.usernameError)
+    assertEquals(0, repository.signUpCalls)
+  }
+
+  @Test
+  fun signUpRejectsTooLongUsernameWithoutCallingRepository() = runTest {
+    val repository = FakeAuthRepository()
+    val viewModel = authViewModel(repository)
+    fillForm(viewModel, username = "a".repeat(USERNAME_MAX_LENGTH + 1))
+
+    viewModel.signUp()
+
+    assertEquals(AuthStatus.Error(AuthError.USERNAME_TOO_LONG), viewModel.uiState.value.status)
+    assertEquals(AuthError.USERNAME_TOO_LONG, viewModel.uiState.value.usernameError)
+    assertEquals(0, repository.signUpCalls)
+  }
+
+  @Test
+  fun signUpAcceptsUsernamesAtBothLimits() = runTest {
+    listOf("a".repeat(USERNAME_MIN_LENGTH), " ${"a".repeat(USERNAME_MAX_LENGTH)} ").forEach { name
+      ->
+      val repository = FakeAuthRepository()
+      val viewModel = authViewModel(repository)
+      fillForm(viewModel, username = name)
+
+      viewModel.signUp()
+      runCurrent()
+
+      assertEquals(null, viewModel.uiState.value.usernameError)
+      assertEquals(1, repository.signUpCalls)
+      assertEquals(name.trim(), repository.lastSignUpArguments?.first)
+    }
+  }
+
+  @Test
+  fun usernameErrorStaysWhileItsRuleFailsAndClearsOnceItIsMet() {
+    val viewModel = authViewModel()
+    fillForm(viewModel, username = "a".repeat(USERNAME_MAX_LENGTH + 5))
+    viewModel.signUp()
+
+    viewModel.onUsernameChange("a".repeat(USERNAME_MAX_LENGTH + 1))
+    assertEquals(AuthError.USERNAME_TOO_LONG, viewModel.uiState.value.usernameError)
+
+    // Another rule fails now: the "too long" text must not stay on an empty field.
+    viewModel.onUsernameChange("")
+    assertEquals(null, viewModel.uiState.value.usernameError)
+
+    viewModel.onUsernameChange("a".repeat(USERNAME_MAX_LENGTH + 1))
+    viewModel.signUp()
+    viewModel.onUsernameChange("a".repeat(USERNAME_MAX_LENGTH))
+    assertEquals(null, viewModel.uiState.value.usernameError)
+
+    viewModel.onUsernameChange("Al")
+    viewModel.signUp()
+    viewModel.onUsernameChange("Ali")
+    assertEquals(null, viewModel.uiState.value.usernameError)
   }
 
   @Test

@@ -306,13 +306,8 @@ private fun MapLayer(
     bottomPadding: Dp,
 ) {
   val isDarkTheme = LocalAppUiColors.current.isDarkTheme
-  val context = LocalContext.current
   val cameraPositionState = rememberCameraPositionState { position = INITIAL_CAMERA }
-  val mapProperties =
-      remember(isDarkTheme) {
-        val style = if (isDarkTheme) R.raw.map_style_dark else R.raw.map_style_light
-        MapProperties(mapStyleOptions = MapStyleOptions.loadRawResourceStyle(context, style))
-      }
+  val mapProperties = rememberMapProperties()
 
   LaunchedEffect(uiState.camera) {
     uiState.camera?.let { camera ->
@@ -353,7 +348,13 @@ private fun MapLayer(
     }
     uiState.userLocation?.let { location ->
       // Anchored on the dot rather than on the "You" label below it.
-      MarkerComposable(state = rememberMarkerStateAt(location), anchor = Offset(0.5f, 0.3f)) {
+      MarkerComposable(
+          state = rememberMarkerStateAt(location),
+          anchor = Offset(0.5f, 0.3f),
+          // Handled: tapping yourself does nothing, so the SDK's camera move and its "Open in
+          // Google Maps" toolbar are skipped.
+          onClick = { true },
+      ) {
         UserLocationPin()
       }
     }
@@ -366,6 +367,17 @@ private fun rememberMarkerStateAt(coordinates: MapCoordinates): MarkerState =
     remember(coordinates) { MarkerState(position = coordinates.toLatLng()) }
 
 private fun MapCoordinates.toLatLng() = LatLng(latitude, longitude)
+
+/** The map style of the app's current theme, light or dark, as the Map tab shows it. */
+@Composable
+internal fun rememberMapProperties(): MapProperties {
+  val isDarkTheme = LocalAppUiColors.current.isDarkTheme
+  val context = LocalContext.current
+  return remember(isDarkTheme) {
+    val style = if (isDarkTheme) R.raw.map_style_dark else R.raw.map_style_light
+    MapProperties(mapStyleOptions = MapStyleOptions.loadRawResourceStyle(context, style))
+  }
+}
 
 /**
  * Accent-colored pin for a campaign session: larger and filled, with a halo, when [selected]. A

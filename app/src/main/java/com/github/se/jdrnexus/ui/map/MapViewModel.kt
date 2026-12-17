@@ -12,6 +12,7 @@ import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.MapJoinError
 import com.github.se.jdrnexus.model.group.MapJoinException
+import com.github.se.jdrnexus.model.map.CitySearchUnavailableException
 import com.github.se.jdrnexus.model.map.DeviceLocationError
 import com.github.se.jdrnexus.model.map.DeviceLocationException
 import com.github.se.jdrnexus.model.map.MapGame
@@ -120,7 +121,23 @@ class MapViewModel(
     beginOperation(MapOperation.CITY_SEARCH)
     citySearchJob =
         launchOperation(MapOperation.CITY_SEARCH, MapMessage.CITY_SEARCH_FAILED) {
-          val location = locationRepository.searchCity(query)
+          val location =
+              try {
+                locationRepository.searchCity(query)
+              } catch (unavailable: CitySearchUnavailableException) {
+                // Searching again cannot help on this device, so no retry is offered.
+                finishOperation(
+                    MapOperation.CITY_SEARCH,
+                    MapStatus(
+                        MapOperation.CITY_SEARCH,
+                        MapStatusType.ERROR,
+                        MapMessage.CITY_SEARCH_UNAVAILABLE,
+                    ),
+                )
+                // Without search, only moving the map reaches other places: show every session.
+                loadGamesNear(null)
+                return@launchOperation
+              }
           currentCoroutineContext().ensureActive()
           if (location == null) {
             finishOperation(

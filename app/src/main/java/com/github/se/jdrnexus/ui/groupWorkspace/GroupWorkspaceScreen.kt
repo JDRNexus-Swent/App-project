@@ -68,9 +68,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.sheet.characterSheetSummary
+import com.github.se.jdrnexus.model.text.cutToLength
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
@@ -79,6 +81,7 @@ import com.github.se.jdrnexus.ui.components.ConfirmItemDialog
 import com.github.se.jdrnexus.ui.components.ConfirmItemDialogTags
 import com.github.se.jdrnexus.ui.components.EditItemDialog
 import com.github.se.jdrnexus.ui.components.FileCard
+import com.github.se.jdrnexus.ui.components.FileNameSupportingText
 import com.github.se.jdrnexus.ui.components.FolderCard
 import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
@@ -326,7 +329,7 @@ fun GroupWorkspaceScreen(
           OutlinedTextField(
               modifier = Modifier.testTag(C.Tag.workspace_create_folder_name_input),
               value = folderName,
-              onValueChange = { folderName = it },
+              onValueChange = { folderName = it.cutToLength(JDRFile.MAX_NAME_LENGTH) },
               label = { Text(stringResource(R.string.workspace_folder_name)) },
               keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
               singleLine = true,
@@ -334,15 +337,17 @@ fun GroupWorkspaceScreen(
               colors = appFieldColors(),
               isError = uiState.errorMessage != null,
               supportingText = {
-                if (uiState.errorMessage != null) {
-                  Text(
-                      text = uiState.errorMessage?.text().orEmpty(),
-                  )
-                } else if (!isOnline) {
-                  NeedsConnectionHint(
-                      isOnline = false,
-                      tag = C.Tag.workspace_dialog_needs_connection,
-                  )
+                FileNameSupportingText(folderName) {
+                  if (uiState.errorMessage != null) {
+                    Text(
+                        text = uiState.errorMessage?.text().orEmpty(),
+                    )
+                  } else if (!isOnline) {
+                    NeedsConnectionHint(
+                        isOnline = false,
+                        tag = C.Tag.workspace_dialog_needs_connection,
+                    )
+                  }
                 }
               },
           )
@@ -462,7 +467,7 @@ fun GroupWorkspaceScreen(
                         contentDescription = null,
                         tint = color().primary,
                     )
-                    Text(item.name)
+                    Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                   }
                 }
               }

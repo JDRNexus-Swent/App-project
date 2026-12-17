@@ -223,6 +223,8 @@ class MapScreenTest {
             MapMessage.PERMISSION_DENIED to "Location permission was denied.",
             MapMessage.CITY_SEARCH_FAILED to
                 "Unable to search for this city. Check your connection and try again.",
+            MapMessage.CITY_SEARCH_UNAVAILABLE to
+                "Address search isn't available on this phone. Move the map to the place instead.",
             MapMessage.GAMES_LOAD_FAILED to
                 "Unable to load games. Check your connection and try again.",
             MapMessage.DEVICE_LOCATION_FAILED to "Unable to get your location. Try again.",

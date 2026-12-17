@@ -30,7 +30,8 @@ internal const val CAMPAIGNS_HELP_TOPIC = "campaigns"
  *
  * Each illustration is drawn with the screen's own composables, so the help shows exactly what the
  * user sees: the "Create a new group" and "Join a group" buttons, then a GameMaster's card of an
- * example group with the parts each page explains outlined.
+ * example group with the parts each page explains outlined (role and invitations, workspace and
+ * play, group management, session planning).
  */
 fun campaignHelpPages(): List<HelpPage> =
     listOf(
@@ -56,6 +57,18 @@ fun campaignHelpPages(): List<HelpPage> =
                   setOf(CampaignCardElement.ENTER_WORKSPACE, CampaignCardElement.PLAY)
               )
             },
+            illustrationMaxHeightFraction = CAMPAIGN_HELP_ILLUSTRATION_HEIGHT_FRACTION,
+        ),
+        HelpPage(
+            title = R.string.campaign_help_manage_title,
+            body = R.string.campaign_help_manage_body,
+            illustration = { ExampleCampaignCard(setOf(CampaignCardElement.MANAGE_GROUP)) },
+            illustrationMaxHeightFraction = CAMPAIGN_HELP_ILLUSTRATION_HEIGHT_FRACTION,
+        ),
+        HelpPage(
+            title = R.string.campaign_help_session_title,
+            body = R.string.campaign_help_session_body,
+            illustration = { ExampleCampaignCard(setOf(CampaignCardElement.PLAN_SESSION)) },
             illustrationMaxHeightFraction = CAMPAIGN_HELP_ILLUSTRATION_HEIGHT_FRACTION,
         ),
     )

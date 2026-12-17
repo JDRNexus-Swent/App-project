@@ -53,13 +53,9 @@ object C {
     const val edit_character_current_hp = "edit_character_current_hp"
     const val edit_character_max_hp = "edit_character_max_hp"
     const val edit_character_stats = "edit_character_stats"
-    const val edit_character_new_stat_name = "add_entry_name"
-    const val edit_character_new_stat_value = "add_entry_value"
-    const val edit_character_confirm_add_stat = "confirm_add_stat"
+    const val edit_character_add_stat = "edit_character_add_stat"
     const val edit_character_actions = "edit_character_actions"
-    const val edit_character_new_action_name = "add_action_name"
-    const val edit_character_new_action_description = "add_action_description"
-    const val edit_character_confirm_add_action = "confirm_add_action"
+    const val edit_character_add_action = "edit_character_add_action"
     const val edit_character_error = "edit_character_error"
     const val edit_character_save = "edit_character_save"
     const val edit_file_discard_dialog = "edit_file_discard_dialog"
@@ -119,6 +115,8 @@ object C {
     const val game_management_create_group_confirm = "game_management_create_group_confirm"
     const val create_group_needs_connection = "create_group_needs_connection"
     const val create_group_description = "create_group_description"
+    const val create_group_name_counter = "create_group_name_counter"
+    const val file_name_counter = "file_name_counter"
     const val join_needs_connection = "join_needs_connection"
     const val invite_needs_connection = "invite_needs_connection"
     const val workspace_dialog_needs_connection = "workspace_dialog_needs_connection"
@@ -338,6 +336,13 @@ object C {
     const val plan_session_date = "plan_session_date"
     const val plan_session_time = "plan_session_time"
     const val plan_session_place = "plan_session_place"
+    const val plan_session_pick_on_map = "plan_session_pick_on_map"
+    const val plan_session_place_picked = "plan_session_place_picked"
+    const val plan_session_pick_needs_name = "plan_session_pick_needs_name"
+    const val plan_session_picker = "plan_session_picker"
+    const val plan_session_picker_pin = "plan_session_picker_pin"
+    const val plan_session_picker_confirm = "plan_session_picker_confirm"
+    const val plan_session_picker_cancel = "plan_session_picker_cancel"
     const val plan_session_seats = "plan_session_seats"
     const val plan_session_show_on_map = "plan_session_show_on_map"
     const val plan_session_save = "plan_session_save"
@@ -546,6 +551,18 @@ object C {
     /** The info button of the group [groupId]'s card on the Campaigns screen. */
     fun campaignGroupDetails(groupId: String) = "campaign_group_details_$groupId"
 
+    /**
+     * The cover of the group [groupId], drawn over the top banner of its card on the Campaigns
+     * screen when the group has one.
+     */
+    fun campaignCover(groupId: String) = "campaign_cover_$groupId"
+
+    /** The top banner of the group [groupId]'s card on the Campaigns screen. */
+    fun campaignBanner(groupId: String) = "campaign_banner_$groupId"
+
+    /** The fade from the bottom of the group [groupId]'s cover into its Campaigns card. */
+    fun campaignCoverFade(groupId: String) = "campaign_cover_fade_$groupId"
+
     const val soundboard_loading = "soundboard_loading"
     const val soundboard_error = "soundboard_error"
     const val soundboard_retry = "soundboard_retry"
@@ -576,6 +593,30 @@ object C {
 
     /** Tag of the button of the sound effect whose audio has [audioId]. */
     fun soundboardEffect(audioId: String) = "soundboard_effect_$audioId"
+
+    const val soundboard_list_content = "soundboard_list_content"
+    const val soundboard_list_count = "soundboard_list_count"
+    const val soundboard_list_add = "soundboard_list_add"
+    const val soundboard_list_empty = "soundboard_list_empty"
+    const val soundboard_list_new = "soundboard_list_new"
+    const val soundboard_list_delete_dialog = "soundboard_list_delete_dialog"
+    const val soundboard_list_delete_message = "soundboard_list_delete_message"
+    const val soundboard_list_delete_confirm = "soundboard_list_delete_confirm"
+    const val soundboard_list_delete_progress = "soundboard_list_delete_progress"
+    const val soundboard_list_delete_cancel = "soundboard_list_delete_cancel"
+    const val soundboard_list_delete_needs_connection = "soundboard_list_delete_needs_connection"
+
+    /** Tag of the card of the listed soundboard with [id]. */
+    fun soundboardListItem(id: String) = "soundboard_list_item_$id"
+
+    /** Tag of the edit button of the listed soundboard with [id]. */
+    fun soundboardListEdit(id: String) = "soundboard_list_edit_$id"
+
+    /** Tag of the delete button of the listed soundboard with [id]. */
+    fun soundboardListDelete(id: String) = "soundboard_list_card_delete_$id"
+
+    /** Tag of the open arrow of the listed soundboard with [id]. */
+    fun soundboardListOpen(id: String) = "soundboard_list_open_$id"
 
     const val soundboard_edit_loading = "soundboard_edit_loading"
     const val soundboard_edit_error = "soundboard_edit_error"

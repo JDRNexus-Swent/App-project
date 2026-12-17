@@ -52,9 +52,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.sheet.characterSheetSummary
+import com.github.se.jdrnexus.model.text.cutToLength
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
@@ -241,6 +243,8 @@ private fun WorkspaceItemCard(
             modifier = Modifier.testTag(C.Tag.workspaceItemTitle(file.id)),
             style = MaterialTheme.typography.titleMedium,
             color = colors.onSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = description.replace("\n", " ").ifBlank { emptyDescription },
@@ -399,7 +403,8 @@ fun EditItemDialog(
           OutlinedTextField(
               modifier = Modifier.testTag(C.Tag.workspace_edit_item_name_input),
               value = name,
-              onValueChange = onNameChange,
+              // Both workspaces rename through this dialog, so the length limit lives here.
+              onValueChange = { onNameChange(it.cutToLength(JDRFile.MAX_NAME_LENGTH)) },
               label = { Text(stringResource(R.string.workspace_name), color = color().primary) },
               keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
               singleLine = true,
@@ -407,8 +412,10 @@ fun EditItemDialog(
               colors = appFieldColors(),
               isError = errorMessage.isNotBlank(),
               supportingText = {
-                if (errorMessage.isNotBlank()) {
-                  Text(text = errorMessage)
+                FileNameSupportingText(name) {
+                  if (errorMessage.isNotBlank()) {
+                    Text(text = errorMessage)
+                  }
                 }
               },
           )

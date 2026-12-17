@@ -17,6 +17,8 @@ import com.github.se.jdrnexus.model.authentication.AuthError
 import com.github.se.jdrnexus.model.authentication.AuthRepository
 import com.github.se.jdrnexus.model.authentication.AuthResult
 import com.github.se.jdrnexus.model.authentication.AuthUser
+import com.github.se.jdrnexus.model.profile.UserProfile.Companion.USERNAME_MAX_LENGTH
+import com.github.se.jdrnexus.model.profile.UserProfile.Companion.USERNAME_MIN_LENGTH
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -189,8 +191,8 @@ class AuthViewModel(
   fun onPasswordChange(password: String) = updateInput { copy(password = password) }
 
   /**
-   * Updates the username field and clears its error once it is not blank. Any [AuthStatus.Error]
-   * goes back to [AuthStatus.Idle], unless a request is running or succeeded.
+   * Updates the username field and clears its error once the rule that produced it is met. Any
+   * [AuthStatus.Error] goes back to [AuthStatus.Idle], unless a request is running or succeeded.
    */
   fun onUsernameChange(username: String) = updateInput { copy(username = username) }
 
@@ -216,9 +218,10 @@ class AuthViewModel(
 
   /**
    * Validates the form for sign-up (valid email, password of at least [MIN_PASSWORD_LENGTH]
-   * characters, a username) and creates the account. Ignored while a request is running or after a
-   * sign-in or sign-up has succeeded. If validation fails, sets the field errors (and the status to
-   * [AuthStatus.Error] for the first of them) and sends no request.
+   * characters, a username of [USERNAME_MIN_LENGTH] to [USERNAME_MAX_LENGTH] characters) and
+   * creates the account. Ignored while a request is running or after a sign-in or sign-up has
+   * succeeded. If validation fails, sets the field errors (and the status to [AuthStatus.Error] for
+   * the first of them) and sends no request.
    */
   fun signUp() {
     if (isAuthenticationLocked()) return
@@ -449,8 +452,7 @@ class AuthViewModel(
           !isSignUp && form.password.isEmpty() -> AuthError.EMPTY_PASSWORD
           else -> null
         }
-    val usernameError =
-        if (isSignUp && form.username.isBlank()) AuthError.INVALID_USERNAME else null
+    val usernameError = if (isSignUp) usernameError(form.username) else null
 
     _uiState.update {
       it.copy(
@@ -477,7 +479,9 @@ class AuthViewModel(
                     updated.password.length >= MIN_PASSWORD_LENGTH
                   }
                 },
-            usernameError = updated.usernameError?.takeUnless { updated.username.isNotBlank() },
+            // The username error stays only while the same rule still fails, so it disappears as
+            // soon as the typed name meets the rule that produced it.
+            usernameError = updated.usernameError?.takeIf { it == usernameError(updated.username) },
             status =
                 if (updated.status is AuthStatus.Loading || updated.status is AuthStatus.Success) {
                   updated.status
@@ -490,6 +494,20 @@ class AuthViewModel(
   }
 
   private fun isValidEmail(email: String): Boolean = EMAIL_PATTERN.matches(email.trim())
+
+  /**
+   * The sign-up error of [username], or `null` when it is valid: blank, then shorter than
+   * [USERNAME_MIN_LENGTH] or longer than [USERNAME_MAX_LENGTH] once trimmed, the profile's rules.
+   */
+  private fun usernameError(username: String): AuthError? {
+    val length = username.trim().length
+    return when {
+      username.isBlank() -> AuthError.INVALID_USERNAME
+      length < USERNAME_MIN_LENGTH -> AuthError.USERNAME_TOO_SHORT
+      length > USERNAME_MAX_LENGTH -> AuthError.USERNAME_TOO_LONG
+      else -> null
+    }
+  }
 
   private fun setStatus(status: AuthStatus) {
     _uiState.update { it.copy(status = status) }

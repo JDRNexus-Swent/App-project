@@ -44,6 +44,7 @@ import com.github.se.jdrnexus.model.sheet.LoreSection
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DiscardChangesDialog
 import com.github.se.jdrnexus.ui.components.DiscardDialogTags
+import com.github.se.jdrnexus.ui.components.FileNameSupportingText
 
 /**
  * Displays an editor for a lore file, including its title, sections, validation messages, and save
@@ -99,6 +100,7 @@ fun EditFileLore(
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             singleLine = true,
             enabled = enabled,
+            supportingText = { FileNameSupportingText(lore.title) },
         )
       }
       item(key = "sections-heading") {

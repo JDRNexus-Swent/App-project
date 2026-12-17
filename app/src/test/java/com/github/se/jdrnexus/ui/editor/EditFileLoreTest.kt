@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -80,6 +81,18 @@ class EditFileLoreTest {
                   } +
                   "]}",
       )
+
+  @Test
+  fun theTitleFieldCountsTheCharactersOfTheTitle() {
+    val viewModel = loadLore(longLore)
+    composeTestRule.setContent { ThemedLoreEditor(viewModel) }
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_title).performTextReplacement("Ys")
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.file_name_counter, useUnmergedTree = true)
+        .assertTextEquals("2/50")
+  }
 
   @Test
   fun offlineBannerShowsWhileScrolledToTheBottomAndHidesOnReconnect() {

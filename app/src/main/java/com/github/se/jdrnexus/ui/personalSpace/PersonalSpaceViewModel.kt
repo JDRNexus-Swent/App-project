@@ -17,6 +17,7 @@ import com.github.se.jdrnexus.model.image.toImageError
 import com.github.se.jdrnexus.model.sheet.DEFAULT_CHARACTER_NAME
 import com.github.se.jdrnexus.model.sheet.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.text.cutToLength
 import com.github.se.jdrnexus.model.workspace.DEFAULT_FILE_SORT_ORDER
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileSortOrder
@@ -302,12 +303,14 @@ class PersonalSpaceViewModel(
   }
 
   /**
-   * Call from the folder-name field's text-change callback. The latest name is exposed in
-   * [PersonalSpaceUiState.newFolderName]; editing also clears the previous validation or creation
-   * error.
+   * Call from the folder-name field's text-change callback. The latest name, cut to
+   * [JDRFile.MAX_NAME_LENGTH] characters, is exposed in [PersonalSpaceUiState.newFolderName];
+   * editing also clears the previous validation or creation error.
    */
   fun onNewFolderNameChanged(name: String) {
-    _uiState.update { it.copy(newFolderName = name, newFolderError = null) }
+    _uiState.update {
+      it.copy(newFolderName = name.cutToLength(JDRFile.MAX_NAME_LENGTH), newFolderError = null)
+    }
   }
 
   /**
