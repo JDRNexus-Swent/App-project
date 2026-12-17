@@ -162,6 +162,22 @@ class EditFileViewModelTest {
   }
 
   @Test
+  fun aTypedCharacterNameIsCutToTheFileNameLimit() = runTest {
+    val file =
+        JDRFile(
+            id = "own",
+            ownerId = "owner",
+            type = DocumentType.CHARACTER,
+            content = characterJson,
+        )
+    val viewModel = loadedViewModel(file, authRepository = FakeAuthRepository("owner"))
+
+    viewModel.updateCharacterName("a".repeat(JDRFile.MAX_NAME_LENGTH + 10))
+
+    assertEquals("a".repeat(JDRFile.MAX_NAME_LENGTH), viewModel.uiState.value.character?.name)
+  }
+
+  @Test
   fun groupGameMasterCannotEditAnotherMembersFile() = runTest {
     val file =
         JDRFile(
@@ -912,6 +928,15 @@ class EditFileViewModelTest {
     )
     viewModel.saveJDRfile()
     assertTrue(repository.updatedFiles.isEmpty())
+  }
+
+  @Test
+  fun aTypedLoreTitleIsCutToTheFileNameLimit() = runTest {
+    val viewModel = loadedViewModel(loreFile)
+
+    viewModel.updateLoreTitle("a".repeat(JDRFile.MAX_NAME_LENGTH + 10))
+
+    assertEquals("a".repeat(JDRFile.MAX_NAME_LENGTH), viewModel.uiState.value.lore?.title)
   }
 
   @Test

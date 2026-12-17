@@ -104,7 +104,7 @@ interface EditFileInterfaceVM {
    */
   fun loadFile(fileId: String, groupId: String? = null)
 
-  /** Replaces the character's display name. */
+  /** Replaces the character's display name, cut to [JDRFile.MAX_NAME_LENGTH] characters. */
   fun updateCharacterName(name: String)
 
   /**
@@ -161,7 +161,7 @@ interface EditFileInterfaceVM {
   /** Removes the action identified by [actionID]. */
   fun removeCharacterAction(actionID: String)
 
-  /** Replaces the current lore title. */
+  /** Replaces the current lore title, cut to [JDRFile.MAX_NAME_LENGTH] characters. */
   fun updateLoreTitle(title: String)
 
   /** Stores and validates the draft [title] for a new lore section. */
