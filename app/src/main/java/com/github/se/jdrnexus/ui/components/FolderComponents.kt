@@ -52,21 +52,27 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.sheet.characterSheetSummary
+import com.github.se.jdrnexus.model.text.cutToLength
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
 
 /**
- * The folder card shared by the Group Workspace and the Personal Space, so folders look and behave
- * the same in both. Each screen decides which actions the user may take: an action is shown only
- * when its callback is given, so an unavailable action is neither displayed nor reachable.
+ * The folder card shared by the Group Workspace, the Personal Space and the document search, so
+ * folders look and behave the same in all three. Each screen decides which actions the user may
+ * take: an action is shown only when its callback is given, so an unavailable action is neither
+ * displayed nor reachable.
  *
- * @param folder The folder to show; its name is the title, its content (if any) the description.
+ * @param folder The folder to show; its name is the title.
  * @param onOpen Called when the card is clicked, to open the folder.
+ * @param modifier Applied to the card; a test tag given here replaces the card's own.
+ * @param description The line under the name: the folder's content by default, the folder's path in
+ *   search. When blank, the card says to open the folder to view its contents.
  * @param onEdit Renames the folder, or null when the user may not rename it.
  * @param onRemove Removes the folder, or null when the user may not remove it.
  * @param onToggleVisibility Hides or shows the folder, or null when the user may not change it.
@@ -79,6 +85,8 @@ import com.github.se.jdrnexus.resources.C
 fun FolderCard(
     folder: JDRFile,
     onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+    description: String = folder.content,
     onEdit: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
     onToggleVisibility: (() -> Unit)? = null,
@@ -88,13 +96,14 @@ fun FolderCard(
 ) {
   WorkspaceItemCard(
       file = folder,
-      icon = Icons.Filled.Folder,
-      typeLabel = stringResource(R.string.workspace_folder_type),
+      icon = workspaceItemIcon(folder.type),
+      typeLabel = stringResource(workspaceItemTypeLabel(folder.type)),
       title = folder.name,
-      description = folder.content,
+      description = description,
       emptyDescription = stringResource(R.string.workspace_open_folder_description),
       showOpenArrow = true,
       onOpen = onOpen,
+      modifier = modifier,
       onEdit = onEdit,
       onRemove = onRemove,
       onToggleVisibility = onToggleVisibility,
@@ -105,16 +114,21 @@ fun FolderCard(
 }
 
 /**
- * The card of a file (character sheet, lore or image), shared by the Group Workspace and the
- * Personal Space so their files look like their folders ([FolderCard]): same layout, icon and
- * buttons. A character shows the name and HP read from its sheet, never its JSON; other files show
- * their name. An action is shown only when its callback is given.
+ * The card of a file (character sheet, lore or image), shared by the Group Workspace, the Personal
+ * Space and the document search so their files look like their folders ([FolderCard]): same layout,
+ * icon and buttons. A character shows the name and HP read from its sheet, never its JSON; other
+ * files show their name. An action is shown only when its callback is given.
  *
  * @param file The file to show.
  * @param onOpen Called when the card is clicked, to open the file.
+ * @param modifier Applied to the card; a test tag given here replaces the card's own.
+ * @param description The line under the name, or null for the default: a character's HP, nothing
+ *   for other files. Search passes the file's path. When blank, the card says there is no
+ *   description.
  * @param onEdit Edits the file, or null when the user may not edit it.
  * @param onRemove Removes or deletes the file, or null when the user may not.
- * @param removeDescription Accessibility label of the remove action, taking the file's name.
+ * @param removeDescription Accessibility label of the remove action, taking the file's name. It
+ *   defaults to the Group Workspace's "Remove"; the Personal Space passes its "Delete".
  * @param onToggleVisibility Hides or shows the file, or null when the user may not change it.
  * @param isHidden Whether the file is hidden, which picks the visibility icon.
  * @param actionsEnabled Whether the actions can be clicked; false while an operation runs.
@@ -123,12 +137,14 @@ fun FolderCard(
 fun FileCard(
     file: JDRFile,
     onOpen: () -> Unit,
-    onEdit: (() -> Unit)?,
-    onRemove: (() -> Unit)?,
-    @StringRes removeDescription: Int,
-    onToggleVisibility: (() -> Unit)?,
-    isHidden: Boolean,
-    actionsEnabled: Boolean,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    onEdit: (() -> Unit)? = null,
+    onRemove: (() -> Unit)? = null,
+    @StringRes removeDescription: Int = R.string.workspace_remove_description,
+    onToggleVisibility: (() -> Unit)? = null,
+    isHidden: Boolean = false,
+    actionsEnabled: Boolean = true,
 ) {
   // A character's content is its sheet JSON: show what it holds, never the JSON itself.
   val character =
@@ -139,30 +155,22 @@ fun FileCard(
       }
   WorkspaceItemCard(
       file = file,
-      icon =
-          when (file.type) {
-            DocumentType.IMAGE -> Icons.Filled.Image
-            DocumentType.TEXT -> Icons.Default.Description
-            else -> Icons.Default.People
-          },
-      typeLabel =
-          stringResource(
-              when (file.type) {
-                DocumentType.IMAGE -> R.string.image_type
-                DocumentType.TEXT -> R.string.workspace_text_type
-                else -> R.string.workspace_character_type
-              }
-          ),
+      icon = workspaceItemIcon(file.type),
+      typeLabel = stringResource(workspaceItemTypeLabel(file.type)),
       title =
           if (character == null) file.name
           else character.name ?: stringResource(R.string.workspace_new_character),
       // Only a character's HP is shown: a lore's content is JSON and an image's a storage path.
       description =
-          character?.hp?.let { stringResource(R.string.workspace_character_hp, it.current, it.max) }
+          description
+              ?: character?.hp?.let {
+                stringResource(R.string.workspace_character_hp, it.current, it.max)
+              }
               ?: "",
       emptyDescription = stringResource(R.string.workspace_no_description),
       showOpenArrow = false,
       onOpen = onOpen,
+      modifier = modifier,
       onEdit = onEdit,
       onRemove = onRemove,
       onToggleVisibility = onToggleVisibility,
@@ -173,13 +181,43 @@ fun FileCard(
 }
 
 /**
- * The layout shared by the workspace cards of both workspaces: folders ([FolderCard]) and files
- * ([FileCard]). It shows an icon in a lighter square, the type label, title and description, the
- * allowed actions ([ItemActions]) and, for a folder, the open arrow. An action is shown only when
- * its callback is not null.
+ * The icon of a workspace item of [type], used by the cards of both workspaces and by the Group
+ * Workspace's share dialog. Every type is listed, so a new one does not compile until it has its
+ * own icon. A group root is shown as the folder it is.
+ */
+fun workspaceItemIcon(type: DocumentType): ImageVector =
+    when (type) {
+      DocumentType.FOLDER,
+      DocumentType.GROUP_ROOT -> Icons.Filled.Folder
+      DocumentType.TEXT -> Icons.Filled.Description
+      DocumentType.CHARACTER -> Icons.Filled.People
+      DocumentType.IMAGE -> Icons.Filled.Image
+    }
+
+/**
+ * The type label of a workspace item of [type], shown on its card above the name. Every type is
+ * listed, as in [workspaceItemIcon].
+ */
+@StringRes
+fun workspaceItemTypeLabel(type: DocumentType): Int =
+    when (type) {
+      DocumentType.FOLDER,
+      DocumentType.GROUP_ROOT -> R.string.workspace_folder_type
+      DocumentType.TEXT -> R.string.workspace_text_type
+      DocumentType.CHARACTER -> R.string.workspace_character_type
+      DocumentType.IMAGE -> R.string.image_type
+    }
+
+/**
+ * The layout shared by the cards of both workspaces and the search: folders ([FolderCard]) and
+ * files ([FileCard]). It shows the item's type icon in a lighter square, the type label, title and
+ * description, the allowed actions ([ItemActions]) and, for a folder, the open arrow. An action is
+ * shown only when its callback is not null.
  *
- * [removeDescription] is the accessibility label of the remove action, taking the item's name. It
- * has no default, so a caller cannot forget it and say "Remove" where it means "Delete".
+ * [removeDescription] is the accessibility label of the remove action, taking the item's name.
+ * [FolderCard] and [FileCard] default it to the Group Workspace's "Remove": a screen whose remove
+ * action deletes (the Personal Space) must pass its "Delete". [modifier] comes before the card's
+ * own test tag, so a tag it holds replaces that one.
  */
 @Composable
 private fun WorkspaceItemCard(
@@ -191,6 +229,7 @@ private fun WorkspaceItemCard(
     emptyDescription: String,
     showOpenArrow: Boolean,
     onOpen: () -> Unit,
+    modifier: Modifier,
     onEdit: (() -> Unit)?,
     onRemove: (() -> Unit)?,
     onToggleVisibility: (() -> Unit)?,
@@ -201,7 +240,7 @@ private fun WorkspaceItemCard(
   val colors = MaterialTheme.colorScheme
   Card(
       modifier =
-          Modifier.fillMaxWidth().clickable(onClick = onOpen).testTag(C.Tag.workspaceItem(file.id)),
+          modifier.fillMaxWidth().clickable(onClick = onOpen).testTag(C.Tag.workspaceItem(file.id)),
       shape = RoundedCornerShape(17.dp),
       border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.65f)),
       colors = CardDefaults.cardColors(containerColor = colors.surface),
@@ -222,7 +261,7 @@ private fun WorkspaceItemCard(
               imageVector = icon,
               contentDescription = null,
               tint = colors.primary,
-              modifier = Modifier.size(30.dp),
+              modifier = Modifier.size(30.dp).testTag(C.Tag.workspaceItemIcon(file.id)),
           )
         }
       }
@@ -241,6 +280,8 @@ private fun WorkspaceItemCard(
             modifier = Modifier.testTag(C.Tag.workspaceItemTitle(file.id)),
             style = MaterialTheme.typography.titleMedium,
             color = colors.onSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = description.replace("\n", " ").ifBlank { emptyDescription },
@@ -399,7 +440,8 @@ fun EditItemDialog(
           OutlinedTextField(
               modifier = Modifier.testTag(C.Tag.workspace_edit_item_name_input),
               value = name,
-              onValueChange = onNameChange,
+              // Both workspaces rename through this dialog, so the length limit lives here.
+              onValueChange = { onNameChange(it.cutToLength(JDRFile.MAX_NAME_LENGTH)) },
               label = { Text(stringResource(R.string.workspace_name), color = color().primary) },
               keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
               singleLine = true,
@@ -407,8 +449,10 @@ fun EditItemDialog(
               colors = appFieldColors(),
               isError = errorMessage.isNotBlank(),
               supportingText = {
-                if (errorMessage.isNotBlank()) {
-                  Text(text = errorMessage)
+                FileNameSupportingText(name) {
+                  if (errorMessage.isNotBlank()) {
+                    Text(text = errorMessage)
+                  }
                 }
               },
           )

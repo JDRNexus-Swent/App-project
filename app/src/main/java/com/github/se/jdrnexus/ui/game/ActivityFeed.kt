@@ -18,13 +18,24 @@ import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.game.GameActivityEntry
 import com.github.se.jdrnexus.resources.C
 
-/** One line of a group's activity feed: who did what, and the dice result if there is one. */
+/**
+ * One line of a group's activity feed: who did what, and the dice result if there is one.
+ *
+ * @property playerName The player's saved name; [ActivityFeed] shows its unknown-player text when
+ *   it is blank.
+ * @property action The saved action text, shown when [diceType] is null.
+ * @property diceType The die rolled ("D20"), or null when the line is not a dice roll; when set,
+ *   [ActivityFeed] writes the roll sentence from it and [modifier] instead of [action].
+ * @property modifier The modifier added to the roll; only read when [diceType] is set.
+ */
 data class ActivityItem(
     val id: String,
     val playerName: String,
     val action: String,
     val diceResult: String?,
     val timestamp: Long = System.currentTimeMillis(),
+    val diceType: String? = null,
+    val modifier: Int = 0,
 )
 
 /** Maps a stored activity to the line drawn by [ActivityFeed]. */
@@ -35,6 +46,8 @@ fun GameActivityEntry.toActivityItem() =
         action = action,
         diceResult = diceResult,
         timestamp = timestamp,
+        diceType = diceType,
+        modifier = modifier,
     )
 
 /** Most entries the feed draws; older ones stay in the group's history. */
@@ -51,7 +64,8 @@ private val LOADING_INDICATOR_SIZE = 24.dp
 
 /**
  * Draws a group's activity feed, shared by the GM and the player game screens: one line per entry
- * with the player's name, the action and the result, in the given order, at most
+ * with the player's name (the unknown-player text when it is blank), the action (for a dice roll, a
+ * sentence built from the die and the modifier) and the result, in the given order, at most
  * [ACTIVITY_FEED_MAX_ENTRIES] entries.
  *
  * @param entries The group's activities, newest first (the repository's order), or null while the
@@ -99,8 +113,12 @@ fun ActivityFeed(
         Text(
             stringResource(
                 R.string.game_activity_entry,
-                activity.playerName,
-                activity.action,
+                activity.playerName.ifBlank {
+                  stringResource(R.string.game_activity_unknown_player)
+                },
+                activity.diceType?.let {
+                  stringResource(R.string.game_activity_roll, it, activity.modifier)
+                } ?: activity.action,
             ) +
                 activity.diceResult
                     ?.let { stringResource(R.string.game_activity_dice_result, it) }

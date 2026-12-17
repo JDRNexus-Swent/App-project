@@ -47,6 +47,10 @@ import org.robolectric.Shadows.shadowOf
 class PersonalSpaceViewModelTest {
   // ============ Shared test data ============
   private val ownerId = "authenticated-user-42"
+  // Default sheet names the screen would read from strings.xml, unlike the English ones, so a test
+  // fails if the ViewModel names the sheet itself.
+  private val characterName = "Nouveau personnage"
+  private val loreName = "Nouveau lore"
   private val rootFolder = JDRFile("folder-1", "Folder", type = DocumentType.FOLDER)
   private val rootFile = JDRFile("file-1", "File")
   private val characterFile = JDRFile("character-1", "Character", type = DocumentType.CHARACTER)
@@ -88,14 +92,24 @@ class PersonalSpaceViewModelTest {
           type = DocumentType.FOLDER,
       )
 
-  /** A view model at the root of [repository], with the rename dialog open on [folder]. */
+  private val ownedImage =
+      JDRFile(
+          "dungeon",
+          "Dungeon map",
+          ownerId = "authenticated-user-42",
+          sharedGroupsIds = listOf("crown"),
+          type = DocumentType.IMAGE,
+          content = "images/authenticated-user-42/dungeon",
+      )
+
+  /** A view model at the root of [repository], after the user chose to rename [item]. */
   private fun renamingViewModel(
       repository: FakePersonalSpaceRepository,
-      folder: JDRFile = ownedFolder,
+      item: JDRFile = ownedFolder,
   ): PersonalSpaceViewModel {
     val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
-    viewModel.onRenameSelected(folder)
+    viewModel.onRenameSelected(item)
     return viewModel
   }
 
@@ -434,7 +448,7 @@ class PersonalSpaceViewModelTest {
     viewModel.onNewFolderNameChanged("Pending folder")
     viewModel.createFolder()
     var navigatedToFile = false
-    viewModel.onNewFileSelected(DocumentType.CHARACTER) { navigatedToFile = true }
+    viewModel.onNewFileSelected(DocumentType.CHARACTER, characterName) { navigatedToFile = true }
     idleMainLooper()
     assertEquals(2, repository.createdFiles.size)
 
@@ -575,10 +589,11 @@ class PersonalSpaceViewModelTest {
 
     var navigatedFileId = ""
     viewModel.onAddClicked()
-    viewModel.onNewFileSelected(DocumentType.CHARACTER) { navigatedFileId = it.id }
+    viewModel.onNewFileSelected(DocumentType.CHARACTER, characterName) { navigatedFileId = it.id }
     idleMainLooper()
 
     assertEquals(1, repository.createdFiles.size)
+    assertEquals(characterName, repository.createdFiles.single().name)
     assertEquals(rootFolder.id, repository.createdFiles.single().personalParentId)
     assertEquals(repository.createdFiles.single().id, navigatedFileId)
     assertFalse(viewModel.uiState.value.isAddMenuExpanded)
@@ -599,13 +614,13 @@ class PersonalSpaceViewModelTest {
 
     val opened = mutableListOf<JDRFile>()
     viewModel.onAddClicked()
-    viewModel.onNewFileSelected(DocumentType.TEXT) { opened += it }
+    viewModel.onNewFileSelected(DocumentType.TEXT, loreName) { opened += it }
     idleMainLooper()
 
     val expected =
         JDRFile(
             id = "created-folder-id",
-            name = "New lore",
+            name = loreName,
             ownerId = ownerId,
             personalParentId = rootFolder.id,
             type = DocumentType.TEXT,
@@ -626,8 +641,8 @@ class PersonalSpaceViewModelTest {
     idleMainLooper()
     val opened = mutableListOf<JDRFile>()
 
-    viewModel.onNewFileSelected(DocumentType.TEXT) { opened += it }
-    viewModel.onNewFileSelected(DocumentType.CHARACTER) { opened += it }
+    viewModel.onNewFileSelected(DocumentType.TEXT, loreName) { opened += it }
+    viewModel.onNewFileSelected(DocumentType.CHARACTER, characterName) { opened += it }
     idleMainLooper()
 
     assertTrue(viewModel.uiState.value.isCreatingFile)
@@ -649,7 +664,7 @@ class PersonalSpaceViewModelTest {
     idleMainLooper()
     val opened = mutableListOf<JDRFile>()
 
-    viewModel.onNewFileSelected(DocumentType.TEXT) { opened += it }
+    viewModel.onNewFileSelected(DocumentType.TEXT, loreName) { opened += it }
     idleMainLooper()
 
     assertEquals(
@@ -668,7 +683,7 @@ class PersonalSpaceViewModelTest {
     idleMainLooper()
 
     assertThrows(IllegalArgumentException::class.java) {
-      viewModel.onNewFileSelected(DocumentType.FOLDER) {}
+      viewModel.onNewFileSelected(DocumentType.FOLDER, characterName) {}
     }
     idleMainLooper()
 
@@ -698,6 +713,27 @@ class PersonalSpaceViewModelTest {
     assertFalse(viewModel.uiState.value.isNewFolderDialogOpen)
     assertEquals("", viewModel.uiState.value.newFolderName)
     assertEquals(null, viewModel.uiState.value.newFolderError)
+  }
+
+  @Test
+  fun aTypedFolderNameIsCutToTheMaximumLength() {
+    val viewModel = personalSpaceViewModel(FakePersonalSpaceRepository(), FakeAuthRepository())
+    idleMainLooper()
+
+    viewModel.onNewFolderNameChanged("a".repeat(JDRFile.MAX_NAME_LENGTH + 10))
+
+    assertEquals("a".repeat(JDRFile.MAX_NAME_LENGTH), viewModel.uiState.value.newFolderName)
+  }
+
+  @Test
+  fun anEmojiAtTheLimitIsNotSplitInAFolderName() {
+    val viewModel = personalSpaceViewModel(FakePersonalSpaceRepository(), FakeAuthRepository())
+    idleMainLooper()
+    val start = "a".repeat(JDRFile.MAX_NAME_LENGTH - 1)
+
+    viewModel.onNewFolderNameChanged(start + "😀")
+
+    assertEquals(start, viewModel.uiState.value.newFolderName)
   }
 
   /** Verifies the saved folder's full data, including its trimmed name and current parent. */
@@ -833,7 +869,7 @@ class PersonalSpaceViewModelTest {
     idleMainLooper()
     var navigatedFileId: String? = null
 
-    viewModel.onNewFileSelected(DocumentType.CHARACTER) { navigatedFileId = it.id }
+    viewModel.onNewFileSelected(DocumentType.CHARACTER, characterName) { navigatedFileId = it.id }
 
     auth.currentUser.value = null
     idleMainLooper()
@@ -857,11 +893,40 @@ class PersonalSpaceViewModelTest {
   }
 
   @Test
-  fun renameSelectedIgnoresItemsThatAreNotFolders() {
-    val character = characterFile.copy(ownerId = ownerId)
+  fun renameSelectedOpensTheDialogWithTheImageName() {
     val viewModel =
-        renamingViewModel(FakePersonalSpaceRepository(rootItems = listOf(character)), character)
+        renamingViewModel(FakePersonalSpaceRepository(rootItems = listOf(ownedImage)), ownedImage)
 
+    assertEquals("dungeon", viewModel.uiState.value.renamingItemId)
+    assertEquals("Dungeon map", viewModel.uiState.value.renameName)
+  }
+
+  // A sheet is renamed in its editor, which keeps the name inside the sheet the same.
+  @Test
+  fun renameSelectedIgnoresSheetsAndGroupRoots() {
+    listOf(DocumentType.CHARACTER, DocumentType.TEXT, DocumentType.GROUP_ROOT).forEach { type ->
+      val item = JDRFile("item", "Item", ownerId = ownerId, type = type)
+      val viewModel = renamingViewModel(FakePersonalSpaceRepository(rootItems = listOf(item)), item)
+
+      assertEquals("$type", null, viewModel.uiState.value.renamingItemId)
+    }
+  }
+
+  // The content of an image is the path of its picture: losing it would break the image.
+  @Test
+  fun renamingAnImageSavesTheTrimmedNameAndKeepsEverythingElse() {
+    val repository = FakePersonalSpaceRepository(rootItems = listOf(ownedImage))
+    val viewModel = renamingViewModel(repository, ownedImage)
+
+    viewModel.onRenameNameChanged("  Sunken crypt  ")
+    viewModel.renameItem()
+    idleMainLooper()
+
+    assertEquals(
+        listOf(FileEdit("dungeon", "Sunken crypt", "images/authenticated-user-42/dungeon")),
+        repository.updates,
+    )
+    assertEquals(listOf(ownedImage.copy(name = "Sunken crypt")), viewModel.uiState.value.items)
     assertEquals(null, viewModel.uiState.value.renamingItemId)
   }
 
@@ -871,7 +936,7 @@ class PersonalSpaceViewModelTest {
     val viewModel = renamingViewModel(repository)
 
     viewModel.onRenameNameChanged("  World maps  ")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
     assertEquals(listOf(FileEdit("maps", "World maps", "")), repository.updates)
@@ -885,7 +950,7 @@ class PersonalSpaceViewModelTest {
     val repository = FakePersonalSpaceRepository(rootItems = listOf(ownedFolder))
     val viewModel = renamingViewModel(repository)
     viewModel.onRenameNameChanged("World maps")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
     val reopened = personalSpaceViewModel(repository, FakeAuthRepository())
@@ -903,7 +968,7 @@ class PersonalSpaceViewModelTest {
         )
     val viewModel = renamingViewModel(repository)
     viewModel.onRenameNameChanged("World maps")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
     viewModel.onItemClicked(viewModel.uiState.value.items.single()) {}
@@ -922,7 +987,7 @@ class PersonalSpaceViewModelTest {
     val viewModel = renamingViewModel(repository)
 
     viewModel.onRenameNameChanged("   ")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
     assertEquals(WorkspaceError.ITEM_NAME_REQUIRED, viewModel.uiState.value.renameError)
@@ -937,7 +1002,7 @@ class PersonalSpaceViewModelTest {
     val viewModel = renamingViewModel(repository, foreign)
 
     viewModel.onRenameNameChanged("Taken")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
     assertEquals(
@@ -954,7 +1019,7 @@ class PersonalSpaceViewModelTest {
     val viewModel = renamingViewModel(repository)
 
     viewModel.onRenameNameChanged("World maps")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
     assertEquals(WorkspaceError.ITEM_MISSING, viewModel.uiState.value.renameError)
@@ -968,10 +1033,10 @@ class PersonalSpaceViewModelTest {
     val viewModel = renamingViewModel(repository)
 
     viewModel.onRenameNameChanged("World maps")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
-    assertEquals(WorkspaceError.NOT_A_FOLDER_ERROR, viewModel.uiState.value.renameError)
+    assertEquals(WorkspaceError.NOT_RENAMABLE, viewModel.uiState.value.renameError)
     assertEquals(emptyList<FileEdit>(), repository.updates)
   }
 
@@ -983,7 +1048,7 @@ class PersonalSpaceViewModelTest {
     viewModel.onRenameSelected(ownedFolder)
 
     viewModel.onRenameNameChanged("World maps")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
     assertEquals(WorkspaceError.SIGNED_OUT, viewModel.uiState.value.renameError)
@@ -1000,7 +1065,7 @@ class PersonalSpaceViewModelTest {
     val viewModel = renamingViewModel(repository)
 
     viewModel.onRenameNameChanged("World maps")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
     assertEquals(WorkspaceError.RENAME_ERROR, viewModel.uiState.value.renameError)
@@ -1017,8 +1082,8 @@ class PersonalSpaceViewModelTest {
     val viewModel = renamingViewModel(repository)
     viewModel.onRenameNameChanged("World maps")
 
-    viewModel.renameFolder()
-    viewModel.renameFolder()
+    viewModel.renameItem()
+    viewModel.renameItem()
     viewModel.onRenameDialogDismissed()
     idleMainLooper()
 

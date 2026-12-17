@@ -348,7 +348,13 @@ private fun MapLayer(
     }
     uiState.userLocation?.let { location ->
       // Anchored on the dot rather than on the "You" label below it.
-      MarkerComposable(state = rememberMarkerStateAt(location), anchor = Offset(0.5f, 0.3f)) {
+      MarkerComposable(
+          state = rememberMarkerStateAt(location),
+          anchor = Offset(0.5f, 0.3f),
+          // Handled: tapping yourself does nothing, so the SDK's camera move and its "Open in
+          // Google Maps" toolbar are skipped.
+          onClick = { true },
+      ) {
         UserLocationPin()
       }
     }
@@ -781,7 +787,11 @@ internal fun SelectedGameCard(
           style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
           modifier = Modifier.testTag(C.Tag.map_selected_game_title),
       )
-      GameInfo(Icons.Default.Person, stringResource(R.string.map_game_master, game.gameMasterName))
+      GameInfo(
+          Icons.Default.Person,
+          stringResource(R.string.map_game_master, gameMasterDisplayName(game.gameMasterName)),
+          modifier = Modifier.testTag(C.Tag.map_selected_game_master),
+      )
       game.distanceKm?.let { km ->
         GameInfo(
             Icons.Default.LocationOn,
@@ -811,6 +821,12 @@ internal fun SelectedGameCard(
       }
     }
   }
+}
+
+/** The Game Master's name to display: [name], or the generic text when it is blank. */
+@Composable
+internal fun gameMasterDisplayName(name: String): String = name.ifBlank {
+  stringResource(R.string.map_unnamed_game_master)
 }
 
 /** One line of game information: a small accent icon followed by [text]. */
@@ -911,7 +927,11 @@ private fun GroupJoinedDialog(game: MapGameUiModel, onDismiss: () -> Unit) {
       onDismiss = onDismiss,
   ) {
     Text(
-        stringResource(R.string.group_joined_message, game.title, game.gameMasterName),
+        stringResource(
+            R.string.group_joined_message,
+            game.title,
+            gameMasterDisplayName(game.gameMasterName),
+        ),
         color = colors.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.testTag(C.Tag.group_joined_message),

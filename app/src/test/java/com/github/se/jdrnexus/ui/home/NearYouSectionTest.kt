@@ -98,6 +98,13 @@ class NearYouSectionTest {
   }
 
   @Test
+  fun aGameMasterWithoutANameIsCalledGameMaster() {
+    show(NearYouState.Loaded(listOf(NearYouAdventure("a", "Dragon Keep", "", 1.0))))
+
+    composeTestRule.onNodeWithTag(C.Tag.nearYouAdventure("a")).assertTextContains("GM Game Master")
+  }
+
+  @Test
   fun emptyLoadedListShowsTheNoAdventureText() {
     show(NearYouState.Loaded(emptyList()))
 

@@ -13,13 +13,13 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.notification.Notification
+import com.github.se.jdrnexus.model.notification.NotificationType
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.FakeNotificationViewModel
@@ -74,12 +74,11 @@ class NotificationScreenTest {
   @Test
   fun errorStateRetryCallsViewModel() {
     val viewModel =
-        FakeNotificationViewModel(NotificationUiState(loadState = NotificationLoadState.Error(RAW)))
+        FakeNotificationViewModel(NotificationUiState(loadState = NotificationLoadState.Error))
     setScreen(viewModel)
 
     composeTestRule.onNodeWithTag(C.Tag.notification_error).assertIsDisplayed()
     composeTestRule.onNodeWithText("Couldn't load your notifications.").assertIsDisplayed()
-    composeTestRule.onAllNodesWithText(RAW).assertCountEquals(0)
     composeTestRule.onNodeWithTag(C.Tag.notification_retry).performClick()
 
     assertEquals(1, viewModel.retryCalls)
@@ -105,6 +104,34 @@ class NotificationScreenTest {
     composeTestRule
         .onAllNodesWithTag(C.Tag.notificationMarkAsRead(READ_ID), useUnmergedTree = true)
         .assertCountEquals(0)
+  }
+
+  @Test
+  fun storedNotificationShowsItsStoredText() {
+    val legacyJoin =
+        testNotification(
+            UNREAD_ID,
+            type = NotificationType.MEMBERSHIP_CHANGE,
+            title = "New player",
+            message = "Bob joined $GROUP_NAME.",
+        )
+    setScreen(FakeNotificationViewModel(loadedNotifications(legacyJoin)))
+
+    assertRowShows("New player", "Bob joined $GROUP_NAME.")
+  }
+
+  @Test
+  fun joinNotificationNamesThePlayerAndTheGroup() {
+    setScreen(FakeNotificationViewModel(loadedNotifications(playerJoined(playerName = "Bob"))))
+
+    assertRowShows("New player", "Bob joined $GROUP_NAME.")
+  }
+
+  @Test
+  fun joinNotificationWithoutAPlayerNameSaysANewPlayerJoined() {
+    setScreen(FakeNotificationViewModel(loadedNotifications(playerJoined(playerName = ""))))
+
+    assertRowShows("New player", "A new player joined $GROUP_NAME.")
   }
 
   @Test
@@ -216,17 +243,16 @@ class NotificationScreenTest {
   // ---------- Action errors ----------
 
   @Test
-  fun actionErrorShowsReadableMessageThenClearsIt() {
+  fun actionFailureShowsReadableMessageThenClearsIt() {
     val viewModel = FakeNotificationViewModel(loadedNotifications(unread))
     setScreen(viewModel)
 
-    viewModel.notificationUiState.update { it.copy(actionError = RAW) }
+    viewModel.notificationUiState.update { it.copy(actionFailed = true) }
     waitForSnackbar()
 
     composeTestRule
         .onNodeWithText("Couldn't update your notifications. Try again.")
         .assertIsDisplayed()
-    composeTestRule.onAllNodesWithText(RAW).assertCountEquals(0)
     composeTestRule.onNodeWithTag(C.Tag.notification_snackbar_dismiss).performClick()
     composeTestRule.waitUntil(TIMEOUT_MS) { viewModel.clearActionErrorCalls == 1 }
   }
@@ -274,6 +300,23 @@ class NotificationScreenTest {
     }
   }
 
+  /** A join notification for [GROUP_NAME], stored as names only (no title or message). */
+  private fun playerJoined(playerName: String) =
+      testNotification(
+          UNREAD_ID,
+          type = NotificationType.PLAYER_JOINED,
+          title = "",
+          message = "",
+          groupName = GROUP_NAME,
+          playerName = playerName,
+      )
+
+  /** Checks that the only row shows [title] and [message]. */
+  private fun assertRowShows(title: String, message: String) {
+    composeTestRule.onNodeWithText(title, useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText(message, useUnmergedTree = true).assertIsDisplayed()
+  }
+
   private fun readState(state: String) =
       SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, state)
 
@@ -281,8 +324,7 @@ class NotificationScreenTest {
     const val UNREAD_ID = "unread"
     const val READ_ID = "read"
 
-    /** Raw error message from the ViewModel, which the screen must never show to the user. */
-    const val RAW = "PERMISSION_DENIED: raw failure"
+    const val GROUP_NAME = "Iron Wake"
 
     /** Longest wait for the snackbar, which appears and resumes asynchronously. */
     const val TIMEOUT_MS = 5_000L

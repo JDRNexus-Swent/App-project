@@ -65,6 +65,7 @@ import com.github.se.jdrnexus.ui.components.ConfirmItemDialog
 import com.github.se.jdrnexus.ui.components.ConfirmItemDialogTags
 import com.github.se.jdrnexus.ui.components.EditItemDialog
 import com.github.se.jdrnexus.ui.components.FileCard
+import com.github.se.jdrnexus.ui.components.FileNameSupportingText
 import com.github.se.jdrnexus.ui.components.FolderCard
 import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
@@ -175,6 +176,8 @@ fun PersonalSpaceScreen(
                 expanded = uiState.isAddMenuExpanded,
                 onDismissRequest = personalSpaceViewModel::onAddMenuDismissed,
             ) {
+              val characterName = stringResource(R.string.workspace_new_character)
+              val loreName = stringResource(R.string.workspace_new_lore)
               DropdownMenuItem(
                   text = { Text(stringResource(R.string.personal_space_new_folder)) },
                   onClick = personalSpaceViewModel::onNewFolderSelected,
@@ -182,7 +185,11 @@ fun PersonalSpaceScreen(
               DropdownMenuItem(
                   text = { Text(stringResource(R.string.personal_space_new_character)) },
                   onClick = {
-                    personalSpaceViewModel.onNewFileSelected(DocumentType.CHARACTER, onCreateFile)
+                    personalSpaceViewModel.onNewFileSelected(
+                        DocumentType.CHARACTER,
+                        characterName,
+                        onCreateFile,
+                    )
                   },
                   enabled = !uiState.isCreatingFile,
                   modifier = Modifier.testTag(C.Tag.personal_space_new_character),
@@ -190,7 +197,11 @@ fun PersonalSpaceScreen(
               DropdownMenuItem(
                   text = { Text(stringResource(R.string.personal_space_new_lore)) },
                   onClick = {
-                    personalSpaceViewModel.onNewFileSelected(DocumentType.TEXT, onCreateFile)
+                    personalSpaceViewModel.onNewFileSelected(
+                        DocumentType.TEXT,
+                        loreName,
+                        onCreateFile,
+                    )
                   },
                   enabled = !uiState.isCreatingFile,
                   modifier = Modifier.testTag(C.Tag.personal_space_new_lore),
@@ -314,8 +325,8 @@ fun PersonalSpaceScreen(
                 items(personalSpaceItems, key = { it.id }) { item ->
                   val open = { personalSpaceViewModel.onItemClicked(item, onDocumentClicked) }
                   // The same cards and buttons as the Group Workspace: every folder and file can be
-                  // deleted, a folder is renamed and a sheet opens in its editor. Group roots have
-                  // no actions.
+                  // deleted, a folder or an image is renamed and a sheet opens in its editor. Group
+                  // roots have no actions.
                   val delete =
                       if (item.type != DocumentType.GROUP_ROOT) {
                         { personalSpaceViewModel.onDeleteSelected(item) }
@@ -342,8 +353,10 @@ fun PersonalSpaceScreen(
                         file = item,
                         onOpen = open,
                         onEdit =
-                            open.takeIf {
-                              item.type == DocumentType.CHARACTER || item.type == DocumentType.TEXT
+                            if (item.type == DocumentType.IMAGE) {
+                              { personalSpaceViewModel.onRenameSelected(item) }
+                            } else {
+                              open
                             },
                         onRemove = delete,
                         removeDescription = R.string.personal_space_delete_description,
@@ -372,6 +385,7 @@ fun PersonalSpaceScreen(
                 keyboardOptions =
                     KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 singleLine = true,
+                supportingText = { FileNameSupportingText(uiState.newFolderName) },
             )
             if (uiState.newFolderError != null) {
               Text(
@@ -408,14 +422,14 @@ fun PersonalSpaceScreen(
   }
 
   // Same rename dialog as the Group Workspace.
-  if (uiState.renamingItemId != null) {
+  uiState.renamingItemId?.let { itemId ->
     EditItemDialog(
-        isFolder = true,
+        isFolder = uiState.items.any { it.id == itemId && it.type == DocumentType.FOLDER },
         name = uiState.renameName,
         onNameChange = personalSpaceViewModel::onRenameNameChanged,
         errorMessage = uiState.renameError?.text().orEmpty(),
         isInProgress = uiState.isRenaming,
-        onSave = personalSpaceViewModel::renameFolder,
+        onSave = personalSpaceViewModel::renameItem,
         onCancel = personalSpaceViewModel::onRenameDialogDismissed,
     )
   }

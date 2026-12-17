@@ -5,7 +5,6 @@ package com.github.se.jdrnexus.ui.personalSpace
 
 import android.content.res.Configuration
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composer
 import androidx.compose.runtime.CompositionLocalProvider
@@ -15,8 +14,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.SemanticsMatcher
@@ -26,6 +23,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -54,7 +52,6 @@ import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.WorkspaceError
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.ui.components.FolderItem
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.AlwaysOnline
 import com.github.se.jdrnexus.utils.FolderCardAction
@@ -215,14 +212,16 @@ class PersonalSpaceScreenTests {
   @Test
   fun newFileClosesMenuAndNavigatesToCreatedFile() {
     val viewModel = viewModel()
-    var createdFileId: String? = null
-    setScreen(viewModel, onCreateFile = { createdFileId = it.id })
+    var createdFile: JDRFile? = null
+    setScreen(viewModel, onCreateFile = { createdFile = it })
 
     composeTestRule.onNodeWithContentDescription("Add item").performClick()
     composeTestRule.onNodeWithText("New character sheet").performClick()
     composeTestRule.waitForIdle()
 
-    assertEquals("new-folder-id", createdFileId)
+    assertEquals("new-folder-id", createdFile?.id)
+    // The name comes from strings.xml.
+    assertEquals("New character", createdFile?.name)
     assertFalse(viewModel.uiState.value.isAddMenuExpanded)
   }
 
@@ -258,6 +257,19 @@ class PersonalSpaceScreenTests {
 
     assertFalse(viewModel.uiState.value.isNewFolderDialogOpen)
     composeTestRule.onNodeWithText("Folder name").assertDoesNotExist()
+  }
+
+  @Test
+  fun newFolderFieldCountsTheCharactersOfTheName() {
+    setScreen(viewModel())
+
+    composeTestRule.onNodeWithContentDescription("Add item").performClick()
+    composeTestRule.onNodeWithText("New folder").performClick()
+    composeTestRule.onNode(hasSetTextAction()).performTextInput("Maps")
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.file_name_counter, useUnmergedTree = true)
+        .assertTextEquals("4/50")
   }
 
   @Test
@@ -620,57 +632,6 @@ class PersonalSpaceScreenTests {
     assertEquals(DocumentType.CHARACTER, openedDocument?.type)
   }
 
-  @Test
-  fun folderItemWithDefaultColorsShowsFileAndHandlesClick() {
-    var clicked = false
-    composeTestRule.setContent {
-      FolderItem(folder = files[2], onFolderClicked = { clicked = true })
-    }
-
-    composeTestRule.onNodeWithText("TEXT DOCUMENT").assertIsDisplayed()
-    // A lore card never shows its content (its saved JSON).
-    composeTestRule.onAllNodesWithText("Lore of a forgotten kingdom").assertCountEquals(0)
-    composeTestRule.onNodeWithText("The Sunken Citadel").performClick()
-
-    assertTrue(clicked)
-  }
-
-  @Test
-  fun folderItemUpdatesWhenItsArgumentsChange() {
-    var folder by mutableStateOf(files[0])
-    var accentColor by mutableStateOf(Color.Red)
-    var parentTick by mutableIntStateOf(0)
-    composeTestRule.setContent {
-      parentTick.let {
-        Column {
-          FolderItem(folder = folder, onFolderClicked = {}, accentColor = accentColor)
-          FolderItem(
-              folder = folder,
-              onFolderClicked = {},
-              modifier = Modifier,
-              cardColor = Color.Black,
-              iconBackground = Color.Gray,
-              primaryText = Color.White,
-              secondaryText = Color.LightGray,
-              borderColor = Color.DarkGray,
-              accentColor = accentColor,
-          )
-        }
-      }
-    }
-
-    // Unchanged arguments: both items may skip recomposition.
-    parentTick++
-    composeTestRule.waitForIdle()
-    // Changed arguments: both items must update.
-    accentColor = Color.Blue
-    folder = files[1]
-    composeTestRule.waitForIdle()
-
-    composeTestRule.onAllNodesWithText("Elara Moonwhisper").assertCountEquals(2)
-    composeTestRule.onAllNodesWithText("CHARACTER SHEET").assertCountEquals(2)
-  }
-
   /**
    * When [stored] is given, [getFile] reads it and [updateFile] applies edits to it, so a screen
    * observing it as [rootFiles] sees renames.
@@ -741,11 +702,13 @@ class PersonalSpaceScreenTests {
     ): Result<Unit> = error("Not used")
   }
 
-  // ============ Folder rename ============
+  // ============ Folder and image rename ============
 
-  /** Files owned by the signed-in test user, stored so renames reach the displayed list. */
-  private fun renamableScreen(): Pair<FakeWorkspaceRepository, MutableStateFlow<List<JDRFile>>> {
-    val stored = MutableStateFlow(files.map { it.copy(ownerId = "test-user") })
+  /** [items] owned by the signed-in test user, stored so renames reach the displayed list. */
+  private fun renamableScreen(
+      items: List<JDRFile> = files
+  ): Pair<FakeWorkspaceRepository, MutableStateFlow<List<JDRFile>>> {
+    val stored = MutableStateFlow(items.map { it.copy(ownerId = "test-user") })
     val repository = FakeWorkspaceRepository(stored, stored)
     setScreen(
         PersonalSpaceViewModel(
@@ -812,16 +775,31 @@ class PersonalSpaceScreenTests {
     setScreen()
 
     scrollToItem(hasText("Elara Moonwhisper"))
+    assertFileCardType("elara-moonwhisper", "CHARACTER")
     composeTestRule
         .onNodeWithTag(C.Tag.workspaceItemTitle("elara-moonwhisper"), useUnmergedTree = true)
         .assertTextEquals("Elara Moonwhisper")
     scrollToItem(hasText("The Sunken Citadel"))
+    assertFileCardType("sunken-citadel", "TEXT")
     composeTestRule
         .onNodeWithTag(C.Tag.workspaceItemTitle("sunken-citadel"), useUnmergedTree = true)
         .assertTextEquals("The Sunken Citadel")
     composeTestRule
         .onNodeWithTag(C.Tag.workspaceItemDescription("sunken-citadel"), useUnmergedTree = true)
         .assertTextEquals("No description available")
+  }
+
+  /** Asserts that the card of [id] shows its type icon and the type [label]. */
+  private fun assertFileCardType(id: String, label: String) {
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspaceItemIcon(id), useUnmergedTree = true)
+        .assertIsDisplayed()
+    composeTestRule
+        .onNode(
+            hasAnyAncestor(hasTestTag(C.Tag.workspaceItem(id))) and hasText(label),
+            useUnmergedTree = true,
+        )
+        .assertIsDisplayed()
   }
 
   @Test
@@ -883,6 +861,42 @@ class PersonalSpaceScreenTests {
         ),
         stored.value.map { it.name },
     )
+  }
+
+  @Test
+  fun imageIsRenamedThroughTheSameDialogAndKeepsItsPicture() {
+    val picture = "images/test-user/dungeon"
+    val (repository, _) =
+        renamableScreen(
+            listOf(
+                JDRFile(
+                    id = "dungeon",
+                    name = "Dungeon map",
+                    type = DocumentType.IMAGE,
+                    content = picture,
+                )
+            )
+        )
+
+    composeTestRule.onNodeWithTag(C.Tag.workspaceEdit("dungeon")).performClick()
+    composeTestRule.onNodeWithText("Edit file").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspace_edit_item_name_input)
+        .assertTextContains("Dungeon map")
+    composeTestRule.onNodeWithTag(C.Tag.workspace_edit_item_name_input).performTextClearance()
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspace_edit_item_name_input)
+        .performTextInput("Sunken crypt")
+    composeTestRule.onNodeWithTag(C.Tag.workspace_edit_item_save).performClick()
+
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule
+          .onAllNodesWithTag(C.Tag.workspace_edit_item_dialog)
+          .fetchSemanticsNodes()
+          .isEmpty()
+    }
+    composeTestRule.onNodeWithText("Sunken crypt").assertIsDisplayed()
+    assertEquals(listOf(FileEdit("dungeon", "Sunken crypt", picture)), repository.updates)
   }
 
   @Test

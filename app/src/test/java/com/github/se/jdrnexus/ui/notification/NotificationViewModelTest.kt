@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.notification
 
 import com.github.se.jdrnexus.model.authentication.AuthRepository
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -75,7 +77,7 @@ class NotificationViewModelTest {
         NotificationViewModel(repository, FakeAuthRepository(AuthUser("user-1", null, null)))
 
     advanceUntilIdle()
-    assertEquals(NotificationLoadState.Error("offline"), viewModel.uiState.value.loadState)
+    assertEquals(NotificationLoadState.Error, viewModel.uiState.value.loadState)
 
     viewModel.retry()
     advanceUntilIdle()
@@ -97,11 +99,11 @@ class NotificationViewModelTest {
 
     assertEquals(listOf("notification-1" to "user-1"), repository.readRequests)
     assertEquals(listOf("notification-2" to "user-1"), repository.deleteRequests)
-    assertTrue(viewModel.uiState.value.actionError == null)
+    assertFalse(viewModel.uiState.value.actionFailed)
   }
 
   @Test
-  fun clearActionErrorRemovesADisplayedMutationError() = runTest {
+  fun clearActionErrorRemovesADisplayedMutationFailure() = runTest {
     val repository =
         FakeNotificationRepository(
             flowOf(emptyList()),
@@ -113,11 +115,11 @@ class NotificationViewModelTest {
 
     viewModel.markAsRead("notification-1")
     advanceUntilIdle()
-    assertEquals("offline", viewModel.uiState.value.actionError)
+    assertTrue(viewModel.uiState.value.actionFailed)
 
     viewModel.clearActionError()
 
-    assertTrue(viewModel.uiState.value.actionError == null)
+    assertFalse(viewModel.uiState.value.actionFailed)
   }
 
   @Test

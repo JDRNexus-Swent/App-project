@@ -49,6 +49,7 @@ import com.github.se.jdrnexus.utils.FakeImageRepository
 import com.github.se.jdrnexus.utils.NavigationGroupRepository
 import com.github.se.jdrnexus.utils.NavigationWorkspaceRepository
 import com.github.se.jdrnexus.utils.groupFile
+import com.github.se.jdrnexus.utils.textLayout
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
@@ -204,6 +205,8 @@ class GroupWorkspaceScreenTest {
 
     assertEquals(repository.createdFiles, created)
     assertEquals(DocumentType.TEXT, created.single().type)
+    // The name comes from strings.xml.
+    assertEquals("New lore", created.single().name)
     composeTestRule.onAllNodesWithTag(C.Tag.workspace_create_item_dialog).assertCountEquals(0)
   }
 
@@ -553,6 +556,18 @@ class GroupWorkspaceScreenTest {
 
     composeTestRule.onNodeWithText("Notes").assertIsNotEnabled()
     hint.assertIsDisplayed()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun shareDialogShowsALongNameOnOneLine() {
+    val longName = "Maps of the northern kingdoms ".repeat(5).trim()
+    showWorkspace(JDRFile(id = "maps", name = longName, ownerId = USER_ID))
+    chooseAction(C.Tag.workspace_add_file)
+
+    val layout = composeTestRule.onNodeWithText(longName, useUnmergedTree = true).textLayout()
+    assertEquals(1, layout.lineCount)
+    assertTrue(layout.isLineEllipsized(0))
   }
 
   @Test

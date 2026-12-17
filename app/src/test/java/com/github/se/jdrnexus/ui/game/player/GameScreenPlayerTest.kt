@@ -52,6 +52,7 @@ import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.dice.formatModifier
 import com.github.se.jdrnexus.ui.game.ActivityItem
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.textLayout
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -61,6 +62,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class GameScreenPlayerTest {
@@ -99,6 +101,18 @@ class GameScreenPlayerTest {
     composeTestRule.runOnIdle { viewModel.setState(initial.copy(groupName = "The Sunken Crown")) }
 
     title.assertIsDisplayed().assertTextEquals("The Sunken Crown")
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun aLongCampaignNameStaysOnOneLineAndIsCut() {
+    val longName = "The Sunken Crown of the Northern Kingdoms ".repeat(4).trim()
+    setContent(FakeGamePlayerViewModel(initialGameState().copy(groupName = longName)))
+
+    val layout =
+        composeTestRule.onNodeWithTag(C.Tag.game_player_title, useUnmergedTree = true).textLayout()
+    assertEquals(1, layout.lineCount)
+    assertTrue(layout.isLineEllipsized(0))
   }
 
   @Test

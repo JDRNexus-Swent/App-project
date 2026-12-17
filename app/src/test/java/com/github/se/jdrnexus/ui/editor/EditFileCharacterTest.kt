@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -402,6 +403,30 @@ class EditFileCharacterTest {
             C.Tag.editCharacterActionDescription(newActionID),
         ),
     )
+  }
+
+  // A blank sheet name saves the file under the default character name from strings.xml.
+  @Test
+  fun savingWithABlankNameNamesTheFileNewCharacter() {
+    val viewModel = showLoadedEditor()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_name).performTextReplacement("")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_save).performClick()
+    composeTestRule.waitUntil(TIMEOUT_MILLIS) { viewModel.uiState.value.isSaved }
+
+    assertEquals("New character", viewModel.uiState.value.file?.name)
+  }
+
+  @Test
+  fun theNameFieldCountsTheCharactersOfTheName() {
+    showLoadedEditor()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_name).performTextReplacement("Aria")
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.file_name_counter, useUnmergedTree = true)
+        .assertTextEquals("4/50")
   }
 
   /** Loads [character] into a real [EditFileViewModel] and shows its editor. */

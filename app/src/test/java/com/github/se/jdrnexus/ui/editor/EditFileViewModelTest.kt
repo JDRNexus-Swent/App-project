@@ -14,7 +14,6 @@ import com.github.se.jdrnexus.model.sheet.CharacterAction
 import com.github.se.jdrnexus.model.sheet.CharacterFile
 import com.github.se.jdrnexus.model.sheet.CharacterHealthPoints
 import com.github.se.jdrnexus.model.sheet.CharacterStat
-import com.github.se.jdrnexus.model.sheet.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.sheet.LoreFile
 import com.github.se.jdrnexus.model.sheet.LoreSection
 import com.github.se.jdrnexus.model.workspace.DocumentType
@@ -47,6 +46,9 @@ import org.junit.Test
 class EditFileViewModelTest {
   // An image file's content is the Storage path of its picture.
   private val imagePath = "images/owner/image"
+  // Default file name the screen would read from strings.xml, unlike the English ones, so a test
+  // fails if the ViewModel names the file itself.
+  private val defaultName = "Sans titre"
 
   private val characterJson =
       """{"version":1,"type":"character","character":{"name":"Jean-claude","stats":[{"statID":"strength","name":"Strength","value":16},{"statID":"dexterity","name":"Dexterity","value":12}],"actions":[{"actionID":"sword_attack","name":"Sword Attack","description":"Attack"},{"actionID":"heavy_strike","name":"Heavy Strike","description":"Strike"}],"hp":{"current":18,"max":24}}}"""
@@ -121,7 +123,7 @@ class EditFileViewModelTest {
     val original = viewModel.uiState.value.character
 
     viewModel.updateCharacterName("Changed")
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     assertTrue(viewModel.uiState.value.isReadOnly)
@@ -159,6 +161,39 @@ class EditFileViewModelTest {
 
     assertEquals("Owner edit", owner.uiState.value.character?.name)
     assertFalse(owner.uiState.value.isReadOnly)
+  }
+
+  @Test
+  fun aTypedCharacterNameIsCutToTheFileNameLimit() = runTest {
+    val file =
+        JDRFile(
+            id = "own",
+            ownerId = "owner",
+            type = DocumentType.CHARACTER,
+            content = characterJson,
+        )
+    val viewModel = loadedViewModel(file, authRepository = FakeAuthRepository("owner"))
+
+    viewModel.updateCharacterName("a".repeat(JDRFile.MAX_NAME_LENGTH + 10))
+
+    assertEquals("a".repeat(JDRFile.MAX_NAME_LENGTH), viewModel.uiState.value.character?.name)
+  }
+
+  @Test
+  fun anEmojiAtTheLimitIsNotSplitInACharacterName() = runTest {
+    val file =
+        JDRFile(
+            id = "own",
+            ownerId = "owner",
+            type = DocumentType.CHARACTER,
+            content = characterJson,
+        )
+    val viewModel = loadedViewModel(file, authRepository = FakeAuthRepository("owner"))
+    val start = "a".repeat(JDRFile.MAX_NAME_LENGTH - 1)
+
+    viewModel.updateCharacterName(start + "😀")
+
+    assertEquals(start, viewModel.uiState.value.character?.name)
   }
 
   @Test
@@ -217,7 +252,7 @@ class EditFileViewModelTest {
     val savingViewModel = loadedViewModel(file, saveRepository)
     savingViewModel.updateCharacterName("Updated")
 
-    savingViewModel.saveJDRfile()
+    savingViewModel.saveJDRfile(defaultName)
     runCurrent()
     assertTrue(savingViewModel.uiState.value.isSaving)
     assertFalse(savingViewModel.uiState.value.isSaved)
@@ -256,7 +291,7 @@ class EditFileViewModelTest {
                   it.updateCharacterActionDescription("sword_attack", "A precise cut")
                 },
             "removeCharacterAction" to { it.removeCharacterAction("sword_attack") },
-            "saveJDRfile" to { it.saveJDRfile() },
+            "saveJDRfile" to { it.saveJDRfile(defaultName) },
         )
 
     edits.forEach { (name, edit) -> assertEditIgnoredWhenReadOnly(name, file, edit) }
@@ -286,7 +321,7 @@ class EditFileViewModelTest {
                   it.updateLoreSectionDescription("history", "A distant past.")
                 },
             "removeLoreSection" to { it.removeLoreSection("history") },
-            "saveJDRfile" to { it.saveJDRfile() },
+            "saveJDRfile" to { it.saveJDRfile(defaultName) },
         )
 
     edits.forEach { (name, edit) -> assertEditIgnoredWhenReadOnly(name, file, edit) }
@@ -564,7 +599,7 @@ class EditFileViewModelTest {
         state.fieldErrors,
     )
     assertTrue(state.hasUnsavedChanges)
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
     assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
     viewModel.requestLeave()
@@ -591,7 +626,7 @@ class EditFileViewModelTest {
         state.fieldErrors,
     )
     assertTrue(state.hasUnsavedChanges)
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
     assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
   }
@@ -603,7 +638,7 @@ class EditFileViewModelTest {
     val viewModel = loadedViewModel(file, repository)
     fillNewStat(viewModel, "Luck", 0.0)
     val statID = viewModel.uiState.value.character!!.stats.last().statID
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
     assertEquals(1, repository.updatedFiles.size)
 
@@ -613,7 +648,7 @@ class EditFileViewModelTest {
         mapOf(EditFileField.CharacterStatName(statID) to EditFileError.STAT_NAME_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
     assertEquals(1, repository.updatedFiles.size)
   }
@@ -677,7 +712,7 @@ class EditFileViewModelTest {
 
     viewModel.updateCharacterStatValue(statID, 4.0)
     viewModel.updateCharacterActionDescription(actionID, "Leaps aside")
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
@@ -703,12 +738,12 @@ class EditFileViewModelTest {
         mapOf(EditFileField.CharacterStatValue(statID) to EditFileError.STAT_VALUE_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
     assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
 
     viewModel.updateCharacterStatValue(statID, 3.0)
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
@@ -754,7 +789,7 @@ class EditFileViewModelTest {
     viewModel.updateCharacterStatValue(statID, 0.0)
     viewModel.updateCharacterActionDescription(actionID, "")
     assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     assertEquals(1, repository.updatedFiles.size)
@@ -770,7 +805,7 @@ class EditFileViewModelTest {
     val statID = viewModel.uiState.value.character!!.stats.last().statID
     viewModel.updateCharacterStatValue(statID, Double.NaN)
 
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     assertEquals(1, repository.updatedFiles.size)
@@ -878,12 +913,12 @@ class EditFileViewModelTest {
     val viewModel = loadedViewModel(file, repository)
 
     viewModel.updateCharacterCurrentHp(30)
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
     assertTrue(repository.updatedFiles.isEmpty())
 
     viewModel.updateCharacterMaxHp(30)
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     val savedHp =
@@ -910,8 +945,27 @@ class EditFileViewModelTest {
         EditFileError.CURRENT_HP_EXCEEDS_MAX_ERROR,
         viewModel.uiState.value.fieldErrors[EditFileField.CharacterCurrentHp],
     )
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     assertTrue(repository.updatedFiles.isEmpty())
+  }
+
+  @Test
+  fun aTypedLoreTitleIsCutToTheFileNameLimit() = runTest {
+    val viewModel = loadedViewModel(loreFile)
+
+    viewModel.updateLoreTitle("a".repeat(JDRFile.MAX_NAME_LENGTH + 10))
+
+    assertEquals("a".repeat(JDRFile.MAX_NAME_LENGTH), viewModel.uiState.value.lore?.title)
+  }
+
+  @Test
+  fun anEmojiAtTheLimitIsNotSplitInALoreTitle() = runTest {
+    val viewModel = loadedViewModel(loreFile)
+    val start = "a".repeat(JDRFile.MAX_NAME_LENGTH - 1)
+
+    viewModel.updateLoreTitle(start + "😀")
+
+    assertEquals(start, viewModel.uiState.value.lore?.title)
   }
 
   @Test
@@ -1000,7 +1054,7 @@ class EditFileViewModelTest {
   @Test
   fun blankLoreDraftTitleResetsSavedState() = runTest {
     val viewModel = loadedViewModel(loreFile)
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
     assertTrue(viewModel.uiState.value.isSaved)
 
@@ -1038,7 +1092,7 @@ class EditFileViewModelTest {
     viewModel.onAddLoreSectionDescriptionChange("Unconfirmed description")
     viewModel.addLoreSection()
 
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
@@ -1093,7 +1147,7 @@ class EditFileViewModelTest {
     fillNewStat(viewModel, "Willpower", 17.0)
     fillNewAction(viewModel, "Healing", "Restore health")
 
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     val savedFile = repository.updatedFiles.single()
@@ -1142,7 +1196,7 @@ class EditFileViewModelTest {
     viewModel.addCharacterAction()
     viewModel.updateCharacterCurrentHp(25)
 
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
@@ -1152,7 +1206,7 @@ class EditFileViewModelTest {
     )
 
     viewModel.updateCharacterCurrentHp(18)
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     assertEquals(1, repository.updatedFiles.size)
@@ -1165,7 +1219,7 @@ class EditFileViewModelTest {
     val validationRepo = FakeRepository(loreFile)
     val invalid = loadedViewModel(loreFile, validationRepo)
     invalid.updateLoreSectionTitle("history", " ")
-    invalid.saveJDRfile()
+    invalid.saveJDRfile(defaultName)
     runCurrent()
     assertEquals(
         EditFileError.LORE_SECTION_TITLE_ERROR,
@@ -1180,7 +1234,7 @@ class EditFileViewModelTest {
         )
     val failing = loadedViewModel(loreFile, failingRepo)
     failing.updateLoreTitle("Valid title")
-    failing.saveJDRfile()
+    failing.saveJDRfile(defaultName)
     runCurrent()
     assertEquals(EditFileError.SAVE_ERROR, failing.uiState.value.error)
     assertFalse(failing.uiState.value.isSaved)
@@ -1209,7 +1263,7 @@ class EditFileViewModelTest {
     val viewModel = loadedViewModel(loreFile, repo)
     viewModel.updateLoreTitle("Valid title")
 
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     assertEquals(EditFileError.OFFLINE, viewModel.uiState.value.error)
@@ -1223,7 +1277,7 @@ class EditFileViewModelTest {
     val viewModel = loadedViewModel(file, repository)
 
     viewModel.updateCharacterName("Updated")
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     assertFalse(viewModel.uiState.value.isSaving)
@@ -1238,7 +1292,7 @@ class EditFileViewModelTest {
     val characterRepository = FakeRepository(characterFile)
     val character = loadedViewModel(characterFile, characterRepository)
     character.updateCharacterName("")
-    character.saveJDRfile()
+    character.saveJDRfile(defaultName)
     runCurrent()
     assertEquals(
         "",
@@ -1251,7 +1305,7 @@ class EditFileViewModelTest {
     val loreRepository = FakeRepository(loreFile)
     val lore = loadedViewModel(loreFile, loreRepository)
     lore.updateLoreTitle("")
-    lore.saveJDRfile()
+    lore.saveJDRfile(defaultName)
     runCurrent()
     assertEquals(
         "",
@@ -1265,7 +1319,7 @@ class EditFileViewModelTest {
     val viewModel =
         EditFileViewModel(FakeRepository(), FakeUserGroupsRepository(), FakeAuthRepository())
 
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
 
     assertEquals(EditFileError.LOAD_BEFORE_SAVE_ERROR, viewModel.uiState.value.error)
   }
@@ -1394,7 +1448,7 @@ class EditFileViewModelTest {
         loadedViewModel(loreFile, FakeRepository(loreFile, updateFailure = IllegalStateException()))
     saveFailureViewModel.updateLoreTitle("A New Realm")
 
-    saveFailureViewModel.saveJDRfile()
+    saveFailureViewModel.saveJDRfile(defaultName)
     runCurrent()
 
     assertEquals(EditFileError.SAVE_ERROR, saveFailureViewModel.uiState.value.error)
@@ -1435,7 +1489,7 @@ class EditFileViewModelTest {
     val repositories = files.map { FakeRepository(it) }
     val viewModels = files.zip(repositories).map { (file, repo) -> loadedViewModel(file, repo) }
 
-    viewModels.forEach { it.saveJDRfile() }
+    viewModels.forEach { it.saveJDRfile(defaultName) }
     runCurrent()
 
     assertEquals(
@@ -1458,9 +1512,9 @@ class EditFileViewModelTest {
     val viewModel = loadedViewModel(file, repository)
     viewModel.updateCharacterName("Updated")
 
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
     assertEquals(1, repository.updatedFiles.size)
     assertTrue(viewModel.uiState.value.isSaving)
@@ -1482,7 +1536,7 @@ class EditFileViewModelTest {
     val viewModel = loadedViewModel(file, repository)
     viewModel.updateCharacterName("Saved Hero")
 
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
     viewModel.updateCharacterName("Edited Hero")
     assertTrue(viewModel.uiState.value.isSaving)
@@ -1558,7 +1612,7 @@ class EditFileViewModelTest {
       val viewModel = loadedViewModel(file)
       edit(viewModel)
 
-      viewModel.saveJDRfile()
+      viewModel.saveJDRfile(defaultName)
       runCurrent()
 
       assertTrue(viewModel.uiState.value.isSaved)
@@ -1572,7 +1626,7 @@ class EditFileViewModelTest {
     val saveGate = CompletableDeferred<Unit>()
     val viewModel = loadedViewModel(file, FakeRepository(file, updateFileGate = saveGate))
     viewModel.updateCharacterName("Saved Hero")
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
     viewModel.updateCharacterName("Edited Hero")
 
@@ -1592,7 +1646,7 @@ class EditFileViewModelTest {
     val viewModel = loadedViewModel(file, repository)
     viewModel.updateCharacterName("Updated")
 
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     assertFalse(viewModel.uiState.value.isSaving)
@@ -1649,7 +1703,7 @@ class EditFileViewModelTest {
     val saveGate = CompletableDeferred<Unit>()
     val viewModel = loadedViewModel(file, FakeRepository(file, updateFileGate = saveGate))
     viewModel.updateCharacterName("Updated")
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     viewModel.requestLeave()
@@ -1809,7 +1863,7 @@ class EditFileViewModelTest {
     val viewModel = loadedViewModel(file, repository)
 
     viewModel.updateCharacterName("  Aria  ")
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     assertEquals(listOf("Aria"), repository.updatedFiles.map { it.name })
@@ -1817,7 +1871,7 @@ class EditFileViewModelTest {
   }
 
   @Test
-  fun savingCharacterWithWhitespaceOnlySheetNameNamesTheFileNewCharacter() = runTest {
+  fun savingCharacterWithWhitespaceOnlySheetNameNamesTheFileTheGivenDefaultName() = runTest {
     val file =
         JDRFile(
             id = "character",
@@ -1829,10 +1883,11 @@ class EditFileViewModelTest {
     val viewModel = loadedViewModel(file, repository)
 
     viewModel.updateCharacterName("   ")
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
-    assertEquals(listOf("New character"), repository.updatedFiles.map { it.name })
+    assertEquals(listOf(defaultName), repository.updatedFiles.map { it.name })
+    assertEquals(defaultName, viewModel.uiState.value.file?.name)
   }
 
   @Test
@@ -1843,7 +1898,7 @@ class EditFileViewModelTest {
     val viewModel = loadedViewModel(file, repository)
 
     viewModel.updateLoreTitle("  A New Realm  ")
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     assertEquals(listOf("A New Realm"), repository.updatedFiles.map { it.name })
@@ -1851,18 +1906,18 @@ class EditFileViewModelTest {
   }
 
   @Test
-  fun savingLoreWithWhitespaceOnlyTitleNamesTheFileNewLore() = runTest {
+  fun savingLoreWithWhitespaceOnlyTitleNamesTheFileTheGivenDefaultName() = runTest {
     val file =
         JDRFile(id = "lore", name = "Kingdom notes", type = DocumentType.TEXT, content = loreJson)
     val repository = FakeRepository(file)
     val viewModel = loadedViewModel(file, repository)
 
     viewModel.updateLoreTitle("   ")
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
-    // A blank title falls back to the default lore name.
-    assertEquals(listOf(DEFAULT_LORE_NAME), repository.updatedFiles.map { it.name })
+    assertEquals(listOf(defaultName), repository.updatedFiles.map { it.name })
+    assertEquals(defaultName, viewModel.uiState.value.file?.name)
   }
 
   @Test
@@ -1922,7 +1977,7 @@ class EditFileViewModelTest {
       saveGate: CompletableDeferred<Unit>,
       edit: (EditFileViewModel) -> Unit,
   ) {
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
     assertTrue(viewModel.uiState.value.isSaving)
     edit(viewModel)
@@ -1935,7 +1990,7 @@ class EditFileViewModelTest {
       viewModel: EditFileViewModel,
       repository: FakeRepository,
   ): EditFileViewModel {
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
     return loadedViewModel(repository.updatedFiles.single())
   }

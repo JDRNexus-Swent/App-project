@@ -33,7 +33,8 @@ import kotlinx.coroutines.launch
  * place into coordinates with [MapLocationRepository.searchCity], then saves; [cancelSession]
  * removes the session. Both need the server: they fail with
  * [PlanSessionRequestError.NEEDS_CONNECTION] while [connectivityRepository] reports the device
- * offline. Once one succeeds, [PlanSessionUiState.isDone] is set and the screen closes.
+ * offline. Once one succeeds, [PlanSessionUiState.isDone] is set and the screen closes. Leaving
+ * goes through [requestLeave], which asks first when the form differs from the loaded session.
  *
  * @param now the current time, which a session must start after.
  */
@@ -49,6 +50,9 @@ class PlanSessionViewModel(
   override val uiState: StateFlow<PlanSessionUiState> = _uiState.asStateFlow()
 
   override val isOnline: StateFlow<Boolean> = connectivityRepository.isOnlineIn(viewModelScope)
+
+  /** The form as loaded, which [hasUnsavedChanges] compares the current form to. */
+  private var loaded = PlanSessionUiState()
 
   init {
     load()
@@ -151,6 +155,22 @@ class PlanSessionViewModel(
     }
   }
 
+  override fun requestLeave(tab: String?) {
+    _uiState.update {
+      when {
+        // Leaving would drop the request; once done, the screen is already closing.
+        it.isSaving || it.isDone -> it
+        it.hasUnsavedChanges ->
+            it.copy(openDialog = PlanSessionDialog.DISCARD_CHANGES, leaveTab = tab)
+        else -> it.copy(leaveTab = tab, isDiscarded = true)
+      }
+    }
+  }
+
+  override fun discard() {
+    _uiState.update { it.copy(openDialog = null, isDiscarded = true) }
+  }
+
   /** Reads the group's current session once and fills the form with it. */
   private fun load() {
     _uiState.update { it.copy(isLoading = true, requestError = null) }
@@ -158,6 +178,7 @@ class PlanSessionViewModel(
       try {
         val session = plannedSessionRepository.observeNextSession(groupId).first()
         _uiState.update { it.filledWith(session).copy(isLoading = false) }
+        loaded = _uiState.value
       } catch (cancellation: CancellationException) {
         throw cancellation
       } catch (failure: Exception) {
@@ -184,6 +205,19 @@ class PlanSessionViewModel(
    */
   private val PlanSessionUiState.isFormUsable: Boolean
     get() = !isLoading && requestError != PlanSessionRequestError.LOAD_FAILED && !isSaving
+
+  /**
+   * Whether the form differs from the session it was loaded with. Spaces around the place name do
+   * not count: the saved name is trimmed.
+   */
+  private val PlanSessionUiState.hasUnsavedChanges: Boolean
+    get() =
+        date != loaded.date ||
+            time != loaded.time ||
+            placeName.trim() != loaded.placeName.trim() ||
+            pickedLocation != loaded.pickedLocation ||
+            freeSeats != loaded.freeSeats ||
+            showOnMap != loaded.showOnMap
 
   /**
    * Runs [request] while the device is online, with [PlanSessionUiState.isSaving] set. [request]

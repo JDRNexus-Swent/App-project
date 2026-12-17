@@ -54,6 +54,7 @@ import com.github.se.jdrnexus.model.sheet.CharacterStat
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DiscardChangesDialog
 import com.github.se.jdrnexus.ui.components.DiscardDialogTags
+import com.github.se.jdrnexus.ui.components.FileNameSupportingText
 
 /**
  * Displays an editor for a character file, including its name, stats, actions, and save state.
@@ -139,6 +140,7 @@ fun EditFileCharacter(
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             singleLine = true,
             enabled = enabled,
+            supportingText = { FileNameSupportingText(character.name) },
         )
       }
       item(key = "character-hp") {
@@ -261,11 +263,12 @@ fun EditFileCharacter(
         item(key = "error") { EditFileErrorMessage(error.text(), C.Tag.edit_character_error) }
       }
       item(key = "save") {
+        val defaultName = stringResource(R.string.workspace_new_character)
         EditFileSaveButton(
             isSaving = state.isSaving,
             isSaved = state.isSaved,
             testTag = C.Tag.edit_character_save,
-            onSave = viewModel::saveJDRfile,
+            onSave = { viewModel.saveJDRfile(defaultName) },
             enabled = enabled,
         )
       }

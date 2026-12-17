@@ -3,6 +3,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.editor
 
+import androidx.compose.runtime.Stable
 import com.github.se.jdrnexus.model.sheet.CharacterAction
 import com.github.se.jdrnexus.model.sheet.CharacterFile
 import com.github.se.jdrnexus.model.sheet.CharacterStat
@@ -92,7 +93,14 @@ internal fun CharacterFile.withoutEmptyEntries(saved: CharacterFile?): Character
         actions = actions.filterNot { it.isEmpty(saved) },
     )
 
-/** UI-facing contract for editing and saving a character or lore file. */
+/**
+ * UI-facing contract for editing and saving a character or lore file.
+ *
+ * [Stable]: an implementation shows its changes only through [uiState], and two view models are
+ * equal only when they are the same instance. Compose can then compare the editors' view model
+ * argument directly, instead of also generating a check for an argument it cannot compare.
+ */
+@Stable
 interface EditFileInterfaceVM {
   /** StateFlow containing the selected file, parsed editor model, and operation status. */
   val uiState: StateFlow<EditFileUiState>
@@ -104,7 +112,7 @@ interface EditFileInterfaceVM {
    */
   fun loadFile(fileId: String, groupId: String? = null)
 
-  /** Replaces the character's display name. */
+  /** Replaces the character's display name, cut to [JDRFile.MAX_NAME_LENGTH] characters. */
   fun updateCharacterName(name: String)
 
   /**
@@ -161,7 +169,7 @@ interface EditFileInterfaceVM {
   /** Removes the action identified by [actionID]. */
   fun removeCharacterAction(actionID: String)
 
-  /** Replaces the current lore title. */
+  /** Replaces the current lore title, cut to [JDRFile.MAX_NAME_LENGTH] characters. */
   fun updateLoreTitle(title: String)
 
   /** Stores and validates the draft [title] for a new lore section. */
@@ -187,8 +195,11 @@ interface EditFileInterfaceVM {
    * are removed from the character first and are not written. A successful write sets
    * [EditFileUiState.isSaved] if the confirmed content and draft inputs still match the state at
    * the start of the write.
+   *
+   * The file is named after the character's name or the lore's title, trimmed; when that is blank
+   * it is named [defaultName], the default sheet name the screen reads from `strings.xml`.
    */
-  fun saveJDRfile()
+  fun saveJDRfile(defaultName: String)
 
   /**
    * Called when the user leaves the editor. Shows the discard dialog when

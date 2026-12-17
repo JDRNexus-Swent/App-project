@@ -18,7 +18,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Tests of the [DiscardChangesDialog] shared by the soundboard and character sheet editors. */
+/** Tests of the [DiscardChangesDialog] shared by the app's editors. */
 @RunWith(AndroidJUnit4::class)
 class DiscardChangesDialogTest {
   @get:Rule val composeTestRule = createComposeRule()

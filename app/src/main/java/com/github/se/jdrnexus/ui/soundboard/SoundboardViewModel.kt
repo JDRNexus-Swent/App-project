@@ -1,4 +1,5 @@
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.soundboard
 
 import androidx.lifecycle.ViewModel
@@ -9,10 +10,9 @@ import com.github.se.jdrnexus.model.soundboard.MAX_VOLUME
 import com.github.se.jdrnexus.model.soundboard.MIN_VOLUME
 import com.github.se.jdrnexus.model.soundboard.Soundboard
 import com.github.se.jdrnexus.model.soundboard.SoundboardError
-import com.github.se.jdrnexus.model.soundboard.SoundboardException
 import com.github.se.jdrnexus.model.soundboard.SoundboardPlayer
 import com.github.se.jdrnexus.model.soundboard.SoundboardRepository
-import kotlinx.coroutines.CancellationException
+import com.github.se.jdrnexus.model.soundboard.toSoundboardError
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -66,7 +66,7 @@ class SoundboardViewModel(
             .collectLatest { userId -> observeBoard(userId, soundboardId) }
       } catch (failure: Exception) {
         currentCoroutineContext().ensureActive()
-        failLoad(failure.reason())
+        failLoad(failure.toSoundboardError())
       }
     }
   }
@@ -97,7 +97,7 @@ class SoundboardViewModel(
             }
           } catch (failure: Exception) {
             currentCoroutineContext().ensureActive()
-            failLoad(failure.reason())
+            failLoad(failure.toSoundboardError())
           }
     }
   }
@@ -403,7 +403,7 @@ class SoundboardViewModel(
             }
           }
         } catch (failure: Exception) {
-          val reason = failure.reason()
+          val reason = failure.toSoundboardError()
           if (boardSession === session) {
             state.update { it.copy(error = SoundboardPlaybackError.SaveVolume(reason)) }
           }
@@ -411,13 +411,6 @@ class SoundboardViewModel(
       }
     }
   }
-
-  private fun Exception.reason(): SoundboardError =
-      when (this) {
-        is CancellationException -> throw this
-        is SoundboardException -> error
-        else -> SoundboardError.UNKNOWN
-      }
 
   /** A playback handle whose [playlistId] is null for effects and set for ambience tracks. */
   private class ActiveSound(val audioId: String, val playlistId: String?) {

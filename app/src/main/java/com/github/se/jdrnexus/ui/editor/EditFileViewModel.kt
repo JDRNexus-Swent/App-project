@@ -11,12 +11,11 @@ import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.sheet.CharacterAction
 import com.github.se.jdrnexus.model.sheet.CharacterFile
 import com.github.se.jdrnexus.model.sheet.CharacterStat
-import com.github.se.jdrnexus.model.sheet.DEFAULT_CHARACTER_NAME
-import com.github.se.jdrnexus.model.sheet.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.sheet.LoreFile
 import com.github.se.jdrnexus.model.sheet.LoreSection
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileCodecException
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.text.cutToLength
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
@@ -98,7 +97,8 @@ class EditFileViewModel(
 
   override fun updateCharacterName(name: String) {
     if (!ensureEditable()) return
-    mutateCharacter { it.copy(name = name) }
+    // The sheet name becomes the file's name when saved, so it follows the file name limit.
+    mutateCharacter { it.copy(name = name.cutToLength(JDRFile.MAX_NAME_LENGTH)) }
   }
 
   // The HP fields store every number typed, even out of bounds: the field then shows exactly what
@@ -238,7 +238,8 @@ class EditFileViewModel(
 
   override fun updateLoreTitle(title: String) {
     if (!ensureEditable()) return
-    mutateLore { it.copy(title = title) }
+    // The lore title becomes the file's name when saved, so it follows the file name limit.
+    mutateLore { it.copy(title = title.cutToLength(JDRFile.MAX_NAME_LENGTH)) }
   }
 
   override fun onAddLoreSectionTitleChange(title: String) {
@@ -299,7 +300,7 @@ class EditFileViewModel(
     }
   }
 
-  override fun saveJDRfile() {
+  override fun saveJDRfile(defaultName: String) {
     if (!ensureEditable()) return
     val shown = _uiState.value
     if (shown.isSaving) return
@@ -344,9 +345,8 @@ class EditFileViewModel(
     // sheet shows.
     val name =
         when (file.type) {
-          DocumentType.CHARACTER ->
-              state.character?.name?.trim()?.ifEmpty { null } ?: DEFAULT_CHARACTER_NAME
-          DocumentType.TEXT -> state.lore?.title?.trim()?.ifEmpty { null } ?: DEFAULT_LORE_NAME
+          DocumentType.CHARACTER -> state.character?.name?.trim()?.ifEmpty { null } ?: defaultName
+          DocumentType.TEXT -> state.lore?.title?.trim()?.ifEmpty { null } ?: defaultName
           DocumentType.FOLDER,
           DocumentType.GROUP_ROOT,
           DocumentType.IMAGE -> file.name

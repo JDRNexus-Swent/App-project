@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.sessions
 
+import androidx.compose.runtime.Stable
 import com.github.se.jdrnexus.model.map.MapLocation
 import java.time.LocalDate
 import java.time.LocalTime
@@ -13,6 +14,8 @@ enum class PlanSessionDialog {
   CANCEL_CONFIRMATION,
   /** The map picker that sets [PlanSessionUiState.pickedLocation]. */
   LOCATION,
+  /** Asks before leaving changes that were not saved: see [PlanSessionVM.requestLeave]. */
+  DISCARD_CHANGES,
 }
 
 /** What went wrong on the session planning screen. The screen picks the text from `strings.xml`. */
@@ -61,6 +64,9 @@ enum class PlanSessionRequestError : PlanSessionError {
  * @property fieldErrors the field errors found by the last save attempt.
  * @property requestError the error of the last load, save or cancel, or null.
  * @property isDone true once the session was saved or cancelled; the screen then closes.
+ * @property leaveTab the bottom bar tab the Game Master is leaving to, or null to go back.
+ * @property isDiscarded true once the Game Master left without saving; the screen then goes back,
+ *   or to [leaveTab].
  */
 data class PlanSessionUiState(
     val isLoading: Boolean = true,
@@ -77,12 +83,19 @@ data class PlanSessionUiState(
     val fieldErrors: Set<PlanSessionFieldError> = emptySet(),
     val requestError: PlanSessionRequestError? = null,
     val isDone: Boolean = false,
+    val leaveTab: String? = null,
+    val isDiscarded: Boolean = false,
 )
 
 /**
  * UI-facing contract of the session planning screen, so screen tests can pass a fake. Edits are
  * ignored until the session has loaded and while a request runs.
+ *
+ * [Stable]: an implementation shows its changes only through [uiState] and [isOnline], and two view
+ * models are equal only when they are the same instance. Compose can then compare the screen's view
+ * model argument directly, instead of also generating a check for an argument it cannot compare.
  */
+@Stable
 interface PlanSessionVM {
   /** The current state of the screen. */
   val uiState: StateFlow<PlanSessionUiState>
@@ -136,4 +149,15 @@ interface PlanSessionVM {
    * once it is done.
    */
   fun cancelSession()
+
+  /**
+   * Leaves the screen, to the bottom bar's [tab] or back when it is null. When the form differs
+   * from the loaded session, first asks with [PlanSessionDialog.DISCARD_CHANGES]; otherwise sets
+   * [PlanSessionUiState.isDiscarded]. Ignored while a request runs, which leaving would drop, and
+   * once the session was saved or cancelled.
+   */
+  fun requestLeave(tab: String? = null)
+
+  /** Leaves without saving, from the discard dialog: sets [PlanSessionUiState.isDiscarded]. */
+  fun discard()
 }

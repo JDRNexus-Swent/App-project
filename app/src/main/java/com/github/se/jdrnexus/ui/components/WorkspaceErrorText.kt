@@ -62,7 +62,7 @@ internal fun WorkspaceError.text(): String =
           WorkspaceError.LORE_SHEET_UNREADABLE -> R.string.workspace_error_lore_sheet_unreadable
           WorkspaceError.DELETE_ERROR -> R.string.workspace_error_delete_error
           WorkspaceError.DELETE_NOT_OWNER_ERROR -> R.string.workspace_error_delete_not_owner_error
-          WorkspaceError.NOT_A_FOLDER_ERROR -> R.string.workspace_error_not_a_folder_error
+          WorkspaceError.NOT_RENAMABLE -> R.string.workspace_error_not_renamable
           WorkspaceError.RENAME_ERROR -> R.string.workspace_error_rename_error
           WorkspaceError.CREATE_FILE_ERROR -> R.string.workspace_error_create_file_error
           WorkspaceError.DELETE_TOO_LARGE -> R.string.workspace_error_delete_too_large

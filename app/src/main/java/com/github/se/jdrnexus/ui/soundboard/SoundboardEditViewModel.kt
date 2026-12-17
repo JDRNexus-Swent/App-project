@@ -1,4 +1,5 @@
 // Co-authored-by: OpenAI Codex <noreply@openai.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.soundboard
 
 import android.net.Uri
@@ -14,9 +15,9 @@ import com.github.se.jdrnexus.model.soundboard.Soundboard
 import com.github.se.jdrnexus.model.soundboard.SoundboardError
 import com.github.se.jdrnexus.model.soundboard.SoundboardException
 import com.github.se.jdrnexus.model.soundboard.SoundboardRepository
+import com.github.se.jdrnexus.model.soundboard.toSoundboardError
 import com.github.se.jdrnexus.ui.soundboard.SoundboardEditViewModelInterface.Companion.MAX_NAME_LENGTH
 import java.util.UUID
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -81,14 +82,14 @@ class SoundboardEditViewModel(
                 )
               } catch (failure: Exception) {
                 currentCoroutineContext().ensureActive()
-                failLoad(failure.reason())
+                failLoad(failure.toSoundboardError())
               }
             }
       } catch (failure: Exception) {
         currentCoroutineContext().ensureActive()
         if (!state.value.status.isFinished()) {
           resetDraft()
-          failLoad(failure.reason())
+          failLoad(failure.toSoundboardError())
         }
       }
     }
@@ -238,7 +239,7 @@ class SoundboardEditViewModel(
         publish(state.value.copy(status = SoundboardEditStatus.SAVED))
       } catch (failure: Exception) {
         currentCoroutineContext().ensureActive()
-        finishWithError(SoundboardEditError.Save(failure.reason()))
+        finishWithError(SoundboardEditError.Save(failure.toSoundboardError()))
       }
     }
   }
@@ -300,7 +301,7 @@ class SoundboardEditViewModel(
         )
       } catch (failure: Exception) {
         currentCoroutineContext().ensureActive()
-        finishWithError(error(failure.reason()))
+        finishWithError(error(failure.toSoundboardError()))
       }
     }
   }
@@ -420,11 +421,6 @@ class SoundboardEditViewModel(
 
   private fun SoundboardEditStatus.isFinished() =
       this == SoundboardEditStatus.SAVED || this == SoundboardEditStatus.DISCARDED
-
-  private fun Exception.reason(): SoundboardError {
-    if (this is CancellationException) throw this
-    return (this as? SoundboardException)?.error ?: SoundboardError.UNKNOWN
-  }
 
   private fun <T> List<T>.moveTo(fromIndex: Int, toIndex: Int): List<T> {
     if (fromIndex !in indices || toIndex !in indices || fromIndex == toIndex) return this

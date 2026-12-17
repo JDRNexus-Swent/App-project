@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.notification
 
 import com.github.se.jdrnexus.model.notification.Notification
@@ -19,7 +20,7 @@ sealed interface NotificationLoadState {
   data object Empty : NotificationLoadState
 
   /** The subscription failed and can be retried. */
-  data class Error(val message: String) : NotificationLoadState
+  data object Error : NotificationLoadState
 }
 
 /** Immutable state rendered by notification screens. */
@@ -28,8 +29,8 @@ data class NotificationUiState(
     val notifications: List<Notification> = emptyList(),
     /** State of the active notification subscription. */
     val loadState: NotificationLoadState = NotificationLoadState.Loading,
-    /** Error from the latest notification mutation, if one occurred. */
-    val actionError: String? = null,
+    /** Whether the latest notification mutation failed and the screen has not reported it yet. */
+    val actionFailed: Boolean = false,
 ) {
   /** Number of notifications the user has not read yet, shown on the Home bell. */
   val unreadCount: Int
@@ -56,7 +57,7 @@ interface NotificationViewModelInterface {
   /** Permanently removes one notification belonging to the signed-in user. */
   fun deleteNotification(notificationId: String)
 
-  /** Clears the latest notification-action error after the screen has displayed it. */
+  /** Clears [NotificationUiState.actionFailed] after the screen has reported the failure. */
   fun clearActionError()
 
   /** Retries the active user's notification subscription after a loading failure. */

@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.github.se.jdrnexus.R
@@ -127,7 +128,12 @@ fun GroupManagementScreen(
               verticalAlignment = Alignment.CenterVertically,
           ) {
             Column(Modifier.weight(1f)) {
-              Text(state.groupName, style = MaterialTheme.typography.titleLarge)
+              Text(
+                  state.groupName,
+                  style = MaterialTheme.typography.titleLarge,
+                  maxLines = 2,
+                  overflow = TextOverflow.Ellipsis,
+              )
               // A group always has its Game Master: no members means they are not known yet.
               if (state.members.isNotEmpty()) {
                 val count = state.members.size
@@ -331,6 +337,9 @@ private fun MemberCard(
           displayName(member.uid, member.name),
           color = colors.text,
           style = MaterialTheme.typography.titleMedium,
+          // A sign-up name with no profile can be very long: one line keeps the card readable.
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
       )
       RoleBadge(member.isGameMaster, colors, Modifier.padding(top = 4.dp))
     }
@@ -465,7 +474,7 @@ private fun DescriptionDialog(
           supportingText = {
             Text(
                 stringResource(
-                    R.string.group_description_counter,
+                    R.string.character_counter,
                     draft.length,
                     CampaignGroup.MAX_DESCRIPTION_LENGTH,
                 ),

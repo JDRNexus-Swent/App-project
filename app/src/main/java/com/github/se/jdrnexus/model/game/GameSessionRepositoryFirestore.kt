@@ -3,6 +3,7 @@
 package com.github.se.jdrnexus.model.game
 
 import com.github.se.jdrnexus.model.dice.DiceRepository
+import com.github.se.jdrnexus.model.dice.DiceRollEntity
 import com.github.se.jdrnexus.model.firestore.safeFirestoreRequest
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
@@ -24,17 +25,7 @@ class GameSessionRepositoryFirestore(
   override suspend fun loadActivities(groupId: String): Result<List<GameActivityEntry>> =
       safeFirestoreRequest {
         require(groupId.isNotBlank()) { "Group ID cannot be empty." }
-        val diceRolls =
-            diceRepository.getDiceRollsHistory(groupId).getOrThrow().map { roll ->
-              GameActivityEntry(
-                  id = roll.documentId,
-                  userId = roll.userId,
-                  playerName = roll.username,
-                  action = "Rolled ${roll.diceType} with modifier ${roll.modifier}",
-                  diceResult = roll.totalValue.toString(),
-                  timestamp = roll.timestamp?.time ?: System.currentTimeMillis(),
-              )
-            }
+        val diceRolls = diceRepository.getDiceRollsHistory(groupId).getOrThrow().map(::rollActivity)
         val actions =
             firestore
                 .collection(GROUPS_COLLECTION)
@@ -63,22 +54,28 @@ class GameSessionRepositoryFirestore(
 
   override fun observeActivities(groupId: String): Flow<List<GameActivityEntry>> =
       combine(
-          diceRepository.getDiceRollsStream(groupId).map { rolls ->
-            rolls.map { roll ->
-              GameActivityEntry(
-                  id = roll.documentId,
-                  userId = roll.userId,
-                  playerName = roll.username,
-                  action = "Rolled ${roll.diceType} with modifier ${roll.modifier}",
-                  diceResult = roll.totalValue.toString(),
-                  timestamp = roll.timestamp?.time ?: System.currentTimeMillis(),
-              )
-            }
-          },
+          diceRepository.getDiceRollsStream(groupId).map { rolls -> rolls.map(::rollActivity) },
           observePlayerActions(groupId),
       ) { diceRolls, actions ->
         (diceRolls + actions).sortedByDescending(GameActivityEntry::timestamp)
       }
+
+  /**
+   * Maps a saved dice roll to a feed entry with an empty action: the screen writes the roll
+   * sentence from its die and modifier, in the app's language. A roll without a server timestamp
+   * yet (still pending) gets the current time.
+   */
+  private fun rollActivity(roll: DiceRollEntity) =
+      GameActivityEntry(
+          id = roll.documentId,
+          userId = roll.userId,
+          playerName = roll.username,
+          action = "",
+          diceResult = roll.totalValue.toString(),
+          timestamp = roll.timestamp?.time ?: System.currentTimeMillis(),
+          diceType = roll.diceType,
+          modifier = roll.modifier,
+      )
 
   override suspend fun recordActivity(
       groupId: String,

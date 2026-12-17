@@ -42,8 +42,8 @@ import kotlinx.coroutines.tasks.await
  * [com.github.se.jdrnexus.model.map.MapRepositoryFirestore] reads, plus the place's name.
  *
  * The signed-in user comes from [authRepository]. The Game Master's name is their profile name from
- * [profileRepository], else their sign-up name, else [DEFAULT_GAME_MASTER_NAME], so the Map never
- * drops the listing for a blank name. The group name and the Game Master's name are cut to
+ * [profileRepository], else their sign-up name, else ""; the screens that show it pick the text for
+ * a blank name. The group name and the Game Master's name are cut to
  * [PlannedSession.MAX_TEXT_LENGTH] characters before they are stored. The listing also copies the
  * group's description, cut to [PlannedSession.MAX_DESCRIPTION_LENGTH]. Dates are converted in
  * [zoneId]; [now] decides which sessions have already started.
@@ -167,8 +167,7 @@ class PlannedSessionRepositoryFirestore(
 
   private suspend fun gameMasterName(user: AuthUser): String =
       profileRepository.getProfile(user.uid).getOrNull()?.username?.takeIf { it.isNotBlank() }
-          ?: user.username?.takeIf { it.isNotBlank() }
-          ?: DEFAULT_GAME_MASTER_NAME
+          ?: user.username?.takeIf { it.isNotBlank() }.orEmpty()
 
   /**
    * The stored session, or null when there is none, it has already started (per [now]), or it is
@@ -215,8 +214,6 @@ class PlannedSessionRepositoryFirestore(
     const val NEXT_SESSION_ID = "next"
     const val FREE_SEATS_FIELD = "freeSeats"
 
-    // The Game Master's name when they have neither a profile name nor a sign-up name.
-    private const val DEFAULT_GAME_MASTER_NAME = "Game Master"
     private const val GROUPS_COLLECTION = "campaign_groups"
     private const val NAME_FIELD = "name"
     private const val GROUP_DESCRIPTION_FIELD = "description"
