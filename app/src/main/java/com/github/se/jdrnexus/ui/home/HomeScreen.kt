@@ -123,13 +123,8 @@ fun HomeScreen(
                       onClick = { if (canNavigate()) onProfileClick() },
                       pictureUrl = profilePictureUrl,
                       enabled = canNavigate(),
-                      // Keeps the circle off the screen edge, with the larger inset in landscape.
-                      modifier =
-                          Modifier.padding(
-                              start =
-                                  if (isLandscape) LANDSCAPE_EDGE_INSET
-                                  else PROFILE_BUTTON_EDGE_INSET
-                          ),
+                      // Keeps the circle off the screen edge, at the same distance as on Campaigns.
+                      modifier = Modifier.padding(start = PROFILE_BUTTON_EDGE_INSET),
                   )
                 }
               },
@@ -314,8 +309,8 @@ internal fun UnsyncedChangesSignOutDialog(onCancel: () -> Unit, onConfirm: () ->
 }
 
 /**
- * Space kept between the landscape top bar's first and last items and the screen edge; the
- * landscape content uses it for its padding.
+ * Space kept between the landscape top bar's last item and the screen edge; the landscape content
+ * uses it for its padding.
  */
 private val LANDSCAPE_EDGE_INSET = 16.dp
 

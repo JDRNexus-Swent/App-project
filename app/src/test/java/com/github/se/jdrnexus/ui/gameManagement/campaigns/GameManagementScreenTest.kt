@@ -39,10 +39,13 @@ import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.help.HelpUiState
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.PROFILE_BUTTON_LEFT_EDGE_DISTANCE
 import com.github.se.jdrnexus.utils.RecordingInvitationVM
+import com.github.se.jdrnexus.utils.bounds
 import com.github.se.jdrnexus.utils.campGroup
 import com.github.se.jdrnexus.utils.campName
 import com.github.se.jdrnexus.utils.plannedSession
+import com.github.se.jdrnexus.utils.textLayout
 import com.github.se.jdrnexus.utils.twelveCampGroups
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -361,6 +364,28 @@ class GameManagementScreenTest {
   }
 
   @Test
+  fun createDialogCountsTheCharactersOfTheName() {
+    setContent(uiState = stateFor().copy(isCreateDialogOpen = true, groupName = "Campaign"))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.create_group_name_counter, useUnmergedTree = true)
+        .assertTextEquals("8/50")
+  }
+
+  @Test
+  // Native graphics: the default Robolectric text layout does not cut lines with an ellipsis.
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun aLongCreatedGroupNameIsCutToTwoLinesInTheMessage() {
+    val name = "A very long campaign name ".repeat(20)
+    setContent(uiState = stateFor().copy(createState = GroupActionState.Success("g1", name)))
+
+    val layout = composeTestRule.onNodeWithText("$name was created.").textLayout()
+
+    assertEquals(2, layout.lineCount)
+    assertTrue(layout.isLineEllipsized(1))
+  }
+
+  @Test
   fun theInfoButtonOfACardOpensItsGroupDetails() {
     val shown = mutableListOf<String>()
     setContent(
@@ -537,8 +562,10 @@ class GameManagementScreenTest {
   fun profileButtonKeepsAGapWithTheScreenEdge() {
     setContent(uiState = stateFor(), onProfileClick = {})
 
-    // The 4dp the top bar keeps around its items, plus PROFILE_BUTTON_EDGE_INSET.
-    composeTestRule.onNodeWithTag(C.Tag.open_profile).assertLeftPositionInRootIsEqualTo(12.dp)
+    // The same distance as on Home.
+    composeTestRule
+        .onNodeWithTag(C.Tag.open_profile)
+        .assertLeftPositionInRootIsEqualTo(PROFILE_BUTTON_LEFT_EDGE_DISTANCE)
   }
 
   @Test
@@ -874,6 +901,52 @@ class GameManagementScreenTest {
     focusBorder(10).assertDoesNotExist()
   }
 
+  @Test
+  // Tall enough for both cards to be composed by the list.
+  @Config(qualifiers = "w411dp-h1600dp")
+  fun onlyTheCardOfAGroupWithACoverDrawsItOverItsBanner() {
+    setCrownWithACoverAndAbyssWithout()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.campaignCover("crown"), useUnmergedTree = true)
+        .assertIsDisplayed()
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.campaignCover("abyss"), useUnmergedTree = true)
+        .assertCountEquals(0)
+    // Both default banners stay: under the cover while it loads or fails, alone without one.
+    composeTestRule.onNodeWithText(CROWN_DEFAULT_BANNER).assertExists()
+    composeTestRule.onNodeWithText(ABYSS_DEFAULT_BANNER).assertExists()
+  }
+
+  @Test
+  // Tall enough for both cards to be composed by the list.
+  @Config(qualifiers = "w411dp-h1600dp")
+  fun aBannerWithACoverIsTallerAndFadesIntoTheCard() {
+    setCrownWithACoverAndAbyssWithout()
+
+    val covered = composeTestRule.bounds(C.Tag.campaignBanner("crown"))
+    val plain = composeTestRule.bounds(C.Tag.campaignBanner("abyss"))
+    assertEquals(150.dp, covered.bottom - covered.top)
+    assertEquals(82.dp, plain.bottom - plain.top)
+    // A thin band at the bottom of the cover fades into the card; a banner without one has none.
+    val fade = composeTestRule.bounds(C.Tag.campaignCoverFade("crown"))
+    assertEquals(covered.bottom, fade.bottom)
+    assertEquals(25.dp, fade.bottom - fade.top)
+    composeTestRule
+        .onAllNodesWithTag(C.Tag.campaignCoverFade("abyss"), useUnmergedTree = true)
+        .assertCountEquals(0)
+  }
+
+  /** Shows two cards: the group "crown" (Crown) with a cover, and "abyss" (Abyss) without one. */
+  private fun setCrownWithACoverAndAbyssWithout() {
+    val crown = CampaignGroup(id = "crown", name = "Crown", gameMasterId = "user-1")
+    val abyss = CampaignGroup(id = "abyss", name = "Abyss", gameMasterId = "user-2")
+    setContent(
+        uiState =
+            stateFor(crown, abyss).copy(coverUrls = mapOf("crown" to "https://storage.test/c"))
+    )
+  }
+
   private fun setContent(
       uiState: GameManagementUiState,
       onEnterWorkspace: (String) -> Unit = {},
@@ -974,6 +1047,12 @@ class GameManagementScreenTest {
 
     /** One frame of the paused test clock, in milliseconds. */
     const val FRAME_MILLIS = 100L
+
+    /** Text of the default banner of the group Crown's card: its initial between two stars. */
+    const val CROWN_DEFAULT_BANNER = "✦     C     ✦"
+
+    /** Text of the default banner of the group Abyss's card. */
+    const val ABYSS_DEFAULT_BANNER = "✦     A     ✦"
 
     val SESSION_DATE_TIME: LocalDateTime = LocalDateTime.of(2026, 12, 5, 20, 0)
 

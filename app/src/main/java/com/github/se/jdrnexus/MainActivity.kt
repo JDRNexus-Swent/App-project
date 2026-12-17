@@ -406,6 +406,8 @@ fun JDRNexusApp(
           notificationRepository = NotificationRepositoryProvider.repository,
           profileRepository = profileRepository ?: ProfileRepositoryProvider.repository,
           recentGroupsRepository = activeRecentGroupsRepository,
+          workspaceRepository = activeWorkspaceRepository,
+          imageRepository = imageRepository ?: ImageRepositoryProvider.repository,
       )
     }
   }
@@ -868,6 +870,8 @@ fun JDRNexusApp(
                               activeAuthRepository,
                               profileRepository ?: ProfileRepositoryProvider.repository,
                               activeConnectivityRepository,
+                              activeWorkspaceRepository,
+                              imageRepository ?: ImageRepositoryProvider.repository,
                           )
                         }
                       }

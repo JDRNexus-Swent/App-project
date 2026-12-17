@@ -68,6 +68,8 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.profile.ProfileStats
+import com.github.se.jdrnexus.model.profile.UserProfile.Companion.USERNAME_MAX_LENGTH
+import com.github.se.jdrnexus.model.profile.UserProfile.Companion.USERNAME_MIN_LENGTH
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint

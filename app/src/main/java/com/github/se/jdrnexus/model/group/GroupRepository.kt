@@ -44,6 +44,15 @@ interface GroupRepository {
   suspend fun updateGroup(group: CampaignGroup): Result<Unit>
 
   /**
+   * Sets the cover of the group [groupId] to the image file [fileId], or removes it when [fileId]
+   * is "". Only [CampaignGroup.coverImageId] is written. The Firestore rules accept it only from
+   * the group's Game Master, and only for an image shared and visible in the group.
+   *
+   * @return A [Result] indicating success or failure.
+   */
+  suspend fun setCoverImage(groupId: String, fileId: String): Result<Unit>
+
+  /**
    * Deletes an existing campaign group from the database. Note: This removes access to the shared
    * workspace for all participants.
    *

@@ -1,11 +1,11 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 // Co-authored-by: Codex <codex@openai.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.home
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.PictureWithCover
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementColors
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.RoleBadge
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.formatSessionStart
@@ -121,7 +122,11 @@ private fun SessionPager(
   }
 }
 
-/** One card: the group's picture with its role, then its name, the date and time, and the place. */
+/**
+ * One card: the group's picture with its role, then its name, the date and time, and the place. The
+ * picture is the group's default one, covered by its cover once that has loaded, so the default
+ * stays while the cover loads and when it fails.
+ */
 @Composable
 private fun SessionCard(
     session: UpcomingSession,
@@ -130,17 +135,23 @@ private fun SessionCard(
     modifier: Modifier = Modifier,
 ) {
   val picture: @Composable (Modifier) -> Unit = { imageModifier ->
-    Box(modifier = imageModifier) {
+    PictureWithCover(
+        coverUrl = session.coverUrl,
+        coverTag = C.Tag.home_upcoming_cover,
+        modifier = imageModifier,
+        overlay = {
+          RoleBadge(
+              isGameMaster = session.isGameMaster,
+              colors = colors,
+              modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+          )
+        },
+    ) {
       Image(
           painter = painterResource(session.imageRes),
           contentDescription = null,
           contentScale = ContentScale.Crop,
           modifier = Modifier.matchParentSize().testTag(C.Tag.home_upcoming_image),
-      )
-      RoleBadge(
-          isGameMaster = session.isGameMaster,
-          colors = colors,
-          modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
       )
     }
   }

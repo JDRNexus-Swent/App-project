@@ -69,6 +69,9 @@ class FakeUserGroupsRepository(groups: Map<String, List<CampaignGroup>> = emptyM
   /** When set, a join waits for it, so a test can look at the state while it runs. */
   var joinGate: CompletableDeferred<Unit>? = null
 
+  override suspend fun setCoverImage(groupId: String, fileId: String): Result<Unit> =
+      error("Not used")
+
   override suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit> {
     joinCalls += groupId to userId
     joinGate?.await()

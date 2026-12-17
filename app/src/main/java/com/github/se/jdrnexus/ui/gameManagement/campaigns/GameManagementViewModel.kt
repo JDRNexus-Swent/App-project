@@ -18,15 +18,21 @@ import com.github.se.jdrnexus.model.group.InvitationCodes
 import com.github.se.jdrnexus.model.group.InvitationError
 import com.github.se.jdrnexus.model.group.InvitationException
 import com.github.se.jdrnexus.model.group.RecentGroupsRepository
+import com.github.se.jdrnexus.model.image.ImageRepository
 import com.github.se.jdrnexus.model.notification.Notification
 import com.github.se.jdrnexus.model.notification.NotificationRepository
 import com.github.se.jdrnexus.model.notification.NotificationType
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.model.profile.ProfileRepository
+import com.github.se.jdrnexus.model.text.cutToLength
+import com.github.se.jdrnexus.model.workspace.DocumentType
+import com.github.se.jdrnexus.model.workspace.JDRFile
+import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.ui.gameManagement.groups.GroupInvitationVM
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -174,6 +180,12 @@ data class GameManagementUiState(
     val nextSessionsLoaded: Boolean = false,
     /** Whether the session listener ended with an error for the current groups. */
     val nextSessionsFailed: Boolean = false,
+    /**
+     * A download link to each group's cover, by group id. A group is absent while it has no cover,
+     * until its first link is read, when the link could not be read, and when its cover image is no
+     * longer shared and visible in the group; Home then shows the group's default picture.
+     */
+    val coverUrls: Map<String, String> = emptyMap(),
 ) {
   /**
    * The groups Home lists as recent, at most [RECENT_GROUPS_SHOWN]: the groups of [recentGroupIds]
@@ -230,6 +242,10 @@ data class GameManagementUiState(
  * @param profileRepository Only names the user in that join notification, with their profile name
  *   as the members screen shows it.
  * @param recentGroupsRepository Remembers which groups the user opened, for the recent groups.
+ * @param workspaceRepository Follows each group's cover image file ([CampaignGroup.coverImageId]),
+ *   to show it only while it is shared and visible in the group.
+ * @param imageRepository Gives the download link of each cover, for
+ *   [GameManagementUiState.coverUrls].
  */
 class GameManagementViewModel(
     private val groupRepository: GroupRepository,
@@ -239,6 +255,8 @@ class GameManagementViewModel(
     private val notificationRepository: NotificationRepository,
     private val profileRepository: ProfileRepository,
     private val recentGroupsRepository: RecentGroupsRepository,
+    private val workspaceRepository: WorkspaceRepository,
+    private val imageRepository: ImageRepository,
 ) : ViewModel(), GroupInvitationVM {
 
   private val _uiState = MutableStateFlow(GameManagementUiState())
@@ -354,11 +372,14 @@ class GameManagementViewModel(
     }
   }
 
-  /** Updates the dialog name and clears a previous validation or creation error. */
+  /**
+   * Updates the dialog name, cut to [CampaignGroup.MAX_NAME_LENGTH], and clears a previous
+   * validation or creation error.
+   */
   fun onGroupNameChanged(name: String) {
     _uiState.update {
       it.copy(
-          groupName = name,
+          groupName = name.cutToLength(CampaignGroup.MAX_NAME_LENGTH),
           createState =
               if (it.createState is GroupActionState.Error) GroupActionState.Idle
               else it.createState,
@@ -407,14 +428,18 @@ class GameManagementViewModel(
           nextSessions = emptyMap(),
           nextSessionsLoaded = false,
           nextSessionsFailed = false,
+          coverUrls = emptyMap(),
           loadState = GroupLoadState.Loading,
       )
     }
     groupsJob = viewModelScope.launch {
       // The ids of the listed groups, for the sessions child; null until the first emission.
       val groupIds = MutableStateFlow<List<String>?>(null)
-      // A child of groupsJob, so sign-out, an account switch and a retry also stop it.
+      // The cover image id of each listed group that has one, for the covers child.
+      val covers = MutableStateFlow<Map<String, String>?>(null)
+      // Children of groupsJob, so sign-out, an account switch and a retry also stop them.
       launch { observeNextSessions(groupIds) }
+      launch { observeCovers(covers) }
       try {
         groupRepository.getUserGroups(userId).collect { groups ->
           currentCoroutineContext().ensureActive()
@@ -428,6 +453,8 @@ class GameManagementViewModel(
             )
           }
           groupIds.value = groups.map { it.id }
+          covers.value =
+              groups.filter { it.coverImageId.isNotBlank() }.associate { it.id to it.coverImageId }
         }
       } catch (cancellation: CancellationException) {
         throw cancellation
@@ -438,9 +465,54 @@ class GameManagementViewModel(
           it.copy(groups = emptyList(), loadState = GroupLoadState.Error, detailsGroupId = null)
         }
         groupIds.value = emptyList()
+        covers.value = emptyMap()
       }
     }
   }
+
+  /**
+   * Follows the cover of each group in [covers] (group id → image file id). When they change, every
+   * link is dropped and read again, so a removed or replaced cover never shows.
+   */
+  private suspend fun observeCovers(covers: Flow<Map<String, String>?>) {
+    covers.filterNotNull().distinctUntilChanged().collectLatest { byGroup ->
+      _uiState.update { it.copy(coverUrls = emptyMap()) }
+      coroutineScope {
+        byGroup.forEach { (groupId, fileId) -> launch { followCover(groupId, fileId) } }
+      }
+    }
+  }
+
+  /**
+   * Keeps the link to the cover [fileId] of the group [groupId] in
+   * [GameManagementUiState.coverUrls] while the image is shared in the group and not hidden there,
+   * and removes it otherwise: when the image is deleted, hidden, removed from the group, cannot be
+   * read, or its link cannot be read. The link is read again at each change of the image file.
+   */
+  private suspend fun followCover(groupId: String, fileId: String) {
+    workspaceRepository
+        .getFileFlow(fileId)
+        .map { file -> file?.takeIf { it.isVisibleImageIn(groupId) } }
+        // A refused read (for example a player after the image was removed from the group) shows
+        // no cover.
+        .catch { emit(null) }
+        .collect { image ->
+          val url = image?.let { imageRepository.getDownloadUrl(it).getOrNull() }
+          _uiState.update { state ->
+            state.copy(
+                coverUrls =
+                    if (url == null) state.coverUrls - groupId
+                    else state.coverUrls + (groupId to url)
+            )
+          }
+        }
+  }
+
+  /** Whether this file is an image shared in the group [groupId] and visible to its players. */
+  private fun JDRFile.isVisibleImageIn(groupId: String): Boolean =
+      type == DocumentType.IMAGE &&
+          groupId in sharedGroupsIds &&
+          placements[groupId]?.isHidden == false
 
   /**
    * Observes sessions for the current groups. The first emission, even an empty list, marks the

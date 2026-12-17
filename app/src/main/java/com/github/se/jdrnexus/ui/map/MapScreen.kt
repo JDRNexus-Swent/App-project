@@ -175,8 +175,14 @@ fun MapScreen(
       bottomBar = { ScreenBottomBar(selectedTab = MAP_TAB, onTabSelected = onTabSelected) },
   ) { innerPadding ->
     Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+      // The map draws each pin at its game's coordinates: give it the spread pin spots.
+      val pinnedGames =
+          remember(uiState.games) {
+            val pins = spreadPins(uiState.games)
+            uiState.games.map { it.copy(coordinates = pins.getValue(it.id)) }
+          }
       MapLayer(
-          uiState = uiState,
+          uiState = uiState.copy(games = pinnedGames),
           onSelectGame = mapVM::selectGame,
           onMapClick = { mapVM.selectGame(null) },
           bottomPadding = bottomOverlayHeight,
@@ -286,6 +292,9 @@ private val INITIAL_CAMERA = CameraPosition.fromLatLngZoom(LatLng(0.0, 0.0), 2f)
  * location or a selected game; until then, while the Map opens, it points at the visible session
  * that starts first, or stays on the world view when there is none.
  *
+ * Each pin is drawn at its game's [MapGameUiModel.coordinates]: the caller passes the pin spots of
+ * [spreadPins], so games saved at one place do not hide each other's pins.
+ *
  * @param bottomPadding height covered by the bottom overlay: the map keeps Google's logo above it
  *   and centers the camera in the part left visible.
  */
@@ -297,13 +306,8 @@ private fun MapLayer(
     bottomPadding: Dp,
 ) {
   val isDarkTheme = LocalAppUiColors.current.isDarkTheme
-  val context = LocalContext.current
   val cameraPositionState = rememberCameraPositionState { position = INITIAL_CAMERA }
-  val mapProperties =
-      remember(isDarkTheme) {
-        val style = if (isDarkTheme) R.raw.map_style_dark else R.raw.map_style_light
-        MapProperties(mapStyleOptions = MapStyleOptions.loadRawResourceStyle(context, style))
-      }
+  val mapProperties = rememberMapProperties()
 
   LaunchedEffect(uiState.camera) {
     uiState.camera?.let { camera ->
@@ -344,7 +348,13 @@ private fun MapLayer(
     }
     uiState.userLocation?.let { location ->
       // Anchored on the dot rather than on the "You" label below it.
-      MarkerComposable(state = rememberMarkerStateAt(location), anchor = Offset(0.5f, 0.3f)) {
+      MarkerComposable(
+          state = rememberMarkerStateAt(location),
+          anchor = Offset(0.5f, 0.3f),
+          // Handled: tapping yourself does nothing, so the SDK's camera move and its "Open in
+          // Google Maps" toolbar are skipped.
+          onClick = { true },
+      ) {
         UserLocationPin()
       }
     }
@@ -357,6 +367,17 @@ private fun rememberMarkerStateAt(coordinates: MapCoordinates): MarkerState =
     remember(coordinates) { MarkerState(position = coordinates.toLatLng()) }
 
 private fun MapCoordinates.toLatLng() = LatLng(latitude, longitude)
+
+/** The map style of the app's current theme, light or dark, as the Map tab shows it. */
+@Composable
+internal fun rememberMapProperties(): MapProperties {
+  val isDarkTheme = LocalAppUiColors.current.isDarkTheme
+  val context = LocalContext.current
+  return remember(isDarkTheme) {
+    val style = if (isDarkTheme) R.raw.map_style_dark else R.raw.map_style_light
+    MapProperties(mapStyleOptions = MapStyleOptions.loadRawResourceStyle(context, style))
+  }
+}
 
 /**
  * Accent-colored pin for a campaign session: larger and filled, with a halo, when [selected]. A

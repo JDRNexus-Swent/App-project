@@ -88,6 +88,7 @@ import com.github.se.jdrnexus.ui.dice.LocalDieView
 import com.github.se.jdrnexus.ui.dice.formatModifier
 import com.github.se.jdrnexus.ui.editor.EditFileViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewModel
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.campaignHelpPages
 import com.github.se.jdrnexus.ui.map.MAP_HELP_TOPIC
 import com.github.se.jdrnexus.ui.map.mapHelpPages
 import com.github.se.jdrnexus.ui.personalSpace.PersonalSpaceViewModel
@@ -110,6 +111,7 @@ import com.github.se.jdrnexus.utils.FakePlannedSessionRepository
 import com.github.se.jdrnexus.utils.FakeProfileRepository
 import com.github.se.jdrnexus.utils.FakeRecentGroupsRepository
 import com.github.se.jdrnexus.utils.FakeUserGroupsRepository
+import com.github.se.jdrnexus.utils.GroupFilesWorkspaceRepository
 import com.github.se.jdrnexus.utils.LOADED_PROFILE
 import com.github.se.jdrnexus.utils.LOADED_PROFILE_STATE
 import com.github.se.jdrnexus.utils.NavigationGameSessionRepository
@@ -1563,6 +1565,8 @@ class MainActivityNavigationTest {
             FakeNotificationRepository(),
             FakeProfileRepository(),
             FakeRecentGroupsRepository(),
+            GroupFilesWorkspaceRepository(),
+            FakeImageRepository(),
         )
     val personalSpaceViewModel =
         PersonalSpaceViewModel(
@@ -2505,8 +2509,11 @@ class MainActivityNavigationTest {
     composeTestRule.onAllNodesWithTag(gameScreenTag).assertCountEquals(0)
   }
 
-  /** Goes through the [pageCount] pages of the open help sheet and closes it with "Got it". */
-  private fun closeHelpWithGotIt(pageCount: Int = 3) {
+  /**
+   * Goes through the [pageCount] pages of the open help sheet and closes it with "Got it". By
+   * default, the pages of the Campaigns help.
+   */
+  private fun closeHelpWithGotIt(pageCount: Int = campaignHelpPages().size) {
     repeat(pageCount - 1) { composeTestRule.onNodeWithTag(C.Tag.help_next).performClick() }
     composeTestRule.onNodeWithTag(C.Tag.help_done).performClick()
     waitForTagToDisappear(C.Tag.help_sheet)
@@ -2789,6 +2796,8 @@ class MainActivityNavigationTest {
             FakeNotificationRepository(),
             FakeProfileRepository(),
             FakeRecentGroupsRepository(),
+            GroupFilesWorkspaceRepository(),
+            FakeImageRepository(),
         )
     val editFileViewModel =
         EditFileViewModel(workspaceRepository, FakeUserGroupsRepository(), FakeAuthRepository())
@@ -2994,6 +3003,9 @@ class MainActivityNavigationTest {
               error("Not used")
 
           override suspend fun regenerateInvitation(groupId: String, gameMasterId: String) =
+              error("Not used")
+
+          override suspend fun setCoverImage(groupId: String, fileId: String): Result<Unit> =
               error("Not used")
 
           override suspend fun joinGroupFromMap(groupId: String, userId: String): Result<Unit> =

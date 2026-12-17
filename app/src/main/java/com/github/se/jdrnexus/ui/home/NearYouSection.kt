@@ -3,9 +3,6 @@
 // Co-authored-by: Codex <codex@openai.com>
 package com.github.se.jdrnexus.ui.home
 
-import android.Manifest
-import android.content.Context
-import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,11 +35,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.hasLocationPermission
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.gameManagementColors
 
 /**
@@ -111,11 +108,6 @@ fun NearYouSection(
     )
   }
 }
-
-/** True when the user granted the fine or the coarse location, the rule the Map screen follows. */
-private fun Context.hasLocationPermission(): Boolean =
-    listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-        .any { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
 
 /** A card with an [icon] and the text [textRes] (tagged [tag]), then [action] if any. */
 @Composable
