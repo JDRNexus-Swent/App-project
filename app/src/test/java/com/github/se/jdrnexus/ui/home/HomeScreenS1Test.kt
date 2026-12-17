@@ -53,6 +53,7 @@ import com.github.se.jdrnexus.ui.components.LocalIsOnline
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GroupLoadState
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.LandscapeTestSizes
+import com.github.se.jdrnexus.utils.PROFILE_BUTTON_LEFT_EDGE_DISTANCE
 import com.github.se.jdrnexus.utils.PendingWritesWorkspaceRepository
 import com.github.se.jdrnexus.utils.bounds
 import com.github.se.jdrnexus.utils.textLayout
@@ -425,10 +426,11 @@ class HomeScreenS1Test {
       listOf(C.Tag.open_profile, C.Tag.notification_bell, C.Tag.home_logout).forEach {
         composeTestRule.onNodeWithTag(it).assertIsDisplayed()
       }
-      // 16dp inset plus the 4dp the top bar already keeps around its items.
+      // The profile button's inset on the left, the 16dp landscape inset on the right, each plus
+      // the 4dp the top bar already keeps around its items.
       assertEquals(
-          "profile is not 20dp from the left edge at $size",
-          20f,
+          "profile is not $PROFILE_BUTTON_LEFT_EDGE_DISTANCE from the left edge at $size",
+          PROFILE_BUTTON_LEFT_EDGE_DISTANCE.value,
           bounds(C.Tag.open_profile).left.value,
           0.5f,
       )
@@ -443,7 +445,7 @@ class HomeScreenS1Test {
 
   @Test
   @Config(qualifiers = LandscapeTestSizes.TABLET_WINDOW)
-  fun portraitAndSplitScreenKeepTheProfileTwelveDpAndLogOutFourDpFromTheEdges() {
+  fun portraitAndSplitScreenKeepTheProfileAsInLandscapeAndLogOutFourDpFromTheEdges() {
     setHomeInWindow(
         LandscapeTestSizes.PORTRAIT_PHONE,
         onProfileClick = {},
@@ -454,11 +456,10 @@ class HomeScreenS1Test {
       screenSize = size
       composeTestRule.waitForIdle()
 
-      // The 4dp the top bar keeps around its items, plus PROFILE_BUTTON_EDGE_INSET before the
-      // profile button only; no landscape inset.
+      // The profile button keeps its landscape distance; Log out gets no landscape inset.
       assertEquals(
-          "profile is not 12dp from the left edge at $size",
-          12f,
+          "profile is not $PROFILE_BUTTON_LEFT_EDGE_DISTANCE from the left edge at $size",
+          PROFILE_BUTTON_LEFT_EDGE_DISTANCE.value,
           bounds(C.Tag.open_profile).left.value,
           0.5f,
       )

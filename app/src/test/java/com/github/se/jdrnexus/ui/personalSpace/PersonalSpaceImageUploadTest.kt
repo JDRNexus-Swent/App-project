@@ -205,6 +205,9 @@ class PersonalSpaceImageUploadTest {
 
     composeTestRule.onNodeWithText("Kingdom map").assertIsDisplayed()
     composeTestRule.onNodeWithText(context.getString(R.string.image_type)).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspaceItemIcon(image.id), useUnmergedTree = true)
+        .assertIsDisplayed()
     composeTestRule.onNodeWithText(image.content).assertDoesNotExist()
   }
 
