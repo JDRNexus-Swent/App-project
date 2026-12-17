@@ -216,14 +216,16 @@ class PersonalSpaceScreenTests {
   @Test
   fun newFileClosesMenuAndNavigatesToCreatedFile() {
     val viewModel = viewModel()
-    var createdFileId: String? = null
-    setScreen(viewModel, onCreateFile = { createdFileId = it.id })
+    var createdFile: JDRFile? = null
+    setScreen(viewModel, onCreateFile = { createdFile = it })
 
     composeTestRule.onNodeWithContentDescription("Add item").performClick()
     composeTestRule.onNodeWithText("New character sheet").performClick()
     composeTestRule.waitForIdle()
 
-    assertEquals("new-folder-id", createdFileId)
+    assertEquals("new-folder-id", createdFile?.id)
+    // The name comes from strings.xml.
+    assertEquals("New character", createdFile?.name)
     assertFalse(viewModel.uiState.value.isAddMenuExpanded)
   }
 

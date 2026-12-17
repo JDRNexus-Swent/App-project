@@ -47,6 +47,10 @@ import org.robolectric.Shadows.shadowOf
 class PersonalSpaceViewModelTest {
   // ============ Shared test data ============
   private val ownerId = "authenticated-user-42"
+  // Default sheet names the screen would read from strings.xml, unlike the English ones, so a test
+  // fails if the ViewModel names the sheet itself.
+  private val characterName = "Nouveau personnage"
+  private val loreName = "Nouveau lore"
   private val rootFolder = JDRFile("folder-1", "Folder", type = DocumentType.FOLDER)
   private val rootFile = JDRFile("file-1", "File")
   private val characterFile = JDRFile("character-1", "Character", type = DocumentType.CHARACTER)
@@ -444,7 +448,7 @@ class PersonalSpaceViewModelTest {
     viewModel.onNewFolderNameChanged("Pending folder")
     viewModel.createFolder()
     var navigatedToFile = false
-    viewModel.onNewFileSelected(DocumentType.CHARACTER) { navigatedToFile = true }
+    viewModel.onNewFileSelected(DocumentType.CHARACTER, characterName) { navigatedToFile = true }
     idleMainLooper()
     assertEquals(2, repository.createdFiles.size)
 
@@ -585,10 +589,11 @@ class PersonalSpaceViewModelTest {
 
     var navigatedFileId = ""
     viewModel.onAddClicked()
-    viewModel.onNewFileSelected(DocumentType.CHARACTER) { navigatedFileId = it.id }
+    viewModel.onNewFileSelected(DocumentType.CHARACTER, characterName) { navigatedFileId = it.id }
     idleMainLooper()
 
     assertEquals(1, repository.createdFiles.size)
+    assertEquals(characterName, repository.createdFiles.single().name)
     assertEquals(rootFolder.id, repository.createdFiles.single().personalParentId)
     assertEquals(repository.createdFiles.single().id, navigatedFileId)
     assertFalse(viewModel.uiState.value.isAddMenuExpanded)
@@ -609,13 +614,13 @@ class PersonalSpaceViewModelTest {
 
     val opened = mutableListOf<JDRFile>()
     viewModel.onAddClicked()
-    viewModel.onNewFileSelected(DocumentType.TEXT) { opened += it }
+    viewModel.onNewFileSelected(DocumentType.TEXT, loreName) { opened += it }
     idleMainLooper()
 
     val expected =
         JDRFile(
             id = "created-folder-id",
-            name = "New lore",
+            name = loreName,
             ownerId = ownerId,
             personalParentId = rootFolder.id,
             type = DocumentType.TEXT,
@@ -636,8 +641,8 @@ class PersonalSpaceViewModelTest {
     idleMainLooper()
     val opened = mutableListOf<JDRFile>()
 
-    viewModel.onNewFileSelected(DocumentType.TEXT) { opened += it }
-    viewModel.onNewFileSelected(DocumentType.CHARACTER) { opened += it }
+    viewModel.onNewFileSelected(DocumentType.TEXT, loreName) { opened += it }
+    viewModel.onNewFileSelected(DocumentType.CHARACTER, characterName) { opened += it }
     idleMainLooper()
 
     assertTrue(viewModel.uiState.value.isCreatingFile)
@@ -659,7 +664,7 @@ class PersonalSpaceViewModelTest {
     idleMainLooper()
     val opened = mutableListOf<JDRFile>()
 
-    viewModel.onNewFileSelected(DocumentType.TEXT) { opened += it }
+    viewModel.onNewFileSelected(DocumentType.TEXT, loreName) { opened += it }
     idleMainLooper()
 
     assertEquals(
@@ -678,7 +683,7 @@ class PersonalSpaceViewModelTest {
     idleMainLooper()
 
     assertThrows(IllegalArgumentException::class.java) {
-      viewModel.onNewFileSelected(DocumentType.FOLDER) {}
+      viewModel.onNewFileSelected(DocumentType.FOLDER, characterName) {}
     }
     idleMainLooper()
 
@@ -864,7 +869,7 @@ class PersonalSpaceViewModelTest {
     idleMainLooper()
     var navigatedFileId: String? = null
 
-    viewModel.onNewFileSelected(DocumentType.CHARACTER) { navigatedFileId = it.id }
+    viewModel.onNewFileSelected(DocumentType.CHARACTER, characterName) { navigatedFileId = it.id }
 
     auth.currentUser.value = null
     idleMainLooper()

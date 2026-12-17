@@ -405,6 +405,19 @@ class EditFileCharacterTest {
     )
   }
 
+  // A blank sheet name saves the file under the default character name from strings.xml.
+  @Test
+  fun savingWithABlankNameNamesTheFileNewCharacter() {
+    val viewModel = showLoadedEditor()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_name).performTextReplacement("")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_save).performClick()
+    composeTestRule.waitUntil(TIMEOUT_MILLIS) { viewModel.uiState.value.isSaved }
+
+    assertEquals("New character", viewModel.uiState.value.file?.name)
+  }
+
   @Test
   fun theNameFieldCountsTheCharactersOfTheName() {
     showLoadedEditor()

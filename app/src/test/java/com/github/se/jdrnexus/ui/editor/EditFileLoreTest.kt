@@ -177,7 +177,7 @@ class EditFileLoreTest {
     }
     composeTestRule.runOnIdle {
       viewModel.updateLoreTitle(EDITED_TITLE)
-      viewModel.saveJDRfile()
+      viewModel.saveJDRfile("New lore")
     }
 
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_back).performClick()
@@ -324,7 +324,8 @@ class EditFileLoreTest {
     list.performScrollToKey("save")
     save.assertIsEnabled().performClick()
     composeTestRule.runOnIdle {
-      assertEquals(1, viewModel.saveRequests)
+      // The lore editor passes the default lore name from strings.xml.
+      assertEquals(listOf("New lore"), viewModel.saveRequests)
       viewModel.uiState.value = viewModel.uiState.value.copy(isSaving = true)
     }
 
@@ -348,7 +349,7 @@ class EditFileLoreTest {
 
     save.assertIsEnabled().performClick()
     composeTestRule.runOnIdle {
-      assertEquals(2, viewModel.saveRequests)
+      assertEquals(listOf("New lore", "New lore"), viewModel.saveRequests)
       viewModel.uiState.value = viewModel.uiState.value.copy(error = null, isSaved = true)
     }
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_error).assertDoesNotExist()
@@ -486,11 +487,11 @@ class EditFileLoreTest {
     var confirmations = 0
       private set
 
-    var saveRequests = 0
-      private set
+    /** The default file name passed with each save request. */
+    val saveRequests = mutableListOf<String>()
 
-    override fun saveJDRfile() {
-      saveRequests++
+    override fun saveJDRfile(defaultName: String) {
+      saveRequests += defaultName
     }
 
     override fun onAddLoreSectionTitleChange(title: String) {

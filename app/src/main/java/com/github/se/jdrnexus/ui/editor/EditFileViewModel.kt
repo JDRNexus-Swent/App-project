@@ -11,8 +11,6 @@ import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.sheet.CharacterAction
 import com.github.se.jdrnexus.model.sheet.CharacterFile
 import com.github.se.jdrnexus.model.sheet.CharacterStat
-import com.github.se.jdrnexus.model.sheet.DEFAULT_CHARACTER_NAME
-import com.github.se.jdrnexus.model.sheet.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.sheet.LoreFile
 import com.github.se.jdrnexus.model.sheet.LoreSection
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileCodecException
@@ -302,7 +300,7 @@ class EditFileViewModel(
     }
   }
 
-  override fun saveJDRfile() {
+  override fun saveJDRfile(defaultName: String) {
     if (!ensureEditable()) return
     val shown = _uiState.value
     if (shown.isSaving) return
@@ -347,9 +345,8 @@ class EditFileViewModel(
     // sheet shows.
     val name =
         when (file.type) {
-          DocumentType.CHARACTER ->
-              state.character?.name?.trim()?.ifEmpty { null } ?: DEFAULT_CHARACTER_NAME
-          DocumentType.TEXT -> state.lore?.title?.trim()?.ifEmpty { null } ?: DEFAULT_LORE_NAME
+          DocumentType.CHARACTER -> state.character?.name?.trim()?.ifEmpty { null } ?: defaultName
+          DocumentType.TEXT -> state.lore?.title?.trim()?.ifEmpty { null } ?: defaultName
           DocumentType.FOLDER,
           DocumentType.GROUP_ROOT,
           DocumentType.IMAGE -> file.name

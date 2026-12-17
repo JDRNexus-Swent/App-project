@@ -4,9 +4,6 @@ package com.github.se.jdrnexus.model.sheet
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileCodecException
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 
-/** Name given to a character whose sheet has no name yet. */
-const val DEFAULT_CHARACTER_NAME = "New character"
-
 /**
  * What a workspace card can show about a character, read from its sheet (the `content` JSON of a
  * character file, the only source of truth for these values).

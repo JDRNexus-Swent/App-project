@@ -14,8 +14,6 @@ import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.model.image.ImageRepository
 import com.github.se.jdrnexus.model.image.toImageError
-import com.github.se.jdrnexus.model.sheet.DEFAULT_CHARACTER_NAME
-import com.github.se.jdrnexus.model.sheet.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.text.cutToLength
 import com.github.se.jdrnexus.model.workspace.DEFAULT_FILE_SORT_ORDER
@@ -450,16 +448,21 @@ class PersonalSpaceViewModel(
 
   /**
    * Creates an empty sheet in the current folder, then passes it to the UI to open its editor:
-   * [DocumentType.CHARACTER] creates a character sheet, [DocumentType.TEXT] a lore sheet, each with
-   * its default name and the codec's empty template.
+   * [DocumentType.CHARACTER] creates a character sheet, [DocumentType.TEXT] a lore sheet, each
+   * named [name] and holding the codec's empty template.
    *
    * A call while [PersonalSpaceUiState.isCreatingFile] is true is ignored, so a double tap creates
    * one sheet. On failure the error is exposed in [PersonalSpaceUiState.loadState] and nothing
    * opens.
    *
+   * @param name The file name, the default sheet name the screen reads from `strings.xml`.
    * @throws IllegalArgumentException if [type] is not a sheet type.
    */
-  fun onNewFileSelected(type: DocumentType, navigateToEditFile: (file: JDRFile) -> Unit) {
+  fun onNewFileSelected(
+      type: DocumentType,
+      name: String,
+      navigateToEditFile: (file: JDRFile) -> Unit,
+  ) {
     require(type == DocumentType.CHARACTER || type == DocumentType.TEXT) { NOT_A_SHEET_ERROR }
     val state = _uiState.value
     if (state.isCreatingFile) return
@@ -469,9 +472,7 @@ class PersonalSpaceViewModel(
           try {
             JDRFile(
                     id = repository.getNewUid(),
-                    name =
-                        if (type == DocumentType.TEXT) DEFAULT_LORE_NAME
-                        else DEFAULT_CHARACTER_NAME,
+                    name = name,
                     ownerId = requireUid(),
                     personalParentId = state.currentFolderId,
                     type = type,

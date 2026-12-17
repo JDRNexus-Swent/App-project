@@ -14,8 +14,6 @@ import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.model.image.ImageRepository
 import com.github.se.jdrnexus.model.image.toImageError
-import com.github.se.jdrnexus.model.sheet.DEFAULT_CHARACTER_NAME
-import com.github.se.jdrnexus.model.sheet.DEFAULT_LORE_NAME
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileCodecException
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
 import com.github.se.jdrnexus.model.sheet.renameCharacterSheet
@@ -620,16 +618,17 @@ class GroupWorkspaceViewModel(
 
   /**
    * Creates an empty sheet in the currently displayed folder: [DocumentType.CHARACTER] creates a
-   * character sheet, [DocumentType.TEXT] a lore sheet, each with its default name and the codec's
+   * character sheet, [DocumentType.TEXT] a lore sheet, each named [name] and holding the codec's
    * empty template. Any group member may create one.
    *
    * While a sheet is being created, another call returns null and creates nothing, so a double tap
    * creates one sheet.
    *
+   * @param name The file name, the default sheet name the screen reads from `strings.xml`.
    * @param onCreated Called with the stored file, only when the creation succeeds.
    * @throws IllegalArgumentException if [type] is not a sheet type.
    */
-  fun createSheet(type: DocumentType, onCreated: (file: JDRFile) -> Unit): Job? {
+  fun createSheet(type: DocumentType, name: String, onCreated: (file: JDRFile) -> Unit): Job? {
     require(type == DocumentType.CHARACTER || type == DocumentType.TEXT) { NOT_A_SHEET }
     // Set before launching: two taps in one frame both reach this line before the job runs.
     if (isCreatingSheet) return null
@@ -642,8 +641,7 @@ class GroupWorkspaceViewModel(
           created =
               createItemInFolder(
                   parentId = parentId,
-                  name =
-                      if (type == DocumentType.TEXT) DEFAULT_LORE_NAME else DEFAULT_CHARACTER_NAME,
+                  name = name,
                   type = type,
                   content =
                       if (type == DocumentType.TEXT) JDRFileJsonCodec.serializeLore(null)

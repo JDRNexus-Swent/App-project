@@ -176,6 +176,8 @@ fun PersonalSpaceScreen(
                 expanded = uiState.isAddMenuExpanded,
                 onDismissRequest = personalSpaceViewModel::onAddMenuDismissed,
             ) {
+              val characterName = stringResource(R.string.workspace_new_character)
+              val loreName = stringResource(R.string.workspace_new_lore)
               DropdownMenuItem(
                   text = { Text(stringResource(R.string.personal_space_new_folder)) },
                   onClick = personalSpaceViewModel::onNewFolderSelected,
@@ -183,7 +185,11 @@ fun PersonalSpaceScreen(
               DropdownMenuItem(
                   text = { Text(stringResource(R.string.personal_space_new_character)) },
                   onClick = {
-                    personalSpaceViewModel.onNewFileSelected(DocumentType.CHARACTER, onCreateFile)
+                    personalSpaceViewModel.onNewFileSelected(
+                        DocumentType.CHARACTER,
+                        characterName,
+                        onCreateFile,
+                    )
                   },
                   enabled = !uiState.isCreatingFile,
                   modifier = Modifier.testTag(C.Tag.personal_space_new_character),
@@ -191,7 +197,11 @@ fun PersonalSpaceScreen(
               DropdownMenuItem(
                   text = { Text(stringResource(R.string.personal_space_new_lore)) },
                   onClick = {
-                    personalSpaceViewModel.onNewFileSelected(DocumentType.TEXT, onCreateFile)
+                    personalSpaceViewModel.onNewFileSelected(
+                        DocumentType.TEXT,
+                        loreName,
+                        onCreateFile,
+                    )
                   },
                   enabled = !uiState.isCreatingFile,
                   modifier = Modifier.testTag(C.Tag.personal_space_new_lore),
