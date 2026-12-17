@@ -2,6 +2,7 @@
 package com.github.se.jdrnexus.ui.dice
 
 import com.github.se.jdrnexus.model.dice.DiceType
+import com.github.se.jdrnexus.model.dice.RollMode
 
 /**
  * The ViewModel contract defining the interactions the UI can perform. The implementation will
@@ -29,6 +30,22 @@ interface DiceInterfaceVM {
    * @param modifier The increase (can be positive or negative).
    */
   fun increaseModifier(modifier: Int)
+
+  /**
+   * Adds [delta] dice (negative to remove some) to the next roll, within 1 to 10. Ignored with
+   * advantage or disadvantage, which always roll one die.
+   *
+   * @param delta How many dice to add (can be positive or negative).
+   */
+  fun increaseDiceCount(delta: Int)
+
+  /**
+   * Chooses how the next roll uses its dice. Advantage and disadvantage bring the dice count back
+   * to 1.
+   *
+   * @param rollMode The new roll mode.
+   */
+  fun selectRollMode(rollMode: RollMode)
 
   /** Initiates a dice roll. */
   fun rollDice()

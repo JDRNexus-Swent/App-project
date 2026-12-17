@@ -12,14 +12,18 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.textLayout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class ScreenBarsTest {
@@ -51,6 +55,20 @@ class ScreenBarsTest {
     composeTestRule.runOnIdle { darkTheme = true }
     composeTestRule.onNodeWithTag(C.Tag.shared_top_bar).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.shared_bottom_bar).assertIsDisplayed()
+  }
+
+  @Test
+  // Native graphics: the default Robolectric text layout does not cut lines with an ellipsis.
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun aLongTitleStaysOnOneLineAndIsCut() {
+    val title = "A very long group name ".repeat(10)
+    composeTestRule.setContent { SampleAppTheme { AppTopBar(title = title, onBack = {}) } }
+
+    val layout = composeTestRule.onNodeWithText(title, useUnmergedTree = true).textLayout()
+
+    assertEquals(1, layout.lineCount)
+    assertTrue(layout.isLineEllipsized(0))
+    composeTestRule.onNodeWithTag(C.Tag.shared_back_button).assertIsDisplayed()
   }
 
   @Test

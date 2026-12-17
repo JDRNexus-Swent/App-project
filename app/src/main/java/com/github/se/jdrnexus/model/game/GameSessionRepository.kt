@@ -125,7 +125,8 @@ data class GameSessionSnapshot(
  *   the screen then shows its unknown-player text.
  * @property action The saved action text; empty for a dice roll, whose sentence the screen builds
  *   from [diceType] and [modifier].
- * @property diceType The die rolled ("D20"), or null when the entry is not a dice roll.
+ * @property diceType The dice rolled in dice notation ("D20", or "3D20" for three dice), or null
+ *   when the entry is not a dice roll.
  * @property modifier The modifier added to the roll; 0 when the entry is not a dice roll.
  */
 data class GameActivityEntry(

@@ -2,12 +2,21 @@
 package com.github.se.jdrnexus.ui.components
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.People
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -21,14 +30,17 @@ import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.textLayout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
 
 /**
- * Tests of the [FolderCard], [ItemActions] and [ConfirmItemDialog] shared by the Group Workspace
- * and the Personal Space.
+ * Tests of the [FolderCard], [FileCard], [ItemActions] and [ConfirmItemDialog] shared by the Group
+ * Workspace and the Personal Space.
  */
 @RunWith(AndroidJUnit4::class)
 class FolderComponentsTest {
@@ -41,6 +53,9 @@ class FolderComponentsTest {
     setCard { FolderCard(folder = folder, onOpen = {}) }
 
     composeTestRule.onNodeWithText("FOLDER", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspaceItemIcon("maps"), useUnmergedTree = true)
+        .assertIsDisplayed()
     composeTestRule
         .onNodeWithTag(C.Tag.workspaceItemTitle("maps"), useUnmergedTree = true)
         .assertTextEquals("Maps")
@@ -156,6 +171,72 @@ class FolderComponentsTest {
         .assertIsDisplayed()
   }
 
+  // ---- The type of an item: its icon and label, the same on every card
+
+  @Test
+  fun everyTypeHasItsOwnIconAndLabel() {
+    val expected =
+        mapOf(
+            DocumentType.FOLDER to (Icons.Filled.Folder to R.string.workspace_folder_type),
+            DocumentType.GROUP_ROOT to (Icons.Filled.Folder to R.string.workspace_folder_type),
+            DocumentType.TEXT to (Icons.Filled.Description to R.string.workspace_text_type),
+            DocumentType.CHARACTER to (Icons.Filled.People to R.string.workspace_character_type),
+            DocumentType.IMAGE to (Icons.Filled.Image to R.string.image_type),
+        )
+
+    assertEquals(DocumentType.entries.toSet(), expected.keys)
+    expected.forEach { (type, iconAndLabel) ->
+      assertEquals(type.name, iconAndLabel, workspaceItemIcon(type) to workspaceItemTypeLabel(type))
+    }
+  }
+
+  // A file card can be given any type: each one shows its own label, never another type's.
+  @Test
+  fun fileCardShowsTheIconAndLabelOfEveryType() {
+    val labels =
+        mapOf(
+            DocumentType.FOLDER to "FOLDER",
+            DocumentType.GROUP_ROOT to "FOLDER",
+            DocumentType.TEXT to "TEXT",
+            DocumentType.CHARACTER to "CHARACTER",
+            DocumentType.IMAGE to "IMAGE",
+        )
+    val shown = mutableStateOf(DocumentType.FOLDER)
+    setCard {
+      FileCard(
+          file = JDRFile(id = "item", name = "Item", type = shown.value),
+          onOpen = {},
+          onEdit = null,
+          onRemove = null,
+          removeDescription = R.string.workspace_remove_description,
+          onToggleVisibility = null,
+          isHidden = false,
+          actionsEnabled = true,
+      )
+    }
+
+    assertEquals(DocumentType.entries.toSet(), labels.keys)
+    labels.forEach { (type, label) ->
+      shown.value = type
+      composeTestRule.waitForIdle()
+
+      val insideCard = hasAnyAncestor(hasTestTag(C.Tag.workspaceItem("item")))
+      composeTestRule
+          .onNodeWithTag(C.Tag.workspaceItemIcon("item"), useUnmergedTree = true)
+          .assertIsDisplayed()
+      composeTestRule
+          .onAllNodes(insideCard and hasText(label), useUnmergedTree = true)
+          .assertCountEquals(1)
+      labels.values
+          .filter { it != label }
+          .forEach { other ->
+            composeTestRule
+                .onAllNodes(insideCard and hasText(other), useUnmergedTree = true)
+                .assertCountEquals(0)
+          }
+    }
+  }
+
   // ---- ItemActions, the buttons of every workspace card
 
   @Test
@@ -197,6 +278,24 @@ class FolderComponentsTest {
 
     composeTestRule.onNodeWithContentDescription("Remove Maps").assertIsDisplayed()
     composeTestRule.onNodeWithContentDescription("Edit Notes").assertIsDisplayed()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun aLongCardTitleStaysOnOneLineAndIsCut() {
+    setCard {
+      FolderCard(
+          folder = folder.copy(name = "Maps of the northern kingdoms ".repeat(5)),
+          onOpen = {},
+      )
+    }
+
+    val layout =
+        composeTestRule
+            .onNodeWithTag(C.Tag.workspaceItemTitle("maps"), useUnmergedTree = true)
+            .textLayout()
+    assertEquals(1, layout.lineCount)
+    assertTrue(layout.isLineEllipsized(0))
   }
 
   // ---- ConfirmItemDialog, the confirmation shared by both workspaces

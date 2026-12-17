@@ -45,6 +45,14 @@ data class JDRFile(
     val type: DocumentType = DocumentType.TEXT,
     val content: String = "", // will be empty for a folder
 ) {
+  companion object {
+    /**
+     * Longest [name] a user can type, in characters. The fields that name a file or folder cut
+     * their text to it; a longer name saved before is kept and cut on display.
+     */
+    const val MAX_NAME_LENGTH = 50
+  }
+
   fun toMap(): Map<String, Any?> {
     return mapOf(
         "name" to name,
