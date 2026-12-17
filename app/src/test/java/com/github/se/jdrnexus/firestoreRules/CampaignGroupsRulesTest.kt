@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.firestoreRules
 
+import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.workspace.addPlacementUpdate
 import com.github.se.jdrnexus.model.workspace.removePlacementUpdate
 import com.github.se.jdrnexus.utils.FirebaseEmulatorTestUtils
@@ -288,6 +289,28 @@ class CampaignGroupsRulesTest {
     assertEquals("", stored("description"))
     assertEquals(GM_ID, stored("gameMasterId"))
     assertEquals(NAME, gm.doc(groupId).get().await().getString("name"))
+  }
+
+  @Test
+  fun aNameOfUpTo50CharactersIsAcceptedAtCreation() = runBlocking {
+    val longest = "a".repeat(CampaignGroup.MAX_NAME_LENGTH)
+    FirebaseEmulatorTestUtils.assertPermissionDenied("created with 51 characters") {
+      create(newGroup() + ("name" to longest + "a"))
+    }
+
+    create(newGroup() + ("name" to longest))
+
+    assertEquals(longest, outsider.group(newGroupId).get().await().getString("name"))
+  }
+
+  // Groups created before the limit may hold longer names: their GM can still edit them.
+  @Test
+  fun aNameLongerThanTheCreationLimitCanStillBeEdited() = runBlocking {
+    val longName = "a".repeat(CampaignGroup.MAX_NAME_LENGTH + 10)
+
+    rename(gm, longName)
+
+    assertEquals(longName, stored("name"))
   }
 
   @Test

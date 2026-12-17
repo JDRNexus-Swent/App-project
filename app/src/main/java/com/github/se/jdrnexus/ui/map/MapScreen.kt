@@ -306,13 +306,8 @@ private fun MapLayer(
     bottomPadding: Dp,
 ) {
   val isDarkTheme = LocalAppUiColors.current.isDarkTheme
-  val context = LocalContext.current
   val cameraPositionState = rememberCameraPositionState { position = INITIAL_CAMERA }
-  val mapProperties =
-      remember(isDarkTheme) {
-        val style = if (isDarkTheme) R.raw.map_style_dark else R.raw.map_style_light
-        MapProperties(mapStyleOptions = MapStyleOptions.loadRawResourceStyle(context, style))
-      }
+  val mapProperties = rememberMapProperties()
 
   LaunchedEffect(uiState.camera) {
     uiState.camera?.let { camera ->
@@ -366,6 +361,17 @@ private fun rememberMarkerStateAt(coordinates: MapCoordinates): MarkerState =
     remember(coordinates) { MarkerState(position = coordinates.toLatLng()) }
 
 private fun MapCoordinates.toLatLng() = LatLng(latitude, longitude)
+
+/** The map style of the app's current theme, light or dark, as the Map tab shows it. */
+@Composable
+internal fun rememberMapProperties(): MapProperties {
+  val isDarkTheme = LocalAppUiColors.current.isDarkTheme
+  val context = LocalContext.current
+  return remember(isDarkTheme) {
+    val style = if (isDarkTheme) R.raw.map_style_dark else R.raw.map_style_light
+    MapProperties(mapStyleOptions = MapStyleOptions.loadRawResourceStyle(context, style))
+  }
+}
 
 /**
  * Accent-colored pin for a campaign session: larger and filled, with a halo, when [selected]. A

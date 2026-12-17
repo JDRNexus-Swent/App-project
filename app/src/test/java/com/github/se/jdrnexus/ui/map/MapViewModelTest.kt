@@ -10,6 +10,7 @@ import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.model.group.GroupRepository
 import com.github.se.jdrnexus.model.group.MapJoinError
 import com.github.se.jdrnexus.model.group.MapJoinException
+import com.github.se.jdrnexus.model.map.CitySearchUnavailableException
 import com.github.se.jdrnexus.model.map.DeviceLocationError
 import com.github.se.jdrnexus.model.map.DeviceLocationException
 import com.github.se.jdrnexus.model.map.MapGame
@@ -802,6 +803,32 @@ class MapViewModelTest {
     advanceUntilIdle()
 
     assertEquals(MapMessage.CITY_SEARCH_FAILED, viewModel.uiState.value.status?.message)
+  }
+
+  @Test
+  fun aDeviceWithoutAddressSearchSaysSoAndLoadsEverySession() = runTest {
+    val repository = FakeMapRepository()
+    val viewModel =
+        createViewModel(
+            repository,
+            FakeMapLocationRepository(cityFailure = CitySearchUnavailableException()),
+        )
+    advanceUntilIdle()
+    val loadsBefore = repository.requestedLocations.size
+    val cameraBefore = viewModel.uiState.value.camera
+
+    viewModel.onCityQueryChange("Lausanne")
+    viewModel.searchCity()
+    advanceUntilIdle()
+
+    val status = viewModel.uiState.value.status
+    assertEquals(MapMessage.CITY_SEARCH_UNAVAILABLE, status?.message)
+    assertEquals(MapStatusType.ERROR, status?.type)
+    assertFalse(status!!.canRetry)
+    // Every session, not only those near the device, so moving the map finds games anywhere.
+    assertEquals(loadsBefore + 1, repository.requestedLocations.size)
+    assertNull(repository.requestedLocations.last())
+    assertEquals(cameraBefore, viewModel.uiState.value.camera)
   }
 
   @Test

@@ -88,6 +88,7 @@ import com.github.se.jdrnexus.ui.dice.LocalDieView
 import com.github.se.jdrnexus.ui.dice.formatModifier
 import com.github.se.jdrnexus.ui.editor.EditFileViewModel
 import com.github.se.jdrnexus.ui.gameManagement.campaigns.GameManagementViewModel
+import com.github.se.jdrnexus.ui.gameManagement.campaigns.campaignHelpPages
 import com.github.se.jdrnexus.ui.map.MAP_HELP_TOPIC
 import com.github.se.jdrnexus.ui.map.mapHelpPages
 import com.github.se.jdrnexus.ui.personalSpace.PersonalSpaceViewModel
@@ -2508,8 +2509,11 @@ class MainActivityNavigationTest {
     composeTestRule.onAllNodesWithTag(gameScreenTag).assertCountEquals(0)
   }
 
-  /** Goes through the [pageCount] pages of the open help sheet and closes it with "Got it". */
-  private fun closeHelpWithGotIt(pageCount: Int = 3) {
+  /**
+   * Goes through the [pageCount] pages of the open help sheet and closes it with "Got it". By
+   * default, the pages of the Campaigns help.
+   */
+  private fun closeHelpWithGotIt(pageCount: Int = campaignHelpPages().size) {
     repeat(pageCount - 1) { composeTestRule.onNodeWithTag(C.Tag.help_next).performClick() }
     composeTestRule.onNodeWithTag(C.Tag.help_done).performClick()
     waitForTagToDisappear(C.Tag.help_sheet)

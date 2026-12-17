@@ -58,18 +58,13 @@
     <string name="edit_character_stat_plural">stats</string>
     <string name="edit_character_stat_name_label">Stat name</string>
     <string name="edit_character_value_label">Value</string>
-    <string name="edit_character_new_stat">New stat</string>
-    <string name="edit_character_new_stat_name">New stat name</string>
-    <string name="edit_character_new_stat_value">New stat value</string>
-    <string name="edit_character_add_stat">Confirm new stat</string>
+    <string name="edit_character_value_placeholder" translatable="false">0</string>
+    <string name="edit_character_add_stat">Add stat</string>
     <string name="edit_character_actions_title">Actions</string>
     <string name="edit_character_action_singular">action</string>
     <string name="edit_character_action_plural">actions</string>
-    <string name="edit_character_new_action">New action</string>
-    <string name="edit_character_new_action_name">New action name</string>
-    <string name="edit_character_new_action_description">New action description</string>
     <string name="edit_character_description_label">Description</string>
-    <string name="edit_character_add_action">Confirm new action</string>
+    <string name="edit_character_add_action">Add action</string>
     <string name="edit_character_action_label">Action</string>
     <string name="edit_file_discard_body">Your unsaved changes to this sheet will be lost.</string>
     <!-- Game management screen -->
@@ -311,6 +306,7 @@
     <string name="map_message_no_games_match_filters">No games match your filters.</string>
     <string name="map_message_permission_denied">Location permission was denied.</string>
     <string name="map_message_city_search_failed">Unable to search for this city. Check your connection and try again.</string>
+    <string name="map_message_city_search_unavailable">Address search isn\'t available on this phone. Move the map to the place instead.</string>
     <string name="map_message_games_load_failed">Unable to load games. Check your connection and try again.</string>
     <string name="map_message_device_location_failed">Unable to get your location. Try again.</string>
     <string name="map_message_location_providers_disabled">Enable device location to find nearby games.</string>
@@ -476,6 +472,10 @@
     <string name="campaign_help_roles_body">The badge shows your role in the group. The GameMaster sees every shared file and can hide or remove any of them; players can hide or remove only their own. As GameMaster, tap \"Invite\" to get the code to send to your players.</string>
     <string name="campaign_help_workspace_title">Workspace and play</string>
     <string name="campaign_help_workspace_body">\"Enter workspace\" opens the group\'s shared files: your personal files (Files tab) stay private until you share them, and a hidden file is seen only by its owner and the GameMaster. \"Play\" opens the game: the session screen for the GameMaster, their character for players.</string>
+    <string name="campaign_help_manage_title">Manage the group</string>
+    <string name="campaign_help_manage_body">As GameMaster, \"Manage group\" lists the members: remove a player, edit the description, choose the group\'s cover shown on Home, or delete the group. Players tap \"See group members\" to see who plays with them, and can leave the group from there.</string>
+    <string name="campaign_help_session_title">Plan the next session</string>
+    <string name="campaign_help_session_body">As GameMaster, \"Plan session\" sets the date, time, place and free seats of the next session. Every member sees it on the group\'s card and on Home, and gets a reminder on their phone before it starts. Turn on \"Show on the map\" so other players can find the session and join the group.</string>
     <string name="campaign_help_example_name">The Sunken Crown</string>
     <string name="image_type">IMAGE</string>
     <string name="image_default_name">Image</string>
@@ -524,6 +524,14 @@
     <string name="plan_session_cancel_keep">Keep it</string>
     <string name="plan_session_dialog_ok">OK</string>
     <string name="plan_session_dialog_dismiss">Cancel</string>
+    <string name="plan_session_error_place_search_unavailable">Address search isn\'t available on this phone. Use Pick on map.</string>
+    <string name="plan_session_pick_on_map">Pick on map</string>
+    <string name="plan_session_change_on_map">Change on map</string>
+    <string name="plan_session_place_picked">Placed on the map</string>
+    <string name="plan_session_pick_needs_name">Type the place\'s name first.</string>
+    <string name="plan_session_picker_title">Pick the place</string>
+    <string name="plan_session_picker_hint">Move the map to put the pin on the place.</string>
+    <string name="plan_session_picker_confirm">Use this place</string>
     <string name="plan_session_retry">Retry</string>
     <string name="plan_session_error_date_missing">Choose a date.</string>
     <string name="plan_session_error_time_missing">Choose a time.</string>
@@ -567,7 +575,7 @@
     <string name="create_group_description_title">Description · Optional</string>
     <string name="create_group_description_placeholder">What is your campaign about?</string>
     <string name="group_description_label">Description</string>
-    <string name="group_description_counter">%1$d/%2$d</string>
+    <string name="character_counter">%1$d/%2$d</string>
     <string name="group_management_edit_failed">Couldn\'t save the description. Try again.</string>
     <string name="group_management_choose_cover">Choose cover</string>
     <string name="group_cover_title">Group cover</string>
@@ -747,7 +755,6 @@
     <string name="common_create">Create</string>
     <string name="workspace_signed_out">Sign in to view this workspace.</string>
     <string name="groups_signed_out">Sign in to manage campaigns.</string>
-    <string name="groups_creation_footnote">Group creation starts a new party. Management and invitations belong only to that group\'s GameMaster.</string>
     <string name="groups_heading">Your groups</string>
     <string name="groups_loading_title">Loading your groups…</string>
     <string name="groups_loading_hint">Gathering your parties and memberships.</string>

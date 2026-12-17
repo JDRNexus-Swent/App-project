@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.sessions
 
+import com.github.se.jdrnexus.model.map.MapLocation
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.flow.StateFlow
@@ -10,6 +11,8 @@ enum class PlanSessionDialog {
   DATE,
   TIME,
   CANCEL_CONFIRMATION,
+  /** The map picker that sets [PlanSessionUiState.pickedLocation]. */
+  LOCATION,
 }
 
 /** What went wrong on the session planning screen. The screen picks the text from `strings.xml`. */
@@ -22,6 +25,8 @@ enum class PlanSessionFieldError : PlanSessionError {
   DATE_IN_PAST,
   PLACE_BLANK,
   PLACE_NOT_FOUND,
+  /** The device cannot search addresses: the place must be picked on the map. */
+  PLACE_SEARCH_UNAVAILABLE,
   SEATS_MISSING,
 }
 
@@ -43,7 +48,12 @@ enum class PlanSessionRequestError : PlanSessionError {
  *   offers to cancel it.
  * @property date day of the session, picked in the date dialog.
  * @property time start time of the session, picked in the time dialog.
- * @property placeName the place as typed; it is looked up when saving.
+ * @property placeName the place as typed: the label players see. It is looked up when saving,
+ *   unless [pickedLocation] is set.
+ * @property pickedLocation the point picked on the map, or the saved point of the session being
+ *   edited; saving uses it instead of looking up [placeName]. Typing a different name drops it.
+ * @property deviceLocation where the device is, fetched when the map picker opens with no
+ *   [pickedLocation] and the location permission granted; the picker starts there.
  * @property freeSeats number of free seats, or null while the field is empty.
  * @property showOnMap whether the session is also listed publicly on the Map.
  * @property openDialog the dialog currently shown, or null.
@@ -58,6 +68,8 @@ data class PlanSessionUiState(
     val date: LocalDate? = null,
     val time: LocalTime? = null,
     val placeName: String = "",
+    val pickedLocation: MapLocation? = null,
+    val deviceLocation: MapLocation? = null,
     val freeSeats: Int? = null,
     val showOnMap: Boolean = false,
     val openDialog: PlanSessionDialog? = null,
@@ -95,6 +107,17 @@ interface PlanSessionVM {
 
   /** Sets whether the session is listed publicly on the Map. */
   fun onShowOnMapChange(show: Boolean)
+
+  /**
+   * Opens the map picker; ignored while [PlanSessionUiState.placeName] is blank. With no
+   * [PlanSessionUiState.pickedLocation] and [canUseDeviceLocation] (the location permission is
+   * granted), also fetches the device location for the picker to start at; a failure leaves the
+   * picker on its default view.
+   */
+  fun openLocationPicker(canUseDeviceLocation: Boolean)
+
+  /** Sets the session's place to [location], picked on the map, and closes the picker. */
+  fun onLocationPicked(location: MapLocation)
 
   /** Shows [dialog]. */
   fun openDialog(dialog: PlanSessionDialog)
