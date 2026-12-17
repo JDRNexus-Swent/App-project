@@ -54,6 +54,7 @@ import com.github.se.jdrnexus.model.sheet.CharacterStat
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DiscardChangesDialog
 import com.github.se.jdrnexus.ui.components.DiscardDialogTags
+import com.github.se.jdrnexus.ui.components.FileNameSupportingText
 
 /**
  * Displays an editor for a character file, including its name, stats, actions, and save state.
@@ -139,6 +140,7 @@ fun EditFileCharacter(
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             singleLine = true,
             enabled = enabled,
+            supportingText = { FileNameSupportingText(character.name) },
         )
       }
       item(key = "character-hp") {

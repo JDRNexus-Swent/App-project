@@ -705,6 +705,16 @@ class PersonalSpaceViewModelTest {
     assertEquals(null, viewModel.uiState.value.newFolderError)
   }
 
+  @Test
+  fun aTypedFolderNameIsCutToTheMaximumLength() {
+    val viewModel = personalSpaceViewModel(FakePersonalSpaceRepository(), FakeAuthRepository())
+    idleMainLooper()
+
+    viewModel.onNewFolderNameChanged("a".repeat(JDRFile.MAX_NAME_LENGTH + 10))
+
+    assertEquals("a".repeat(JDRFile.MAX_NAME_LENGTH), viewModel.uiState.value.newFolderName)
+  }
+
   /** Verifies the saved folder's full data, including its trimmed name and current parent. */
   @Test
   fun createFolderUsesCurrentFolderAndTrimsName() {

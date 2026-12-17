@@ -116,6 +116,7 @@ object C {
     const val create_group_needs_connection = "create_group_needs_connection"
     const val create_group_description = "create_group_description"
     const val create_group_name_counter = "create_group_name_counter"
+    const val file_name_counter = "file_name_counter"
     const val join_needs_connection = "join_needs_connection"
     const val invite_needs_connection = "invite_needs_connection"
     const val workspace_dialog_needs_connection = "workspace_dialog_needs_connection"
@@ -592,6 +593,30 @@ object C {
 
     /** Tag of the button of the sound effect whose audio has [audioId]. */
     fun soundboardEffect(audioId: String) = "soundboard_effect_$audioId"
+
+    const val soundboard_list_content = "soundboard_list_content"
+    const val soundboard_list_count = "soundboard_list_count"
+    const val soundboard_list_add = "soundboard_list_add"
+    const val soundboard_list_empty = "soundboard_list_empty"
+    const val soundboard_list_new = "soundboard_list_new"
+    const val soundboard_list_delete_dialog = "soundboard_list_delete_dialog"
+    const val soundboard_list_delete_message = "soundboard_list_delete_message"
+    const val soundboard_list_delete_confirm = "soundboard_list_delete_confirm"
+    const val soundboard_list_delete_progress = "soundboard_list_delete_progress"
+    const val soundboard_list_delete_cancel = "soundboard_list_delete_cancel"
+    const val soundboard_list_delete_needs_connection = "soundboard_list_delete_needs_connection"
+
+    /** Tag of the card of the listed soundboard with [id]. */
+    fun soundboardListItem(id: String) = "soundboard_list_item_$id"
+
+    /** Tag of the edit button of the listed soundboard with [id]. */
+    fun soundboardListEdit(id: String) = "soundboard_list_edit_$id"
+
+    /** Tag of the delete button of the listed soundboard with [id]. */
+    fun soundboardListDelete(id: String) = "soundboard_list_card_delete_$id"
+
+    /** Tag of the open arrow of the listed soundboard with [id]. */
+    fun soundboardListOpen(id: String) = "soundboard_list_open_$id"
 
     const val soundboard_edit_loading = "soundboard_edit_loading"
     const val soundboard_edit_error = "soundboard_edit_error"

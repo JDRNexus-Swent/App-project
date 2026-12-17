@@ -21,10 +21,13 @@ import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.textLayout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * Tests of the [FolderCard], [ItemActions] and [ConfirmItemDialog] shared by the Group Workspace
@@ -197,6 +200,24 @@ class FolderComponentsTest {
 
     composeTestRule.onNodeWithContentDescription("Remove Maps").assertIsDisplayed()
     composeTestRule.onNodeWithContentDescription("Edit Notes").assertIsDisplayed()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun aLongCardTitleStaysOnOneLineAndIsCut() {
+    setCard {
+      FolderCard(
+          folder = folder.copy(name = "Maps of the northern kingdoms ".repeat(5)),
+          onOpen = {},
+      )
+    }
+
+    val layout =
+        composeTestRule
+            .onNodeWithTag(C.Tag.workspaceItemTitle("maps"), useUnmergedTree = true)
+            .textLayout()
+    assertEquals(1, layout.lineCount)
+    assertTrue(layout.isLineEllipsized(0))
   }
 
   // ---- ConfirmItemDialog, the confirmation shared by both workspaces

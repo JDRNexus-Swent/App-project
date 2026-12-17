@@ -65,6 +65,7 @@ import com.github.se.jdrnexus.ui.components.ConfirmItemDialog
 import com.github.se.jdrnexus.ui.components.ConfirmItemDialogTags
 import com.github.se.jdrnexus.ui.components.EditItemDialog
 import com.github.se.jdrnexus.ui.components.FileCard
+import com.github.se.jdrnexus.ui.components.FileNameSupportingText
 import com.github.se.jdrnexus.ui.components.FolderCard
 import com.github.se.jdrnexus.ui.components.LoadState
 import com.github.se.jdrnexus.ui.components.ScreenBottomBar
@@ -382,6 +383,7 @@ fun PersonalSpaceScreen(
                 keyboardOptions =
                     KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 singleLine = true,
+                supportingText = { FileNameSupportingText(uiState.newFolderName) },
             )
             if (uiState.newFolderError != null) {
               Text(
