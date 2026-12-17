@@ -3,19 +3,15 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.editor
 
+import com.github.se.jdrnexus.model.sheet.CharacterAction
 import com.github.se.jdrnexus.model.sheet.CharacterFile
+import com.github.se.jdrnexus.model.sheet.CharacterStat
 import com.github.se.jdrnexus.model.sheet.LoreFile
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import kotlinx.coroutines.flow.StateFlow
 
 /** Field identity for errors that belong beside an editable value in the screen. */
 sealed interface EditFileField {
-  data object NewCharacterStatName : EditFileField
-
-  data object NewCharacterStatValue : EditFileField
-
-  data object NewCharacterActionName : EditFileField
-
   /** Title input for a lore section that has yet to be added. */
   data object NewLoreSectionTitle : EditFileField
 
@@ -43,10 +39,6 @@ data class EditFileUiState(
     val isSaved: Boolean = false,
     val error: EditFileError? = null,
     val fieldErrors: Map<EditFileField, EditFileError> = emptyMap(),
-    val newStatName: String = "",
-    val newStatValue: String = "",
-    val newActionName: String = "",
-    val newActionDescription: String = "",
     val newSectionTitle: String = "",
     val newSectionDescription: String = "",
     /** The character as last loaded or saved, which [hasUnsavedChanges] compares [character] to. */
@@ -59,24 +51,46 @@ data class EditFileUiState(
     val isDiscarded: Boolean = false,
 ) {
   /**
-   * Whether leaving now would lose something: the sheet differs from its last loaded or saved
-   * version, or the inputs for a new entry hold text that was not confirmed yet. Editing a value
-   * and then typing it back clears it.
+   * Whether leaving now would lose something: the sheet, without its empty stat and action rows,
+   * differs from its last loaded or saved version, or the inputs for a new lore section hold text
+   * that was not confirmed yet. Editing a value and then typing it back clears it.
    */
   val hasUnsavedChanges: Boolean
     get() =
-        character != savedCharacter ||
+        character?.withoutEmptyEntries(savedCharacter) != savedCharacter ||
             lore != savedLore ||
-            listOf(
-                    newStatName,
-                    newStatValue,
-                    newActionName,
-                    newActionDescription,
-                    newSectionTitle,
-                    newSectionDescription,
-                )
-                .any { it.isNotBlank() }
+            listOf(newSectionTitle, newSectionDescription).any { it.isNotBlank() }
 }
+
+/**
+ * Whether this stat is a row added by [EditFileInterfaceVM.addCharacterStat] that is empty: no
+ * name, the default value 0, and not in [saved], the character as last loaded or saved. Such a row
+ * has no field error and is not saved. A loaded or saved stat is never empty, so erasing its name
+ * shows an error instead of dropping it on save.
+ */
+internal fun CharacterStat.isEmpty(saved: CharacterFile?): Boolean =
+    name.isBlank() && value == 0.0 && saved?.stats.orEmpty().none { it.statID == statID }
+
+/**
+ * Whether this action is a row added by [EditFileInterfaceVM.addCharacterAction] that is empty: no
+ * name, no description, and not in [saved], the character as last loaded or saved. Such a row has
+ * no field error and is not saved. A loaded or saved action is never empty, so erasing its name
+ * shows an error instead of dropping it on save.
+ */
+internal fun CharacterAction.isEmpty(saved: CharacterFile?): Boolean =
+    name.isBlank() &&
+        description.isBlank() &&
+        saved?.actions.orEmpty().none { it.actionID == actionID }
+
+/**
+ * This character without its empty stat and action rows (judged against [saved], the character as
+ * last loaded or saved), which is what saving writes.
+ */
+internal fun CharacterFile.withoutEmptyEntries(saved: CharacterFile?): CharacterFile =
+    copy(
+        stats = stats.filterNot { it.isEmpty(saved) },
+        actions = actions.filterNot { it.isEmpty(saved) },
+    )
 
 /** UI-facing contract for editing and saving a character or lore file. */
 interface EditFileInterfaceVM {
@@ -93,18 +107,6 @@ interface EditFileInterfaceVM {
   /** Replaces the character's display name. */
   fun updateCharacterName(name: String)
 
-  /** Stores and validates the new stat name draft. */
-  fun onAddStatNameChange(name: String)
-
-  /** Stores and validates the new stat value draft. */
-  fun onAddStatValueChange(value: String)
-
-  /** Stores and validates the new action name draft. */
-  fun onAddActionNameChange(name: String)
-
-  /** Stores the new action description draft. */
-  fun onAddActionDescriptionChange(description: String)
-
   /**
    * Stores [current] as the current HP, even when it is negative or above max HP; such a value gets
    * a field error, and saving is refused until it is fixed.
@@ -118,22 +120,39 @@ interface EditFileInterfaceVM {
    */
   fun updateCharacterMaxHp(max: Int)
 
-  /** Validates and adds the stat draft, clearing its inputs only on success. */
+  /**
+   * Appends an empty stat (no name, value 0) to the character, for the user to fill in place. Does
+   * nothing when the last stat is still empty, so a double tap adds one row.
+   */
   fun addCharacterStat()
 
-  /** Updates the name of the stat identified by [statID]. */
+  /**
+   * Updates the name of the stat identified by [statID]. A blank [name] is stored and puts a field
+   * error on the stat's name, unless the stat is then an empty row (see [CharacterStat.isEmpty]).
+   */
   fun updateCharacterStatName(statID: String, name: String)
 
-  /** Updates the finite numeric value of the stat identified by [statID]. */
+  /**
+   * Updates the value of the stat identified by [statID]. A value that is not finite (the screen
+   * passes NaN for text that is not a number) is not stored and puts a field error on the stat's
+   * value.
+   */
   fun updateCharacterStatValue(statID: String, value: Double)
 
   /** Removes the stat identified by [statID]. */
   fun removeCharacterStat(statID: String)
 
-  /** Validates and adds the action draft, clearing its inputs only on success. */
+  /**
+   * Appends an empty action (no name, no description) to the character, for the user to fill in
+   * place. Does nothing when the last action is still empty, so a double tap adds one row.
+   */
   fun addCharacterAction()
 
-  /** Updates the name for the action identified by [actionID]. */
+  /**
+   * Updates the name of the action identified by [actionID]. A blank [name] is stored and puts a
+   * field error on the action's name, unless the action is then an empty row (see
+   * [CharacterAction.isEmpty]).
+   */
   fun updateCharacterActionName(actionID: String, name: String)
 
   /** Updates the description for the action identified by [actionID]. */
@@ -164,7 +183,8 @@ interface EditFileInterfaceVM {
   fun removeLoreSection(sectionID: String)
 
   /**
-   * Validates and saves the confirmed editor content to the loaded file. A successful write sets
+   * Validates and saves the confirmed editor content to the loaded file. Empty stat and action rows
+   * are removed from the character first and are not written. A successful write sets
    * [EditFileUiState.isSaved] if the confirmed content and draft inputs still match the state at
    * the start of the write.
    */

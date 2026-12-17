@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
 
@@ -68,7 +69,14 @@ fun AppTopBar(
         modifier = modifier.testTag(C.Tag.shared_top_bar),
         title = {
           if (titleContent == null) {
-            Text(title, modifier = titleModifier)
+            // Titles come from user names (groups, folders): one line, so a long one never
+            // pushes the bar's buttons away.
+            Text(
+                title,
+                modifier = titleModifier,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
           } else {
             titleContent()
           }

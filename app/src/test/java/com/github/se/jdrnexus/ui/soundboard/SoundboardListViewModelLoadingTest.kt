@@ -281,10 +281,7 @@ internal class SoundboardListViewModelLoadingTest : SoundboardListViewModelTestF
   @Test
   fun switchingAccountDuringDeletionStopsDeleting() = runTest {
     repository.boards(OTHER_USER_ID).value = listOf(ember)
-    repository.deleteGate = CompletableDeferred()
-    openDialog(crown)
-    vm.confirmDelete()
-    runCurrent()
+    startHeldDeletion()
 
     auth.currentUser.value = AuthUser(OTHER_USER_ID, null, null)
     runCurrent()

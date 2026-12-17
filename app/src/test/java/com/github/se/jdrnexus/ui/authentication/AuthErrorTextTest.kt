@@ -36,6 +36,8 @@ class AuthErrorTextTest {
                 "An account already exists for this email using a different sign-in method.",
             AuthError.WEAK_PASSWORD to "Choose a stronger password.",
             AuthError.INVALID_USERNAME to "Enter a username.",
+            AuthError.USERNAME_TOO_SHORT to "The username needs at least 3 characters.",
+            AuthError.USERNAME_TOO_LONG to "The username holds at most 30 characters.",
             AuthError.EMPTY_PASSWORD to "Enter your password.",
             AuthError.SESSION_NOT_FOUND to "The signed-in account is no longer available.",
             AuthError.INVALID_GOOGLE_CREDENTIAL to

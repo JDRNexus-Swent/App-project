@@ -53,10 +53,7 @@ internal class SoundboardListViewModelDeletionTest : SoundboardListViewModelTest
 
   @Test
   fun requestDeleteIsIgnoredWhileDeleting() = runTest {
-    repository.deleteGate = CompletableDeferred()
-    openDialog(crown)
-    vm.confirmDelete()
-    runCurrent()
+    startHeldDeletion()
 
     vm.requestDelete(forest.id)
 
@@ -100,10 +97,7 @@ internal class SoundboardListViewModelDeletionTest : SoundboardListViewModelTest
 
   @Test
   fun dismissDeleteIsIgnoredWhileDeleting() = runTest {
-    repository.deleteGate = CompletableDeferred()
-    openDialog(crown)
-    vm.confirmDelete()
-    runCurrent()
+    startHeldDeletion()
 
     vm.dismissDelete()
 
@@ -236,10 +230,7 @@ internal class SoundboardListViewModelDeletionTest : SoundboardListViewModelTest
 
   @Test
   fun clearingViewModelDuringDeletionDoesNotReportFailure() = runTest {
-    repository.deleteGate = CompletableDeferred()
-    openDialog(crown)
-    vm.confirmDelete()
-    runCurrent()
+    startHeldDeletion()
 
     store.clear()
     runCurrent()
@@ -287,11 +278,7 @@ internal class SoundboardListViewModelDeletionTest : SoundboardListViewModelTest
 
   @Test
   fun boardRemovedWhileDeletingKeepsDialogUntilResult() = runTest {
-    val gate = CompletableDeferred<Unit>()
-    repository.deleteGate = gate
-    openDialog(crown)
-    vm.confirmDelete()
-    runCurrent()
+    val gate = startHeldDeletion()
 
     repository.boards().value = listOf(forest)
     runCurrent()
@@ -312,12 +299,8 @@ internal class SoundboardListViewModelDeletionTest : SoundboardListViewModelTest
 
   @Test
   fun failedDeletionOfBoardAlreadyGoneClosesDialogWithoutError() = runTest {
-    val gate = CompletableDeferred<Unit>()
-    repository.deleteGate = gate
     repository.deleteFailure = SoundboardException(SoundboardError.SOUNDBOARD_NOT_FOUND)
-    openDialog(crown)
-    vm.confirmDelete()
-    runCurrent()
+    val gate = startHeldDeletion()
     repository.boards().value = listOf(forest)
     runCurrent()
 
@@ -359,11 +342,7 @@ internal class SoundboardListViewModelDeletionTest : SoundboardListViewModelTest
   @Test
   fun lateDeletionSuccessKeepsNewAccountsDialogOpen() = runTest {
     repository.boards(OTHER_USER_ID).value = listOf(ember)
-    val gate = CompletableDeferred<Unit>()
-    repository.deleteGate = gate
-    openDialog(crown)
-    vm.confirmDelete()
-    runCurrent()
+    val gate = startHeldDeletion()
     auth.currentUser.value = AuthUser(OTHER_USER_ID, null, null)
     runCurrent()
     vm.requestDelete(ember.id)
@@ -381,12 +360,8 @@ internal class SoundboardListViewModelDeletionTest : SoundboardListViewModelTest
   @Test
   fun lateDeletionFailureKeepsNewAccountsDialogWithoutError() = runTest {
     repository.boards(OTHER_USER_ID).value = listOf(ember)
-    val gate = CompletableDeferred<Unit>()
-    repository.deleteGate = gate
     repository.deleteFailure = SoundboardException(SoundboardError.STORAGE_FULL)
-    openDialog(crown)
-    vm.confirmDelete()
-    runCurrent()
+    val gate = startHeldDeletion()
     auth.currentUser.value = AuthUser(OTHER_USER_ID, null, null)
     runCurrent()
     vm.requestDelete(ember.id)
