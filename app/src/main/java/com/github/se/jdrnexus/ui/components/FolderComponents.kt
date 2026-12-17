@@ -69,8 +69,8 @@ import com.github.se.jdrnexus.resources.C
  * @param folder The folder to show; its name is the title.
  * @param onOpen Called when the card is clicked, to open the folder.
  * @param modifier Applied to the card; a test tag given here replaces the card's own.
- * @param description The line under the name: the folder's content by default, the folder's path
- *   in search. When blank, the card says to open the folder to view its contents.
+ * @param description The line under the name: the folder's content by default, the folder's path in
+ *   search. When blank, the card says to open the folder to view its contents.
  * @param onEdit Renames the folder, or null when the user may not rename it.
  * @param onRemove Removes the folder, or null when the user may not remove it.
  * @param onToggleVisibility Hides or shows the folder, or null when the user may not change it.
@@ -113,9 +113,9 @@ fun FolderCard(
 
 /**
  * The card of a file (character sheet, lore or image), shared by the Group Workspace, the Personal
- * Space and the document search so their files look like their folders ([FolderCard]): same
- * layout, icon and buttons. A character shows the name and HP read from its sheet, never its JSON;
- * other files show their name. An action is shown only when its callback is given.
+ * Space and the document search so their files look like their folders ([FolderCard]): same layout,
+ * icon and buttons. A character shows the name and HP read from its sheet, never its JSON; other
+ * files show their name. An action is shown only when its callback is given.
  *
  * @param file The file to show.
  * @param onOpen Called when the card is clicked, to open the file.
@@ -197,8 +197,8 @@ fun FileCard(
  * when its callback is not null.
  *
  * [removeDescription] is the accessibility label of the remove action, taking the item's name. It
- * has no default, so a caller cannot forget it and say "Remove" where it means "Delete".
- * [modifier] comes before the card's own test tag, so a tag it holds replaces that one.
+ * has no default, so a caller cannot forget it and say "Remove" where it means "Delete". [modifier]
+ * comes before the card's own test tag, so a tag it holds replaces that one.
  */
 @Composable
 private fun WorkspaceItemCard(
