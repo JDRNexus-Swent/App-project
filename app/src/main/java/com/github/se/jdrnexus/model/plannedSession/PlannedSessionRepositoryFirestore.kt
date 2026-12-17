@@ -167,7 +167,7 @@ class PlannedSessionRepositoryFirestore(
 
   private suspend fun gameMasterName(user: AuthUser): String =
       profileRepository.getProfile(user.uid).getOrNull()?.username?.takeIf { it.isNotBlank() }
-          ?: user.username.orEmpty()
+          ?: user.username?.takeIf { it.isNotBlank() }.orEmpty()
 
   /**
    * The stored session, or null when there is none, it has already started (per [now]), or it is

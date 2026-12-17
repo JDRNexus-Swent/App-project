@@ -472,6 +472,21 @@ class PlannedSessionRepositoryFirestoreTest {
   }
 
   @Test
+  fun aSignUpNameOfOnlySpacesIsStoredAsABlankName() = runBlocking {
+    val spaced =
+        repositoryAs(
+            GM_ID,
+            authUser = AuthUser(GM_ID, null, "   "),
+            profile = Result.failure(IllegalStateException("offline")),
+        )
+
+    assertEquals(Result.success(Unit), spaced.saveNextSession(session))
+
+    assertEquals("", storedSession()?.get("gameMasterName"))
+    assertEquals("", storedListing()?.get("gameMasterName"))
+  }
+
+  @Test
   fun anInvalidSessionIsRefusedWithoutWriting() = runBlocking {
     val result = repository.saveNextSession(session.copy(freeSeats = -1))
 
