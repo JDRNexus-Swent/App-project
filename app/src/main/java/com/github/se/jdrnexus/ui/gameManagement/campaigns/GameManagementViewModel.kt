@@ -25,6 +25,7 @@ import com.github.se.jdrnexus.model.notification.NotificationType
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.model.profile.ProfileRepository
+import com.github.se.jdrnexus.model.text.cutToLength
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
@@ -371,11 +372,14 @@ class GameManagementViewModel(
     }
   }
 
-  /** Updates the dialog name and clears a previous validation or creation error. */
+  /**
+   * Updates the dialog name, cut to [CampaignGroup.MAX_NAME_LENGTH], and clears a previous
+   * validation or creation error.
+   */
   fun onGroupNameChanged(name: String) {
     _uiState.update {
       it.copy(
-          groupName = name,
+          groupName = name.cutToLength(CampaignGroup.MAX_NAME_LENGTH),
           createState =
               if (it.createState is GroupActionState.Error) GroupActionState.Idle
               else it.createState,

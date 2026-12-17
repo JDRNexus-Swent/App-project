@@ -279,8 +279,8 @@
     <string name="workspace_error_lore_sheet_unreadable">Unable to rename: the lore sheet cannot be read.</string>
     <string name="workspace_error_delete_error">Unable to delete the item.</string>
     <string name="workspace_error_delete_not_owner_error">You cannot delete an item that you do not own.</string>
-    <string name="workspace_error_not_a_folder_error">Only folders can be renamed here.</string>
-    <string name="workspace_error_rename_error">Unable to rename the folder.</string>
+    <string name="workspace_error_not_renamable">Only folders and images can be renamed here.</string>
+    <string name="workspace_error_rename_error">Unable to rename this item.</string>
     <string name="workspace_error_create_file_error">Unable to create the file.</string>
     <string name="workspace_error_delete_too_large">Too many items to delete at once (maximum 500).</string>
     <string name="workspace_error_update_too_large">Too many items to update at once (maximum 500).</string>
@@ -575,7 +575,7 @@
     <string name="create_group_description_title">Description · Optional</string>
     <string name="create_group_description_placeholder">What is your campaign about?</string>
     <string name="group_description_label">Description</string>
-    <string name="group_description_counter">%1$d/%2$d</string>
+    <string name="character_counter">%1$d/%2$d</string>
     <string name="group_management_edit_failed">Couldn\'t save the description. Try again.</string>
     <string name="group_management_choose_cover">Choose cover</string>
     <string name="group_cover_title">Group cover</string>
@@ -630,6 +630,31 @@
     <string name="soundboard_error_audio_not_found">A sound file is missing.</string>
     <string name="soundboard_error_soundboard_not_found">This soundboard no longer exists.</string>
     <string name="soundboard_error_unknown">Something went wrong. Try again.</string>
+
+    <!-- Soundboard list -->
+    <string name="soundboard_list_title">Soundboards</string>
+    <plurals name="soundboard_list_count">
+        <item quantity="one">%d soundboard</item>
+        <item quantity="other">%d soundboards</item>
+    </plurals>
+    <string name="soundboard_list_label">SOUNDBOARD</string>
+    <plurals name="soundboard_list_playlists">
+        <item quantity="one">%d playlist</item>
+        <item quantity="other">%d playlists</item>
+    </plurals>
+    <plurals name="soundboard_list_effects">
+        <item quantity="one">%d sound effect</item>
+        <item quantity="other">%d sound effects</item>
+    </plurals>
+    <string name="soundboard_list_summary">%1$s · %2$s</string>
+    <string name="soundboard_list_empty">No soundboard yet. Create one for each campaign or setting.</string>
+    <string name="soundboard_list_new">New soundboard</string>
+    <string name="soundboard_list_open_cd">Open %1$s</string>
+    <string name="soundboard_list_edit_cd">Edit %1$s</string>
+    <string name="soundboard_list_delete_cd">Delete %1$s</string>
+    <string name="soundboard_list_delete_title">Delete soundboard?</string>
+    <string name="soundboard_list_delete_message">“%1$s” and its sounds will be deleted from this device.</string>
+    <string name="soundboard_list_delete_confirm">Delete</string>
 
     <!-- Soundboard editor -->
     <string name="soundboard_edit_title">Edit Soundboard</string>
@@ -778,8 +803,19 @@
     <string name="dice_rolling">Rolling your %1$s…</string>
     <string name="dice_tap_to_roll">Tap Roll to throw your %1$s</string>
     <string name="dice_total">"Total: "</string>
-    <string name="dice_roll">ROLL</string>
     <string name="dice_rolling_button">ROLLING…</string>
+    <string name="dice_roll_formula">ROLL %1$s</string>
+    <string name="dice_roll_formula_advantage">ROLL %1$s ADV.</string>
+    <string name="dice_roll_formula_disadvantage">ROLL %1$s DIS.</string>
+    <string name="dice_count_label">Dice</string>
+    <string name="dice_count_decrease">Remove a die</string>
+    <string name="dice_count_increase">Add a die</string>
+    <string name="dice_mode_normal">Normal</string>
+    <string name="dice_mode_advantage">Advantage</string>
+    <string name="dice_mode_disadvantage">Disadvantage</string>
+    <string name="dice_values">Dice: %1$s</string>
+    <string name="dice_values_advantage">Advantage: %1$d and %2$d, keeps %3$d</string>
+    <string name="dice_values_disadvantage">Disadvantage: %1$d and %2$d, keeps %3$d</string>
     <string name="edit_file_item_singular">item</string>
     <string name="edit_file_item_plural">items</string>
     <string name="edit_file_saved">Saved</string>

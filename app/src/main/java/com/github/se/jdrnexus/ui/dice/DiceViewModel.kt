@@ -11,6 +11,9 @@ import com.github.se.jdrnexus.model.dice.DiceLogic
 import com.github.se.jdrnexus.model.dice.DiceRepository
 import com.github.se.jdrnexus.model.dice.DiceSignInRequiredException
 import com.github.se.jdrnexus.model.dice.DiceType
+import com.github.se.jdrnexus.model.dice.MAX_DICE_COUNT
+import com.github.se.jdrnexus.model.dice.MIN_DICE_COUNT
+import com.github.se.jdrnexus.model.dice.RollMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +28,9 @@ const val MAX_DICE_MODIFIER = 20
 
 /** Brings [modifier] within [MIN_DICE_MODIFIER]..[MAX_DICE_MODIFIER]. */
 fun limitDiceModifier(modifier: Int): Int = modifier.coerceIn(MIN_DICE_MODIFIER, MAX_DICE_MODIFIER)
+
+/** Brings [diceCount] within [MIN_DICE_COUNT]..[MAX_DICE_COUNT]. */
+fun limitDiceCount(diceCount: Int): Int = diceCount.coerceIn(MIN_DICE_COUNT, MAX_DICE_COUNT)
 
 /**
  * ViewModel managing the state and logic of the Dice Screen.
@@ -68,13 +74,35 @@ class DiceViewModel(
     }
   }
 
+  override fun increaseDiceCount(delta: Int) {
+    _uiState.update { currentState ->
+      if (currentState.rollMode != RollMode.NORMAL) currentState
+      else currentState.copy(diceCount = limitDiceCount(currentState.diceCount + delta))
+    }
+  }
+
+  override fun selectRollMode(rollMode: RollMode) {
+    _uiState.update { currentState ->
+      currentState.copy(
+          rollMode = rollMode,
+          diceCount = if (rollMode == RollMode.NORMAL) currentState.diceCount else MIN_DICE_COUNT,
+      )
+    }
+  }
+
   override fun rollDice() {
     val currentState = _uiState.value
 
     // Prevent starting a new roll if one is already in progress
     if (currentState.isRolling) return
 
-    val result = diceLogic.roll(currentState.selectedDice, currentState.modifier)
+    val result =
+        diceLogic.roll(
+            currentState.selectedDice,
+            currentState.modifier,
+            currentState.diceCount,
+            currentState.rollMode,
+        )
 
     _uiState.update {
       it.copy(

@@ -115,6 +115,8 @@ object C {
     const val game_management_create_group_confirm = "game_management_create_group_confirm"
     const val create_group_needs_connection = "create_group_needs_connection"
     const val create_group_description = "create_group_description"
+    const val create_group_name_counter = "create_group_name_counter"
+    const val file_name_counter = "file_name_counter"
     const val join_needs_connection = "join_needs_connection"
     const val invite_needs_connection = "invite_needs_connection"
     const val workspace_dialog_needs_connection = "workspace_dialog_needs_connection"
@@ -324,6 +326,10 @@ object C {
     const val dice_offline_error = "dice_offline_error"
     const val dice_offline_error_dismiss = "dice_offline_error_dismiss"
     const val dice_offline_shake_toggle = "dice_offline_shake_toggle"
+    const val dice_offline_count_value = "dice_offline_count_value"
+    const val dice_offline_count_decrease = "dice_offline_count_decrease"
+    const val dice_offline_count_increase = "dice_offline_count_increase"
+    const val dice_offline_die_values = "dice_offline_die_values"
 
     const val invite_button = "game_management_invite"
     const val group_members_button = "game_management_group_members"
@@ -417,6 +423,9 @@ object C {
 
     fun workspaceItem(fileId: String) = "workspace_item_$fileId"
 
+    /** Tag of the type icon of the workspace card of [fileId]. */
+    fun workspaceItemIcon(fileId: String) = "workspace_item_icon_$fileId"
+
     fun workspaceItemTitle(fileId: String) = "workspace_item_title_$fileId"
 
     fun workspaceItemDescription(fileId: String) = "workspace_item_description_$fileId"
@@ -429,6 +438,9 @@ object C {
 
     /** Tag of the selection button for [diceName] (e.g. "D20"). */
     fun diceOfflineSelect(diceName: String) = "dice_offline_select_$diceName"
+
+    /** Tag of the button choosing the roll mode [modeName] (e.g. "ADVANTAGE"). */
+    fun diceOfflineMode(modeName: String) = "dice_offline_mode_$modeName"
 
     const val game_gm_list = "game_gm_list"
     const val game_gm_loading = "game_gm_loading"
@@ -549,6 +561,18 @@ object C {
     /** The info button of the group [groupId]'s card on the Campaigns screen. */
     fun campaignGroupDetails(groupId: String) = "campaign_group_details_$groupId"
 
+    /**
+     * The cover of the group [groupId], drawn over the top banner of its card on the Campaigns
+     * screen when the group has one.
+     */
+    fun campaignCover(groupId: String) = "campaign_cover_$groupId"
+
+    /** The top banner of the group [groupId]'s card on the Campaigns screen. */
+    fun campaignBanner(groupId: String) = "campaign_banner_$groupId"
+
+    /** The fade from the bottom of the group [groupId]'s cover into its Campaigns card. */
+    fun campaignCoverFade(groupId: String) = "campaign_cover_fade_$groupId"
+
     const val soundboard_loading = "soundboard_loading"
     const val soundboard_error = "soundboard_error"
     const val soundboard_retry = "soundboard_retry"
@@ -579,6 +603,30 @@ object C {
 
     /** Tag of the button of the sound effect whose audio has [audioId]. */
     fun soundboardEffect(audioId: String) = "soundboard_effect_$audioId"
+
+    const val soundboard_list_content = "soundboard_list_content"
+    const val soundboard_list_count = "soundboard_list_count"
+    const val soundboard_list_add = "soundboard_list_add"
+    const val soundboard_list_empty = "soundboard_list_empty"
+    const val soundboard_list_new = "soundboard_list_new"
+    const val soundboard_list_delete_dialog = "soundboard_list_delete_dialog"
+    const val soundboard_list_delete_message = "soundboard_list_delete_message"
+    const val soundboard_list_delete_confirm = "soundboard_list_delete_confirm"
+    const val soundboard_list_delete_progress = "soundboard_list_delete_progress"
+    const val soundboard_list_delete_cancel = "soundboard_list_delete_cancel"
+    const val soundboard_list_delete_needs_connection = "soundboard_list_delete_needs_connection"
+
+    /** Tag of the card of the listed soundboard with [id]. */
+    fun soundboardListItem(id: String) = "soundboard_list_item_$id"
+
+    /** Tag of the edit button of the listed soundboard with [id]. */
+    fun soundboardListEdit(id: String) = "soundboard_list_edit_$id"
+
+    /** Tag of the delete button of the listed soundboard with [id]. */
+    fun soundboardListDelete(id: String) = "soundboard_list_card_delete_$id"
+
+    /** Tag of the open arrow of the listed soundboard with [id]. */
+    fun soundboardListOpen(id: String) = "soundboard_list_open_$id"
 
     const val soundboard_edit_loading = "soundboard_edit_loading"
     const val soundboard_edit_error = "soundboard_edit_error"

@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.dice.DiceLogic
 import com.github.se.jdrnexus.model.dice.DiceType
+import com.github.se.jdrnexus.model.dice.RollMode
 import com.github.se.jdrnexus.model.sensor.ShakeDetector
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.LocalIsOnline
@@ -84,11 +85,19 @@ class DiceOfflineScreenLandscapeTest {
 
   private fun bounds(tag: String) = composeTestRule.bounds(tag)
 
+  /** Landscape puts the result under the die and every control right of it. */
   private fun assertLandscapeLayout(size: DpSize) {
     val die = bounds(C.Tag.dice_offline_die)
-    (CONTROLS - C.Tag.dice_offline_die).forEach { tag ->
+    (CONTROLS - C.Tag.dice_offline_die - C.Tag.dice_offline_result_detail).forEach { tag ->
       assertTrue("$tag is not right of the die at $size", bounds(tag).left >= die.right)
     }
+    val result = bounds(C.Tag.dice_offline_result_detail)
+    assertTrue(
+        "the result is not under the die at $size: $result, die $die",
+        result.top >= die.bottom &&
+            result.left >= die.left - 1.dp &&
+            result.right <= die.right + 1.dp,
+    )
   }
 
   /** Portrait stacks the die above the controls: the roll button sits under it, not beside it. */
@@ -254,6 +263,27 @@ class DiceOfflineScreenLandscapeTest {
     assertEquals(rolled, vm.uiState.value.currentResult)
   }
 
+  /** The dice count and the roll mode live in the ViewModel too, so switching layout keeps them. */
+  @Test
+  fun switchingLayoutKeepsTheDiceCountAndTheRollMode() {
+    screenSize = LandscapeTestSizes.PORTRAIT_PHONE
+    val vm = setScreen()
+    node(C.Tag.dice_offline_count_increase).performScrollTo().performClick()
+    node(C.Tag.diceOfflineMode(RollMode.ADVANTAGE.name)).performScrollTo().performClick()
+    node(C.Tag.diceOfflineMode(RollMode.NORMAL.name)).performScrollTo().performClick()
+    repeat(2) { node(C.Tag.dice_offline_count_increase).performScrollTo().performClick() }
+
+    listOf(LANDSCAPE_SIZES.first(), LandscapeTestSizes.PORTRAIT_PHONE).forEach { size ->
+      screenSize = size
+      composeTestRule.waitForIdle()
+
+      node(C.Tag.dice_offline_count_value).assertTextEquals("3")
+      node(C.Tag.diceOfflineMode(RollMode.NORMAL.name)).assertIsSelected()
+      composeTestRule.onNodeWithTag(C.Tag.dice_offline_roll).assertTextEquals("ROLL 3D20")
+    }
+    assertEquals(3, vm.uiState.value.diceCount)
+  }
+
   @Test
   fun errorBannerInLandscapeLetsTheControlsScrollSoRollStaysReachable() {
     var dismissCount = 0
@@ -399,6 +429,10 @@ class DiceOfflineScreenLandscapeTest {
 
     override fun increaseModifier(modifier: Int) = Unit
 
+    override fun increaseDiceCount(delta: Int) = Unit
+
+    override fun selectRollMode(rollMode: RollMode) = Unit
+
     override fun rollDice() = Unit
 
     override fun onRollAnimationFinished() = Unit
@@ -443,6 +477,11 @@ class DiceOfflineScreenLandscapeTest {
             C.Tag.dice_offline_modifier_decrease,
             C.Tag.dice_offline_modifier_value,
             C.Tag.dice_offline_modifier_increase,
+            C.Tag.dice_offline_count_decrease,
+            C.Tag.dice_offline_count_value,
+            C.Tag.dice_offline_count_increase,
+            C.Tag.diceOfflineMode(RollMode.NORMAL.name),
+            C.Tag.diceOfflineMode(RollMode.DISADVANTAGE.name),
             C.Tag.diceOfflineSelect("D4"),
             C.Tag.diceOfflineSelect("D20"),
             C.Tag.dice_offline_roll,

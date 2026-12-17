@@ -26,11 +26,11 @@ import com.github.se.jdrnexus.resources.C
 private val PROFILE_BUTTON_SIZE = 38.dp
 
 /**
- * Space the screens put before the profile button, on top of the 4 dp the top bar keeps by itself,
- * so the circle does not look stuck to the screen edge. Home uses its larger landscape inset
- * instead when it is in landscape.
+ * Space Home and Campaigns put before the profile button, in portrait and landscape, on top of the
+ * 4 dp the top bar keeps by itself. The circle then sits 20 dp from the screen edge, in line with
+ * the Campaigns content and with the last item of Home's landscape top bar.
  */
-val PROFILE_BUTTON_EDGE_INSET = 8.dp
+val PROFILE_BUTTON_EDGE_INSET = 16.dp
 
 /**
  * Round avatar button opening the profile screen, meant for a top bar's leading slot. Home and

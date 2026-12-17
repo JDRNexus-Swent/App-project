@@ -13,6 +13,8 @@ data class DiceRollEntity(
     @DocumentId val documentId: String = "",
     val userId: String = "",
     val username: String = "",
+    // The dice in dice notation: "D20" for one die, "3D20" for three. Advantage and disadvantage
+    // are one die. Rolls saved before several dice existed hold the die alone.
     val diceType: String = "",
     val modifier: Int = 0,
     val totalValue: Int = 0,
@@ -30,7 +32,7 @@ fun DiceRollResult.toEntity(user: AuthUser): DiceRollEntity {
   return DiceRollEntity(
       userId = user.uid,
       username = user.username ?: "Unknown Player",
-      diceType = this.diceType.name,
+      diceType = diceNotation(diceCount, diceType),
       modifier = this.modifier,
       totalValue = this.totalValue,
       // Timestamp will be put in the server side

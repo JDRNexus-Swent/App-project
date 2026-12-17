@@ -52,9 +52,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.sheet.characterSheetSummary
+import com.github.se.jdrnexus.model.text.cutToLength
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileSortOrder
 import com.github.se.jdrnexus.model.workspace.JDRFile
@@ -94,8 +96,8 @@ fun FolderCard(
 ) {
   WorkspaceItemCard(
       file = folder,
-      icon = Icons.Filled.Folder,
-      typeLabel = stringResource(R.string.workspace_folder_type),
+      icon = workspaceItemIcon(folder.type),
+      typeLabel = stringResource(workspaceItemTypeLabel(folder.type)),
       title = folder.name,
       description = description,
       emptyDescription = stringResource(R.string.workspace_open_folder_description),
@@ -153,20 +155,8 @@ fun FileCard(
       }
   WorkspaceItemCard(
       file = file,
-      icon =
-          when (file.type) {
-            DocumentType.IMAGE -> Icons.Filled.Image
-            DocumentType.TEXT -> Icons.Default.Description
-            else -> Icons.Default.People
-          },
-      typeLabel =
-          stringResource(
-              when (file.type) {
-                DocumentType.IMAGE -> R.string.image_type
-                DocumentType.TEXT -> R.string.workspace_text_type
-                else -> R.string.workspace_character_type
-              }
-          ),
+      icon = workspaceItemIcon(file.type),
+      typeLabel = stringResource(workspaceItemTypeLabel(file.type)),
       title =
           if (character == null) file.name
           else character.name ?: stringResource(R.string.workspace_new_character),
@@ -191,10 +181,38 @@ fun FileCard(
 }
 
 /**
+ * The icon of a workspace item of [type], used by the cards of both workspaces and by the Group
+ * Workspace's share dialog. Every type is listed, so a new one does not compile until it has its
+ * own icon. A group root is shown as the folder it is.
+ */
+fun workspaceItemIcon(type: DocumentType): ImageVector =
+    when (type) {
+      DocumentType.FOLDER,
+      DocumentType.GROUP_ROOT -> Icons.Filled.Folder
+      DocumentType.TEXT -> Icons.Filled.Description
+      DocumentType.CHARACTER -> Icons.Filled.People
+      DocumentType.IMAGE -> Icons.Filled.Image
+    }
+
+/**
+ * The type label of a workspace item of [type], shown on its card above the name. Every type is
+ * listed, as in [workspaceItemIcon].
+ */
+@StringRes
+fun workspaceItemTypeLabel(type: DocumentType): Int =
+    when (type) {
+      DocumentType.FOLDER,
+      DocumentType.GROUP_ROOT -> R.string.workspace_folder_type
+      DocumentType.TEXT -> R.string.workspace_text_type
+      DocumentType.CHARACTER -> R.string.workspace_character_type
+      DocumentType.IMAGE -> R.string.image_type
+    }
+
+/**
  * The layout shared by the cards of both workspaces and the search: folders ([FolderCard]) and
- * files ([FileCard]). It shows an icon in a lighter square, the type label, title and description,
- * the allowed actions ([ItemActions]) and, for a folder, the open arrow. An action is shown only
- * when its callback is not null.
+ * files ([FileCard]). It shows the item's type icon in a lighter square, the type label, title and
+ * description, the allowed actions ([ItemActions]) and, for a folder, the open arrow. An action is
+ * shown only when its callback is not null.
  *
  * [removeDescription] is the accessibility label of the remove action, taking the item's name. It
  * has no default, so a caller cannot forget it and say "Remove" where it means "Delete". [modifier]
@@ -242,7 +260,7 @@ private fun WorkspaceItemCard(
               imageVector = icon,
               contentDescription = null,
               tint = colors.primary,
-              modifier = Modifier.size(30.dp),
+              modifier = Modifier.size(30.dp).testTag(C.Tag.workspaceItemIcon(file.id)),
           )
         }
       }
@@ -261,6 +279,8 @@ private fun WorkspaceItemCard(
             modifier = Modifier.testTag(C.Tag.workspaceItemTitle(file.id)),
             style = MaterialTheme.typography.titleMedium,
             color = colors.onSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = description.replace("\n", " ").ifBlank { emptyDescription },
@@ -419,7 +439,8 @@ fun EditItemDialog(
           OutlinedTextField(
               modifier = Modifier.testTag(C.Tag.workspace_edit_item_name_input),
               value = name,
-              onValueChange = onNameChange,
+              // Both workspaces rename through this dialog, so the length limit lives here.
+              onValueChange = { onNameChange(it.cutToLength(JDRFile.MAX_NAME_LENGTH)) },
               label = { Text(stringResource(R.string.workspace_name), color = color().primary) },
               keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
               singleLine = true,
@@ -427,8 +448,10 @@ fun EditItemDialog(
               colors = appFieldColors(),
               isError = errorMessage.isNotBlank(),
               supportingText = {
-                if (errorMessage.isNotBlank()) {
-                  Text(text = errorMessage)
+                FileNameSupportingText(name) {
+                  if (errorMessage.isNotBlank()) {
+                    Text(text = errorMessage)
+                  }
                 }
               },
           )
