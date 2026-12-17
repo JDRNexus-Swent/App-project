@@ -819,8 +819,9 @@ internal fun SelectedGameCard(
 
 /** The Game Master's name to display: [name], or the generic text when it is blank. */
 @Composable
-internal fun gameMasterDisplayName(name: String): String =
-    name.ifBlank { stringResource(R.string.map_unnamed_game_master) }
+internal fun gameMasterDisplayName(name: String): String = name.ifBlank {
+  stringResource(R.string.map_unnamed_game_master)
+}
 
 /** One line of game information: a small accent icon followed by [text]. */
 @Composable
