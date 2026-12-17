@@ -20,10 +20,4 @@ class FormatModifierTest {
     assertEquals("2D6+3", rollFormula(2, DiceType.D6, 3))
     assertEquals("10D8-1", rollFormula(10, DiceType.D8, -1))
   }
-
-  @Test
-  fun diceNotationNamesOneDieAloneAndCountsSeveral() {
-    assertEquals("D20", diceNotation(1, DiceType.D20))
-    assertEquals("2D6", diceNotation(2, DiceType.D6))
-  }
 }

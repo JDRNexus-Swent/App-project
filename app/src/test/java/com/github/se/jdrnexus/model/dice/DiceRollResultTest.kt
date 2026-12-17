@@ -42,4 +42,20 @@ class DiceRollResultTest {
     assertTrue(advantage.isDecidedByOneDie)
     assertTrue(disadvantage.isDecidedByOneDie)
   }
+
+  @Test
+  fun diceCountIsEveryDieInNormalModeAndOneWithAdvantage() {
+    val threeDice = DiceRollResult(DiceType.D6, 9, 0, 9, listOf(2, 3, 4))
+    val disadvantage = DiceRollResult(DiceType.D20, 7, 0, 7, listOf(7, 15), RollMode.DISADVANTAGE)
+
+    assertEquals(3, threeDice.diceCount)
+    assertEquals(1, disadvantage.diceCount)
+  }
+
+  @Test
+  fun diceNotationNamesOneDieAloneAndCountsSeveral() {
+    assertEquals("D20", diceNotation(1, DiceType.D20))
+    assertEquals("7D20", diceNotation(7, DiceType.D20))
+    assertEquals("10D12", diceNotation(10, DiceType.D12))
+  }
 }

@@ -111,6 +111,7 @@ import com.github.se.jdrnexus.model.dice.DiceType
 import com.github.se.jdrnexus.model.dice.MAX_DICE_COUNT
 import com.github.se.jdrnexus.model.dice.MIN_DICE_COUNT
 import com.github.se.jdrnexus.model.dice.RollMode
+import com.github.se.jdrnexus.model.dice.diceNotation
 import com.github.se.jdrnexus.model.dice.totalRange
 import com.github.se.jdrnexus.model.sensor.AccelerometerShakeDetector
 import com.github.se.jdrnexus.model.sensor.ShakeDetector
@@ -1417,10 +1418,6 @@ private fun regularPolygon(center: Offset, radius: Float, sides: Int, startDegre
 /** Formats a modifier with an explicit sign, e.g. "+4", "-2" or "+0". */
 internal fun formatModifier(modifier: Int): String =
     if (modifier >= 0) "+$modifier" else modifier.toString()
-
-/** The dice of a roll, e.g. "D20" for one die and "2D6" for several. */
-internal fun diceNotation(diceCount: Int, diceType: DiceType): String =
-    if (diceCount == 1) diceType.name else "$diceCount${diceType.name}"
 
 /** A whole roll in dice notation, the modifier left out when it is 0: "1D20", "2D6+3", "3D8-1". */
 internal fun rollFormula(diceCount: Int, diceType: DiceType, modifier: Int): String =

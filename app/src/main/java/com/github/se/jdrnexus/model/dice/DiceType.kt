@@ -58,4 +58,15 @@ data class DiceRollResult(
    */
   val isDecidedByOneDie: Boolean
     get() = rollMode != RollMode.NORMAL || dieValues.size == 1
+
+  /**
+   * How many dice the player chose: every die rolled in [RollMode.NORMAL], 1 with advantage or
+   * disadvantage, whose second die only decides which face is kept.
+   */
+  val diceCount: Int
+    get() = if (rollMode == RollMode.NORMAL) dieValues.size else 1
 }
+
+/** The dice of a roll, e.g. "D20" for one die and "2D6" for several. */
+fun diceNotation(diceCount: Int, diceType: DiceType): String =
+    if (diceCount == 1) diceType.name else "$diceCount${diceType.name}"
