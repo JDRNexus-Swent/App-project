@@ -1,4 +1,5 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.components
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -81,8 +82,8 @@ class WorkspaceErrorTextTest {
             WorkspaceError.DELETE_ERROR to "Unable to delete the item.",
             WorkspaceError.DELETE_NOT_OWNER_ERROR to
                 "You cannot delete an item that you do not own.",
-            WorkspaceError.NOT_A_FOLDER_ERROR to "Only folders can be renamed here.",
-            WorkspaceError.RENAME_ERROR to "Unable to rename the folder.",
+            WorkspaceError.NOT_A_FOLDER_ERROR to "Only folders and images can be renamed here.",
+            WorkspaceError.RENAME_ERROR to "Unable to rename this item.",
             WorkspaceError.CREATE_FILE_ERROR to "Unable to create the file.",
             WorkspaceError.DELETE_TOO_LARGE to "Too many items to delete at once (maximum 500).",
             WorkspaceError.UPDATE_TOO_LARGE to "Too many items to update at once (maximum 500).",

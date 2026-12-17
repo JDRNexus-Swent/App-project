@@ -88,14 +88,24 @@ class PersonalSpaceViewModelTest {
           type = DocumentType.FOLDER,
       )
 
-  /** A view model at the root of [repository], with the rename dialog open on [folder]. */
+  private val ownedImage =
+      JDRFile(
+          "dungeon",
+          "Dungeon map",
+          ownerId = "authenticated-user-42",
+          sharedGroupsIds = listOf("crown"),
+          type = DocumentType.IMAGE,
+          content = "images/authenticated-user-42/dungeon",
+      )
+
+  /** A view model at the root of [repository], after the user chose to rename [item]. */
   private fun renamingViewModel(
       repository: FakePersonalSpaceRepository,
-      folder: JDRFile = ownedFolder,
+      item: JDRFile = ownedFolder,
   ): PersonalSpaceViewModel {
     val viewModel = personalSpaceViewModel(repository, FakeAuthRepository())
     idleMainLooper()
-    viewModel.onRenameSelected(folder)
+    viewModel.onRenameSelected(item)
     return viewModel
   }
 
@@ -857,11 +867,40 @@ class PersonalSpaceViewModelTest {
   }
 
   @Test
-  fun renameSelectedIgnoresItemsThatAreNotFolders() {
-    val character = characterFile.copy(ownerId = ownerId)
+  fun renameSelectedOpensTheDialogWithTheImageName() {
     val viewModel =
-        renamingViewModel(FakePersonalSpaceRepository(rootItems = listOf(character)), character)
+        renamingViewModel(FakePersonalSpaceRepository(rootItems = listOf(ownedImage)), ownedImage)
 
+    assertEquals("dungeon", viewModel.uiState.value.renamingItemId)
+    assertEquals("Dungeon map", viewModel.uiState.value.renameName)
+  }
+
+  // A sheet is renamed in its editor, which keeps the name inside the sheet the same.
+  @Test
+  fun renameSelectedIgnoresSheetsAndGroupRoots() {
+    listOf(DocumentType.CHARACTER, DocumentType.TEXT, DocumentType.GROUP_ROOT).forEach { type ->
+      val item = JDRFile("item", "Item", ownerId = ownerId, type = type)
+      val viewModel = renamingViewModel(FakePersonalSpaceRepository(rootItems = listOf(item)), item)
+
+      assertEquals("$type", null, viewModel.uiState.value.renamingItemId)
+    }
+  }
+
+  // The content of an image is the path of its picture: losing it would break the image.
+  @Test
+  fun renamingAnImageSavesTheTrimmedNameAndKeepsEverythingElse() {
+    val repository = FakePersonalSpaceRepository(rootItems = listOf(ownedImage))
+    val viewModel = renamingViewModel(repository, ownedImage)
+
+    viewModel.onRenameNameChanged("  Sunken crypt  ")
+    viewModel.renameFolder()
+    idleMainLooper()
+
+    assertEquals(
+        listOf(FileEdit("dungeon", "Sunken crypt", "images/authenticated-user-42/dungeon")),
+        repository.updates,
+    )
+    assertEquals(listOf(ownedImage.copy(name = "Sunken crypt")), viewModel.uiState.value.items)
     assertEquals(null, viewModel.uiState.value.renamingItemId)
   }
 
