@@ -53,13 +53,9 @@ object C {
     const val edit_character_current_hp = "edit_character_current_hp"
     const val edit_character_max_hp = "edit_character_max_hp"
     const val edit_character_stats = "edit_character_stats"
-    const val edit_character_new_stat_name = "add_entry_name"
-    const val edit_character_new_stat_value = "add_entry_value"
-    const val edit_character_confirm_add_stat = "confirm_add_stat"
+    const val edit_character_add_stat = "edit_character_add_stat"
     const val edit_character_actions = "edit_character_actions"
-    const val edit_character_new_action_name = "add_action_name"
-    const val edit_character_new_action_description = "add_action_description"
-    const val edit_character_confirm_add_action = "confirm_add_action"
+    const val edit_character_add_action = "edit_character_add_action"
     const val edit_character_error = "edit_character_error"
     const val edit_character_save = "edit_character_save"
     const val edit_file_discard_dialog = "edit_file_discard_dialog"
@@ -119,6 +115,7 @@ object C {
     const val game_management_create_group_confirm = "game_management_create_group_confirm"
     const val create_group_needs_connection = "create_group_needs_connection"
     const val create_group_description = "create_group_description"
+    const val create_group_name_counter = "create_group_name_counter"
     const val join_needs_connection = "join_needs_connection"
     const val invite_needs_connection = "invite_needs_connection"
     const val workspace_dialog_needs_connection = "workspace_dialog_needs_connection"
@@ -552,6 +549,18 @@ object C {
 
     /** The info button of the group [groupId]'s card on the Campaigns screen. */
     fun campaignGroupDetails(groupId: String) = "campaign_group_details_$groupId"
+
+    /**
+     * The cover of the group [groupId], drawn over the top banner of its card on the Campaigns
+     * screen when the group has one.
+     */
+    fun campaignCover(groupId: String) = "campaign_cover_$groupId"
+
+    /** The top banner of the group [groupId]'s card on the Campaigns screen. */
+    fun campaignBanner(groupId: String) = "campaign_banner_$groupId"
+
+    /** The fade from the bottom of the group [groupId]'s cover into its Campaigns card. */
+    fun campaignCoverFade(groupId: String) = "campaign_cover_fade_$groupId"
 
     const val soundboard_loading = "soundboard_loading"
     const val soundboard_error = "soundboard_error"
