@@ -185,7 +185,8 @@ private fun GameScreenPlayerContent(
                     title,
                     modifier = Modifier.testTag(C.Tag.game_player_title),
                     style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
+                    // Same rule as every AppTopBar title: one line, cut with an ellipsis.
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
               },

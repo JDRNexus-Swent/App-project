@@ -12,6 +12,8 @@ import com.github.se.jdrnexus.model.connectivity.failWhenOffline
 import com.github.se.jdrnexus.model.connectivity.isOnlineIn
 import com.github.se.jdrnexus.model.profile.ProfileRepository
 import com.github.se.jdrnexus.model.profile.ProfileRequiredException
+import com.github.se.jdrnexus.model.profile.UserProfile.Companion.USERNAME_MAX_LENGTH
+import com.github.se.jdrnexus.model.profile.UserProfile.Companion.USERNAME_MIN_LENGTH
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,8 +26,6 @@ import kotlinx.coroutines.launch
 
 // ============ Validation rules ============
 
-internal const val USERNAME_MIN_LENGTH = 3
-internal const val USERNAME_MAX_LENGTH = 30
 internal const val BIO_MAX_LENGTH = 300
 
 private fun usernameError(username: String): ProfileError? =

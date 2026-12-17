@@ -267,6 +267,9 @@ service cloud.firestore {
         && g.get('id', groupId) == groupId
         && g.name is string
         && g.name.size() > 0
+        // CampaignGroup.MAX_NAME_LENGTH. Only at creation: older groups may hold longer names and
+        // must stay editable.
+        && g.name.size() <= 50
         && g.description is string
         && g.description.size() <= 500
         && g.get('coverImageId', '') == ''

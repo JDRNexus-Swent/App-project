@@ -11,7 +11,16 @@ data class UserProfile(
     val username: String = "",
     val bio: String = "",
     val pictureUrl: String = "",
-)
+) {
+  companion object {
+    /**
+     * Shortest and longest username, in characters after trimming. Sign-up and the profile editor
+     * check them; the `profiles` rules in `firestore.rules` apply the same limits.
+     */
+    const val USERNAME_MIN_LENGTH = 3
+    const val USERNAME_MAX_LENGTH = 30
+  }
+}
 
 /** Activity counters of a user. Computed from existing data when requested, never stored. */
 data class ProfileStats(
