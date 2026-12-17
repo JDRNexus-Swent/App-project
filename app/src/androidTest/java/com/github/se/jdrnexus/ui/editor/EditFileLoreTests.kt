@@ -113,7 +113,7 @@ class EditFileLoreTests {
     )
 
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_back).performClick()
-    assertEquals(true, backClicked)
+    composeTestRule.waitUntil(timeoutMillis = testTimeoutMillis) { backClicked }
   }
 
   @Test
@@ -232,7 +232,7 @@ class EditFileLoreTests {
 
     composeTestRule.onNodeWithText("File not found.").assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.edit_lore_back).performClick()
-    assertEquals(true, backClicked)
+    composeTestRule.waitUntil(timeoutMillis = testTimeoutMillis) { backClicked }
   }
 
   private class FakeWorkspaceRepository(

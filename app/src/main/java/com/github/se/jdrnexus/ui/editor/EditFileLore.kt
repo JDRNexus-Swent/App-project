@@ -4,6 +4,7 @@
 // Co-authored-by: Claude Sonnet 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.editor
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,14 +42,19 @@ import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.sheet.LoreSection
 import com.github.se.jdrnexus.resources.C
+import com.github.se.jdrnexus.ui.components.DiscardChangesDialog
+import com.github.se.jdrnexus.ui.components.DiscardDialogTags
 import com.github.se.jdrnexus.ui.components.FileNameSupportingText
 
 /**
  * Displays an editor for a lore file, including its title, sections, validation messages, and save
  * state.
  *
- * @param viewModel supplies the lore data and handles edits and saving.
- * @param onBack is called when the user requests to leave the editor.
+ * The top bar's back and system Back call [EditFileInterfaceVM.requestLeave], which asks before
+ * discarding unsaved changes and ignores leaving while a save runs.
+ *
+ * @param viewModel supplies the lore data and handles edits, saving, and leaving.
+ * @param onBack is called when the view model reports that the user left without saving.
  * @param onSaved is called when the view model reports a successful save.
  */
 @Composable
@@ -60,6 +66,8 @@ fun EditFileLore(
   val state by viewModel.uiState.collectAsState()
 
   LaunchedEffect(state.isSaved) { if (state.isSaved) onSaved() }
+  LaunchedEffect(state.isDiscarded) { if (state.isDiscarded) onBack() }
+  BackHandler(onBack = viewModel::requestLeave)
 
   EditFileScaffold(
       isLoading = state.isLoading,
@@ -69,7 +77,7 @@ fun EditFileLore(
       backTestTag = C.Tag.edit_lore_back,
       error = state.error?.text(),
       emptyMessage = stringResource(R.string.edit_lore_empty),
-      onBack = onBack,
+      onBack = viewModel::requestLeave,
   ) {
     val lore = state.lore ?: return@EditFileScaffold
     val enabled = !state.isReadOnly
@@ -155,6 +163,20 @@ fun EditFileLore(
         )
       }
     }
+  }
+
+  if (state.isDiscardDialogVisible) {
+    DiscardChangesDialog(
+        body = stringResource(R.string.edit_lore_discard_body),
+        tags =
+            DiscardDialogTags(
+                dialog = C.Tag.edit_file_discard_dialog,
+                confirm = C.Tag.edit_file_discard_confirm,
+                cancel = C.Tag.edit_file_discard_cancel,
+            ),
+        onConfirm = viewModel::discard,
+        onDismiss = viewModel::dismissDiscardDialog,
+    )
   }
 }
 

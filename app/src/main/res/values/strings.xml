@@ -19,6 +19,7 @@
     <string name="edit_lore_title">LORE NOTE</string>
     <string name="edit_lore_loading">Loading lore…</string>
     <string name="edit_lore_empty">No lore is loaded.</string>
+    <string name="edit_lore_discard_body">Your unsaved changes to this lore note will be lost.</string>
     <string name="edit_lore_title_label">Lore title</string>
     <string name="edit_lore_sections_title">Sections</string>
     <string name="edit_lore_section_singular">section</string>
