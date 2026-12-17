@@ -128,9 +128,7 @@ class NotificationsRulesTest {
   }
 
   @Test
-  fun aMemberCanNotifyTheGameMasterThatTheyJoined() = runBlocking {
-    player.create(playerJoined())
-  }
+  fun aMemberCanNotifyTheGameMasterThatTheyJoined() = runBlocking { player.create(playerJoined()) }
 
   @Test
   fun aJoinNotificationMayLeaveThePlayerNameEmpty() = runBlocking {
@@ -161,8 +159,7 @@ class NotificationsRulesTest {
             "join with an empty group name" to playerJoined(groupName = ""),
             "join with a group name that is not text" to playerJoined(groupName = 42),
             "join with a player name that is not text" to playerJoined(playerName = 42),
-            "join with a group name over the limit" to
-                playerJoined(groupName = LONGEST_NAME + "n"),
+            "join with a group name over the limit" to playerJoined(groupName = LONGEST_NAME + "n"),
             "join with a player name over the limit" to
                 playerJoined(playerName = LONGEST_NAME + "n"),
             "stored text with a group name" to
