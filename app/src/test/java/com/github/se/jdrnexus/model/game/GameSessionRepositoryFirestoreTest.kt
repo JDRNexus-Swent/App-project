@@ -264,6 +264,35 @@ class GameSessionRepositoryFirestoreTest {
   }
 
   @Test
+  fun aRollOfSeveralDiceShowsTheirCountInTheFeed() = runBlocking {
+    val roll =
+        DiceRollEntity(
+            documentId = "roll-3",
+            userId = "player-1",
+            username = "Ari",
+            diceType = "3D20",
+            modifier = 3,
+            totalValue = 40,
+            timestamp = Date(1234),
+        )
+    diceRepository.rollsByGroup.value = mapOf(groupId to listOf(roll))
+
+    val expected =
+        GameActivityEntry(
+            "roll-3",
+            "player-1",
+            "Ari",
+            "",
+            "40",
+            1234,
+            diceType = "3D20",
+            modifier = 3,
+        )
+    assertEquals(expected, repository.loadActivities(groupId).getOrThrow().single())
+    assertEquals(expected, repository.observeActivities(groupId).waitFor { it.size == 1 }.single())
+  }
+
+  @Test
   fun activityMethods_mapDiceRollsIntoRecentActivityFeed() = runBlocking {
     val roll =
         DiceRollEntity(
@@ -282,9 +311,11 @@ class GameSessionRepositoryFirestoreTest {
             "roll-1",
             "player-1",
             "Ari",
-            "Rolled D20 with modifier 2",
+            "",
             "17",
             1234,
+            diceType = "D20",
+            modifier = 2,
         )
     assertEquals(expected, repository.loadActivities(groupId).getOrThrow().single())
     assertEquals(expected, repository.observeActivities(groupId).waitFor { it.size == 1 }.single())

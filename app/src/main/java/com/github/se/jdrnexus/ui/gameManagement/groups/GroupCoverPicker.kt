@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,11 +35,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DialogFrame
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
+import com.github.se.jdrnexus.ui.components.PictureWithCover
 import com.github.se.jdrnexus.ui.home.defaultSessionImage
 
 /** Size of the current cover's picture on the group management screen. */
@@ -227,9 +226,8 @@ private fun CoverImageRow(
 }
 
 /**
- * A rounded picture of [width] × [height]: [placeholder] is always drawn, and the picture at [url],
- * when there is one, covers it once loaded, so the placeholder stays while it loads and when it
- * fails. Decorative: the name is written next to it.
+ * A rounded [PictureWithCover] of [width] × [height]: [placeholder] is always drawn, and the image
+ * at [url], when there is one, covers it once loaded. Decorative: the name is written next to it.
  */
 @Composable
 private fun CoverPicture(
@@ -239,7 +237,9 @@ private fun CoverPicture(
     pictureTag: String,
     placeholder: @Composable () -> Unit,
 ) {
-  Box(
+  PictureWithCover(
+      coverUrl = url,
+      coverTag = pictureTag,
       modifier =
           Modifier.size(width, height)
               .clip(PICTURE_SHAPE)
@@ -248,13 +248,5 @@ private fun CoverPicture(
       contentAlignment = Alignment.Center,
   ) {
     placeholder()
-    if (url != null) {
-      AsyncImage(
-          model = url,
-          contentDescription = null,
-          contentScale = ContentScale.Crop,
-          modifier = Modifier.fillMaxSize().testTag(pictureTag),
-      )
-    }
   }
 }

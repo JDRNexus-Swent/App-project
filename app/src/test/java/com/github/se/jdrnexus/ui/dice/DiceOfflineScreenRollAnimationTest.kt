@@ -24,6 +24,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.dice.DiceLogic
 import com.github.se.jdrnexus.model.dice.DiceRollResult
 import com.github.se.jdrnexus.model.dice.DiceType
+import com.github.se.jdrnexus.model.dice.RollMode
 import com.github.se.jdrnexus.model.sensor.ShakeDetector
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
@@ -56,6 +57,10 @@ private class FixedRollViewModel(var rolledValue: Int = ROLLED_VALUE) : DiceInte
   override fun setModifier(modifier: Int) = Unit
 
   override fun increaseModifier(modifier: Int) = Unit
+
+  override fun increaseDiceCount(delta: Int) = Unit
+
+  override fun selectRollMode(rollMode: RollMode) = Unit
 
   override fun rollDice() = state.update {
     val roll = DiceRollResult(it.selectedDice, rolledValue, modifier = 0, totalValue = rolledValue)
@@ -154,8 +159,15 @@ class DiceOfflineScreenRollAnimationTest {
 
   private fun node(tag: String) = composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
 
+  /**
+   * Taps Roll. On a short screen the button is below the fold: scrolling to it is animated, so it
+   * runs with the clock moving, and only the roll itself runs on the stopped clock.
+   */
   private fun clickRoll() {
-    node(C.Tag.dice_offline_roll).performScrollTo().performClick()
+    clock.autoAdvance = true
+    node(C.Tag.dice_offline_roll).performScrollTo()
+    clock.autoAdvance = false
+    node(C.Tag.dice_offline_roll).performClick()
     clock.advanceTimeByFrame()
   }
 

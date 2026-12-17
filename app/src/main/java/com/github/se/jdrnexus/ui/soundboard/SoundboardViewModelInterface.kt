@@ -8,13 +8,13 @@ import com.github.se.jdrnexus.model.soundboard.Soundboard
 import com.github.se.jdrnexus.model.soundboard.SoundboardError
 import kotlinx.coroutines.flow.StateFlow
 
-/** Load state of the selected local soundboard. */
+/** Load state of the selected local soundboard, or of the list of the user's soundboards. */
 sealed interface SoundboardLoadState {
   data object Loading : SoundboardLoadState
 
   /**
-   * The user has no saved board yet, or the board has no playable tracks or effects. A board may
-   * still contain empty playlists.
+   * For the selected board: the user has no saved board yet, or the board has no playable tracks or
+   * effects. A board may still contain empty playlists. For the list: the user has no saved board.
    */
   data object Empty : SoundboardLoadState
 

@@ -1,5 +1,4 @@
 <!-- Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com> -->
-
 # JDRNexus - Data Architecture & Conventions (Firestore)
 
 This document defines the architectural decisions and invariants of the NoSQL data model used in JDRNexus. All pull requests and new features must adhere to these rules. When a rule must change, change this document in the same PR.
@@ -159,6 +158,29 @@ The Game Master may choose one of the group's images as its cover, shown on Home
 - **What is stored:** `coverImageId`, the id of an `IMAGE` document (1.9), or `""` (or no field, for groups created before it) for none. The id is stored rather than a download URL, so the rules can check it and a reader can check it again (a URL keeps loading the picture after the image leaves the group, 1.9).
 - **Who writes it:** only the Game Master, through `GroupRepository.setCoverImage`, alone in its write. The rules (`isCoverEdit`) accept `""`, or the id of an `IMAGE` document shared in the group whose placement there is not hidden, so every member may read it. A new group may only have `""`.
 - **It can go stale:** deleting, hiding or unsharing the image does not change the group (the image's owner may be a player, who cannot write the group). Readers show a cover only while its image is still shared and visible in the group, and show the default picture otherwise.
+
+### 1.12 Notifications (`notifications/{id}`)
+
+One document is one notification for one user, shown in the bell and on the notification screen. `NotificationRepository` writes and reads it.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `userId` | `String` | The user it is for. Only they read, mark and delete it. |
+| `senderId` | `String` | The user whose phone wrote it: always the writer's uid. |
+| `type` | `String` | A `NotificationType`: `GROUP_INVITATION`, `MEMBERSHIP_CHANGE`, `PLAYER_JOINED`, `CAMPAIGN_UPDATE`, `SESSION_REMINDER`. |
+| `groupId` | `String` or `null` | The group it is about; selecting the notification opens that group (an invitation opens the campaign list). |
+| `createdAt` | Timestamp | Set by the server (`request.time`). |
+| `isRead` | `Boolean` | The only field that changes after creation, and only by `userId`. |
+| `groupName`, `playerName` | `String` | `PLAYER_JOINED` only, at most 100 characters each (`Notification.MAX_NAME_LENGTH`). `playerName` is `""` when the player has no name. |
+| `title`, `message` | `String` | Every other type, never empty. |
+
+- **A join stores names, not text.** When a player joins with an invite code, their phone writes a `PLAYER_JOINED` notification for the Game Master with the group's name and the player's name (profile name, else account name, else `""`), each cut to 100 characters. The Game Master's notification screen writes the title and the sentence from `strings.xml`, in the reader's language, and says "A new player" for an empty name. The names are copies: a later rename does not change them.
+- **Stored text stays readable.** Joins written before `PLAYER_JOINED` existed are `MEMBERSHIP_CHANGE` documents with an English `title` and `message`; they are shown as stored and still open their group. A session reminder is written by the member's own phone in its own language, so it also stores its text.
+- **Reads:** a field the document does not have is read as `""`; a document without `userId` or with an unknown `type` is left out.
+- **Security rules:** read, update and delete only by `userId`; update only changes `isRead`. Create:
+    - `senderId` is the writer, `createdAt` is `request.time`, and the keys are those of the table, nothing else;
+    - `PLAYER_JOINED` has `groupId`, `groupName` (1 to 100 characters) and `playerName` (0 to 100 characters), and no `title` or `message`; every other type has a non-empty `title` and `message` and no names;
+    - `GROUP_INVITATION`: only the group's GM, to someone else. `SESSION_REMINDER`: only to oneself. Any other type: to oneself without a group, or about a group whose `participantIds` contain both the writer and the receiver.
 
 ---
 
@@ -424,7 +446,7 @@ A user who left a group can join it again with the same code as long as the GM h
 | An `IMAGE` document points to its own picture, path never changes | yes | | | rules tests |
 | Image picture: owner creates (JPEG/PNG/WebP, at most 10 MiB, no overwrite) and deletes; members of a sharing group read | yes (Storage rules) | | | Storage emulator (instrumented) |
 | Picture shrunk to 256 px, replaced on upload, needs a saved profile | | yes | | Storage emulator (instrumented) |
-| Dice rolls and activities: added by a member under their own `userId`, server timestamp, never edited | yes | | | rules tests |
+| Dice rolls and activities: added by a member under their own `userId`, server timestamp, never edited. A roll's `username` may be `""` (player without a username, shown as the feed's unknown-player text); an activity's `playerName` may not | yes | | | rules tests |
 | Game session (`gm_data`): members read, the GM writes | yes | | | rules tests |
 | Planned session: members read, only the GM writes it and its listing; any signed-in user reads listings | yes | | | rules tests, emulator |
 | One planned session and one listing per group | yes (fixed ids) | fixed ids | | emulator, rules tests |
@@ -458,4 +480,4 @@ Rules and batch behavior must be tested with the **Firebase emulator** (member /
 ---
 *Note: The structure and technical constraints detailed in this document were formulated with the help of Claude Sonnet 5.5.*
 
-*Sections 1.9 (images) and 1.10 (planned sessions) were written with the help of Claude Opus 5.5.*
+*Sections 1.9 (images), 1.10 (planned sessions) and 1.12 (notifications) were written with the help of Claude Opus 5.5.*

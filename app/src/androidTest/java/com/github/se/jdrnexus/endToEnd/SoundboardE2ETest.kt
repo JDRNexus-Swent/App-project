@@ -56,8 +56,9 @@ import org.junit.runner.RunWith
 
 /**
  * End-to-end flow of the soundboard, on the real app and the Firebase emulators: a new user opens
- * the soundboard from Home, creates a board with one ambience track, saves it, plays it in a loop,
- * goes back to Home and finds the music still playing when reopening the soundboard.
+ * the empty soundboard list from Home, creates a board with one ambience track, saves it, opens it
+ * from the list, plays it in a loop, goes back to Home and finds the music still playing when
+ * opening the board again from the list.
  *
  * The system file picker is another app, which a Compose test cannot drive. Espresso-Intents
  * answers its `ACTION_GET_CONTENT` request instead, with a silent mp3 from the test assets, so the
@@ -153,10 +154,10 @@ class SoundboardE2ETest {
     composeRule.signUpNewUser("e2e_sound_$suffix", "e2e_sound_$suffix@example.com")
     composeRule.waitForTag(C.Tag.home_title)
 
-    // Home → empty soundboard → editor.
+    // Home → empty soundboard list → editor.
     composeRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
-    composeRule.waitForTag(C.Tag.soundboard_empty)
-    composeRule.onNodeWithTag(C.Tag.soundboard_edit).performClick()
+    composeRule.waitForTag(C.Tag.soundboard_list_empty)
+    composeRule.onNodeWithTag(C.Tag.soundboard_list_new).performClick()
     composeRule.waitForTag(C.Tag.soundboard_edit_content)
 
     // Board name, one playlist, one track imported through the (answered) file picker.
@@ -170,12 +171,13 @@ class SoundboardE2ETest {
     intended(allOf(hasAction(Intent.ACTION_GET_CONTENT), hasType(MP3_MIME_TYPE)))
     composeRule.waitForText(TRACK_NAME)
 
-    // Save: the editor only goes back once the board is written.
+    // Save: the editor only goes back to the list once the board is written.
     scrollEditorTo(C.Tag.soundboard_edit_save)
     composeRule.onNodeWithTag(C.Tag.soundboard_edit_save).performClick()
-    composeRule.waitForTag(C.Tag.soundboard_content)
+    composeRule.waitForTag(C.Tag.soundboard_list_content)
     composeRule.onNodeWithTag(C.Tag.soundboard_edit_content).assertDoesNotExist()
-    assertSavedBoard()
+    val boardId = assertSavedBoard()
+    openBoardFromList(boardId)
 
     // Looping is on by default: the track starts again instead of ending during the test.
     scrollSoundboardTo(C.Tag.soundboard_looping)
@@ -185,18 +187,23 @@ class SoundboardE2ETest {
     waitUntilPlaying()
     composeRule.onNodeWithText(TRACK_NAME).assertIsDisplayed()
 
-    // Back to Home: the soundboard's ViewModel belongs to Home's back stack entry, so the music
-    // keeps playing while Home is shown. The position read on return proves it: it must match the
-    // real time spent away. A player paused on leaving and resumed on return would show about the
-    // position it had when leaving; one restarted on return would show the start of the track.
+    // Back to Home through the list: the playback ViewModel belongs to Home's back stack entry, so
+    // the music keeps playing while Home is shown. The position read on return proves it: it must
+    // match the real time spent away. A player paused on leaving and resumed on return would show
+    // about the position it had when leaving; one restarted on return would show the start of the
+    // track.
     val positionBeforeLeavingS = elapsedSeconds()
     val leftAtMs = SystemClock.elapsedRealtime()
+    composeRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
+    composeRule.waitForTag(C.Tag.soundboard_list_content)
     composeRule.onNodeWithTag(C.Tag.shared_back_button).performClick()
     composeRule.waitForTag(C.Tag.home_title)
     composeRule.onNodeWithTag(C.Tag.soundboard_content).assertDoesNotExist()
     stayOnHome()
+    // A board is loaded, so Home's Soundboard button resumes it instead of opening the list.
     composeRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
     composeRule.waitForTag(C.Tag.soundboard_content)
+    composeRule.onNodeWithTag(C.Tag.soundboard_list_content).assertDoesNotExist()
     scrollSoundboardTo(C.Tag.soundboard_elapsed)
     val positionAfterReturnS = elapsedSeconds()
     val awayS = ((SystemClock.elapsedRealtime() - leftAtMs) / 1000.0).roundToInt()
@@ -223,8 +230,11 @@ class SoundboardE2ETest {
     return Uri.fromFile(trackCopy)
   }
 
-  /** The board is saved on the device with its name, one playlist and the imported track. */
-  private fun assertSavedBoard() {
+  /**
+   * The board is saved on the device with its name, one playlist and the imported track. Returns
+   * its id.
+   */
+  private fun assertSavedBoard(): String {
     val uid = FirebaseAuth.getInstance().currentUser!!.uid
     val saved = runBlocking {
       withTimeout(CALL_TIMEOUT_MS) { soundboards.observeSoundboards(uid).first() }
@@ -234,6 +244,14 @@ class SoundboardE2ETest {
         listOf(listOf(TRACK_NAME)),
         saved.single().playlists.map { playlist -> playlist.tracks.map { it.name } },
     )
+    return saved.single().id
+  }
+
+  /** Opens the listed board with [soundboardId] and waits for its playback screen. */
+  private fun openBoardFromList(soundboardId: String) {
+    composeRule.waitForTag(C.Tag.soundboardListOpen(soundboardId))
+    composeRule.onNodeWithTag(C.Tag.soundboardListOpen(soundboardId)).performClick()
+    composeRule.waitForTag(C.Tag.soundboard_content)
   }
 
   /** Waits until the play button shows Pause, i.e. Media3 has really started the track. */

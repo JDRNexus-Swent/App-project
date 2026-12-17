@@ -25,6 +25,7 @@ import com.github.se.jdrnexus.model.notification.NotificationType
 import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.model.plannedSession.PlannedSessionRepository
 import com.github.se.jdrnexus.model.profile.ProfileRepository
+import com.github.se.jdrnexus.model.text.cutToLength
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
@@ -371,11 +372,14 @@ class GameManagementViewModel(
     }
   }
 
-  /** Updates the dialog name and clears a previous validation or creation error. */
+  /**
+   * Updates the dialog name, cut to [CampaignGroup.MAX_NAME_LENGTH], and clears a previous
+   * validation or creation error.
+   */
   fun onGroupNameChanged(name: String) {
     _uiState.update {
       it.copy(
-          groupName = name,
+          groupName = name.cutToLength(CampaignGroup.MAX_NAME_LENGTH),
           createState =
               if (it.createState is GroupActionState.Error) GroupActionState.Idle
               else it.createState,
@@ -689,8 +693,10 @@ class GameManagementViewModel(
    * Tells [group]'s Game Master that [playerId] joined it. Best effort: the join already succeeded,
    * so a failed write is only logged and never changes [JoinState].
    *
-   * The player is named as the members screen names them: their profile name, else their account
-   * name, else [UNKNOWN_PLAYER_NAME].
+   * The notification stores names, not text: the Game Master's notification screen writes the
+   * sentence. The player is named as the members screen names them: their profile name, else their
+   * account name, else an empty name. Both names are cut to [Notification.MAX_NAME_LENGTH] without
+   * splitting an emoji.
    */
   private suspend fun notifyGameMasterOfJoin(group: CampaignGroup, playerId: String) {
     val playerName =
@@ -701,10 +707,10 @@ class GameManagementViewModel(
             id = notificationRepository.getNewNotificationId(),
             userId = group.gameMasterId,
             senderId = playerId,
-            type = NotificationType.MEMBERSHIP_CHANGE,
-            title = JOIN_NOTIFICATION_TITLE,
-            message = "${playerName ?: UNKNOWN_PLAYER_NAME} joined ${group.name}.",
+            type = NotificationType.PLAYER_JOINED,
             groupId = group.id,
+            groupName = group.name.cutToLength(Notification.MAX_NAME_LENGTH),
+            playerName = playerName.orEmpty().cutToLength(Notification.MAX_NAME_LENGTH),
         )
     notificationRepository.createNotification(notification).onFailure { failure ->
       Log.w(TAG, "Unable to notify the Game Master of the join", failure)
@@ -813,11 +819,5 @@ class GameManagementViewModel(
 
   companion object {
     private const val TAG = "GameManagementViewModel"
-
-    /** Title of the notification the Game Master receives when a player joins their group. */
-    internal const val JOIN_NOTIFICATION_TITLE = "New player"
-
-    /** Name used in that notification when the player has no username. */
-    internal const val UNKNOWN_PLAYER_NAME = "A new player"
   }
 }

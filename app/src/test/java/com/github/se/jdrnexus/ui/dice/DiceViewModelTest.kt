@@ -7,6 +7,7 @@ import com.github.se.jdrnexus.model.dice.DiceLogic
 import com.github.se.jdrnexus.model.dice.DiceRollResult
 import com.github.se.jdrnexus.model.dice.DiceSignInRequiredException
 import com.github.se.jdrnexus.model.dice.DiceType
+import com.github.se.jdrnexus.model.dice.RollMode
 import com.github.se.jdrnexus.utils.FakeConnectivityRepository
 import com.github.se.jdrnexus.utils.FakeDiceRepository
 import io.mockk.every
@@ -80,6 +81,8 @@ class DiceViewModelTest {
     assertNull(state.currentResult)
     assertFalse(state.isRolling)
     assertNull(state.syncError)
+    assertEquals(1, state.diceCount)
+    assertEquals(RollMode.NORMAL, state.rollMode)
   }
 
   @Test
@@ -304,5 +307,72 @@ class DiceViewModelTest {
         DiceSyncError.SIGNED_OUT,
         viewModel.uiState.value.syncError,
     )
+  }
+
+  @Test
+  fun increaseDiceCountStaysBetweenOneAndTen() {
+    val viewModel = DiceViewModel(diceLogic, diceRepository, online)
+
+    viewModel.increaseDiceCount(1)
+    assertEquals(2, viewModel.uiState.value.diceCount)
+
+    viewModel.increaseDiceCount(20)
+    assertEquals(10, viewModel.uiState.value.diceCount)
+
+    viewModel.increaseDiceCount(-20)
+    assertEquals(1, viewModel.uiState.value.diceCount)
+  }
+
+  @Test
+  fun rollDiceRollsTheChosenCountOfDiceWithTheModifier() {
+    val viewModel = DiceViewModel(diceLogic, diceRepository, online)
+    val result = DiceRollResult(DiceType.D6, 7, 3, 10, listOf(4, 3))
+    every { diceLogic.roll(DiceType.D6, 3, 2, RollMode.NORMAL) } returns result
+    viewModel.selectDice(DiceType.D6)
+    viewModel.increaseDiceCount(1)
+    viewModel.setModifier(3)
+
+    viewModel.rollDice()
+
+    assertEquals(result, viewModel.uiState.value.currentResult)
+    verify(exactly = 1) { diceLogic.roll(DiceType.D6, 3, 2, RollMode.NORMAL) }
+  }
+
+  @Test
+  fun advantageAndDisadvantageBringTheCountBackToOneAndLockIt() {
+    listOf(RollMode.ADVANTAGE, RollMode.DISADVANTAGE).forEach { mode ->
+      val viewModel = DiceViewModel(diceLogic, diceRepository, online)
+      viewModel.increaseDiceCount(3)
+
+      viewModel.selectRollMode(mode)
+      viewModel.increaseDiceCount(1)
+
+      assertEquals(mode, viewModel.uiState.value.rollMode)
+      assertEquals("$mode must lock the count to 1", 1, viewModel.uiState.value.diceCount)
+    }
+  }
+
+  @Test
+  fun backToNormalTheCountCanChangeAgain() {
+    val viewModel = DiceViewModel(diceLogic, diceRepository, online)
+    viewModel.selectRollMode(RollMode.ADVANTAGE)
+
+    viewModel.selectRollMode(RollMode.NORMAL)
+    viewModel.increaseDiceCount(2)
+
+    assertEquals(RollMode.NORMAL, viewModel.uiState.value.rollMode)
+    assertEquals(3, viewModel.uiState.value.diceCount)
+  }
+
+  @Test
+  fun rollDiceRollsWithTheSelectedMode() {
+    val viewModel = DiceViewModel(diceLogic, diceRepository, online)
+    val result = DiceRollResult(DiceType.D20, 4, 0, 4, listOf(4, 18), RollMode.DISADVANTAGE)
+    every { diceLogic.roll(DiceType.D20, 0, 1, RollMode.DISADVANTAGE) } returns result
+    viewModel.selectRollMode(RollMode.DISADVANTAGE)
+
+    viewModel.rollDice()
+
+    assertEquals(result, viewModel.uiState.value.currentResult)
   }
 }

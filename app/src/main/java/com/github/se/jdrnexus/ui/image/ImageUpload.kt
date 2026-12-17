@@ -29,8 +29,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.image.ImageError
+import com.github.se.jdrnexus.model.text.cutToLength
+import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.DialogFrame
+import com.github.se.jdrnexus.ui.components.FileNameSupportingText
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.appFieldColors
 import com.github.se.jdrnexus.ui.components.pickedImageName
@@ -77,13 +80,14 @@ fun rememberImageFilePicker(
   var picture by rememberSaveable { mutableStateOf<Uri?>(null) }
   var name by rememberSaveable { mutableStateOf("") }
   val pick = rememberImagePicker { image ->
-    name = pickedImageName(contentResolver, image, fallback = "")
+    name =
+        pickedImageName(contentResolver, image, fallback = "").cutToLength(JDRFile.MAX_NAME_LENGTH)
     picture = image
   }
   picture?.let { image ->
     ImageNameDialog(
         name = name,
-        onNameChange = { name = it },
+        onNameChange = { name = it.cutToLength(JDRFile.MAX_NAME_LENGTH) },
         renderAsWindow = renderDialogsAsWindow,
         isOnline = isOnline,
         onUpload = {
@@ -122,6 +126,7 @@ private fun ImageNameDialog(
         label = { Text(stringResource(R.string.workspace_name)) },
         singleLine = true,
         colors = appFieldColors(),
+        supportingText = { FileNameSupportingText(name) },
         modifier = Modifier.fillMaxWidth().testTag(C.Tag.image_name_input),
     )
     NeedsConnectionHint(isOnline = isOnline, tag = C.Tag.image_name_needs_connection)

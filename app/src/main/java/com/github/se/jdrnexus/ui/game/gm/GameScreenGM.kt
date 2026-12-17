@@ -24,10 +24,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -70,6 +72,7 @@ import com.github.se.jdrnexus.ui.game.gm.sections.InitiativeDialog
  * @param modifier Applied to the root of the screen.
  * @param onTabSelected Receives selections from the shared bottom navigation.
  * @param onDiceClick Opens the dice roller.
+ * @param onSoundboardClick Opens the soundboard: the one loaded this session, or the list.
  * @param groupName Name shown for the active campaign.
  * @param onBack Leaves the screen; the top bar shows no back button when it is null.
  */
@@ -79,6 +82,7 @@ fun GameScreenGM(
     modifier: Modifier = Modifier,
     onTabSelected: (String) -> Unit = {},
     onDiceClick: () -> Unit = {},
+    onSoundboardClick: () -> Unit = {},
     groupName: String = "",
     onBack: (() -> Unit)? = null,
 ) {
@@ -104,6 +108,7 @@ fun GameScreenGM(
       onRetryGroupDocuments = viewModel::loadGroupDocuments,
       onTabSelected = onTabSelected,
       onDiceClick = onDiceClick,
+      onSoundboardClick = onSoundboardClick,
       onStartGame = viewModel::startGame,
       onBack = onBack,
   )
@@ -185,6 +190,7 @@ private fun GameStartControl(
  * @param onRetryGroupDocuments Loads the group's documents again after a failure.
  * @param onTabSelected Receives shared bottom-navigation selections.
  * @param onDiceClick Opens the dice roller.
+ * @param onSoundboardClick Opens the soundboard: the one loaded this session, or the list.
  * @param onStartGame Starts the campaign's game session.
  * @param onBack Leaves the screen; the top bar shows no back button when it is null.
  * @param renderDialogsAsWindow Whether the combat dialogs open in their own window; tests pass
@@ -208,6 +214,7 @@ internal fun GameScreenGMContent(
     onRetryGroupDocuments: () -> Unit = {},
     onTabSelected: (String) -> Unit = {},
     onDiceClick: () -> Unit = {},
+    onSoundboardClick: () -> Unit = {},
     onStartGame: () -> Unit = {},
     onBack: (() -> Unit)? = null,
     renderDialogsAsWindow: Boolean = true,
@@ -237,7 +244,23 @@ internal fun GameScreenGMContent(
   } else {
     Scaffold(
         modifier = modifier,
-        topBar = { AppTopBar(title = stringResource(R.string.game_gm_header), onBack = onBack) },
+        topBar = {
+          AppTopBar(
+              title = stringResource(R.string.game_gm_header),
+              onBack = onBack,
+              trailingContent = {
+                IconButton(
+                    onClick = onSoundboardClick,
+                    modifier = Modifier.testTag(C.Tag.game_gm_soundboard),
+                ) {
+                  Icon(
+                      Icons.Outlined.MusicNote,
+                      contentDescription = stringResource(R.string.game_gm_soundboard_cd),
+                  )
+                }
+              },
+          )
+        },
         bottomBar = { ScreenBottomBar(selectedTab = "Campaigns", onTabSelected = onTabSelected) },
         contentColor = MaterialTheme.colorScheme.onSurface,
         floatingActionButton = {

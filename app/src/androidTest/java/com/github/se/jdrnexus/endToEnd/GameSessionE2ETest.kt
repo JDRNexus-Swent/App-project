@@ -139,7 +139,8 @@ class GameSessionE2ETest {
     val strong = "Ogre $suffix"
     val weak = "Goblin $suffix"
 
-    composeRule.signUpNewUser("game_e2e_$suffix", "game_e2e_$suffix@example.com")
+    // Sign-up accepts at most UserProfile.USERNAME_MAX_LENGTH characters.
+    composeRule.signUpNewUser("game_e2e_${suffix.take(8)}", "game_e2e_$suffix@example.com")
     composeRule.waitForTag(C.Tag.home_title)
     markCampaignsHelpSeen()
     composeRule.onNodeWithTag(C.Tag.bottomTab("campaigns")).performClick()

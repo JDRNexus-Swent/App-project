@@ -14,9 +14,9 @@ import com.github.se.jdrnexus.R
 data class DiscardDialogTags(val dialog: String, val confirm: String, val cancel: String)
 
 /**
- * Asks to confirm leaving an editor without saving its changes. Shared by the soundboard and
- * character sheet editors: the title and buttons are the same, and [body] says what that editor
- * loses. Back or a tap outside the dialog keeps editing, like the Keep editing button.
+ * Asks to confirm leaving an editor without saving its changes. Shared by the app's editors: the
+ * title and buttons are the same, and [body] says what that editor loses. Back or a tap outside the
+ * dialog keeps editing, like the Keep editing button.
  *
  * @param body What will be lost, in the editor's own words.
  * @param tags Test tags of the dialog and its buttons.

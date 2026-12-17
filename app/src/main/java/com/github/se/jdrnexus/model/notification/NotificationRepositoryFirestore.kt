@@ -1,4 +1,5 @@
 // Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+// Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.model.notification
 
 import com.github.se.jdrnexus.model.firestore.safeFirestoreRequest
@@ -17,6 +18,10 @@ import kotlinx.coroutines.tasks.await
  *
  * Notification documents are stored in [COLLECTION_PATH]. Live user queries are ordered by creation
  * time, and mutations verify that the notification belongs to the requesting user before writing.
+ *
+ * A [NotificationType.PLAYER_JOINED] notification is stored with `groupName` and `playerName` and
+ * no `title` or `message`; every other type is stored with `title` and `message` and no names. On
+ * read, a field the document does not have is empty in the returned [Notification].
  */
 class NotificationRepositoryFirestore(private val firestore: FirebaseFirestore) :
     NotificationRepository {
@@ -33,19 +38,30 @@ class NotificationRepositoryFirestore(private val firestore: FirebaseFirestore) 
       safeFirestoreRequest {
         require(notification.userId.isNotBlank()) { "Notification user id cannot be blank." }
         require(notification.senderId.isNotBlank()) { "Notification sender id cannot be blank." }
-        require(notification.title.isNotBlank()) { "Notification title cannot be blank." }
-        require(notification.message.isNotBlank()) { "Notification message cannot be blank." }
+        // A join stores names only, so each reader's screen writes the text in its own language.
+        val content =
+            if (notification.type == NotificationType.PLAYER_JOINED) {
+              require(!notification.groupId.isNullOrBlank()) {
+                "A join notification needs its group id."
+              }
+              require(notification.groupName.isNotBlank()) {
+                "A join notification needs its group name."
+              }
+              mapOf("groupName" to notification.groupName, "playerName" to notification.playerName)
+            } else {
+              require(notification.title.isNotBlank()) { "Notification title cannot be blank." }
+              require(notification.message.isNotBlank()) { "Notification message cannot be blank." }
+              mapOf("title" to notification.title, "message" to notification.message)
+            }
         val data =
             mapOf(
                 "userId" to notification.userId,
                 "senderId" to notification.senderId,
                 "type" to notification.type.name,
-                "title" to notification.title,
-                "message" to notification.message,
                 "groupId" to notification.groupId,
                 "createdAt" to FieldValue.serverTimestamp(),
                 "isRead" to notification.isRead,
-            )
+            ) + content
         notifications.document(notification.id.ifBlank { getNewNotificationId() }).set(data).await()
       }
 
@@ -113,9 +129,11 @@ class NotificationRepositoryFirestore(private val firestore: FirebaseFirestore) 
         userId = document.getString("userId") ?: return null,
         senderId = document.getString("senderId") ?: "",
         type = type,
-        title = document.getString("title") ?: return null,
-        message = document.getString("message") ?: return null,
+        title = document.getString("title") ?: "",
+        message = document.getString("message") ?: "",
         groupId = document.getString("groupId"),
+        groupName = document.getString("groupName") ?: "",
+        playerName = document.getString("playerName") ?: "",
         createdAt = document.getDate("createdAt"),
         isRead = document.getBoolean("isRead") ?: false,
     )

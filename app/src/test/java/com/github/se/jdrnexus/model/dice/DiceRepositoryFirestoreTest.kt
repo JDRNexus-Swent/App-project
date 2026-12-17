@@ -91,6 +91,57 @@ class DiceRepositoryFirestoreTest {
   }
 
   @Test
+  fun rollOfAPlayerWithoutUsernameIsSavedWithABlankUsername() {
+    runBlocking {
+      every { authRepository.authState } returns flowOf(testUser.copy(username = null))
+      val rollResult =
+          DiceRollResult(diceType = DiceType.D8, rawValue = 5, modifier = 1, totalValue = 6)
+
+      val result = repository.saveRollResult(testGroupId, rollResult)
+
+      assertEquals(Result.success(Unit), result)
+      assertEquals(
+          listOf(""),
+          repository.getDiceRollsHistory(testGroupId).getOrThrow().map { it.username },
+      )
+    }
+  }
+
+  @Test
+  fun savingSeveralDiceStoresTheirCountWithTheDie() {
+    runBlocking {
+      val rollResult =
+          DiceRollResult(
+              diceType = DiceType.D20,
+              rawValue = 30,
+              modifier = 3,
+              totalValue = 33,
+              dieValues = listOf(12, 7, 11),
+          )
+
+      assertTrue(repository.saveRollResult(testGroupId, rollResult).isSuccess)
+
+      val entity = repository.getDiceRollsHistory(testGroupId).getOrThrow().single()
+      assertEquals("3D20", entity.diceType)
+      assertEquals(33, entity.totalValue)
+    }
+  }
+
+  @Test
+  fun advantageIsStoredAsOneDie() {
+    runBlocking {
+      val rollResult = DiceRollResult(DiceType.D20, 15, 0, 15, listOf(7, 15), RollMode.ADVANTAGE)
+
+      assertTrue(repository.saveRollResult(testGroupId, rollResult).isSuccess)
+
+      assertEquals(
+          "D20",
+          repository.getDiceRollsHistory(testGroupId).getOrThrow().single().diceType,
+      )
+    }
+  }
+
+  @Test
   fun testSaveRollResultFailsIfUserNotAuthenticated() {
     runBlocking {
       every { authRepository.authState } returns flowOf(null) // Unauthenticated user
