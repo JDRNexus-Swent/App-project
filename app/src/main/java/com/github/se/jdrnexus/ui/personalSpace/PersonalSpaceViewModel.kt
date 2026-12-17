@@ -420,7 +420,7 @@ class PersonalSpaceViewModel(
         val existing =
             repository.getFile(itemId).getOrThrow()
                 ?: throw WorkspaceException(WorkspaceError.ITEM_MISSING)
-        if (!existing.isRenamable()) throw WorkspaceException(WorkspaceError.NOT_A_FOLDER_ERROR)
+        if (!existing.isRenamable()) throw WorkspaceException(WorkspaceError.NOT_RENAMABLE)
         if (!(existing.ownerId == uid)) throw WorkspaceException(WorkspaceError.NOT_OWNER)
 
         repository.updateFile(existing.copy(name = name).toEdit()).getOrThrow()

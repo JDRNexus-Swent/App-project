@@ -82,7 +82,7 @@ class WorkspaceErrorTextTest {
             WorkspaceError.DELETE_ERROR to "Unable to delete the item.",
             WorkspaceError.DELETE_NOT_OWNER_ERROR to
                 "You cannot delete an item that you do not own.",
-            WorkspaceError.NOT_A_FOLDER_ERROR to "Only folders and images can be renamed here.",
+            WorkspaceError.NOT_RENAMABLE to "Only folders and images can be renamed here.",
             WorkspaceError.RENAME_ERROR to "Unable to rename this item.",
             WorkspaceError.CREATE_FILE_ERROR to "Unable to create the file.",
             WorkspaceError.DELETE_TOO_LARGE to "Too many items to delete at once (maximum 500).",

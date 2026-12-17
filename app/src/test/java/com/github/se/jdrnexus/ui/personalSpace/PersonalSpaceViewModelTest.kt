@@ -1010,7 +1010,7 @@ class PersonalSpaceViewModelTest {
     viewModel.renameItem()
     idleMainLooper()
 
-    assertEquals(WorkspaceError.NOT_A_FOLDER_ERROR, viewModel.uiState.value.renameError)
+    assertEquals(WorkspaceError.NOT_RENAMABLE, viewModel.uiState.value.renameError)
     assertEquals(emptyList<FileEdit>(), repository.updates)
   }
 

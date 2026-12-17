@@ -412,7 +412,7 @@ fun PersonalSpaceScreen(
   // Same rename dialog as the Group Workspace.
   uiState.renamingItemId?.let { itemId ->
     EditItemDialog(
-        isFolder = uiState.items.none { it.id == itemId && it.type == DocumentType.IMAGE },
+        isFolder = uiState.items.any { it.id == itemId && it.type == DocumentType.FOLDER },
         name = uiState.renameName,
         onNameChange = personalSpaceViewModel::onRenameNameChanged,
         errorMessage = uiState.renameError?.text().orEmpty(),
