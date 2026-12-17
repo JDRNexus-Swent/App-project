@@ -15,6 +15,7 @@ import com.github.se.jdrnexus.model.image.ImageError
 import com.github.se.jdrnexus.model.image.ImageRepository
 import com.github.se.jdrnexus.model.image.toImageError
 import com.github.se.jdrnexus.model.sheet.codec.JDRFileJsonCodec
+import com.github.se.jdrnexus.model.text.cutToLength
 import com.github.se.jdrnexus.model.workspace.DEFAULT_FILE_SORT_ORDER
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.FileSortOrder
@@ -51,7 +52,7 @@ import kotlinx.coroutines.launch
  * - currentFolderId == "" means the user is at the Root.
  * - canNavigateUp is true when there is a previous folder to go back to (Back goes up a folder);
  *   false means Back should leave the screen.
- * - renamingItemId is the folder whose rename dialog is open, or null when it is closed.
+ * - renamingItemId is the folder or image whose rename dialog is open, or null when it is closed.
  * - isCreatingFile is true while a character or lore sheet is being created; the add menu's sheet
  *   entries are disabled meanwhile.
  * - deleteRequest is the item whose delete dialog is open, or null when it is closed; isDeleting is
@@ -306,7 +307,7 @@ class PersonalSpaceViewModel(
    */
   fun onNewFolderNameChanged(name: String) {
     _uiState.update {
-      it.copy(newFolderName = name.take(JDRFile.MAX_NAME_LENGTH), newFolderError = null)
+      it.copy(newFolderName = name.cutToLength(JDRFile.MAX_NAME_LENGTH), newFolderError = null)
     }
   }
 
@@ -372,11 +373,11 @@ class PersonalSpaceViewModel(
   // ============ Renaming functions ============
 
   /**
-   * Opens the rename dialog for [item], filled with its current name. Only folders can be renamed
-   * from the Personal Space; other items are ignored.
+   * Opens the rename dialog for [item], filled with its current name. Only folders and images can
+   * be renamed from the Personal Space; other items are ignored.
    */
   fun onRenameSelected(item: JDRFile) {
-    if (item.type != DocumentType.FOLDER) return
+    if (!item.isRenamable()) return
     _uiState.update {
       it.copy(renamingItemId = item.id, renameName = item.name, renameError = null)
     }
@@ -396,14 +397,14 @@ class PersonalSpaceViewModel(
   /**
    * Call when the user confirms the rename dialog. Saves the trimmed name through
    * [WorkspaceRepository.updateFile], with the same rules as the Group Workspace: the name cannot
-   * be blank and only the folder's owner may rename it. Only the name changes, so the folder keeps
-   * its content, children and place.
+   * be blank and only the item's owner may rename it. Only the name changes: a folder keeps its
+   * children, an image its picture, and both their place and the groups they are shared with.
    *
    * On success the dialog closes and the item-list flow loaded by [fetchItems] shows the new name;
    * on failure the dialog stays open and the error is exposed in
    * [PersonalSpaceUiState.renameError].
    */
-  fun renameFolder() {
+  fun renameItem() {
     val state = _uiState.value
     val itemId = state.renamingItemId ?: return
     if (state.isRenaming) return
@@ -420,8 +421,7 @@ class PersonalSpaceViewModel(
         val existing =
             repository.getFile(itemId).getOrThrow()
                 ?: throw WorkspaceException(WorkspaceError.ITEM_MISSING)
-        if (!(existing.type == DocumentType.FOLDER))
-            throw WorkspaceException(WorkspaceError.NOT_A_FOLDER_ERROR)
+        if (!existing.isRenamable()) throw WorkspaceException(WorkspaceError.NOT_RENAMABLE)
         if (!(existing.ownerId == uid)) throw WorkspaceException(WorkspaceError.NOT_OWNER)
 
         repository.updateFile(existing.copy(name = name).toEdit()).getOrThrow()
@@ -438,6 +438,13 @@ class PersonalSpaceViewModel(
       }
     }
   }
+
+  /**
+   * Whether the rename dialog can rename this item: a folder or an image. A character or lore sheet
+   * also holds its name in its content, so it is renamed in its editor.
+   */
+  private fun JDRFile.isRenamable(): Boolean =
+      type == DocumentType.FOLDER || type == DocumentType.IMAGE
 
   /**
    * Creates an empty sheet in the current folder, then passes it to the UI to open its editor:

@@ -326,6 +326,10 @@ object C {
     const val dice_offline_error = "dice_offline_error"
     const val dice_offline_error_dismiss = "dice_offline_error_dismiss"
     const val dice_offline_shake_toggle = "dice_offline_shake_toggle"
+    const val dice_offline_count_value = "dice_offline_count_value"
+    const val dice_offline_count_decrease = "dice_offline_count_decrease"
+    const val dice_offline_count_increase = "dice_offline_count_increase"
+    const val dice_offline_die_values = "dice_offline_die_values"
 
     const val invite_button = "game_management_invite"
     const val group_members_button = "game_management_group_members"
@@ -419,6 +423,9 @@ object C {
 
     fun workspaceItem(fileId: String) = "workspace_item_$fileId"
 
+    /** Tag of the type icon of the workspace card of [fileId]. */
+    fun workspaceItemIcon(fileId: String) = "workspace_item_icon_$fileId"
+
     fun workspaceItemTitle(fileId: String) = "workspace_item_title_$fileId"
 
     fun workspaceItemDescription(fileId: String) = "workspace_item_description_$fileId"
@@ -431,6 +438,9 @@ object C {
 
     /** Tag of the selection button for [diceName] (e.g. "D20"). */
     fun diceOfflineSelect(diceName: String) = "dice_offline_select_$diceName"
+
+    /** Tag of the button choosing the roll mode [modeName] (e.g. "ADVANTAGE"). */
+    fun diceOfflineMode(modeName: String) = "dice_offline_mode_$modeName"
 
     const val game_gm_list = "game_gm_list"
     const val game_gm_loading = "game_gm_loading"

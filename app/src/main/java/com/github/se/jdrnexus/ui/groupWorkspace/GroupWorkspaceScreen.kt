@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.se.jdrnexus.R
 import com.github.se.jdrnexus.model.sheet.characterSheetSummary
+import com.github.se.jdrnexus.model.text.cutToLength
 import com.github.se.jdrnexus.model.workspace.DocumentType
 import com.github.se.jdrnexus.model.workspace.JDRFile
 import com.github.se.jdrnexus.resources.C
@@ -90,6 +91,7 @@ import com.github.se.jdrnexus.ui.components.SortAndSearchActions
 import com.github.se.jdrnexus.ui.components.appFieldColors
 import com.github.se.jdrnexus.ui.components.color
 import com.github.se.jdrnexus.ui.components.text
+import com.github.se.jdrnexus.ui.components.workspaceItemIcon
 import com.github.se.jdrnexus.ui.image.ImageUploadErrorEffect
 import com.github.se.jdrnexus.ui.image.ImageUploadProgress
 import com.github.se.jdrnexus.ui.image.LeaveWhileUploadingDialog
@@ -330,7 +332,7 @@ fun GroupWorkspaceScreen(
           OutlinedTextField(
               modifier = Modifier.testTag(C.Tag.workspace_create_folder_name_input),
               value = folderName,
-              onValueChange = { folderName = it.take(JDRFile.MAX_NAME_LENGTH) },
+              onValueChange = { folderName = it.cutToLength(JDRFile.MAX_NAME_LENGTH) },
               label = { Text(stringResource(R.string.workspace_folder_name)) },
               keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
               singleLine = true,
@@ -457,14 +459,7 @@ fun GroupWorkspaceScreen(
                       horizontalArrangement = Arrangement.spacedBy(12.dp),
                   ) {
                     Icon(
-                        imageVector =
-                            when (item.type) {
-                              DocumentType.FOLDER -> Icons.Default.Folder
-                              DocumentType.TEXT -> Icons.Default.Description
-                              DocumentType.IMAGE -> Icons.Filled.Image
-                              DocumentType.CHARACTER -> Icons.Default.People
-                              DocumentType.GROUP_ROOT -> Icons.Default.Folder
-                            },
+                        imageVector = workspaceItemIcon(item.type),
                         contentDescription = null,
                         tint = color().primary,
                     )

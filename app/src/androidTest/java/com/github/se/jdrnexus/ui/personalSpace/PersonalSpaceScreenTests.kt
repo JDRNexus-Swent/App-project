@@ -26,6 +26,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -756,11 +757,13 @@ class PersonalSpaceScreenTests {
     ): Result<Unit> = error("Not used")
   }
 
-  // ============ Folder rename ============
+  // ============ Folder and image rename ============
 
-  /** Files owned by the signed-in test user, stored so renames reach the displayed list. */
-  private fun renamableScreen(): Pair<FakeWorkspaceRepository, MutableStateFlow<List<JDRFile>>> {
-    val stored = MutableStateFlow(files.map { it.copy(ownerId = "test-user") })
+  /** [items] owned by the signed-in test user, stored so renames reach the displayed list. */
+  private fun renamableScreen(
+      items: List<JDRFile> = files
+  ): Pair<FakeWorkspaceRepository, MutableStateFlow<List<JDRFile>>> {
+    val stored = MutableStateFlow(items.map { it.copy(ownerId = "test-user") })
     val repository = FakeWorkspaceRepository(stored, stored)
     setScreen(
         PersonalSpaceViewModel(
@@ -827,16 +830,31 @@ class PersonalSpaceScreenTests {
     setScreen()
 
     scrollToItem(hasText("Elara Moonwhisper"))
+    assertFileCardType("elara-moonwhisper", "CHARACTER")
     composeTestRule
         .onNodeWithTag(C.Tag.workspaceItemTitle("elara-moonwhisper"), useUnmergedTree = true)
         .assertTextEquals("Elara Moonwhisper")
     scrollToItem(hasText("The Sunken Citadel"))
+    assertFileCardType("sunken-citadel", "TEXT")
     composeTestRule
         .onNodeWithTag(C.Tag.workspaceItemTitle("sunken-citadel"), useUnmergedTree = true)
         .assertTextEquals("The Sunken Citadel")
     composeTestRule
         .onNodeWithTag(C.Tag.workspaceItemDescription("sunken-citadel"), useUnmergedTree = true)
         .assertTextEquals("No description available")
+  }
+
+  /** Asserts that the card of [id] shows its type icon and the type [label]. */
+  private fun assertFileCardType(id: String, label: String) {
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspaceItemIcon(id), useUnmergedTree = true)
+        .assertIsDisplayed()
+    composeTestRule
+        .onNode(
+            hasAnyAncestor(hasTestTag(C.Tag.workspaceItem(id))) and hasText(label),
+            useUnmergedTree = true,
+        )
+        .assertIsDisplayed()
   }
 
   @Test
@@ -898,6 +916,42 @@ class PersonalSpaceScreenTests {
         ),
         stored.value.map { it.name },
     )
+  }
+
+  @Test
+  fun imageIsRenamedThroughTheSameDialogAndKeepsItsPicture() {
+    val picture = "images/test-user/dungeon"
+    val (repository, _) =
+        renamableScreen(
+            listOf(
+                JDRFile(
+                    id = "dungeon",
+                    name = "Dungeon map",
+                    type = DocumentType.IMAGE,
+                    content = picture,
+                )
+            )
+        )
+
+    composeTestRule.onNodeWithTag(C.Tag.workspaceEdit("dungeon")).performClick()
+    composeTestRule.onNodeWithText("Edit file").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspace_edit_item_name_input)
+        .assertTextContains("Dungeon map")
+    composeTestRule.onNodeWithTag(C.Tag.workspace_edit_item_name_input).performTextClearance()
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspace_edit_item_name_input)
+        .performTextInput("Sunken crypt")
+    composeTestRule.onNodeWithTag(C.Tag.workspace_edit_item_save).performClick()
+
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule
+          .onAllNodesWithTag(C.Tag.workspace_edit_item_dialog)
+          .fetchSemanticsNodes()
+          .isEmpty()
+    }
+    composeTestRule.onNodeWithText("Sunken crypt").assertIsDisplayed()
+    assertEquals(listOf(FileEdit("dungeon", "Sunken crypt", picture)), repository.updates)
   }
 
   @Test

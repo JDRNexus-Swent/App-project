@@ -34,9 +34,9 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * The edit and delete buttons of the Personal Space cards, and the delete confirmation dialog.
- * Opening a folder's rename dialog is tested on a device by `PersonalSpaceScreenTests`: its text
- * field never lets Compose go idle under Robolectric.
+ * The edit and delete buttons of the Personal Space cards, and the delete confirmation dialog. The
+ * rename dialog of a folder or an image is tested on a device by `PersonalSpaceScreenTests`: its
+ * text field never lets Compose go idle under Robolectric.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w411dp-h1600dp")
@@ -81,7 +81,7 @@ class PersonalSpaceScreenTest {
       )
 
   /** Shows the root holding [shownFolder], [lore], [character] and [image]. */
-  private fun setScreen(shownFolder: JDRFile = folder) {
+  private fun setScreen(shownFolder: JDRFile = folder): PersonalSpaceViewModel {
     val viewModel =
         PersonalSpaceViewModel(
             repository = NavigationWorkspaceRepository(listOf(shownFolder, lore, character, image)),
@@ -102,6 +102,7 @@ class PersonalSpaceScreenTest {
       }
     }
     composeTestRule.waitForIdle()
+    return viewModel
   }
 
   private fun clickDelete(item: JDRFile) {
@@ -145,13 +146,24 @@ class PersonalSpaceScreenTest {
   }
 
   @Test
-  fun foldersAndSheetsHaveAnEditButtonButImagesDoNot() {
+  fun everyFileAndFolderHasAnEditButton() {
     setScreen()
 
-    listOf(folder, lore, character).forEach {
+    listOf(folder, lore, character, image).forEach {
       composeTestRule.onNodeWithTag(C.Tag.workspaceEdit(it.id)).assertIsDisplayed()
     }
-    composeTestRule.onNodeWithTag(C.Tag.workspaceEdit(image.id)).assertDoesNotExist()
+  }
+
+  @Test
+  fun editingAnImageRenamesItInsteadOfOpeningIt() {
+    val viewModel = setScreen()
+
+    // The clock is stopped so the dialog is not drawn: its text field would never go idle.
+    composeTestRule.mainClock.autoAdvance = false
+    composeTestRule.onNodeWithTag(C.Tag.workspaceEdit(image.id)).performClick()
+
+    assertEquals(image.id, viewModel.uiState.value.renamingItemId)
+    assertEquals(emptyList<JDRFile>(), openedDocuments)
   }
 
   @Test
