@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 package com.github.se.jdrnexus.ui.gameManagement.sessions
 
+import androidx.compose.runtime.Stable
 import com.github.se.jdrnexus.model.map.MapLocation
 import java.time.LocalDate
 import java.time.LocalTime
@@ -89,7 +90,12 @@ data class PlanSessionUiState(
 /**
  * UI-facing contract of the session planning screen, so screen tests can pass a fake. Edits are
  * ignored until the session has loaded and while a request runs.
+ *
+ * [Stable]: an implementation shows its changes only through [uiState] and [isOnline], and two view
+ * models are equal only when they are the same instance. Compose can then compare the screen's view
+ * model argument directly, instead of also generating a check for an argument it cannot compare.
  */
+@Stable
 interface PlanSessionVM {
   /** The current state of the screen. */
   val uiState: StateFlow<PlanSessionUiState>
