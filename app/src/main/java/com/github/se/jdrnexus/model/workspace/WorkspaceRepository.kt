@@ -56,10 +56,13 @@ interface WorkspaceRepository {
    * nearest surviving folder.
    *
    * @param fileId The unique identifier of the file to delete.
+   * @param waitForServer whether to wait for the server's answer, as for [createFile]. A caller
+   *   that only works online sets it, so that a refusal is returned instead of a deletion that the
+   *   server later undoes.
    * @return The files it deleted (the item, and for a folder its content), so a caller can clean up
    *   what belongs to them, such as the pictures of images. On failure, nothing is deleted.
    */
-  suspend fun deleteFile(fileId: String): Result<List<JDRFile>>
+  suspend fun deleteFile(fileId: String, waitForServer: Boolean = false): Result<List<JDRFile>>
 
   /**
    * Retrieves a single file asynchronously without observing future changes.

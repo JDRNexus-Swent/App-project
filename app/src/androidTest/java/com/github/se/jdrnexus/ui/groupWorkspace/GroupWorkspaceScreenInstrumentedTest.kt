@@ -1337,9 +1337,10 @@ class GroupWorkspaceScreenInstrumentedTest {
           state.value += edit.id to file.copy(name = edit.name, content = edit.content)
         }
 
-    override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> = runOperation {
-      state.value -= fileId
-    }
+    override suspend fun deleteFile(fileId: String, waitForServer: Boolean): Result<List<JDRFile>> =
+        runOperation {
+          state.value -= fileId
+        }
         .map { emptyList() }
 
     override suspend fun getFile(fileId: String) = Result.success(state.value[fileId])

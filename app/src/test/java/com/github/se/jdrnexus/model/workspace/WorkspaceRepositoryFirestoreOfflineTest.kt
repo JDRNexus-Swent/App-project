@@ -16,6 +16,8 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -102,7 +104,7 @@ class WorkspaceRepositoryFirestoreOfflineTest {
    * with UNAVAILABLE ("client is offline"), like a document that was never cached: only the server
    * can say it is gone.
    */
-  private fun errorCode(result: Result<JDRFile?>) =
+  private fun errorCode(result: Result<*>) =
       (result.exceptionOrNull() as? FirebaseFirestoreException)?.code
 
   private suspend fun goOffline() =
@@ -269,10 +271,7 @@ class WorkspaceRepositoryFirestoreOfflineTest {
     val result = promptly("getFile") { repository.getFile("uncached") }
 
     // The cache cannot tell whether it exists: the same error as before the cache fallback.
-    assertEquals(
-        FirebaseFirestoreException.Code.UNAVAILABLE,
-        (result.exceptionOrNull() as? FirebaseFirestoreException)?.code,
-    )
+    assertEquals(FirebaseFirestoreException.Code.UNAVAILABLE, errorCode(result))
   }
 
   @Test
@@ -281,10 +280,7 @@ class WorkspaceRepositoryFirestoreOfflineTest {
 
     val result = promptly("createFile") { repository.createFile(forbidden) }
 
-    assertEquals(
-        FirebaseFirestoreException.Code.PERMISSION_DENIED,
-        (result.exceptionOrNull() as? FirebaseFirestoreException)?.code,
-    )
+    assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, errorCode(result))
     assertNull(onServer(forbidden.id))
   }
 
@@ -300,7 +296,7 @@ class WorkspaceRepositoryFirestoreOfflineTest {
 
     val expected = "createFile(${forbidden.id}) was rejected when syncing"
     pumpMainLooperUntil(timeoutMessage = { "No log for the rejected write" }) {
-      ShadowLog.getLogsForTag(LOG_TAG).any { it.msg == expected }
+      ShadowLog.getLogsForTag(WorkspaceRepositoryFirestore.TAG).any { it.msg == expected }
     }
     assertNull(onServer(forbidden.id))
   }
@@ -331,6 +327,9 @@ class WorkspaceRepositoryFirestoreOfflineTest {
     val mocked = MockedDocument(id)
     every { mocked.document.set(any()) } returns answer.task
     every { mocked.document.update(any<Map<String, Any>>()) } returns answer.task
+    // A file to delete: deleteFile reads it first, then deletes it.
+    every { mocked.document.get() } returns Tasks.forResult(snapshotOf(text(id)))
+    every { mocked.document.delete() } returns answer.task
     val refuse = {
       answer.setException(
           FirebaseFirestoreException("refused", FirebaseFirestoreException.Code.PERMISSION_DENIED)
@@ -345,7 +344,7 @@ class WorkspaceRepositoryFirestoreOfflineTest {
    */
   private suspend fun assertLateRefusalIsReturned(
       refuse: () -> Unit,
-      write: suspend () -> Result<Unit>,
+      write: suspend () -> Result<*>,
   ) {
     val operation = CoroutineScope(Dispatchers.Default).async { write() }
 
@@ -356,10 +355,7 @@ class WorkspaceRepositoryFirestoreOfflineTest {
     refuse()
 
     assertNull(early)
-    assertEquals(
-        FirebaseFirestoreException.Code.PERMISSION_DENIED,
-        (operation.await().exceptionOrNull() as? FirebaseFirestoreException)?.code,
-    )
+    assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, errorCode(operation.await()))
   }
 
   @Test
@@ -380,6 +376,13 @@ class WorkspaceRepositoryFirestoreOfflineTest {
     }
   }
 
+  @Test
+  fun deleteFileWaitingForTheServerReturnsARefusalThatComesLate() = runBlocking {
+    val (slowRepository, refuse) = slowServerRefusing("file")
+
+    assertLateRefusalIsReturned(refuse) { slowRepository.deleteFile("file", waitForServer = true) }
+  }
+
   /**
    * A server that does not answer the read of [id] until [SlowRead.server] is completed, and a
    * local cache that answers with [cacheAnswer]. The emulator always answers in time, so this path
@@ -389,6 +392,15 @@ class WorkspaceRepositoryFirestoreOfflineTest {
     val server = TaskCompletionSource<DocumentSnapshot>()
     private val mocked = MockedDocument(id)
     val repository = mocked.repository
+
+    /** Checks that the cache was asked only after the server, and once. */
+    fun assertTheCacheWasAskedAfterTheServer() {
+      verifyOrder {
+        mocked.document.get()
+        mocked.document.get(Source.CACHE)
+      }
+      verify(exactly = 1) { mocked.document.get(Source.CACHE) }
+    }
 
     init {
       every { mocked.document.get() } returns server.task
@@ -415,7 +427,7 @@ class WorkspaceRepositoryFirestoreOfflineTest {
     val result = withTimeoutOrNull(pastTheReadLimitMs) { read.repository.getFile("file") }
 
     assertEquals(Result.success(cachedFile), result)
-    assertFalse(read.server.task.isComplete)
+    read.assertTheCacheWasAskedAfterTheServer()
   }
 
   @Test
@@ -445,13 +457,12 @@ class WorkspaceRepositoryFirestoreOfflineTest {
     val result = withTimeoutOrNull(pastTheReadLimitMs) { read.repository.getFile("file") }
 
     assertEquals(Result.failure<JDRFile?>(cacheError), result)
-    assertFalse(read.server.task.isComplete)
+    read.assertTheCacheWasAskedAfterTheServer()
   }
 
   private companion object {
     const val USER_ID = "A"
     const val OTHER_USER_ID = "B"
-    const val LOG_TAG = "WorkspaceRepository"
 
     /** Offline, every call must return within this time instead of waiting for the server. */
     const val OFFLINE_TIMEOUT_MS = 2_000L

@@ -92,7 +92,9 @@ class ImageRepositoryFirebase(
 
   override suspend fun deleteItemAndPictures(fileId: String): Result<Unit> =
       runCatchingCancellable {
-        val deleted = workspaceRepository.deleteFile(fileId).getOrThrow()
+        // Deleting only works online: the server's refusal must reach the user, never a deletion
+        // that the server undoes later.
+        val deleted = workspaceRepository.deleteFile(fileId, waitForServer = true).getOrThrow()
         // The item is gone: its pictures are only clean-up, so failures are logged, not returned.
         coroutineScope {
           deleted

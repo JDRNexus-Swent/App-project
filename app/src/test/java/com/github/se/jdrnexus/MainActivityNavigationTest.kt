@@ -3023,7 +3023,8 @@ class MainActivityNavigationTest {
           override suspend fun updateFile(edit: FileEdit, waitForServer: Boolean) =
               error("Not used")
 
-          override suspend fun deleteFile(fileId: String) = error("Not used")
+          override suspend fun deleteFile(fileId: String, waitForServer: Boolean) =
+              error("Not used")
 
           override suspend fun getFile(fileId: String) = error("Not used")
 
