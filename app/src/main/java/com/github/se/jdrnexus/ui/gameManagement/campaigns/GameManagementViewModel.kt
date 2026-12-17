@@ -371,11 +371,14 @@ class GameManagementViewModel(
     }
   }
 
-  /** Updates the dialog name and clears a previous validation or creation error. */
+  /**
+   * Updates the dialog name, cut to [CampaignGroup.MAX_NAME_LENGTH], and clears a previous
+   * validation or creation error.
+   */
   fun onGroupNameChanged(name: String) {
     _uiState.update {
       it.copy(
-          groupName = name,
+          groupName = name.take(CampaignGroup.MAX_NAME_LENGTH),
           createState =
               if (it.createState is GroupActionState.Error) GroupActionState.Idle
               else it.createState,

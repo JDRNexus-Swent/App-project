@@ -42,6 +42,10 @@ enum class AuthError {
   WEAK_PASSWORD,
   /** The sign-up username is blank. */
   INVALID_USERNAME,
+  /** The trimmed sign-up username is shorter than `UserProfile.USERNAME_MIN_LENGTH`. */
+  USERNAME_TOO_SHORT,
+  /** The trimmed sign-up username is longer than `UserProfile.USERNAME_MAX_LENGTH`. */
+  USERNAME_TOO_LONG,
   /** Sign-in was attempted with an empty password. */
   EMPTY_PASSWORD,
   /**

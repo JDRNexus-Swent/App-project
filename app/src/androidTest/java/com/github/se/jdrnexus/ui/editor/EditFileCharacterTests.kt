@@ -164,61 +164,10 @@ class EditFileCharacterTests {
         .onNodeWithTag(C.Tag.editCharacterActionDescription("longbow"))
         .performTextInput("A magic shot")
 
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-stat")
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_name).performTextInput("Perception")
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextInput("14")
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_confirm_add_stat)
-        .performScrollTo()
-        .performClick()
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_list)
-        .performScrollToKey("stat-${viewModel.uiState.value.character!!.stats.last().statID}")
-    composeTestRule.onNodeWithText("Perception").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-stat")
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_new_stat_name)
-        .performTextInput("Intelligence")
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextInput("15")
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_confirm_add_stat)
-        .performScrollTo()
-        .performClick()
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_list)
-        .performScrollToKey("stat-${viewModel.uiState.value.character!!.stats.last().statID}")
-    composeTestRule.onNodeWithText("Intelligence").assertIsDisplayed()
-
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-action")
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_new_action_name)
-        .performTextInput("Hunter's Mark")
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_new_action_description)
-        .performTextInput("Mark a target")
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_confirm_add_action)
-        .performScrollTo()
-        .performClick()
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_list)
-        .performScrollToKey("action-${viewModel.uiState.value.character!!.actions.last().actionID}")
-    composeTestRule.onNodeWithText("Hunter's Mark").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-action")
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_new_action_name)
-        .performTextInput("Healing Word")
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_new_action_description)
-        .performTextInput("Restore hit points")
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_confirm_add_action)
-        .performScrollTo()
-        .performClick()
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_list)
-        .performScrollToKey("action-${viewModel.uiState.value.character!!.actions.last().actionID}")
-    composeTestRule.onNodeWithText("Healing Word").assertIsDisplayed()
+    addStatThroughUi(viewModel, "Perception", "14")
+    addStatThroughUi(viewModel, "Intelligence", "15")
+    addActionThroughUi(viewModel, "Hunter's Mark", "Mark a target")
+    addActionThroughUi(viewModel, "Healing Word", "Restore hit points")
     composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("stat-dexterity")
     composeTestRule.onNodeWithTag(C.Tag.editCharacterRemoveStat("dexterity")).performClick()
     composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("action-longbow")
@@ -346,7 +295,7 @@ class EditFileCharacterTests {
   }
 
   @Test
-  fun keepsNewStatAndActionDraftsWhenEntriesAreInvalid() {
+  fun newRowsShowTheirErrorsWhileTheyAreFilledIn() {
     val file =
         JDRFile(
             id = "character-invalid-new-entry",
@@ -365,70 +314,38 @@ class EditFileCharacterTests {
       EditFileCharacter(viewModel = viewModel, onBack = {}, onSaved = {})
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextInput("14")
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_confirm_add_stat)
-        .performScrollTo()
-        .performClick()
-    assertEquals(0, viewModel.uiState.value.character!!.stats.size)
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-stat")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_stat).performClick()
+    val statID = viewModel.uiState.value.character!!.stats.single().statID
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue(statID)).performTextInput("14")
     composeTestRule.onNodeWithText("Stat name cannot be empty.").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_name).performTextInput("Stealth")
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatName(statID)).performTextInput("Stealth")
     composeTestRule.onNodeWithText("Stat name cannot be empty.").assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextClearance()
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextInput("invalid")
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue(statID)).performTextClearance()
     composeTestRule.onNodeWithText("Stat value must be a finite number.").assertIsDisplayed()
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_confirm_add_stat)
-        .performScrollTo()
-        .performClick()
-    assertEquals(0, viewModel.uiState.value.character!!.stats.size)
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_new_stat_name)
-        .assertTextEquals("New stat name", "Stealth")
-    composeTestRule.onNodeWithText("Stat value must be a finite number.").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue(statID)).performTextInput("12")
+    composeTestRule.onNodeWithText("Stat value must be a finite number.").assertDoesNotExist()
+    assertEquals(
+        listOf("Stealth" to 12.0),
+        viewModel.uiState.value.character!!.stats.map { it.name to it.value },
+    )
 
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextClearance()
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_stat_value).performTextInput("14")
-    composeTestRule.onNodeWithText("Stat value must be a finite number.").assertDoesNotExist()
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_confirm_add_stat)
-        .performScrollTo()
-        .performClick()
-    assertEquals("Stealth", viewModel.uiState.value.character!!.stats.single().name)
-    composeTestRule.onNodeWithText("Stat name cannot be empty.").assertDoesNotExist()
-    composeTestRule.onNodeWithText("Stat value must be a finite number.").assertDoesNotExist()
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_new_stat_name)
-        .assertTextEquals("New stat name", "")
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_new_stat_value)
-        .assertTextEquals("New stat value", "")
     composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-action")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_action).performClick()
+    val actionID = viewModel.uiState.value.character!!.actions.single().actionID
     composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_new_action_name)
-        .performScrollTo()
-        .performClick()
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_confirm_add_action)
-        .performScrollTo()
-        .performClick()
-    assertEquals(0, viewModel.uiState.value.character!!.actions.size)
+        .onNodeWithTag(C.Tag.editCharacterActionDescription(actionID))
+        .performTextInput("Raise the shield")
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterActionName(actionID)).performTextInput("G")
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterActionName(actionID)).performTextClearance()
     composeTestRule.onNodeWithText("Action name cannot be empty.").assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.edit_character_new_action_name).performTextInput("Guard")
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterActionName(actionID)).performTextInput("Guard")
     composeTestRule.onNodeWithText("Action name cannot be empty.").assertDoesNotExist()
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_new_action_description)
-        .performTextInput("Protect an ally")
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_confirm_add_action)
-        .performScrollTo()
-        .performClick()
     assertEquals("Guard", viewModel.uiState.value.character!!.actions.single().name)
-    composeTestRule.onNodeWithText("Action name cannot be empty.").assertDoesNotExist()
   }
 
   @Test
-  fun showsNameAndValueErrorsWhenAddingStatWithEmptyFields() {
+  fun anEmptyAddedRowShowsNoErrorAndIsNotSaved() {
     val file =
         JDRFile(
             id = "character-empty-stat",
@@ -437,7 +354,8 @@ class EditFileCharacterTests {
             content =
                 """{"version":1,"type":"character","character":{"name":"Elara Moonwhisper","stats":[],"actions":[],"hp":{"current":18,"max":24}}}""",
         )
-    val viewModel = editorViewModelOn(FakeWorkspaceRepository(file))
+    val repository = FakeWorkspaceRepository(file)
+    val viewModel = editorViewModelOn(repository)
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(timeoutMillis = timeOutConstant) {
       viewModel.uiState.value.character != null
@@ -446,20 +364,20 @@ class EditFileCharacterTests {
     composeTestRule.setContent {
       EditFileCharacter(viewModel = viewModel, onBack = {}, onSaved = {})
     }
-    composeTestRule
-        .onNodeWithTag(C.Tag.edit_character_confirm_add_stat)
-        .performScrollTo()
-        .performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-stat")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_stat).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-action")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_action).performClick()
 
-    composeTestRule.onNodeWithText("Stat name cannot be empty.").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Stat value must be a finite number.").assertIsDisplayed()
-    assertEquals(
-        mapOf(
-            EditFileField.NewCharacterStatName to EditFileError.STAT_NAME_ERROR,
-            EditFileField.NewCharacterStatValue to EditFileError.STAT_VALUE_ERROR,
-        ),
-        viewModel.uiState.value.fieldErrors,
-    )
+    composeTestRule.onNodeWithText("Stat name cannot be empty.").assertDoesNotExist()
+    composeTestRule.onNodeWithText("Stat value must be a finite number.").assertDoesNotExist()
+    composeTestRule.onNodeWithText("Action name cannot be empty.").assertDoesNotExist()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("save")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_save).performClick()
+    composeTestRule.waitUntil(timeoutMillis = timeOutConstant) { viewModel.uiState.value.isSaved }
+    assertEquals(emptyList<String>(), viewModel.uiState.value.character!!.stats.map { it.name })
+    assertEquals(emptyList<String>(), viewModel.uiState.value.character!!.actions.map { it.name })
   }
 
   private fun setUpCharacterWithEditableFields(): EditFileViewModel {
@@ -649,6 +567,30 @@ class EditFileCharacterTests {
         groupId: String,
         isHidden: Boolean,
     ): Result<Unit> = error("Not used")
+  }
+
+  /** Taps "Add stat", fills the new row with [name] and [value], and checks the row is shown. */
+  private fun addStatThroughUi(viewModel: EditFileViewModel, name: String, value: String) {
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-stat")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_stat).performClick()
+    val statID = viewModel.uiState.value.character!!.stats.last().statID
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatName(statID)).performTextInput(name)
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterStatValue(statID)).performTextInput(value)
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("stat-$statID")
+    composeTestRule.onNodeWithText(name).assertIsDisplayed()
+  }
+
+  /** Taps "Add action", fills the new row with [name] and [description], and checks it is shown. */
+  private fun addActionThroughUi(viewModel: EditFileViewModel, name: String, description: String) {
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("add-action")
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_add_action).performClick()
+    val actionID = viewModel.uiState.value.character!!.actions.last().actionID
+    composeTestRule.onNodeWithTag(C.Tag.editCharacterActionName(actionID)).performTextInput(name)
+    composeTestRule
+        .onNodeWithTag(C.Tag.editCharacterActionDescription(actionID))
+        .performTextInput(description)
+    composeTestRule.onNodeWithTag(C.Tag.edit_character_list).performScrollToKey("action-$actionID")
+    composeTestRule.onNodeWithText(name).assertIsDisplayed()
   }
 
   /**

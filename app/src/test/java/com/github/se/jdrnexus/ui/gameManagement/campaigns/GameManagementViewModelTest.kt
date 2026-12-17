@@ -862,6 +862,18 @@ class GameManagementViewModelTest {
   }
 
   @Test
+  fun aTypedNameIsCutToTheMaximumLength() = runTest {
+    val viewModel =
+        createViewModel(FakeGroupRepository { flowOf(emptyList()) }, FakeAuthRepository())
+    advanceUntilIdle()
+
+    viewModel.openCreateDialog()
+    viewModel.onGroupNameChanged("a".repeat(CampaignGroup.MAX_NAME_LENGTH + 1))
+
+    assertEquals("a".repeat(CampaignGroup.MAX_NAME_LENGTH), viewModel.uiState.value.groupName)
+  }
+
+  @Test
   fun aTypedDescriptionIsCutToTheMaximumLength() = runTest {
     val viewModel =
         createViewModel(FakeGroupRepository { flowOf(emptyList()) }, FakeAuthRepository())
