@@ -61,17 +61,14 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
         awaitWrite(write, waitForServer, "updateFile(${edit.id})")
       }
 
-  override suspend fun deleteFile(
-      fileId: String,
-      waitForServer: Boolean,
-  ): Result<List<JDRFile>> = safeFirestoreRequest {
+  override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> = safeFirestoreRequest {
     val file = getFile(fileId).getOrThrow() ?: throw WorkspaceException(WorkspaceError.ITEM_MISSING)
     if (!(file.type != DocumentType.GROUP_ROOT))
         throw WorkspaceException(WorkspaceError.CANNOT_DELETE_GROUP_ROOT)
 
     // A file has no content below it: nothing to unshare or reattach.
     if (!file.isContainer()) {
-      awaitWrite(collection.document(fileId).delete(), waitForServer, "deleteFile($fileId)")
+      collection.document(fileId).delete().await()
       return@safeFirestoreRequest listOf(file)
     }
 
@@ -119,7 +116,7 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
         )
       }
     }
-    awaitWrite(batch.commit(), waitForServer, "deleteFile($fileId)")
+    batch.commit().await()
     deleted
   }
 
@@ -317,8 +314,8 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
    * treated like offline, so a refusal only reaches the log and the change disappears from the
    * cache. This is accepted for the personal space, where the user writes their own documents and
    * the rules rarely refuse. The Group Workspace, which only works online and where membership can
-   * change, does not use this: it passes `waitForServer = true` and always gets the answer, as does
-   * deleting an item (`ImageRepository.deleteItemAndPictures`), which only works online.
+   * change, does not use this: it passes `waitForServer = true` and always gets the answer. Neither
+   * does [deleteFile], which only works online and always waits for the server.
    */
   private suspend fun awaitLocalWrite(write: Task<Void>, operation: String) {
     val answered =

@@ -13,7 +13,10 @@ import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.WriteBatch
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -38,7 +41,8 @@ import org.robolectric.shadows.ShadowLog
 /**
  * Personal-space writes of [WorkspaceRepositoryFirestore] while the device is offline: they must
  * complete from the local cache, be visible at once through the repository's reads, and reach the
- * server on reconnection.
+ * server on reconnection. Deleting is the exception: it only works online, so it waits for the
+ * server.
  *
  * Uses the Firestore emulator with the project security rules; start it with "firebase
  * emulators:exec --only auth,firestore". The server state is read bypassing the client
@@ -113,6 +117,27 @@ class WorkspaceRepositoryFirestoreOfflineTest {
   private suspend fun reconnect() =
       runAndPumpMainLooper("enableNetwork", SYNC_TIMEOUT_MS) { firestore.enableNetwork().await() }
 
+  /**
+   * Starts [delete] offline, checks that it is still waiting for the server well past the
+   * personal-space time limit, then reconnects: [delete] completes once the server has the
+   * deletion, and its result is returned.
+   */
+  private suspend fun <T> deleteOfflineThenReconnect(delete: suspend () -> T): T {
+    val deletion = CoroutineScope(Dispatchers.Default).async { delete() }
+    val completedOffline =
+        try {
+          pumpMainLooperUntil(timeoutMs = OFFLINE_TIMEOUT_MS) { deletion.isCompleted }
+          true
+        } catch (e: AssertionError) {
+          false
+        }
+    assertFalse("The deletion completed without the server", completedOffline)
+
+    reconnectAndSync()
+
+    return runAndPumpMainLooper("deleteFile", SYNC_TIMEOUT_MS) { deletion.await() }
+  }
+
   /** Reconnects and waits until the writes made offline reach the server. */
   private suspend fun reconnectAndSync() =
       runAndPumpMainLooper("reconnectAndSync", SYNC_TIMEOUT_MS) {
@@ -182,54 +207,33 @@ class WorkspaceRepositoryFirestoreOfflineTest {
   }
 
   @Test
-  fun deletingAFileCompletesOfflineAndReachesTheServerOnReconnection() = runBlocking {
-    val stored = text("file")
-    storeAndCache(stored)
+  fun deletingAFileOfflineWaitsForTheServerAndCompletesOnReconnection() = runBlocking {
+    storeAndCache(text("file"))
     goOffline()
 
-    val result = promptly("deleteFile") { repository.deleteFile("file") }
+    val result = deleteOfflineThenReconnect { repository.deleteFile("file") }
 
     assertEquals(listOf("file"), result.getOrThrow().map { it.id })
-    assertEquals(
-        FirebaseFirestoreException.Code.UNAVAILABLE,
-        promptly("getFile") { errorCode(repository.getFile("file")) },
-    )
-    assertEquals(stored, onServer("file"))
-
-    reconnectAndSync()
-
     assertNull(onServer("file"))
   }
 
   @Test
-  fun deletingAFolderOfflineDeletesItsCachedContentAndReachesTheServerOnReconnection() =
-      runBlocking {
-        val kept = text("kept")
-        storeAndCache(
-            folder("folder"),
-            folder("sub", parent = "folder"),
-            text("deep", parent = "sub"),
-            kept,
-        )
-        goOffline()
+  fun deletingAFolderOfflineWaitsForTheServerAndDeletesItsContentOnReconnection() = runBlocking {
+    val kept = text("kept")
+    storeAndCache(
+        folder("folder"),
+        folder("sub", parent = "folder"),
+        text("deep", parent = "sub"),
+        kept,
+    )
+    goOffline()
 
-        val result = promptly("deleteFile") { repository.deleteFile("folder") }
+    val result = deleteOfflineThenReconnect { repository.deleteFile("folder") }
 
-        assertEquals(setOf("folder", "sub", "deep"), result.getOrThrow().map { it.id }.toSet())
-        assertEquals(listOf(kept), personalFolder(PERSONAL_ROOT_ID) { it == listOf(kept) })
-        listOf("folder", "sub", "deep").forEach {
-          assertEquals(
-              it,
-              FirebaseFirestoreException.Code.UNAVAILABLE,
-              promptly("getFile") { errorCode(repository.getFile(it)) },
-          )
-        }
-
-        reconnectAndSync()
-
-        listOf("folder", "sub", "deep").forEach { assertNull(it, onServer(it)) }
-        assertEquals(kept, onServer("kept"))
-      }
+    assertEquals(setOf("folder", "sub", "deep"), result.getOrThrow().map { it.id }.toSet())
+    listOf("folder", "sub", "deep").forEach { assertNull(it, onServer(it)) }
+    assertEquals(kept, onServer("kept"))
+  }
 
   @Test
   fun hasPendingWritesIsTrueAfterAnOfflineWriteAndFalseOnceSynced() = runBlocking {
@@ -307,11 +311,11 @@ class WorkspaceRepositoryFirestoreOfflineTest {
    */
   private class MockedDocument(id: String) {
     val firestore = mockk<FirebaseFirestore>()
+    val collection = mockk<CollectionReference>()
     val document = mockk<DocumentReference>()
     val repository: WorkspaceRepository
 
     init {
-      val collection = mockk<CollectionReference>()
       every { firestore.collection("documents") } returns collection
       every { collection.document(id) } returns document
       repository = WorkspaceRepositoryFirestore(firestore)
@@ -330,12 +334,36 @@ class WorkspaceRepositoryFirestoreOfflineTest {
     // A file to delete: deleteFile reads it first, then deletes it.
     every { mocked.document.get() } returns Tasks.forResult(snapshotOf(text(id)))
     every { mocked.document.delete() } returns answer.task
-    val refuse = {
-      answer.setException(
-          FirebaseFirestoreException("refused", FirebaseFirestoreException.Code.PERMISSION_DENIED)
-      )
-    }
-    return mocked.repository to refuse
+    return mocked.repository to refusing(answer)
+  }
+
+  /**
+   * As [slowServerRefusing], for the empty folder [id]: the batch that deletes it is only answered,
+   * with a refusal, when the returned function is called.
+   */
+  private fun slowServerRefusingFolder(id: String): Pair<WorkspaceRepository, () -> Unit> {
+    val answer = TaskCompletionSource<Void>()
+    val mocked = MockedDocument(id)
+    val emptyFolder = folder(id)
+    every { mocked.document.get() } returns Tasks.forResult(snapshotOf(emptyFolder))
+    // Its owner's personal space holds only the folder, so the batch deletes the folder alone.
+    val personalSpace = mockk<QuerySnapshot>()
+    every { personalSpace.documents } returns listOf(snapshotOf(emptyFolder))
+    val personalSpaceQuery = mockk<Query>()
+    every { personalSpaceQuery.get() } returns Tasks.forResult(personalSpace)
+    every { mocked.collection.whereEqualTo("ownerId", USER_ID) } returns personalSpaceQuery
+    val batch = mockk<WriteBatch>()
+    every { batch.delete(mocked.document) } returns batch
+    every { batch.commit() } returns answer.task
+    every { mocked.firestore.batch() } returns batch
+    return mocked.repository to refusing(answer)
+  }
+
+  /** Answers the write waiting on [answer] with a refusal from the security rules. */
+  private fun refusing(answer: TaskCompletionSource<Void>): () -> Unit = {
+    answer.setException(
+        FirebaseFirestoreException("refused", FirebaseFirestoreException.Code.PERMISSION_DENIED)
+    )
   }
 
   /**
@@ -377,10 +405,17 @@ class WorkspaceRepositoryFirestoreOfflineTest {
   }
 
   @Test
-  fun deleteFileWaitingForTheServerReturnsARefusalThatComesLate() = runBlocking {
+  fun deleteFileReturnsARefusalThatComesLate() = runBlocking {
     val (slowRepository, refuse) = slowServerRefusing("file")
 
-    assertLateRefusalIsReturned(refuse) { slowRepository.deleteFile("file", waitForServer = true) }
+    assertLateRefusalIsReturned(refuse) { slowRepository.deleteFile("file") }
+  }
+
+  @Test
+  fun deleteFolderReturnsARefusalThatComesLate() = runBlocking {
+    val (slowRepository, refuse) = slowServerRefusingFolder("folder")
+
+    assertLateRefusalIsReturned(refuse) { slowRepository.deleteFile("folder") }
   }
 
   /**

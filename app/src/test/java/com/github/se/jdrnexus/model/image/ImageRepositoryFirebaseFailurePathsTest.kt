@@ -268,8 +268,7 @@ class ImageRepositoryFirebaseFailurePathsTest {
    * deleteFile deletes the stored image, and Storage answers its picture's delete with [answer].
    */
   private fun givenImageItemWhosePictureDeleteAnswers(answer: Task<Void>) {
-    coEvery { workspace.deleteFile("map", waitForServer = true) } returns
-        Result.success(listOf(stored))
+    coEvery { workspace.deleteFile("map") } returns Result.success(listOf(stored))
     every { picture.delete() } returns answer
   }
 
@@ -278,7 +277,7 @@ class ImageRepositoryFirebaseFailurePathsTest {
     val folder = JDRFile(id = "maps", ownerId = "owner", type = DocumentType.FOLDER)
     val notes = JDRFile(id = "notes", ownerId = "owner", type = DocumentType.TEXT, content = "x")
     val noPicture = stored.copy(id = "empty", content = "")
-    coEvery { workspace.deleteFile("maps", waitForServer = true) } returns
+    coEvery { workspace.deleteFile("maps") } returns
         Result.success(listOf(folder, notes, stored, noPicture))
     every { picture.delete() } returns Tasks.forResult(null)
 
@@ -290,19 +289,8 @@ class ImageRepositoryFirebaseFailurePathsTest {
   }
 
   @Test
-  fun theItemIsDeletedWaitingForTheServersAnswer() = runTest {
-    givenImageItemWhosePictureDeleteAnswers(Tasks.forResult(null))
-
-    repository.deleteItemAndPictures("map")
-
-    // Deleting needs the server: a refusal that comes late must still be returned.
-    coVerify(exactly = 1) { workspace.deleteFile("map", waitForServer = true) }
-    coVerify(exactly = 0) { workspace.deleteFile("map", waitForServer = false) }
-  }
-
-  @Test
   fun refusedItemDeleteKeepsThePicturesAndReturnsItsError() = runTest {
-    coEvery { workspace.deleteFile("map", waitForServer = true) } returns
+    coEvery { workspace.deleteFile("map") } returns
         Result.failure(IllegalStateException("Too many items to delete at once (maximum 500)."))
 
     val result = repository.deleteItemAndPictures("map")
@@ -324,7 +312,7 @@ class ImageRepositoryFirebaseFailurePathsTest {
 
         assertEquals(Result.success(Unit), result)
         assertEquals(10_000L, currentTime)
-        coVerify { workspace.deleteFile("map", waitForServer = true) }
+        coVerify { workspace.deleteFile("map") }
       }
 
   @Test
@@ -339,7 +327,7 @@ class ImageRepositoryFirebaseFailurePathsTest {
 
   @Test
   fun missingItemDeletesNoPicture() = runTest {
-    coEvery { workspace.deleteFile("map", waitForServer = true) } returns
+    coEvery { workspace.deleteFile("map") } returns
         Result.failure(IllegalArgumentException("Item not found."))
 
     val result = repository.deleteItemAndPictures("map")

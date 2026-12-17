@@ -638,8 +638,7 @@ class GameManagementScreenTest {
     override suspend fun updateFile(edit: FileEdit, waitForServer: Boolean): Result<Unit> =
         error("Not used")
 
-    override suspend fun deleteFile(fileId: String, waitForServer: Boolean): Result<List<JDRFile>> =
-        error("Not used")
+    override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> = error("Not used")
 
     override suspend fun getFile(fileId: String): Result<JDRFile?> = error("Not used")
 

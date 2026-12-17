@@ -55,14 +55,14 @@ interface WorkspaceRepository {
    * Personal Space, leaving every group it is in, while the items of other members move up to the
    * nearest surviving folder.
    *
+   * Deleting only works online: the call waits for the server's answer, so a refusal is returned
+   * instead of a deletion that the server undoes later, once the user was told it was done.
+   *
    * @param fileId The unique identifier of the file to delete.
-   * @param waitForServer whether to wait for the server's answer, as for [createFile]. A caller
-   *   that only works online sets it, so that a refusal is returned instead of a deletion that the
-   *   server later undoes.
    * @return The files it deleted (the item, and for a folder its content), so a caller can clean up
    *   what belongs to them, such as the pictures of images. On failure, nothing is deleted.
    */
-  suspend fun deleteFile(fileId: String, waitForServer: Boolean = false): Result<List<JDRFile>>
+  suspend fun deleteFile(fileId: String): Result<List<JDRFile>>
 
   /**
    * Retrieves a single file asynchronously without observing future changes.

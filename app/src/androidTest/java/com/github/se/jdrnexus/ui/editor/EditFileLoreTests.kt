@@ -252,7 +252,7 @@ class EditFileLoreTests {
       return Result.success(Unit)
     }
 
-    override suspend fun deleteFile(fileId: String, waitForServer: Boolean): Result<List<JDRFile>> =
+    override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> =
         Result.success(emptyList())
 
     override suspend fun removeItemFromGroup(
