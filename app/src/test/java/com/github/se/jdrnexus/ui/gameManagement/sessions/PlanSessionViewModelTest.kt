@@ -498,6 +498,27 @@ class PlanSessionViewModelTest {
   }
 
   @Test
+  fun changingAnyFieldAsksBeforeLeaving() = runTest {
+    sessions.saveNextSession(EXISTING)
+    val edits: Map<String, PlanSessionViewModel.() -> Unit> =
+        mapOf(
+            "date" to { onDateChange(EXISTING.dateTime.toLocalDate().plusDays(1)) },
+            "time" to { onTimeChange(EXISTING.dateTime.toLocalTime().plusHours(1)) },
+            "pickedLocation" to { onLocationPicked(LAUSANNE) },
+            "freeSeats" to { onFreeSeatsChange((EXISTING.freeSeats + 1).toString()) },
+            "showOnMap" to { onShowOnMapChange(!EXISTING.showOnMap) },
+        )
+
+    // Each field changes alone, on its own screen, so the failure names every field not checked.
+    val leftWithoutAsking = edits.filterValues { edit ->
+      val viewModel = loadedViewModel().apply(edit)
+      viewModel.requestLeave()
+      viewModel.uiState.value.openDialog != PlanSessionDialog.DISCARD_CHANGES
+    }
+    assertEquals(emptySet<String>(), leftWithoutAsking.keys)
+  }
+
+  @Test
   fun leavingIsIgnoredWhileSavingAndOnceSaved() = runTest {
     val search = CompletableDeferred<MapLocation?>()
     val viewModel =
