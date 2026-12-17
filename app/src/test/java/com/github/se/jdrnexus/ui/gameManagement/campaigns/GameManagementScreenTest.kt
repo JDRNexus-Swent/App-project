@@ -33,12 +33,12 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.jdrnexus.model.group.CampaignGroup
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.help.HelpUiState
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
+import com.github.se.jdrnexus.utils.PROFILE_BUTTON_LEFT_EDGE_DISTANCE
 import com.github.se.jdrnexus.utils.RecordingInvitationVM
 import com.github.se.jdrnexus.utils.bounds
 import com.github.se.jdrnexus.utils.campGroup
@@ -561,8 +561,10 @@ class GameManagementScreenTest {
   fun profileButtonKeepsAGapWithTheScreenEdge() {
     setContent(uiState = stateFor(), onProfileClick = {})
 
-    // The 4dp the top bar keeps around its items, plus PROFILE_BUTTON_EDGE_INSET.
-    composeTestRule.onNodeWithTag(C.Tag.open_profile).assertLeftPositionInRootIsEqualTo(12.dp)
+    // The same distance as on Home.
+    composeTestRule
+        .onNodeWithTag(C.Tag.open_profile)
+        .assertLeftPositionInRootIsEqualTo(PROFILE_BUTTON_LEFT_EDGE_DISTANCE)
   }
 
   @Test

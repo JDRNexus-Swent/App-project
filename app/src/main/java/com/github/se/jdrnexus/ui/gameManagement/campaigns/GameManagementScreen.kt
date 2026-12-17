@@ -81,7 +81,6 @@ import com.github.se.jdrnexus.model.plannedSession.PlannedSession
 import com.github.se.jdrnexus.resources.C
 import com.github.se.jdrnexus.ui.components.AppTopBar
 import com.github.se.jdrnexus.ui.components.GameDetailsDialog
-import com.github.se.jdrnexus.ui.components.JdrNexusLogo
 import com.github.se.jdrnexus.ui.components.NameSupportingText
 import com.github.se.jdrnexus.ui.components.NeedsConnectionHint
 import com.github.se.jdrnexus.ui.components.PictureWithCover
@@ -473,10 +472,10 @@ internal fun GameManagementScreenContent(
 }
 
 /**
- * Shows the profile, app identity, help button and notification bell at the top of the screen. The
- * help button calls [onHelpClick] and the profile button, shown when [onProfileClick] is not null,
- * calls it and shows [profilePictureUrl]. The bell, shown when [onNotificationsClick] is not null,
- * calls it and shows [unreadNotificationCount] on its badge.
+ * Shows the profile, app name, help button and notification bell at the top of the screen. The help
+ * button calls [onHelpClick] and the profile button, shown when [onProfileClick] is not null, calls
+ * it and shows [profilePictureUrl]. The bell, shown when [onNotificationsClick] is not null, calls
+ * it and shows [unreadNotificationCount] on its badge.
  */
 @Composable
 private fun GameManagementHeader(
@@ -488,19 +487,7 @@ private fun GameManagementHeader(
     onNotificationsClick: (() -> Unit)?,
 ) {
   AppTopBar(
-      title = "JDRNexus",
-      titleContent = {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          JdrNexusLogo(Modifier.size(28.dp))
-          Text(
-              text = "JDRNexus",
-              color = colors.text,
-              fontFamily = FontFamily.Serif,
-              fontSize = 17.sp,
-              lineHeight = 18.sp,
-          )
-        }
-      },
+      title = stringResource(R.string.app_name),
       leadingContent = {
         if (onProfileClick != null) {
           ProfileButton(
