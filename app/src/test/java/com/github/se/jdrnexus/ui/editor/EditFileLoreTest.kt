@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -175,6 +176,40 @@ class EditFileLoreTest {
     saveGate.complete(Unit)
     composeTestRule.waitUntil(TIMEOUT_MILLIS) { saves == 1 }
     composeTestRule.runOnIdle { assertEquals(0, leaves) }
+  }
+
+  /**
+   * The discard dialog lives in the view model, so a rotation that recreates the screen shows it
+   * again, and Keep editing still closes it on the edited note.
+   */
+  @Test
+  fun discardDialogSurvivesScreenRecreationAndKeepEditingStaysOnTheNote() {
+    var leaves = 0
+    val viewModel = loadLore(longLore)
+    val description = openDiscardDialogThenRecreateScreen(viewModel, onBack = { leaves++ })
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_cancel).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertDoesNotExist()
+    description.assertTextContains(EDITED_SECTION_TEXT)
+    composeTestRule.runOnIdle { assertEquals(0, leaves) }
+  }
+
+  /** Discard, in the dialog shown again after the screen is recreated, leaves without saving. */
+  @Test
+  fun discardAfterScreenRecreationLeavesWithoutSaving() {
+    var leaves = 0
+    val repository = NavigationWorkspaceRepository(listOf(longLore))
+    val viewModel = loadLore(longLore, repository)
+    openDiscardDialogThenRecreateScreen(viewModel, onBack = { leaves++ })
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_confirm).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertDoesNotExist()
+    composeTestRule.runOnIdle {
+      assertEquals(1, leaves)
+      assertEquals(0, repository.fileUpdates)
+    }
   }
 
   @Test
@@ -399,6 +434,30 @@ class EditFileLoreTest {
     viewModel.loadFile(file.id)
     composeTestRule.waitUntil(TIMEOUT_MILLIS) { viewModel.uiState.value.lore != null }
     return viewModel
+  }
+
+  /**
+   * Edits the first section and taps Back so the discard dialog opens, then recreates the screen as
+   * a rotation would, with the same view model, and checks the dialog is shown again.
+   *
+   * @return the edited section's description field.
+   */
+  private fun openDiscardDialogThenRecreateScreen(
+      viewModel: EditFileViewModel,
+      onBack: () -> Unit,
+  ): SemanticsNodeInteraction {
+    val restorationTester = StateRestorationTester(composeTestRule)
+    restorationTester.setContent { ThemedLoreEditor(viewModel, onBack = onBack) }
+    val description =
+        composeTestRule.onNodeWithTag(C.Tag.editLoreSectionDescription(FIRST_SECTION_ID))
+    description.performTextReplacement(EDITED_SECTION_TEXT)
+    composeTestRule.onNodeWithTag(C.Tag.edit_lore_back).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertIsDisplayed()
+
+    restorationTester.emulateSavedInstanceStateRestore()
+
+    composeTestRule.onNodeWithTag(C.Tag.edit_file_discard_dialog).assertIsDisplayed()
+    return description
   }
 
   /** Records screen actions and supplies the resulting state so the screen can render it. */
