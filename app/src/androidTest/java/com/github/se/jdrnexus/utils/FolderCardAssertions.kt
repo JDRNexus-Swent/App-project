@@ -22,8 +22,8 @@ enum class FolderCardAction(val tag: (String) -> String) {
 }
 
 /**
- * Asserts that the folder [id] is shown with the shared [FolderCard]: the folder label, [name],
- * [description] and open arrow inside the card, and exactly the [actions] given, no other.
+ * Asserts that the folder [id] is shown with the shared [FolderCard]: its icon, the folder label,
+ * [name], [description] and open arrow inside the card, and exactly the [actions] given, no other.
  *
  * Used by both the Group Workspace and the Personal Space screen tests, so both are held to the
  * same card.
@@ -36,6 +36,7 @@ fun SemanticsNodeInteractionsProvider.assertSharedFolderCard(
 ) {
   val insideCard = hasAnyAncestor(hasTestTag(C.Tag.workspaceItem(id)))
   onNodeWithTag(C.Tag.workspaceItem(id), useUnmergedTree = true).assertIsDisplayed()
+  onNodeWithTag(C.Tag.workspaceItemIcon(id), useUnmergedTree = true).assertIsDisplayed()
   onNode(insideCard and hasText("FOLDER"), useUnmergedTree = true).assertIsDisplayed()
   onNodeWithTag(C.Tag.workspaceItemTitle(id), useUnmergedTree = true).assertTextEquals(name)
   onNodeWithTag(C.Tag.workspaceItemDescription(id), useUnmergedTree = true)

@@ -417,6 +417,9 @@ object C {
 
     fun workspaceItem(fileId: String) = "workspace_item_$fileId"
 
+    /** Tag of the type icon of the workspace card of [fileId]. */
+    fun workspaceItemIcon(fileId: String) = "workspace_item_icon_$fileId"
+
     fun workspaceItemTitle(fileId: String) = "workspace_item_title_$fileId"
 
     fun workspaceItemDescription(fileId: String) = "workspace_item_description_$fileId"

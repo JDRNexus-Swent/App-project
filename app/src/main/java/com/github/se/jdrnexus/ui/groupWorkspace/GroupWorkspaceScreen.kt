@@ -88,6 +88,7 @@ import com.github.se.jdrnexus.ui.components.SortAndSearchActions
 import com.github.se.jdrnexus.ui.components.appFieldColors
 import com.github.se.jdrnexus.ui.components.color
 import com.github.se.jdrnexus.ui.components.text
+import com.github.se.jdrnexus.ui.components.workspaceItemIcon
 import com.github.se.jdrnexus.ui.image.ImageUploadErrorEffect
 import com.github.se.jdrnexus.ui.image.ImageUploadProgress
 import com.github.se.jdrnexus.ui.image.LeaveWhileUploadingDialog
@@ -451,14 +452,7 @@ fun GroupWorkspaceScreen(
                       horizontalArrangement = Arrangement.spacedBy(12.dp),
                   ) {
                     Icon(
-                        imageVector =
-                            when (item.type) {
-                              DocumentType.FOLDER -> Icons.Default.Folder
-                              DocumentType.TEXT -> Icons.Default.Description
-                              DocumentType.IMAGE -> Icons.Filled.Image
-                              DocumentType.CHARACTER -> Icons.Default.People
-                              DocumentType.GROUP_ROOT -> Icons.Default.Folder
-                            },
+                        imageVector = workspaceItemIcon(item.type),
                         contentDescription = null,
                         tint = color().primary,
                     )

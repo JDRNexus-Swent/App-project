@@ -26,6 +26,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -812,16 +813,31 @@ class PersonalSpaceScreenTests {
     setScreen()
 
     scrollToItem(hasText("Elara Moonwhisper"))
+    assertFileCardType("elara-moonwhisper", "CHARACTER")
     composeTestRule
         .onNodeWithTag(C.Tag.workspaceItemTitle("elara-moonwhisper"), useUnmergedTree = true)
         .assertTextEquals("Elara Moonwhisper")
     scrollToItem(hasText("The Sunken Citadel"))
+    assertFileCardType("sunken-citadel", "TEXT")
     composeTestRule
         .onNodeWithTag(C.Tag.workspaceItemTitle("sunken-citadel"), useUnmergedTree = true)
         .assertTextEquals("The Sunken Citadel")
     composeTestRule
         .onNodeWithTag(C.Tag.workspaceItemDescription("sunken-citadel"), useUnmergedTree = true)
         .assertTextEquals("No description available")
+  }
+
+  /** Asserts that the card of [id] shows its type icon and the type [label]. */
+  private fun assertFileCardType(id: String, label: String) {
+    composeTestRule
+        .onNodeWithTag(C.Tag.workspaceItemIcon(id), useUnmergedTree = true)
+        .assertIsDisplayed()
+    composeTestRule
+        .onNode(
+            hasAnyAncestor(hasTestTag(C.Tag.workspaceItem(id))) and hasText(label),
+            useUnmergedTree = true,
+        )
+        .assertIsDisplayed()
   }
 
   @Test
