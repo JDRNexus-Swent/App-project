@@ -566,7 +566,7 @@ class EditFileViewModelTest {
         state.fieldErrors,
     )
     assertTrue(state.hasUnsavedChanges)
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
     assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
     viewModel.requestLeave()
@@ -593,7 +593,7 @@ class EditFileViewModelTest {
         state.fieldErrors,
     )
     assertTrue(state.hasUnsavedChanges)
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
     assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
   }
@@ -605,7 +605,7 @@ class EditFileViewModelTest {
     val viewModel = loadedViewModel(file, repository)
     fillNewStat(viewModel, "Luck", 0.0)
     val statID = viewModel.uiState.value.character!!.stats.last().statID
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
     assertEquals(1, repository.updatedFiles.size)
 
@@ -615,7 +615,7 @@ class EditFileViewModelTest {
         mapOf(EditFileField.CharacterStatName(statID) to EditFileError.STAT_NAME_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
     assertEquals(1, repository.updatedFiles.size)
   }
@@ -679,7 +679,7 @@ class EditFileViewModelTest {
 
     viewModel.updateCharacterStatValue(statID, 4.0)
     viewModel.updateCharacterActionDescription(actionID, "Leaps aside")
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
@@ -705,12 +705,12 @@ class EditFileViewModelTest {
         mapOf(EditFileField.CharacterStatValue(statID) to EditFileError.STAT_VALUE_ERROR),
         viewModel.uiState.value.fieldErrors,
     )
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
     assertEquals(emptyList<JDRFile>(), repository.updatedFiles)
 
     viewModel.updateCharacterStatValue(statID, 3.0)
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
@@ -756,7 +756,7 @@ class EditFileViewModelTest {
     viewModel.updateCharacterStatValue(statID, 0.0)
     viewModel.updateCharacterActionDescription(actionID, "")
     assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     assertEquals(1, repository.updatedFiles.size)
@@ -772,7 +772,7 @@ class EditFileViewModelTest {
     val statID = viewModel.uiState.value.character!!.stats.last().statID
     viewModel.updateCharacterStatValue(statID, Double.NaN)
 
-    viewModel.saveJDRfile()
+    viewModel.saveJDRfile(defaultName)
     runCurrent()
 
     assertEquals(1, repository.updatedFiles.size)
