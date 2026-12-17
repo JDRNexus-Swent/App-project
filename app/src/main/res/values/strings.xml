@@ -103,6 +103,7 @@
 
     <!-- Game master screen -->
     <string name="game_gm_dice_cd">Roll dice</string>
+    <string name="game_gm_soundboard_cd">Soundboard</string>
     <string name="game_gm_header">Campaign · Game Master</string>
     <string name="game_gm_start_game">Start game</string>
     <string name="game_gm_game_in_progress">Game in progress</string>
@@ -590,6 +591,7 @@
     <!-- Soundboard screen -->
     <string name="soundboard_title">Soundboard</string>
     <string name="soundboard_header_label">Campaign · Game Master</string>
+    <string name="soundboard_open_list_cd">All soundboards</string>
     <string name="soundboard_retry">Retry</string>
     <string name="soundboard_empty">No sounds yet. Add ambience tracks and sound effects in the editor.</string>
     <string name="soundboard_edit">Edit soundboard</string>

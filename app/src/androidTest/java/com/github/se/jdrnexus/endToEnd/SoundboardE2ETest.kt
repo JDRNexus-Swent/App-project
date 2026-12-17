@@ -200,8 +200,10 @@ class SoundboardE2ETest {
     composeRule.waitForTag(C.Tag.home_title)
     composeRule.onNodeWithTag(C.Tag.soundboard_content).assertDoesNotExist()
     stayOnHome()
+    // A board is loaded, so Home's Soundboard button resumes it instead of opening the list.
     composeRule.onNodeWithTag(C.Tag.home_soundboard_button).performClick()
-    openBoardFromList(boardId)
+    composeRule.waitForTag(C.Tag.soundboard_content)
+    composeRule.onNodeWithTag(C.Tag.soundboard_list_content).assertDoesNotExist()
     scrollSoundboardTo(C.Tag.soundboard_elapsed)
     val positionAfterReturnS = elapsedSeconds()
     val awayS = ((SystemClock.elapsedRealtime() - leftAtMs) / 1000.0).roundToInt()

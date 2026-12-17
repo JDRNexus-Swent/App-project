@@ -2,6 +2,7 @@
 package com.github.se.jdrnexus.ui.soundboard
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -94,6 +95,7 @@ class SoundboardScreenTest {
   }
 
   private var backs = 0
+  private var openLists = 0
   private val edits = mutableListOf<String?>()
   private val tabs = mutableListOf<String>()
 
@@ -187,6 +189,53 @@ class SoundboardScreenTest {
     assertEquals(1, backs)
     assertEquals(listOf("Files"), tabs)
     assertEquals(listOf<String?>("board"), edits)
+  }
+
+  @Test
+  fun listIconIsShownWhileLoading() {
+    composeTestRule.mainClock.autoAdvance = false
+    setContent(SoundboardUiState())
+    composeTestRule.mainClock.advanceTimeBy(100)
+
+    assertListIconShown()
+  }
+
+  @Test
+  fun listIconIsShownWhenTheSoundboardIsMissing() {
+    setContent(
+        SoundboardUiState(
+            loadState = SoundboardLoadState.Failed(SoundboardError.SOUNDBOARD_NOT_FOUND)
+        )
+    )
+
+    assertListIconShown()
+  }
+
+  @Test
+  fun listIconIsShownForAnEmptySoundboard() {
+    setContent(SoundboardUiState(loadState = SoundboardLoadState.Empty))
+
+    assertListIconShown()
+  }
+
+  @Test
+  fun listIconIsShownForAReadySoundboard() {
+    setContent(ready)
+
+    assertListIconShown()
+  }
+
+  @Test
+  fun listIconOpensTheListOnly() {
+    val vm = setContent(ready)
+
+    composeTestRule.onNodeWithTag(C.Tag.soundboard_open_list).performClick()
+
+    assertEquals(1, openLists)
+    assertEquals(0, backs)
+    assertEquals(emptyList<String?>(), edits)
+    assertEquals(emptyList<String>(), tabs)
+    assertEquals(emptyList<String>(), vm.callsAfterLoad())
   }
 
   // ============ Volume ============
@@ -534,12 +583,21 @@ class SoundboardScreenTest {
             soundboardId = soundboardId,
             onBack = { backs++ },
             onEdit = { edits += it },
+            onOpenList = { openLists++ },
             onTabSelected = { tabs += it },
         )
       }
     }
     composeTestRule.waitForIdle()
     return vm
+  }
+
+  /** Checks the top bar's button to the soundboard list is shown, named for screen readers. */
+  private fun assertListIconShown() {
+    composeTestRule
+        .onNodeWithTag(C.Tag.soundboard_open_list)
+        .assertIsDisplayed()
+        .assertContentDescriptionEquals("All soundboards")
   }
 
   private fun effectBounds(effect: SoundEffect) =

@@ -311,7 +311,10 @@ private object SoundboardEditRoute {
       else "$baseRoute?$soundboardIdArgument=${Uri.encode(soundboardId)}"
 }
 
-/** Route of the playback screen of one soundboard, opened from the soundboard list. */
+/**
+ * Route of the playback screen of one soundboard, opened from the soundboard list, or from Home's
+ * Soundboard button to resume the soundboard loaded this session.
+ */
 private object SoundboardPlaybackRoute {
   const val route = "soundboard_play/{soundboardId}"
   const val soundboardIdArgument = "soundboardId"
@@ -526,6 +529,39 @@ fun JDRNexusApp(
       }
     }
   }
+  // Builds the soundboard playback ViewModel that Home owns. Home's Soundboard button and the
+  // playback screen both request it with this factory and the key AllRoutes.Soundboard.name, so
+  // they get the same instance. Typed as ViewModel so tests can pass a fake.
+  val activeSoundboardViewModelFactory =
+      soundboardViewModelFactory
+          ?: viewModelFactory {
+            initializer<ViewModel> {
+              SoundboardViewModel(
+                  SoundboardRepositoryProvider.repository(context),
+                  Media3SoundboardPlayer(context),
+                  activeAuthRepository,
+              )
+            }
+          }
+
+  // Resumes the soundboard loaded this session, else opens the list. The playback ViewModel is
+  // created here if none exists yet, which is cheap: its player builds nothing until a sound plays.
+  // Home, the start destination, is always the root of the stack, so with the same key and factory
+  // this finds the playback screen's instance. Without Home (tests with another start
+  // destination), the current entry is the owner.
+  fun openSoundboard() {
+    val owner =
+        runCatching { navController.getBackStackEntry(AllRoutes.Home.name) }.getOrNull()
+            ?: navController.currentBackStackEntry
+    val playback = owner?.let {
+      ViewModelProvider.create(it, activeSoundboardViewModelFactory)
+          .get(AllRoutes.Soundboard.name, ViewModel::class) as SoundboardViewModelInterface
+    }
+    val currentId = playback?.uiState?.value?.soundboard?.id
+    navigation.navigate(
+        currentId?.let(SoundboardPlaybackRoute::createRoute) ?: AllRoutes.Soundboard.name
+    )
+  }
 
   // Collected only while the app is started, so the network callback is released in the
   // background; starts as online, so no banner flashes before the first value.
@@ -665,7 +701,7 @@ fun JDRNexusApp(
               },
               onPersonalSpaceClick = onPersonalSpaceClicked,
               onDiceClick = onDiceClicked,
-              onSoundboardClick = { navigation.navigate(AllRoutes.Soundboard.name) },
+              onSoundboardClick = ::openSoundboard,
               onGroupManagementClick = onGroupManagementClicked,
               onMapClick = onMapClicked,
               onProfileClick = openProfile,
@@ -960,6 +996,7 @@ fun JDRNexusApp(
               onDiceClick = {
                 navigation.navigate(GroupDiceRoute.createRoute(groupId)) { launchSingleTop = true }
               },
+              onSoundboardClick = ::openSoundboard,
           )
         }
 
@@ -1156,23 +1193,11 @@ fun JDRNexusApp(
                 runCatching { navController.getBackStackEntry(AllRoutes.Home.name) }.getOrNull()
                     ?: backStackEntry
               }
-          // Requested as ViewModel so tests can pass a fake through soundboardViewModelFactory;
-          // both factories build a SoundboardViewModelInterface.
           val soundboardViewModel =
               viewModel<ViewModel>(
                   viewModelStoreOwner = owner,
                   key = AllRoutes.Soundboard.name,
-                  factory =
-                      soundboardViewModelFactory
-                          ?: viewModelFactory {
-                            initializer<ViewModel> {
-                              SoundboardViewModel(
-                                  SoundboardRepositoryProvider.repository(context),
-                                  Media3SoundboardPlayer(context),
-                                  activeAuthRepository,
-                              )
-                            }
-                          },
+                  factory = activeSoundboardViewModelFactory,
               )
                   as SoundboardViewModelInterface
           SoundboardScreen(
@@ -1186,6 +1211,16 @@ fun JDRNexusApp(
               onBack = { navigation.popBackStack() },
               onEdit = { soundboardId ->
                 navigation.navigate(SoundboardEditRoute.createRoute(soundboardId))
+              },
+              onOpenList = {
+                // Back to the list this board was opened from, else the list replaces the
+                // playback, so Back from it returns Home. During a transition both calls are
+                // ignored, so a false from the pop never leads to a second navigation.
+                if (!navigation.popBackStack(AllRoutes.Soundboard.name)) {
+                  navigation.navigate(AllRoutes.Soundboard.name) {
+                    popUpTo(SoundboardPlaybackRoute.route) { inclusive = true }
+                  }
+                }
               },
               onTabSelected = navigation::navigateToTab,
           )
