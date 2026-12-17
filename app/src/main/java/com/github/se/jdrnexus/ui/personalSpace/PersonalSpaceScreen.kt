@@ -314,8 +314,8 @@ fun PersonalSpaceScreen(
                 items(personalSpaceItems, key = { it.id }) { item ->
                   val open = { personalSpaceViewModel.onItemClicked(item, onDocumentClicked) }
                   // The same cards and buttons as the Group Workspace: every folder and file can be
-                  // deleted, a folder is renamed and a sheet opens in its editor. Group roots have
-                  // no actions.
+                  // deleted, a folder or an image is renamed and a sheet opens in its editor. Group
+                  // roots have no actions.
                   val delete =
                       if (item.type != DocumentType.GROUP_ROOT) {
                         { personalSpaceViewModel.onDeleteSelected(item) }
@@ -342,8 +342,10 @@ fun PersonalSpaceScreen(
                         file = item,
                         onOpen = open,
                         onEdit =
-                            open.takeIf {
-                              item.type == DocumentType.CHARACTER || item.type == DocumentType.TEXT
+                            if (item.type == DocumentType.IMAGE) {
+                              { personalSpaceViewModel.onRenameSelected(item) }
+                            } else {
+                              open
                             },
                         onRemove = delete,
                         removeDescription = R.string.personal_space_delete_description,
@@ -408,14 +410,14 @@ fun PersonalSpaceScreen(
   }
 
   // Same rename dialog as the Group Workspace.
-  if (uiState.renamingItemId != null) {
+  uiState.renamingItemId?.let { itemId ->
     EditItemDialog(
-        isFolder = true,
+        isFolder = uiState.items.none { it.id == itemId && it.type == DocumentType.IMAGE },
         name = uiState.renameName,
         onNameChange = personalSpaceViewModel::onRenameNameChanged,
         errorMessage = uiState.renameError?.text().orEmpty(),
         isInProgress = uiState.isRenaming,
-        onSave = personalSpaceViewModel::renameFolder,
+        onSave = personalSpaceViewModel::renameItem,
         onCancel = personalSpaceViewModel::onRenameDialogDismissed,
     )
   }

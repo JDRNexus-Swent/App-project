@@ -893,7 +893,7 @@ class PersonalSpaceViewModelTest {
     val viewModel = renamingViewModel(repository, ownedImage)
 
     viewModel.onRenameNameChanged("  Sunken crypt  ")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
     assertEquals(
@@ -910,7 +910,7 @@ class PersonalSpaceViewModelTest {
     val viewModel = renamingViewModel(repository)
 
     viewModel.onRenameNameChanged("  World maps  ")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
     assertEquals(listOf(FileEdit("maps", "World maps", "")), repository.updates)
@@ -924,7 +924,7 @@ class PersonalSpaceViewModelTest {
     val repository = FakePersonalSpaceRepository(rootItems = listOf(ownedFolder))
     val viewModel = renamingViewModel(repository)
     viewModel.onRenameNameChanged("World maps")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
     val reopened = personalSpaceViewModel(repository, FakeAuthRepository())
@@ -942,7 +942,7 @@ class PersonalSpaceViewModelTest {
         )
     val viewModel = renamingViewModel(repository)
     viewModel.onRenameNameChanged("World maps")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
     viewModel.onItemClicked(viewModel.uiState.value.items.single()) {}
@@ -961,7 +961,7 @@ class PersonalSpaceViewModelTest {
     val viewModel = renamingViewModel(repository)
 
     viewModel.onRenameNameChanged("   ")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
     assertEquals(WorkspaceError.ITEM_NAME_REQUIRED, viewModel.uiState.value.renameError)
@@ -976,7 +976,7 @@ class PersonalSpaceViewModelTest {
     val viewModel = renamingViewModel(repository, foreign)
 
     viewModel.onRenameNameChanged("Taken")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
     assertEquals(
@@ -993,7 +993,7 @@ class PersonalSpaceViewModelTest {
     val viewModel = renamingViewModel(repository)
 
     viewModel.onRenameNameChanged("World maps")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
     assertEquals(WorkspaceError.ITEM_MISSING, viewModel.uiState.value.renameError)
@@ -1007,7 +1007,7 @@ class PersonalSpaceViewModelTest {
     val viewModel = renamingViewModel(repository)
 
     viewModel.onRenameNameChanged("World maps")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
     assertEquals(WorkspaceError.NOT_A_FOLDER_ERROR, viewModel.uiState.value.renameError)
@@ -1022,7 +1022,7 @@ class PersonalSpaceViewModelTest {
     viewModel.onRenameSelected(ownedFolder)
 
     viewModel.onRenameNameChanged("World maps")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
     assertEquals(WorkspaceError.SIGNED_OUT, viewModel.uiState.value.renameError)
@@ -1039,7 +1039,7 @@ class PersonalSpaceViewModelTest {
     val viewModel = renamingViewModel(repository)
 
     viewModel.onRenameNameChanged("World maps")
-    viewModel.renameFolder()
+    viewModel.renameItem()
     idleMainLooper()
 
     assertEquals(WorkspaceError.RENAME_ERROR, viewModel.uiState.value.renameError)
@@ -1056,8 +1056,8 @@ class PersonalSpaceViewModelTest {
     val viewModel = renamingViewModel(repository)
     viewModel.onRenameNameChanged("World maps")
 
-    viewModel.renameFolder()
-    viewModel.renameFolder()
+    viewModel.renameItem()
+    viewModel.renameItem()
     viewModel.onRenameDialogDismissed()
     idleMainLooper()
 

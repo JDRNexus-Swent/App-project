@@ -28,7 +28,7 @@ It is built for both **players and game masters (GMs)**. A user can belong to se
 
 | Works offline | Needs a connection |
 |---|---|
-| Personal space: create folders, character sheets and lore, edit them, rename folders (synced when back online) | Deleting files and folders, uploading images |
+| Personal space: create folders, character sheets and lore, edit them, rename folders and images (synced when back online) | Deleting files and folders, uploading images |
 | Dice rolls from Home, soundboard | Creating, joining or leaving a campaign, managing members |
 | Group workspaces: the content already loaded stays visible | Sharing, unsharing or hiding documents in a group |
 | | GM actions in a game, planning a session, the map and "Near you" on Home |
