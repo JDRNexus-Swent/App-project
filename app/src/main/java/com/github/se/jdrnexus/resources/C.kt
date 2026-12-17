@@ -550,6 +550,18 @@ object C {
     /** The info button of the group [groupId]'s card on the Campaigns screen. */
     fun campaignGroupDetails(groupId: String) = "campaign_group_details_$groupId"
 
+    /**
+     * The cover of the group [groupId], drawn over the top banner of its card on the Campaigns
+     * screen when the group has one.
+     */
+    fun campaignCover(groupId: String) = "campaign_cover_$groupId"
+
+    /** The top banner of the group [groupId]'s card on the Campaigns screen. */
+    fun campaignBanner(groupId: String) = "campaign_banner_$groupId"
+
+    /** The fade from the bottom of the group [groupId]'s cover into its Campaigns card. */
+    fun campaignCoverFade(groupId: String) = "campaign_cover_fade_$groupId"
+
     const val soundboard_loading = "soundboard_loading"
     const val soundboard_error = "soundboard_error"
     const val soundboard_retry = "soundboard_retry"
