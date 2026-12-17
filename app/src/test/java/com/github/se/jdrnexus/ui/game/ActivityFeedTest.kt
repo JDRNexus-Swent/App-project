@@ -42,6 +42,34 @@ class ActivityFeedTest {
   }
 
   @Test
+  fun diceRollEntryShowsTheDieAndTheModifierInTheRollSentence() {
+    setContent(
+        listOf(
+            ActivityItem("roll", "Mira", "", "17", diceType = "D20", modifier = 3),
+            ActivityItem("malus", "Tomas", "", "1", diceType = "D6", modifier = -2),
+        )
+    )
+
+    composeTestRule.onNodeWithText("Mira · Rolled D20 with modifier 3 (17)").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Tomas · Rolled D6 with modifier -2 (1)").assertIsDisplayed()
+  }
+
+  @Test
+  fun unnamedPlayerIsShownWithTheUnknownPlayerName() {
+    setContent(
+        listOf(
+            ActivityItem("roll", "", "", "4", diceType = "D4", modifier = 0),
+            ActivityItem("door", " ", "Opened the door", null),
+        )
+    )
+
+    composeTestRule
+        .onNodeWithText("Unknown Player · Rolled D4 with modifier 0 (4)")
+        .assertIsDisplayed()
+    composeTestRule.onNodeWithText("Unknown Player · Opened the door").assertIsDisplayed()
+  }
+
+  @Test
   fun entriesKeepTheGivenNewestFirstOrderAndOnlyTheNewestAreShown() {
     val feed =
         (ACTIVITY_FEED_MAX_ENTRIES + 1 downTo 1).map {

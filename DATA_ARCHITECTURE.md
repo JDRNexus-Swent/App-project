@@ -446,7 +446,7 @@ A user who left a group can join it again with the same code as long as the GM h
 | An `IMAGE` document points to its own picture, path never changes | yes | | | rules tests |
 | Image picture: owner creates (JPEG/PNG/WebP, at most 10 MiB, no overwrite) and deletes; members of a sharing group read | yes (Storage rules) | | | Storage emulator (instrumented) |
 | Picture shrunk to 256 px, replaced on upload, needs a saved profile | | yes | | Storage emulator (instrumented) |
-| Dice rolls and activities: added by a member under their own `userId`, server timestamp, never edited | yes | | | rules tests |
+| Dice rolls and activities: added by a member under their own `userId`, server timestamp, never edited. A roll's `username` may be `""` (player without a username, shown as the feed's unknown-player text); an activity's `playerName` may not | yes | | | rules tests |
 | Game session (`gm_data`): members read, the GM writes | yes | | | rules tests |
 | Planned session: members read, only the GM writes it and its listing; any signed-in user reads listings | yes | | | rules tests, emulator |
 | One planned session and one listing per group | yes (fixed ids) | fixed ids | | emulator, rules tests |

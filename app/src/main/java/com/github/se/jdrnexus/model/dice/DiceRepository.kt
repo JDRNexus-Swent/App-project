@@ -26,12 +26,13 @@ data class DiceRollEntity(
  * repository clean.
  *
  * @param user The authenticated AuthUser who performed the roll.
- * @return A mapped DiceRollEntity ready to be saved in Firestore.
+ * @return A mapped DiceRollEntity ready to be saved in Firestore, with a blank username when [user]
+ *   has none: the activity feed shows its own unknown-player text for it.
  */
 fun DiceRollResult.toEntity(user: AuthUser): DiceRollEntity {
   return DiceRollEntity(
       userId = user.uid,
-      username = user.username ?: "Unknown Player",
+      username = user.username.orEmpty(),
       diceType = diceNotation(diceCount, diceType),
       modifier = this.modifier,
       totalValue = this.totalValue,

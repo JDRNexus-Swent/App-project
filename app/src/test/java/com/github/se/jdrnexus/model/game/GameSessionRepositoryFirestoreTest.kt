@@ -278,7 +278,16 @@ class GameSessionRepositoryFirestoreTest {
     diceRepository.rollsByGroup.value = mapOf(groupId to listOf(roll))
 
     val expected =
-        GameActivityEntry("roll-3", "player-1", "Ari", "Rolled 3D20 with modifier 3", "40", 1234)
+        GameActivityEntry(
+            "roll-3",
+            "player-1",
+            "Ari",
+            "",
+            "40",
+            1234,
+            diceType = "3D20",
+            modifier = 3,
+        )
     assertEquals(expected, repository.loadActivities(groupId).getOrThrow().single())
     assertEquals(expected, repository.observeActivities(groupId).waitFor { it.size == 1 }.single())
   }
@@ -302,9 +311,11 @@ class GameSessionRepositoryFirestoreTest {
             "roll-1",
             "player-1",
             "Ari",
-            "Rolled D20 with modifier 2",
+            "",
             "17",
             1234,
+            diceType = "D20",
+            modifier = 2,
         )
     assertEquals(expected, repository.loadActivities(groupId).getOrThrow().single())
     assertEquals(expected, repository.observeActivities(groupId).waitFor { it.size == 1 }.single())

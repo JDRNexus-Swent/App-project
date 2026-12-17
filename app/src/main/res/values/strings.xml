@@ -129,6 +129,8 @@
     <string name="game_activity_error">Could not load the group\'s rolls.</string>
     <string name="game_activity_entry">%1$s · %2$s</string>
     <string name="game_activity_dice_result">" (%1$s)"</string>
+    <string name="game_activity_roll">Rolled %1$s with modifier %2$d</string>
+    <string name="game_activity_unknown_player">Unknown Player</string>
     <string name="game_player_error_character_required">You have no character in this session.</string>
     <string name="game_player_error_load">Unable to load this session.</string>
     <string name="game_player_error_save">Unable to save this character.</string>

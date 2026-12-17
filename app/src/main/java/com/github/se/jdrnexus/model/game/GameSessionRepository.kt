@@ -118,7 +118,17 @@ data class GameSessionSnapshot(
   }
 }
 
-/** A player action or dice roll shown in the campaign's shared activity feed. */
+/**
+ * A player action or dice roll shown in the campaign's shared activity feed.
+ *
+ * @property playerName The name saved with the entry; blank when the player had no username, and
+ *   the screen then shows its unknown-player text.
+ * @property action The saved action text; empty for a dice roll, whose sentence the screen builds
+ *   from [diceType] and [modifier].
+ * @property diceType The dice rolled in dice notation ("D20", or "3D20" for three dice), or null
+ *   when the entry is not a dice roll.
+ * @property modifier The modifier added to the roll; 0 when the entry is not a dice roll.
+ */
 data class GameActivityEntry(
     val id: String,
     val userId: String,
@@ -126,6 +136,8 @@ data class GameActivityEntry(
     val action: String,
     val diceResult: String?,
     val timestamp: Long,
+    val diceType: String? = null,
+    val modifier: Int = 0,
 )
 
 /**
