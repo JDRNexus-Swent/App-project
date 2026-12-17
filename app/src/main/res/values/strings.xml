@@ -751,12 +751,6 @@
     <string name="sign_up_log_in">Log in</string>
     <string name="logo_description">JDRNexus logo</string>
     <string name="common_back">Back</string>
-    <string name="folder_item_type_folder_description">Folder</string>
-    <string name="folder_item_type_character_description">Character</string>
-    <string name="folder_item_type_text_description">Text document</string>
-    <string name="folder_item_type_folder">FOLDER</string>
-    <string name="folder_item_type_character">CHARACTER SHEET</string>
-    <string name="folder_item_type_text">TEXT DOCUMENT</string>
     <string name="dice_title">Dice Roller</string>
     <string name="common_close">Close</string>
     <string name="dice_modifier_decrease">Decrease modifier</string>

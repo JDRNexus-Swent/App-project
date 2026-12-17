@@ -5,7 +5,6 @@ package com.github.se.jdrnexus.ui.personalSpace
 
 import android.content.res.Configuration
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composer
 import androidx.compose.runtime.CompositionLocalProvider
@@ -15,8 +14,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.SemanticsMatcher
@@ -55,7 +52,6 @@ import com.github.se.jdrnexus.model.workspace.PERSONAL_ROOT_ID
 import com.github.se.jdrnexus.model.workspace.WorkspaceError
 import com.github.se.jdrnexus.model.workspace.WorkspaceRepository
 import com.github.se.jdrnexus.resources.C
-import com.github.se.jdrnexus.ui.components.FolderItem
 import com.github.se.jdrnexus.ui.theme.SampleAppTheme
 import com.github.se.jdrnexus.utils.AlwaysOnline
 import com.github.se.jdrnexus.utils.FolderCardAction
@@ -634,57 +630,6 @@ class PersonalSpaceScreenTests {
 
     assertEquals("elara-moonwhisper", openedDocument?.id)
     assertEquals(DocumentType.CHARACTER, openedDocument?.type)
-  }
-
-  @Test
-  fun folderItemWithDefaultColorsShowsFileAndHandlesClick() {
-    var clicked = false
-    composeTestRule.setContent {
-      FolderItem(folder = files[2], onFolderClicked = { clicked = true })
-    }
-
-    composeTestRule.onNodeWithText("TEXT DOCUMENT").assertIsDisplayed()
-    // A lore card never shows its content (its saved JSON).
-    composeTestRule.onAllNodesWithText("Lore of a forgotten kingdom").assertCountEquals(0)
-    composeTestRule.onNodeWithText("The Sunken Citadel").performClick()
-
-    assertTrue(clicked)
-  }
-
-  @Test
-  fun folderItemUpdatesWhenItsArgumentsChange() {
-    var folder by mutableStateOf(files[0])
-    var accentColor by mutableStateOf(Color.Red)
-    var parentTick by mutableIntStateOf(0)
-    composeTestRule.setContent {
-      parentTick.let {
-        Column {
-          FolderItem(folder = folder, onFolderClicked = {}, accentColor = accentColor)
-          FolderItem(
-              folder = folder,
-              onFolderClicked = {},
-              modifier = Modifier,
-              cardColor = Color.Black,
-              iconBackground = Color.Gray,
-              primaryText = Color.White,
-              secondaryText = Color.LightGray,
-              borderColor = Color.DarkGray,
-              accentColor = accentColor,
-          )
-        }
-      }
-    }
-
-    // Unchanged arguments: both items may skip recomposition.
-    parentTick++
-    composeTestRule.waitForIdle()
-    // Changed arguments: both items must update.
-    accentColor = Color.Blue
-    folder = files[1]
-    composeTestRule.waitForIdle()
-
-    composeTestRule.onAllNodesWithText("Elara Moonwhisper").assertCountEquals(2)
-    composeTestRule.onAllNodesWithText("CHARACTER SHEET").assertCountEquals(2)
   }
 
   /**
