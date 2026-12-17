@@ -55,6 +55,9 @@ interface WorkspaceRepository {
    * Personal Space, leaving every group it is in, while the items of other members move up to the
    * nearest surviving folder.
    *
+   * Deleting only works online: the call waits for the server's answer, so a refusal is returned
+   * instead of a deletion that the server undoes later, once the user was told it was done.
+   *
    * @param fileId The unique identifier of the file to delete.
    * @return The files it deleted (the item, and for a folder its content), so a caller can clean up
    *   what belongs to them, such as the pictures of images. On failure, nothing is deleted.

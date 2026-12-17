@@ -13,9 +13,14 @@ import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.WriteBatch
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -36,7 +41,8 @@ import org.robolectric.shadows.ShadowLog
 /**
  * Personal-space writes of [WorkspaceRepositoryFirestore] while the device is offline: they must
  * complete from the local cache, be visible at once through the repository's reads, and reach the
- * server on reconnection.
+ * server on reconnection. Deleting is the exception: it only works online, so it waits for the
+ * server.
  *
  * Uses the Firestore emulator with the project security rules; start it with "firebase
  * emulators:exec --only auth,firestore". The server state is read bypassing the client
@@ -102,7 +108,7 @@ class WorkspaceRepositoryFirestoreOfflineTest {
    * with UNAVAILABLE ("client is offline"), like a document that was never cached: only the server
    * can say it is gone.
    */
-  private fun errorCode(result: Result<JDRFile?>) =
+  private fun errorCode(result: Result<*>) =
       (result.exceptionOrNull() as? FirebaseFirestoreException)?.code
 
   private suspend fun goOffline() =
@@ -110,6 +116,27 @@ class WorkspaceRepositoryFirestoreOfflineTest {
 
   private suspend fun reconnect() =
       runAndPumpMainLooper("enableNetwork", SYNC_TIMEOUT_MS) { firestore.enableNetwork().await() }
+
+  /**
+   * Starts [delete] offline, checks that it is still waiting for the server well past the
+   * personal-space time limit, then reconnects: [delete] completes once the server has the
+   * deletion, and its result is returned.
+   */
+  private suspend fun <T> deleteOfflineThenReconnect(delete: suspend () -> T): T {
+    val deletion = CoroutineScope(Dispatchers.Default).async { delete() }
+    val completedOffline =
+        try {
+          pumpMainLooperUntil(timeoutMs = OFFLINE_TIMEOUT_MS) { deletion.isCompleted }
+          true
+        } catch (e: AssertionError) {
+          false
+        }
+    assertFalse("The deletion completed without the server", completedOffline)
+
+    reconnectAndSync()
+
+    return runAndPumpMainLooper("deleteFile", SYNC_TIMEOUT_MS) { deletion.await() }
+  }
 
   /** Reconnects and waits until the writes made offline reach the server. */
   private suspend fun reconnectAndSync() =
@@ -180,54 +207,33 @@ class WorkspaceRepositoryFirestoreOfflineTest {
   }
 
   @Test
-  fun deletingAFileCompletesOfflineAndReachesTheServerOnReconnection() = runBlocking {
-    val stored = text("file")
-    storeAndCache(stored)
+  fun deletingAFileOfflineWaitsForTheServerAndCompletesOnReconnection() = runBlocking {
+    storeAndCache(text("file"))
     goOffline()
 
-    val result = promptly("deleteFile") { repository.deleteFile("file") }
+    val result = deleteOfflineThenReconnect { repository.deleteFile("file") }
 
     assertEquals(listOf("file"), result.getOrThrow().map { it.id })
-    assertEquals(
-        FirebaseFirestoreException.Code.UNAVAILABLE,
-        promptly("getFile") { errorCode(repository.getFile("file")) },
-    )
-    assertEquals(stored, onServer("file"))
-
-    reconnectAndSync()
-
     assertNull(onServer("file"))
   }
 
   @Test
-  fun deletingAFolderOfflineDeletesItsCachedContentAndReachesTheServerOnReconnection() =
-      runBlocking {
-        val kept = text("kept")
-        storeAndCache(
-            folder("folder"),
-            folder("sub", parent = "folder"),
-            text("deep", parent = "sub"),
-            kept,
-        )
-        goOffline()
+  fun deletingAFolderOfflineWaitsForTheServerAndDeletesItsContentOnReconnection() = runBlocking {
+    val kept = text("kept")
+    storeAndCache(
+        folder("folder"),
+        folder("sub", parent = "folder"),
+        text("deep", parent = "sub"),
+        kept,
+    )
+    goOffline()
 
-        val result = promptly("deleteFile") { repository.deleteFile("folder") }
+    val result = deleteOfflineThenReconnect { repository.deleteFile("folder") }
 
-        assertEquals(setOf("folder", "sub", "deep"), result.getOrThrow().map { it.id }.toSet())
-        assertEquals(listOf(kept), personalFolder(PERSONAL_ROOT_ID) { it == listOf(kept) })
-        listOf("folder", "sub", "deep").forEach {
-          assertEquals(
-              it,
-              FirebaseFirestoreException.Code.UNAVAILABLE,
-              promptly("getFile") { errorCode(repository.getFile(it)) },
-          )
-        }
-
-        reconnectAndSync()
-
-        listOf("folder", "sub", "deep").forEach { assertNull(it, onServer(it)) }
-        assertEquals(kept, onServer("kept"))
-      }
+    assertEquals(setOf("folder", "sub", "deep"), result.getOrThrow().map { it.id }.toSet())
+    listOf("folder", "sub", "deep").forEach { assertNull(it, onServer(it)) }
+    assertEquals(kept, onServer("kept"))
+  }
 
   @Test
   fun hasPendingWritesIsTrueAfterAnOfflineWriteAndFalseOnceSynced() = runBlocking {
@@ -269,10 +275,7 @@ class WorkspaceRepositoryFirestoreOfflineTest {
     val result = promptly("getFile") { repository.getFile("uncached") }
 
     // The cache cannot tell whether it exists: the same error as before the cache fallback.
-    assertEquals(
-        FirebaseFirestoreException.Code.UNAVAILABLE,
-        (result.exceptionOrNull() as? FirebaseFirestoreException)?.code,
-    )
+    assertEquals(FirebaseFirestoreException.Code.UNAVAILABLE, errorCode(result))
   }
 
   @Test
@@ -281,10 +284,7 @@ class WorkspaceRepositoryFirestoreOfflineTest {
 
     val result = promptly("createFile") { repository.createFile(forbidden) }
 
-    assertEquals(
-        FirebaseFirestoreException.Code.PERMISSION_DENIED,
-        (result.exceptionOrNull() as? FirebaseFirestoreException)?.code,
-    )
+    assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, errorCode(result))
     assertNull(onServer(forbidden.id))
   }
 
@@ -300,7 +300,7 @@ class WorkspaceRepositoryFirestoreOfflineTest {
 
     val expected = "createFile(${forbidden.id}) was rejected when syncing"
     pumpMainLooperUntil(timeoutMessage = { "No log for the rejected write" }) {
-      ShadowLog.getLogsForTag(LOG_TAG).any { it.msg == expected }
+      ShadowLog.getLogsForTag(WorkspaceRepositoryFirestore.TAG).any { it.msg == expected }
     }
     assertNull(onServer(forbidden.id))
   }
@@ -311,11 +311,11 @@ class WorkspaceRepositoryFirestoreOfflineTest {
    */
   private class MockedDocument(id: String) {
     val firestore = mockk<FirebaseFirestore>()
+    val collection = mockk<CollectionReference>()
     val document = mockk<DocumentReference>()
     val repository: WorkspaceRepository
 
     init {
-      val collection = mockk<CollectionReference>()
       every { firestore.collection("documents") } returns collection
       every { collection.document(id) } returns document
       repository = WorkspaceRepositoryFirestore(firestore)
@@ -331,12 +331,39 @@ class WorkspaceRepositoryFirestoreOfflineTest {
     val mocked = MockedDocument(id)
     every { mocked.document.set(any()) } returns answer.task
     every { mocked.document.update(any<Map<String, Any>>()) } returns answer.task
-    val refuse = {
-      answer.setException(
-          FirebaseFirestoreException("refused", FirebaseFirestoreException.Code.PERMISSION_DENIED)
-      )
-    }
-    return mocked.repository to refuse
+    // A file to delete: deleteFile reads it first, then deletes it.
+    every { mocked.document.get() } returns Tasks.forResult(snapshotOf(text(id)))
+    every { mocked.document.delete() } returns answer.task
+    return mocked.repository to refusing(answer)
+  }
+
+  /**
+   * As [slowServerRefusing], for the empty folder [id]: the batch that deletes it is only answered,
+   * with a refusal, when the returned function is called.
+   */
+  private fun slowServerRefusingFolder(id: String): Pair<WorkspaceRepository, () -> Unit> {
+    val answer = TaskCompletionSource<Void>()
+    val mocked = MockedDocument(id)
+    val emptyFolder = folder(id)
+    every { mocked.document.get() } returns Tasks.forResult(snapshotOf(emptyFolder))
+    // Its owner's personal space holds only the folder, so the batch deletes the folder alone.
+    val personalSpace = mockk<QuerySnapshot>()
+    every { personalSpace.documents } returns listOf(snapshotOf(emptyFolder))
+    val personalSpaceQuery = mockk<Query>()
+    every { personalSpaceQuery.get() } returns Tasks.forResult(personalSpace)
+    every { mocked.collection.whereEqualTo("ownerId", USER_ID) } returns personalSpaceQuery
+    val batch = mockk<WriteBatch>()
+    every { batch.delete(mocked.document) } returns batch
+    every { batch.commit() } returns answer.task
+    every { mocked.firestore.batch() } returns batch
+    return mocked.repository to refusing(answer)
+  }
+
+  /** Answers the write waiting on [answer] with a refusal from the security rules. */
+  private fun refusing(answer: TaskCompletionSource<Void>): () -> Unit = {
+    answer.setException(
+        FirebaseFirestoreException("refused", FirebaseFirestoreException.Code.PERMISSION_DENIED)
+    )
   }
 
   /**
@@ -345,7 +372,7 @@ class WorkspaceRepositoryFirestoreOfflineTest {
    */
   private suspend fun assertLateRefusalIsReturned(
       refuse: () -> Unit,
-      write: suspend () -> Result<Unit>,
+      write: suspend () -> Result<*>,
   ) {
     val operation = CoroutineScope(Dispatchers.Default).async { write() }
 
@@ -356,10 +383,7 @@ class WorkspaceRepositoryFirestoreOfflineTest {
     refuse()
 
     assertNull(early)
-    assertEquals(
-        FirebaseFirestoreException.Code.PERMISSION_DENIED,
-        (operation.await().exceptionOrNull() as? FirebaseFirestoreException)?.code,
-    )
+    assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, errorCode(operation.await()))
   }
 
   @Test
@@ -380,6 +404,20 @@ class WorkspaceRepositoryFirestoreOfflineTest {
     }
   }
 
+  @Test
+  fun deleteFileReturnsARefusalThatComesLate() = runBlocking {
+    val (slowRepository, refuse) = slowServerRefusing("file")
+
+    assertLateRefusalIsReturned(refuse) { slowRepository.deleteFile("file") }
+  }
+
+  @Test
+  fun deleteFolderReturnsARefusalThatComesLate() = runBlocking {
+    val (slowRepository, refuse) = slowServerRefusingFolder("folder")
+
+    assertLateRefusalIsReturned(refuse) { slowRepository.deleteFile("folder") }
+  }
+
   /**
    * A server that does not answer the read of [id] until [SlowRead.server] is completed, and a
    * local cache that answers with [cacheAnswer]. The emulator always answers in time, so this path
@@ -389,6 +427,15 @@ class WorkspaceRepositoryFirestoreOfflineTest {
     val server = TaskCompletionSource<DocumentSnapshot>()
     private val mocked = MockedDocument(id)
     val repository = mocked.repository
+
+    /** Checks that the cache was asked only after the server, and once. */
+    fun assertTheCacheWasAskedAfterTheServer() {
+      verifyOrder {
+        mocked.document.get()
+        mocked.document.get(Source.CACHE)
+      }
+      verify(exactly = 1) { mocked.document.get(Source.CACHE) }
+    }
 
     init {
       every { mocked.document.get() } returns server.task
@@ -415,7 +462,7 @@ class WorkspaceRepositoryFirestoreOfflineTest {
     val result = withTimeoutOrNull(pastTheReadLimitMs) { read.repository.getFile("file") }
 
     assertEquals(Result.success(cachedFile), result)
-    assertFalse(read.server.task.isComplete)
+    read.assertTheCacheWasAskedAfterTheServer()
   }
 
   @Test
@@ -445,13 +492,12 @@ class WorkspaceRepositoryFirestoreOfflineTest {
     val result = withTimeoutOrNull(pastTheReadLimitMs) { read.repository.getFile("file") }
 
     assertEquals(Result.failure<JDRFile?>(cacheError), result)
-    assertFalse(read.server.task.isComplete)
+    read.assertTheCacheWasAskedAfterTheServer()
   }
 
   private companion object {
     const val USER_ID = "A"
     const val OTHER_USER_ID = "B"
-    const val LOG_TAG = "WorkspaceRepository"
 
     /** Offline, every call must return within this time instead of waiting for the server. */
     const val OFFLINE_TIMEOUT_MS = 2_000L

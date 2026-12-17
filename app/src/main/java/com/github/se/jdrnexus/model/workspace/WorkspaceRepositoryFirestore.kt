@@ -25,7 +25,7 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
   companion object {
     internal const val COLLECTION_PATH = "documents"
     private const val MAX_LATE_PASSES = 3
-    private const val TAG = "WorkspaceRepository"
+    internal const val TAG = "WorkspaceRepository"
 
     /**
      * How long a personal-space write waits for the server's answer before it returns. Online the
@@ -50,8 +50,7 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
 
   override suspend fun createFile(file: JDRFile, waitForServer: Boolean): Result<Unit> =
       safeFirestoreRequest {
-        val write = collection.document(file.id).set(file)
-        if (waitForServer) write.await() else awaitLocalWrite(write, "createFile(${file.id})")
+        awaitWrite(collection.document(file.id).set(file), waitForServer, "createFile(${file.id})")
       }
 
   override suspend fun updateFile(edit: FileEdit, waitForServer: Boolean): Result<Unit> =
@@ -59,7 +58,7 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
         // Offline, an update of a document missing from the cache is only rejected (NOT_FOUND)
         // when it syncs; that rejection is logged by awaitLocalWrite.
         val write = collection.document(edit.id).update(edit.toMap())
-        if (waitForServer) write.await() else awaitLocalWrite(write, "updateFile(${edit.id})")
+        awaitWrite(write, waitForServer, "updateFile(${edit.id})")
       }
 
   override suspend fun deleteFile(fileId: String): Result<List<JDRFile>> = safeFirestoreRequest {
@@ -69,7 +68,7 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
 
     // A file has no content below it: nothing to unshare or reattach.
     if (!file.isContainer()) {
-      awaitLocalWrite(collection.document(fileId).delete(), "deleteFile($fileId)")
+      collection.document(fileId).delete().await()
       return@safeFirestoreRequest listOf(file)
     }
 
@@ -117,7 +116,7 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
         )
       }
     }
-    awaitLocalWrite(batch.commit(), "deleteFile($fileId)")
+    batch.commit().await()
     deleted
   }
 
@@ -295,6 +294,14 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
   }
 
   /**
+   * Waits for [write]: until the server answers when [waitForServer] is true, so its refusal is
+   * always thrown, and otherwise as [awaitLocalWrite] does.
+   */
+  private suspend fun awaitWrite(write: Task<Void>, waitForServer: Boolean, operation: String) {
+    if (waitForServer) write.await() else awaitLocalWrite(write, operation)
+  }
+
+  /**
    * Waits for [write] until the server answers or [SERVER_ACK_GRACE_MS] has passed, whichever comes
    * first. A Firestore write is applied to the local cache as soon as it is made, but its Task only
    * completes when the server acknowledges it, which never happens offline.
@@ -307,7 +314,8 @@ class WorkspaceRepositoryFirestore(private val firestore: FirebaseFirestore) : W
    * treated like offline, so a refusal only reaches the log and the change disappears from the
    * cache. This is accepted for the personal space, where the user writes their own documents and
    * the rules rarely refuse. The Group Workspace, which only works online and where membership can
-   * change, does not use this: it passes `waitForServer = true` and always gets the answer.
+   * change, does not use this: it passes `waitForServer = true` and always gets the answer. Neither
+   * does [deleteFile], which only works online and always waits for the server.
    */
   private suspend fun awaitLocalWrite(write: Task<Void>, operation: String) {
     val answered =

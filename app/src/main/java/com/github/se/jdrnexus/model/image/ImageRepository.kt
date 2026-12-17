@@ -49,6 +49,9 @@ interface ImageRepository {
    * the pictures of the image files that deleteFile reports as deleted, so none is left in Storage.
    * Use it instead of `WorkspaceRepository.deleteFile`, which would leave the pictures in Storage.
    *
+   * It needs the server and waits for its answer, so a refusal that comes after a slow answer is
+   * returned, instead of a deletion that the server undoes once the user was told it was done.
+   *
    * The records go first, so no record ever points to a missing picture. Unlike the other
    * operations, a failure is the one `WorkspaceRepository.deleteFile` returns (for example "Item
    * not found." or "Too many items to delete at once"), and then nothing is deleted. A picture that
